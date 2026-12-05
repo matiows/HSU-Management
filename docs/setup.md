@@ -42,14 +42,44 @@ vars and `.env*` files, never in browser code and never in `NEXT_PUBLIC_*`.
 
 ## Daily development
 
-Requirements: Docker Desktop running, Supabase CLI, Node, `psql`
-(`brew install libpq`, binary at `/opt/homebrew/opt/libpq/bin/psql`).
+Requirements: Docker Desktop running, Supabase CLI, Node 26 (`nvm use` reads
+`.nvmrc`; Vercel builds with 26.x too), `psql` (`brew install libpq`, binary at
+`/opt/homebrew/opt/libpq/bin/psql`).
 
 ```bash
+nvm use
 supabase start -x realtime,imgproxy,mailpit,postgres-meta,edge-runtime,logflare,vector,supavisor
+npm run db:seed             # local test data: 3 courses, a sample term, settings
 npm run dev                 # http://localhost:3000, uses the local copy via .env
 supabase stop               # when done (add --no-backup to throw local data away)
 ```
+
+Never load `.env.production.local` into your shell (`source`, `set -a`, etc.).
+Prisma prefers shell values over `.env`, so a leftover production URL would
+silently redirect local commands to production. Use `npx dotenv -e
+.env.production.local -o -- …` for the single command that needs it.
+
+Keep the CLI unlinked from the cloud project (`supabase/.temp` must not hold a
+project link); a linked CLI renames the local containers and can target
+production.
+
+## Tests
+
+```bash
+npm test                    # rule + database tests (Vitest), local database only
+npm run test:e2e            # browser tests (Playwright), desktop and 360px phone
+npm run typecheck
+```
+
+- Rule tests: `tests/rules/`. Database tests: `tests/db/` (they empty the
+  local tables; run `npm run db:seed` afterwards if you want sample data back).
+  Browser tests: `e2e/`.
+- First run of browser tests: `npx playwright install chromium`.
+- GitHub Actions (`.github/workflows/tests.yml`) runs everything on every pull
+  request and on `main`, against a fresh local Supabase inside the runner.
+- npm on Node 26 only runs install scripts listed under `allowScripts` in
+  `package.json`. When a package that needs one is added or upgraded, run
+  `npm install-scripts ls` and approve it.
 
 Local Supabase: API `http://127.0.0.1:54321`, database port `54322`,
 dashboard (Studio) `http://127.0.0.1:54323`. `supabase status -o env` prints
@@ -59,7 +89,8 @@ the local keys.
 
 1. Edit `prisma/schema.prisma`.
 2. `npm run db:migrate -- --name what_it_does` creates a timestamped SQL file in
-   `prisma/migrations/` and applies it to the **local** copy.
+   `prisma/migrations/` and applies it to the **local** copy. It refuses to run
+   if the database settings point anywhere but `127.0.0.1` / `localhost`.
    - Make changes additive (new column with a default, then backfill). Don't
      rename or drop in the same step, so the code already live keeps working.
    - Security rules (RLS, grants) are written as SQL inside migration files.
@@ -92,11 +123,13 @@ settings on purpose, so test clicks can never reach real student data.
 
 - Nothing that writes runs against production unless the owner asked for that
   exact change.
-- Tests and seed scripts refuse to run unless the database host is
-  `127.0.0.1` / `localhost`.
+- Tests, the seed script and `npm run db:migrate` refuse to run unless the
+  database host is `127.0.0.1` / `localhost`.
 - Secrets never go into git, logs, or command output.
-- Every staff action on money, scholarships, statuses and results is recorded
-  with who, when, before and after (planned audit history).
+- Every staff change is recorded in `AuditEntry` (who, when, what, which
+  record, before and after) through `auditedChange()` in `src/lib/audit.ts`,
+  in the same transaction as the change. A database trigger makes the table
+  add-only.
 - Report real results: if a step failed or was skipped, say so.
 
 ## Planned, not built yet

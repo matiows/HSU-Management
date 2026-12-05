@@ -33,6 +33,24 @@ model StaffUser {
   grantsGiven        ScholarshipGrant[]       @relation("GrantGivenBy")
   grantsRevoked      ScholarshipGrant[]       @relation("GrantRevokedBy")
   flagsResolved      StaffFlag[]
+  auditEntries       AuditEntry[]
+}
+
+// Add-only history of staff changes; a database trigger rejects edits and deletes.
+model AuditEntry {
+  id          String    @id @default(cuid())
+  staffUserId String
+  staffUser   StaffUser @relation(fields: [staffUserId], references: [id])
+  action      String // e.g. "registration.result.set"
+  entityType  String // e.g. "Registration"
+  entityId    String
+  before      Json?
+  after       Json?
+  createdAt   DateTime  @default(now())
+
+  @@index([entityType, entityId])
+  @@index([staffUserId])
+  @@index([createdAt])
 }
 
 // ---------- Calendar & courses ----------

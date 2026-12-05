@@ -22,8 +22,19 @@ Read `docs/setup.md` before touching the database or deploying.
 
 ## Stack
 
-Next.js 15 (App Router, TypeScript, Tailwind) · Prisma 6 · Supabase Postgres +
-Storage · Vercel (`fra1`) · GitHub `matiows/HSU-Management`.
+Node 26 · Next.js 15 (App Router, TypeScript, Tailwind) · Prisma 6 · Supabase
+Postgres + Storage · Vercel (`fra1`) · GitHub `matiows/HSU-Management` ·
+Vitest + Playwright, run by GitHub Actions.
+
+## How work is done
+
+V1 is built slice by slice (`docs/v1-plan.md`): open questions → owner
+answers → acceptance checklist → owner approves → tests from the checklist →
+build until green → evidence (test output, screenshots) → pull request; the
+owner merges. Production database changes only with the owner's yes.
+
+Every staff change goes through `auditedChange()` (`src/lib/audit.ts`).
+Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
 
 ## Domain words
 

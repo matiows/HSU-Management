@@ -2,26 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Neutral placeholder colours until HSU's brand colours arrive. */
 :root {
   --background: #ffffff;
   --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --brand: #374151;
+  --brand-foreground: #ffffff;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
+  font-size: 1rem;
+  line-height: 1.6;
 }
