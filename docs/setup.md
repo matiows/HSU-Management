@@ -1,0 +1,109 @@
+# Setup: environments, database, deploys
+
+How HSU Management runs on your computer and in production, and the rules for
+changing the database. Read this before touching anything that writes data.
+
+## The shape
+
+```
+your laptop                                   cloud
+───────────                                   ─────
+Next.js dev server (npm run dev)              Vercel (region fra1)
+        │                                            │
+        ▼                                            ▼
+local Supabase in Docker  ◄─ all dev & tests   Supabase "HSU's Project" (eu-central-1)
+(test data, wiped freely)                      = PRODUCTION, real students
+        ▲                                            ▲
+        └── prisma/migrations/*.sql ── applied here first, then pushed with consent
+```
+
+- There is **one** cloud Supabase project and it is production.
+- Everything you build or test on the laptop uses the **local copy**, never production.
+- Browsers never talk to the database. Every read and write goes through the
+  Next.js server, which connects as the table owner and checks staff roles.
+  The public Supabase roles have no access to any table (see the
+  `lock_down_public_access` migration).
+
+## Environments and where their settings live
+
+| Where | Database | Settings file |
+|---|---|---|
+| `npm run dev` on your laptop | local Docker copy | `.env` (local demo keys; gitignored) |
+| Vercel preview deploys (branches) | see "Open questions" below | Vercel env vars (Preview) |
+| Vercel production (`main`) | HSU's Project | Vercel env vars (Production) |
+| Migration dry runs / pushes | HSU's Project | `.env.production.local` (gitignored) |
+
+Production facts: project ref `dkrxkmfbzuynofcsbpre`, region `eu-central-1`,
+pooler host `aws-1-eu-central-1.pooler.supabase.com` (port 6543 pooled for the
+app, 5432 direct for migrations).
+
+The Supabase **secret key** is server-only. It goes in Vercel's server env
+vars and `.env*` files, never in browser code and never in `NEXT_PUBLIC_*`.
+
+## Daily development
+
+Requirements: Docker Desktop running, Supabase CLI, Node, `psql`
+(`brew install libpq`, binary at `/opt/homebrew/opt/libpq/bin/psql`).
+
+```bash
+supabase start -x realtime,imgproxy,mailpit,postgres-meta,edge-runtime,logflare,vector,supavisor
+npm run dev                 # http://localhost:3000, uses the local copy via .env
+supabase stop               # when done (add --no-backup to throw local data away)
+```
+
+Local Supabase: API `http://127.0.0.1:54321`, database port `54322`,
+dashboard (Studio) `http://127.0.0.1:54323`. `supabase status -o env` prints
+the local keys.
+
+## Changing the database
+
+1. Edit `prisma/schema.prisma`.
+2. `npm run db:migrate -- --name what_it_does` creates a timestamped SQL file in
+   `prisma/migrations/` and applies it to the **local** copy.
+   - Make changes additive (new column with a default, then backfill). Don't
+     rename or drop in the same step, so the code already live keeps working.
+   - Security rules (RLS, grants) are written as SQL inside migration files.
+     Use `--create-only`, edit the SQL, then run `npm run db:migrate` again.
+3. Update the code, typecheck (`npx tsc --noEmit`), build, test locally.
+4. **Production push needs the owner's yes.** Show the owner which migration
+   files are pending and what they do, take a backup first if the change is
+   risky, then:
+   ```bash
+   # list what would be applied
+   npx dotenv -e .env.production.local -- npx prisma migrate status
+   # apply (only after the owner agrees)
+   npx dotenv -e .env.production.local -- npx prisma migrate deploy
+   ```
+5. Apply the migration **before** deploying code that needs it.
+6. Never edit a migration that has reached production. Fix forward with a new one.
+
+Never change tables, policies or grants by hand in the Supabase dashboard.
+If it isn't in `prisma/migrations/`, it doesn't exist.
+
+## Deploying
+
+Push to `main` on GitHub (`matiows/HSU-Management`); Vercel builds and deploys
+automatically. Other branches get preview URLs.
+
+## Safety rules for anyone (or any agent) working here
+
+- Nothing that writes runs against production unless the owner asked for that
+  exact change.
+- Tests and seed scripts refuse to run unless the database host is
+  `127.0.0.1` / `localhost`.
+- Secrets never go into git, logs, or command output.
+- Every staff action on money, scholarships, statuses and results is recorded
+  with who, when, before and after (planned audit history).
+- Report real results: if a step failed or was skipped, say so.
+
+## Planned, not built yet
+
+- Weekly backup of **tables only** (no receipt files) to a `backups` branch via
+  GitHub Actions, using a read-only database role.
+- Keep-awake job hitting the live site every 3 days so the free project never pauses.
+- Google Drive sync for files (server storage first).
+
+## Open questions
+
+- Vercel **Preview** deploys: which database should they use? Pointing them at
+  production would let test submissions land in real data.
