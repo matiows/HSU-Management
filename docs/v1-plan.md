@@ -1,0 +1,75 @@
+# V1 plan: slices
+
+Target: **all 12 slices** live in **late December 2026**, before the January
+term.
+
+V1 is built in slices. Each slice is a small, complete piece the owner can try
+on their own, shipped with automated tests that prove it works.
+
+## How every slice runs
+
+1. **Questions first.** List everything undecided in the slice; the owner answers.
+   Nothing is guessed.
+2. **Acceptance checklist.** Plain-language list of what "done" means. The owner
+   approves it before code is written.
+3. **Tests, then code.** Each checklist item becomes a test; build until all pass.
+4. **Evidence.** Test output plus screenshots from the local copy.
+5. **Ship.** Each slice is a branch and pull request. GitHub runs the tests; the
+   owner merges, which deploys to production. Database changes are applied to
+   production only after the owner's yes, before the code that needs them.
+
+### Tests
+
+- **Rule tests:** pure logic (fee and scholarship math, course choice rules,
+  term labels, file names, CSV parsing, role permissions).
+- **Database tests:** real form submissions and staff actions against the local
+  Supabase copy.
+- **Browser tests:** each slice's main flow in a real browser, both languages
+  where relevant.
+
+All tests run on every push and refuse to run against any database that isn't
+on `127.0.0.1` / `localhost`.
+
+## Site layout
+
+- Main address (`/`) is the staff sign-in page (Teacher, Assistant, Admin,
+  Super Admin). Staff pages are English only.
+- Students have no home page; they arrive through direct form links.
+- Student pages are Amharic by default with an English switch; the browser
+  remembers the choice, and `?lang=en` opens a link in English.
+- Font: Noto Sans Ethiopic. HSU logo and colours: owner sends the files.
+
+## Slices
+
+- [x] **0. Foundation:** test tooling, GitHub test runs, seed script, audit
+  history table, page layout with Amharic/English switch.
+- [ ] **1. Staff login and roles:** Super Admin creates staff with a temporary
+  password; forced change at first sign-in; four roles enforced on every page.
+- [ ] **2. Terms, courses and settings (Admin+):** course page (add/edit the
+  catalog), Populi-format terms, courses per term, open/close registration,
+  fee, bank accounts, support contacts.
+- [ ] **3. CSV import (Admin+):** template, upload, review summary (new vs update),
+  last course / term / result / status / scholarship.
+- [ ] **4. Student directory (staff):** search, history, pass/fail and status
+  (Teacher+), recorded in audit history.
+- [ ] **5. New student form:** basic info, course (Bible Study default), review,
+  submit; Amharic and English.
+- [ ] **6. Existing student form:** search and pick self, optional feedback,
+  course choice rules, "I have sponsorship" flag.
+- [ ] **7. Payments:** bank choice, private receipt upload with agreed file names,
+  prefilled links, re-upload history; staff queue (Approve, Approve & next,
+  Decline with message, Decline & next); no double approval.
+- [ ] **8. Scholarships:** opt-in step with confirm popup, standalone form, Admin
+  review, per-course % grants, fee breakdown, carry-over to next course (never a
+  retake), remainder payment link.
+- [ ] **9. Late submissions:** find self, course + week 1–8 + type, why late,
+  PDF/images; Telegram username for audio/video; staff list.
+- [ ] **10. Student Telegram bot:** connect link, payment and scholarship
+  notifications (Amharic default), website links.
+- [ ] **11. Ready to launch:** weekly table backup, keep-awake job, real bank
+  details / contacts / wording, go-live checklist.
+
+## After V1 (agreed, parked)
+
+Staff Telegram alerts, finance view, graduation form, Google Drive sync,
+saving half-finished forms, automatic receipt reading.
