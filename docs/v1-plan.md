@@ -35,9 +35,11 @@ on `127.0.0.1` / `localhost`.
 - **Done:** Slice 0, merged in [PR #1](https://github.com/matiows/HSU-Management/pull/1)
   and live. Production has migrations `init`, `lock_down_public_access`,
   `audit_history`.
-- **In review:** Slice 1, staff login and roles (branch `slice-1-staff-auth`).
-  Before merge, with the owner's yes: production migration `staff_sign_in`,
-  Vercel env var `SUPABASE_PUBLISHABLE_KEY`, then the first Super Admin.
+- **In review:** Slice 1, staff login and roles,
+  [PR #2](https://github.com/matiows/HSU-Management/pull/2). Production already
+  has migrations `staff_sign_in` and `sign_in_limit` and the Vercel env var
+  `SUPABASE_PUBLISHABLE_KEY` (owner's yes). After merge and deploy: create
+  the owner's Super Admin (`matiowsgebremeskell@gmail.com`, "Matiows").
 - **Next:** Slice 2, terms, courses and settings. Start by listing its open
   questions.
 - **Waiting on the owner:** check of the placeholder Amharic page titles

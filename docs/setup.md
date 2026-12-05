@@ -82,7 +82,8 @@ local staff and sign-in accounts, so run the command again afterwards.
 
 Keep the CLI unlinked from the cloud project (`supabase/.temp` must not hold a
 project link); a linked CLI renames the local containers and can target
-production.
+production. Commands given `--project-ref` (e.g. `supabase projects api-keys`)
+quietly write `supabase/.temp/linked-project.json`; delete it straight after.
 
 ## Tests
 
