@@ -29,7 +29,7 @@ local Supabase in Docker  ◄─ all dev & tests   Supabase "HSU's Project" (eu-
 | Where | Database | Settings file |
 |---|---|---|
 | `npm run dev` on your laptop | local Docker copy | `.env` (local demo keys; gitignored) |
-| Vercel preview deploys (branches) | see "Open questions" below | Vercel env vars (Preview) |
+| Vercel preview deploys (branches) | none (pages only, nothing saves) | none set |
 | Vercel production (`main`) | HSU's Project | Vercel env vars (Production) |
 | Migration dry runs / pushes | HSU's Project | `.env.production.local` (gitignored) |
 
@@ -83,7 +83,8 @@ If it isn't in `prisma/migrations/`, it doesn't exist.
 ## Deploying
 
 Push to `main` on GitHub (`matiows/HSU-Management`); Vercel builds and deploys
-automatically. Other branches get preview URLs.
+automatically. Other branches get preview URLs; previews have no database
+settings on purpose, so test clicks can never reach real student data.
 
 ## Safety rules for anyone (or any agent) working here
 
@@ -102,8 +103,3 @@ automatically. Other branches get preview URLs.
   GitHub Actions, using a read-only database role.
 - Keep-awake job hitting the live site every 3 days so the free project never pauses.
 - Google Drive sync for files (server storage first).
-
-## Open questions
-
-- Vercel **Preview** deploys: which database should they use? Pointing them at
-  production would let test submissions land in real data.
