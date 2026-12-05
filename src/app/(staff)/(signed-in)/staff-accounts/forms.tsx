@@ -3,6 +3,7 @@
 import type { StaffRole } from "@prisma/client";
 import { useActionState } from "react";
 import {
+  ConfirmSubmit,
   Field,
   FormError,
   FormSuccess,
@@ -90,7 +91,7 @@ export function EditStaffForm({
   );
 }
 
-export function ActiveSwitch({ staffId, active }: { staffId: string; active: boolean }) {
+export function ActiveSwitch({ staffId, name, active }: { staffId: string; name: string; active: boolean }) {
   const [state, action] = useActionState(changeActive.bind(null, staffId, !active), undefined);
   return (
     <form action={action} className="space-y-3">
@@ -101,9 +102,20 @@ export function ActiveSwitch({ staffId, active }: { staffId: string; active: boo
           ? "A deactivated account can't sign in. Its history is kept, and you can reactivate it later."
           : "This account is deactivated and can't sign in."}
       </p>
-      <SubmitButton variant={active ? "danger" : "secondary"} pendingText="Saving…">
-        {active ? "Deactivate account" : "Reactivate account"}
-      </SubmitButton>
+      {active ? (
+        <ConfirmSubmit
+          variant="danger"
+          title={`Deactivate ${name}?`}
+          body="They'll be signed out and can't sign in until a Super Admin reactivates the account. Their history is kept."
+          confirmText="Deactivate"
+        >
+          Deactivate account
+        </ConfirmSubmit>
+      ) : (
+        <SubmitButton variant="secondary" pendingText="Saving…">
+          Reactivate account
+        </SubmitButton>
+      )}
     </form>
   );
 }
@@ -123,9 +135,13 @@ export function ResetPasswordForm({ staffId, name }: { staffId: string; name: st
           Gives them a new temporary password. They&apos;ll choose their own at their next sign-in.
         </p>
       )}
-      <SubmitButton variant="secondary" pendingText="Resetting…">
+      <ConfirmSubmit
+        title={`Reset ${name}'s password?`}
+        body="Their current password stops working right away and they're signed out everywhere. You'll get a new temporary password to give them."
+        confirmText="Reset"
+      >
         Reset password
-      </SubmitButton>
+      </ConfirmSubmit>
     </form>
   );
 }

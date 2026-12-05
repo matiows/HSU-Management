@@ -18,7 +18,7 @@ test.describe("signing in and out", () => {
     await expect(page.getByTestId("form-error")).toHaveText(INCORRECT);
     await expect(page.getByLabel("Email")).toHaveValue(teacher.email);
 
-    await signIn(page, "nobody-here@test.local", "wrong-password-1");
+    await signIn(page, `nobody-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.local`, "wrong-password-1");
     await expect(page.getByTestId("form-error")).toHaveText(INCORRECT);
   });
 
@@ -62,6 +62,51 @@ test.describe("signing in and out", () => {
       expect(cookie.httpOnly).toBe(true);
       expect(Math.abs(cookie.expires - sevenDays)).toBeLessThan(120);
     }
+  });
+});
+
+test.describe("wrong-password limit", () => {
+  const LOCKED = "Too many wrong passwords for this email. Try again in 15 minutes.";
+
+  test("5 wrong passwords lock that email for 15 minutes, even with the right password", async ({ page }) => {
+    const staff = await createTestStaff("TEACHER");
+    for (let i = 1; i <= 5; i++) {
+      await signIn(page, staff.email, `wrong-guess-${i}`);
+      await expect(page.getByTestId("form-error")).toHaveText(INCORRECT);
+    }
+    await signIn(page, staff.email, staff.password);
+    await expect(page.getByTestId("form-error")).toHaveText(LOCKED);
+
+    const other = await createTestStaff("TEACHER");
+    await signInAndWait(page, other);
+  });
+
+  test("an email without an account gets the same lock message", async ({ page }) => {
+    const email = `nobody-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.local`;
+    for (let i = 1; i <= 5; i++) {
+      await signIn(page, email, `wrong-guess-${i}`);
+      await expect(page.getByTestId("form-error")).toHaveText(INCORRECT);
+    }
+    await signIn(page, email, "wrong-guess-6");
+    await expect(page.getByTestId("form-error")).toHaveText(LOCKED);
+  });
+
+  test("wrong current passwords on Change password count too", async ({ page }) => {
+    const staff = await createTestStaff("ASSISTANT");
+    await signInAndWait(page, staff);
+    const tryCurrent = async (current: string) => {
+      await page.goto("/account/password");
+      await page.getByLabel("Current password").fill(current);
+      await page.getByLabel("New password", { exact: true }).fill("BrandNew2026");
+      await page.getByLabel("New password again").fill("BrandNew2026");
+      await page.getByRole("button", { name: "Change password" }).click();
+    };
+    for (let i = 1; i <= 5; i++) {
+      await tryCurrent(`wrong-guess-${i}`);
+      await expect(page.getByTestId("form-error")).toHaveText("Your current password is incorrect.");
+    }
+    await tryCurrent(staff.password);
+    await expect(page.getByTestId("form-error")).toHaveText(LOCKED);
   });
 });
 
@@ -243,6 +288,9 @@ test.describe("staff accounts (Super Admin)", () => {
 
     await page.goto(`/staff-accounts/${person.id}`);
     await page.getByRole("button", { name: "Deactivate account" }).click();
+    const dialog = page.getByRole("dialog", { name: `Deactivate ${person.name}?` });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Deactivate" }).click();
     await expect(page.getByTestId("form-success")).toHaveText("Account deactivated.");
     await expect(page.getByRole("button", { name: "Reactivate account" })).toBeVisible();
 
@@ -263,6 +311,7 @@ test.describe("staff accounts (Super Admin)", () => {
     const person = await createTestStaff("TEACHER");
     await page.goto(`/staff-accounts/${person.id}`);
     await page.getByRole("button", { name: "Reset password" }).click();
+    await page.getByRole("dialog", { name: `Reset ${person.name}'s password?` }).getByRole("button", { name: "Reset" }).click();
     const temporary = page.getByTestId("temporary-password");
     await expect(temporary).toBeVisible();
     const password = (await temporary.textContent())!;
@@ -272,6 +321,23 @@ test.describe("staff accounts (Super Admin)", () => {
     await expect(theirs.getByTestId("form-error")).toHaveText(INCORRECT);
     await signIn(theirs, person.email, password);
     await expect(theirs).toHaveURL("/set-password");
+  });
+
+  test("Cancel in the confirmation popup changes nothing", async ({ page, browser }) => {
+    const person = await createTestStaff("TEACHER");
+    await page.goto(`/staff-accounts/${person.id}`);
+
+    await page.getByRole("button", { name: "Deactivate account" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await page.getByRole("button", { name: "Reset password" }).click();
+    await page.getByRole("dialog", { name: /Reset/ }).getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("temporary-password")).toHaveCount(0);
+
+    const theirs = await newPage(browser);
+    await signInAndWait(theirs, person);
+    expect((await findStaffByEmail(person.email)).active).toBe(true);
   });
 
   test("a Super Admin can't change their own role or deactivate themselves", async ({ page }) => {

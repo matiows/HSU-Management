@@ -8,6 +8,7 @@ import {
   setStaffActive,
   updateStaffAccount,
 } from "@/lib/staff-accounts";
+import { clearFailures, lockedFor, recordFailure } from "@/lib/sign-in-limit";
 import { createAdminClient, createStatelessClient } from "@/lib/supabase";
 import { db, resetAuthUsers, resetDatabase } from "./helpers";
 
@@ -252,6 +253,29 @@ describe("password reset", () => {
     const owner = await makeSuperAdmin();
     const { staff: admin } = await make(owner.id, "ADMIN", "admin@test.local");
     expect((await resetStaffPassword(admin.id, owner.id)).ok).toBe(false);
+  });
+});
+
+describe("wrong-password limit", () => {
+  it("locks an email after 5 wrong tries and a successful sign-in clears it", async () => {
+    for (let i = 0; i < 4; i++) await recordFailure("someone@test.local");
+    expect(await lockedFor("someone@test.local")).toBeNull();
+    await recordFailure("someone@test.local");
+    expect(await lockedFor("someone@test.local")).toBe(15);
+    expect(await lockedFor("other@test.local")).toBeNull();
+
+    await clearFailures("someone@test.local");
+    expect(await lockedFor("someone@test.local")).toBeNull();
+  });
+
+  it("a Super Admin password reset unlocks the account", async () => {
+    const owner = await makeSuperAdmin();
+    const { staff } = await make(owner.id, "TEACHER", "locked@test.local");
+    for (let i = 0; i < 5; i++) await recordFailure("locked@test.local");
+    expect(await lockedFor("locked@test.local")).toBe(15);
+
+    await resetStaffPassword(owner.id, staff.id);
+    expect(await lockedFor("locked@test.local")).toBeNull();
   });
 });
 

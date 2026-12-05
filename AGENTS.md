@@ -61,10 +61,10 @@ Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
 ## Environment gotchas
 
 - Run `nvm use` first; this Mac defaults to Node 18, the project needs 26.
-- Never load `.env.production.local` into a shell. Use
- `npx dotenv -e .env.production.local -o -- <one command>`.
-- `next build` / `next start` load `.env.production.local` on their own. For a
- local production build use `npx dotenv -e .env -o -- <command>`.
+- Never load `.env.prod-admin.local` into a shell. Use
+ `npx dotenv -e .env.prod-admin.local -o -- <one command>`.
+- Never create `.env.production.local`: Next.js loads it on its own for
+ `next build` / `next start`, pointing local builds at production.
 - Keep the Supabase CLI unlinked from the cloud project.
 - Commits must be authored by `matiows <matiowsgebremeskell@gmail.com>` (set in
   this repo's git config) or Vercel blocks the deploy.

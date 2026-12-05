@@ -100,7 +100,14 @@ ask, don't assume. When a new decision is made, add it here.
   permanent delete.
 - Staff account holds name, email, role only.
 - Signed in until Sign out, or after 7 days of not using the site.
-- Repeated wrong passwords: Supabase's built-in slowdown only, no lockout.
+- Repeated wrong passwords: our own per-email limit (Supabase's built-in one
+  counts all staff together, because every sign-in comes from our server).
+  After 5 wrong passwords within 15 minutes, that email waits 15 minutes.
+  Cleared by a successful sign-in or a Super Admin password reset. Applies to
+  emails without an account too (same message), and wrong "current password"
+  tries on the Change password page count as well.
+- Deactivate account and Reset password ask for confirmation first.
+- Reset password also signs the person out everywhere (Supabase behaviour).
 - After sign-in: staff home with name, role and links only to the sections
   their role can use ("Coming soon" until built).
 - Opening a page the role can't use: links are hidden; a direct visit shows
@@ -153,6 +160,7 @@ ask, don't assume. When a new decision is made, add it here.
   underneath. Amharic name: ቅዱስ ፊልጶስ ኮሌጅ.
 - The only HSU logo use: a small HSU seal beside the "Holy Sophia University"
   line, as the parent university's mark. St. Philip College itself is text.
+  The "Holy Sophia University" line stays in English on Amharic pages too.
 - Colours from the HSU logo: navy `#0D1D41` main, gold `#FFCF01` highlights
   (buttons, dividers, focus), deeper gold `#D2B417`, white. One soft
   navy-to-darker-navy gradient, on the sign-in page panel only.

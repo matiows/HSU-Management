@@ -51,7 +51,7 @@ export default async function StaffAccountPage({ params }: { params: Promise<{ i
         {isSelf ? (
           <p className="text-sm text-muted">You can&apos;t deactivate yourself. Ask another Super Admin.</p>
         ) : (
-          <ActiveSwitch staffId={account.id} active={account.active} />
+          <ActiveSwitch staffId={account.id} name={account.name} active={account.active} />
         )}
       </section>
     </div>

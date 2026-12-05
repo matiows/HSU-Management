@@ -3,7 +3,7 @@
 //   npm run staff:first-super-admin -- --name "Full Name" --email you@example.com
 //
 // Production (only with the owner's yes):
-//   npx dotenv -e .env.production.local -o -- npm run staff:first-super-admin -- --name … --email … --production
+//   npx dotenv -e .env.prod-admin.local -o -- npm run staff:first-super-admin -- --name … --email … --production
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { isLocalDatabaseUrl } from "../src/lib/local-only";

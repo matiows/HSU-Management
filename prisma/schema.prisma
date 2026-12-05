@@ -19,6 +19,15 @@ enum StaffRole {
   SUPER_ADMIN
 }
 
+/// Wrong-password counter per email (the email may not belong to any account).
+model SignInLimit {
+  email       String    @id
+  failures    Int       @default(0)
+  windowStart DateTime
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
 model StaffUser {
   id        String    @id @default(cuid())
   email     String    @unique

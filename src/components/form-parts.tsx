@@ -1,7 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+
+type Variant = "primary" | "secondary" | "danger";
+
+function buttonClass(variant: Variant, extra = "") {
+  const styles = {
+    primary: "bg-gold text-brand hover:bg-gold-deep",
+    secondary: "border border-brand text-brand hover:bg-brand hover:text-brand-foreground",
+    danger: "border border-danger text-danger hover:bg-danger hover:text-white",
+  }[variant];
+  return `rounded px-4 py-2 font-semibold transition-colors disabled:opacity-60 ${styles} ${extra}`;
+}
 
 export const inputClass =
   "w-full rounded border border-border bg-white px-3 py-2 text-foreground focus:border-brand disabled:bg-gray-100 disabled:text-muted";
@@ -34,23 +45,66 @@ export function SubmitButton({
 }: {
   children: React.ReactNode;
   pendingText?: string;
-  variant?: "primary" | "secondary" | "danger";
+  variant?: Variant;
   className?: string;
 }) {
   const { pending } = useFormStatus();
-  const styles = {
-    primary: "bg-gold text-brand hover:bg-gold-deep",
-    secondary: "border border-brand text-brand hover:bg-brand hover:text-brand-foreground",
-    danger: "border border-danger text-danger hover:bg-danger hover:text-white",
-  }[variant];
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className={`rounded px-4 py-2 font-semibold transition-colors disabled:opacity-60 ${styles} ${className}`}
-    >
+    <button type="submit" disabled={pending} className={buttonClass(variant, className)}>
       {pending && pendingText ? pendingText : children}
     </button>
+  );
+}
+
+/** A submit button that asks "are you sure?" in a dialog before submitting its form. */
+export function ConfirmSubmit({
+  children,
+  title,
+  body,
+  confirmText,
+  variant = "secondary",
+}: {
+  children: React.ReactNode;
+  title: string;
+  body: string;
+  confirmText: string;
+  variant?: Variant;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const { pending } = useFormStatus();
+  return (
+    // Own wrapper: parent `space-y-*` margins would otherwise override the dialog's centring.
+    <div>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => dialog.current?.showModal()}
+        className={buttonClass(variant)}
+      >
+        {pending ? "Saving…" : children}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby={titleId}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded border-t-4 border-gold p-0 text-foreground backdrop:bg-brand/60"
+      >
+        <div className="space-y-3 p-5">
+          <h2 id={titleId} className="text-lg font-semibold">
+            {title}
+          </h2>
+          <p className="text-sm text-muted">{body}</p>
+          <div className="flex justify-end gap-3 pt-2">
+            <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("secondary")}>
+              Cancel
+            </button>
+            <button type="submit" onClick={() => dialog.current?.close()} className={buttonClass(variant)}>
+              {confirmText}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </div>
   );
 }
 

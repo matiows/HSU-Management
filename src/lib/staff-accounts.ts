@@ -3,6 +3,7 @@ import { auditedChange } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { generateTemporaryPassword } from "@/lib/password";
 import { ROLES } from "@/lib/permissions";
+import { clearFailures } from "@/lib/sign-in-limit";
 import { staffEditProblem } from "@/lib/staff-rules";
 import { createAdminClient } from "@/lib/supabase";
 
@@ -192,6 +193,7 @@ export async function resetStaffPassword(
         where: { id: target.id },
         data: { mustChangePassword: true },
       });
+      await clearFailures(target.email, tx);
       // Last step, so a failed password update rolls the flag back too.
       const { error } = await createAdminClient().auth.admin.updateUserById(authUserId, {
         password: temporaryPassword,
