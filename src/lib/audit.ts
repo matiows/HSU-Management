@@ -5,13 +5,15 @@ export type StaffChange = {
   staffUserId: string;
   action: string;
   entityType: string;
-  entityId: string;
+  /** Leave out when the record is created inside the change; return it from `apply` instead. */
+  entityId?: string;
 };
 
 export type ChangeOutcome<T> = {
   before: unknown;
   after: unknown;
   result: T;
+  entityId?: string;
 };
 
 function toJson(value: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
@@ -20,8 +22,8 @@ function toJson(value: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull {
 }
 
 /**
- * Runs a staff change and writes its audit entry in one transaction:
- * either both are saved or neither is.
+ * Runs a staff change and records it in the audit history in one transaction:
+ * if either fails, neither is saved.
  */
 export async function auditedChange<T>(
   change: StaffChange,
@@ -29,9 +31,11 @@ export async function auditedChange<T>(
   client: PrismaClient = db,
 ): Promise<T> {
   return client.$transaction(async (tx) => {
-    const { before, after, result } = await apply(tx);
+    const { before, after, result, entityId } = await apply(tx);
+    const id = entityId ?? change.entityId;
+    if (!id) throw new Error("auditedChange: no entityId for the audit entry.");
     await tx.auditEntry.create({
-      data: { ...change, before: toJson(before), after: toJson(after) },
+      data: { ...change, entityId: id, before: toJson(before), after: toJson(after) },
     });
     return result;
   });

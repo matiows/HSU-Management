@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "../globals.css";
+import { COLLEGE_NAME } from "@/components/brand";
 
 const geistSans = localFont({
   src: "../fonts/GeistVF.woff",
@@ -8,7 +9,7 @@ const geistSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "HSU Management",
+  title: `${COLLEGE_NAME} staff`,
 };
 
 export default function StaffLayout({

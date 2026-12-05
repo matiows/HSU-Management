@@ -25,6 +25,10 @@ model StaffUser {
   name      String
   role      StaffRole
   active    Boolean   @default(true)
+  /// Supabase Auth user id (auth.users.id) used for sign-in.
+  authUserId         String?  @unique
+  /// True while the person still has a temporary password.
+  mustChangePassword Boolean  @default(true)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 

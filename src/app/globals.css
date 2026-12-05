@@ -2,14 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Neutral placeholder colours until HSU's brand colours arrive. */
+/* Colours taken from the Holy Sophia University logo. */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
-  --muted: #6b7280;
-  --border: #e5e7eb;
-  --brand: #374151;
+  --foreground: #0d1d41;
+  --muted: #4b5671;
+  --border: #d9dde6;
+  --brand: #0d1d41;
+  --brand-deep: #071230;
   --brand-foreground: #ffffff;
+  --gold: #ffcf01;
+  --gold-deep: #d2b417;
+  --danger: #b42318;
+  --success: #116b3a;
 }
 
 body {
@@ -17,4 +22,9 @@ body {
   background: var(--background);
   font-size: 1rem;
   line-height: 1.6;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
 }

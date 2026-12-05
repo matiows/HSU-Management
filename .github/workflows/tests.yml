@@ -36,6 +36,12 @@ jobs:
       - name: Start local Supabase
         run: supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
+      - name: Use the local Supabase keys
+        run: |
+          supabase status -o env \
+            | sed -n -e 's/^PUBLISHABLE_KEY=/SUPABASE_PUBLISHABLE_KEY=/p' -e 's/^SECRET_KEY=/SUPABASE_SECRET_KEY=/p' \
+            | tr -d '"' >> "$GITHUB_ENV"
+
       - name: Apply migrations
         run: npx prisma migrate deploy
 

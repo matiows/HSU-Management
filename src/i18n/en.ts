@@ -2,7 +2,8 @@ import type { Messages } from "./am";
 
 export const en: Messages = {
   site: {
-    name: "HSU",
+    name: "St. Philip College",
+    parent: "Holy Sophia University",
   },
   languageSwitch: "አማርኛ",
   forms: {

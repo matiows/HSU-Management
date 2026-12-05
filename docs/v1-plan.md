@@ -35,11 +35,15 @@ on `127.0.0.1` / `localhost`.
 - **Done:** Slice 0, merged in [PR #1](https://github.com/matiows/HSU-Management/pull/1)
   and live. Production has migrations `init`, `lock_down_public_access`,
   `audit_history`.
-- **Next:** Slice 1, staff login and roles. Start by listing its open questions.
-- **Waiting on the owner:** HSU logo files and colours; check of the
-  placeholder Amharic page titles in `src/i18n/am.ts`; exact form fields and
-  wording (before Slices 5, 6, 8, 9); bank accounts and support contacts
-  (Slice 2); Populi CSV export sample (Slice 3).
+- **In review:** Slice 1, staff login and roles (branch `slice-1-staff-auth`).
+  Before merge, with the owner's yes: production migration `staff_sign_in`,
+  Vercel env var `SUPABASE_PUBLISHABLE_KEY`, then the first Super Admin.
+- **Next:** Slice 2, terms, courses and settings. Start by listing its open
+  questions.
+- **Waiting on the owner:** check of the placeholder Amharic page titles
+  (together with the form wording); exact form fields and wording (before
+  Slices 5, 6, 8, 9); bank accounts and support contacts (Slice 2); Populi CSV
+  export sample (Slice 3).
 
 ## Site layout
 
@@ -48,7 +52,8 @@ on `127.0.0.1` / `localhost`.
 - Students have no home page; they arrive through direct form links.
 - Student pages are Amharic by default with an English switch; the browser
   remembers the choice, and `?lang=en` opens a link in English.
-- Font: Noto Sans Ethiopic. HSU logo and colours: owner sends the files.
+- Font: Noto Sans Ethiopic. Branded **St. Philip College** under Holy Sophia
+  University; navy and gold from the HSU logo (details in `docs/decisions.md`).
 
 ## Slices
 

@@ -1,7 +1,8 @@
 // Student-facing text in Amharic. en.ts must have exactly the same keys.
 export const am = {
   site: {
-    name: "HSU",
+    name: "ቅዱስ ፊልጶስ ኮሌጅ",
+    parent: "Holy Sophia University",
   },
   languageSwitch: "English",
   forms: {

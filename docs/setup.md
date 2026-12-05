@@ -59,6 +59,27 @@ Prisma prefers shell values over `.env`, so a leftover production URL would
 silently redirect local commands to production. Use `npx dotenv -e
 .env.production.local -o -- …` for the single command that needs it.
 
+**Next.js itself loads `.env.production.local` for `next build` and
+`next start`.** A local production build therefore talks to production. Run
+local production builds only with the local settings forced on top:
+`npx dotenv -e .env -o -- npm run build` (or `… -- env CI=1 npx playwright test`
+to run the browser tests the way GitHub does).
+
+### Staff sign-in locally
+
+Staff sign in through the local Supabase Auth. The Next.js server makes every
+sign-in call (with `SUPABASE_PUBLISHABLE_KEY`, not exposed to browsers) and
+keeps the session in an http-only cookie that lasts 7 days from last use.
+To get a first account on a fresh local copy:
+
+```bash
+npm run staff:first-super-admin -- --name "Your Name" --email you@example.com
+```
+
+It prints a temporary password; sign in at http://localhost:3000 and choose
+your own. Create everyone else on the Staff accounts page. `npm test` wipes
+local staff and sign-in accounts, so run the command again afterwards.
+
 Keep the CLI unlinked from the cloud project (`supabase/.temp` must not hold a
 project link); a linked CLI renames the local containers and can target
 production.
@@ -105,7 +126,8 @@ the local keys.
    # apply (only after the owner agrees)
    npx dotenv -e .env.production.local -o -- npx prisma migrate deploy
    ```
-5. Apply the migration **before** deploying code that needs it.
+5. Apply the migration **before** deploying code that needs it. The same goes
+   for new Vercel environment variables.
 6. Never edit a migration that has reached production. Fix forward with a new one.
 
 Never change tables, policies or grants by hand in the Supabase dashboard.
@@ -131,6 +153,18 @@ settings on purpose, so test clicks can never reach real student data.
   in the same transaction as the change. A database trigger makes the table
   add-only.
 - Report real results: if a step failed or was skipped, say so.
+
+## First Super Admin on production
+
+Done once, with the owner's yes, after the `staff_sign_in` migration is live:
+
+```bash
+npx dotenv -e .env.production.local -o -- npm run staff:first-super-admin -- \
+  --name "Owner Name" --email owner@example.com --production
+```
+
+The command refuses to touch a non-local database without `--production`,
+and refuses to run at all once a Super Admin exists.
 
 ## Planned, not built yet
 
