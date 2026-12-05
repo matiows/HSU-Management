@@ -156,9 +156,11 @@ ask, don't assume. When a new decision is made, add it here.
   `/scholarship`, `/late-submission`).
 - Student font: Noto Sans Ethiopic.
 - Staff site look (owner's request): a minimal, dense dashboard, not a plain
-  page. Left sidebar with Home and the role's sections (unbuilt ones marked
-  "Soon"); small text (13px base); an account menu at the top right with name,
-  email, role, Change password and Sign out. On phones the sidebar opens from
+  page. Full-width navy bar across the top with the gold line along its
+  bottom edge (college name and seal on the left). Left sidebar below it with
+  Home and the role's sections (unbuilt ones marked "Soon"); small text (13px
+  base); an account menu at the right of the navy bar with name, email, role,
+  Change password and Sign out. On phones the sidebar opens from
   a menu button. Staff font: IBM Plex Sans.
 - We are **St. Philip College**, under Holy Sophia University; we are not HSU.
   Header: "St. Philip College" with a smaller "Holy Sophia University" line

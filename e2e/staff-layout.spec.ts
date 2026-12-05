@@ -70,11 +70,25 @@ test.describe("account menu", () => {
 });
 
 test.describe("top bar", () => {
-  test("shows where you are, with a way back from an account's page", async ({ page }) => {
+  test("is the navy bar with the college name and seal, which leads home", async ({ page }) => {
+    await signInAndWait(page, await createTestStaff("SUPER_ADMIN"));
+    await page.goto("/staff-accounts");
+    const bar = page.getByRole("banner");
+    const homeLink = bar.getByRole("link", { name: "St. Philip College staff home" });
+    await expect(homeLink.getByTestId("wordmark")).toContainText("St. Philip College");
+    await expect(homeLink.getByTestId("wordmark")).toContainText("Holy Sophia University");
+    await expect(homeLink.locator('img[src*="hsu-seal"]')).toBeVisible();
+    await expect(bar.getByRole("button", { name: /^Account menu/ })).toBeVisible();
+
+    await homeLink.click();
+    await expect(page).toHaveURL("/home");
+  });
+
+  test("an account's page has a breadcrumb back to Staff accounts", async ({ page }) => {
     const owner = await createTestStaff("SUPER_ADMIN");
     await signInAndWait(page, owner);
     const trail = page.getByRole("navigation", { name: "Breadcrumb" });
-    await expect(trail).toHaveText("Home");
+    await expect(trail).toHaveCount(0);
 
     await page.goto(`/staff-accounts/${owner.id}`);
     await expect(trail).toContainText("Staff accounts");

@@ -42,6 +42,16 @@ export function Wordmark({
   );
 }
 
+/** Full-width navy bar with a gold rule along its bottom edge, across the top of staff pages. */
+export function StaffBar({ start, end }: { start?: React.ReactNode; end?: React.ReactNode }) {
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b-[3px] border-gold bg-brand px-3 md:px-4">
+      {start}
+      {end && <div className="ml-auto flex items-center">{end}</div>}
+    </header>
+  );
+}
+
 /** Navy top bar with a gold rule, used by the student pages. */
 export function BrandBar({
   name,

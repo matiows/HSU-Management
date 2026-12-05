@@ -57,9 +57,9 @@ on `127.0.0.1` / `localhost`.
 - Student font: Noto Sans Ethiopic. Branded **St. Philip College** under Holy
   Sophia University; navy and gold from the HSU logo (details in
   `docs/decisions.md`).
-- Staff pages are a dashboard: left sidebar (Home plus the role's sections),
-  top bar with the page name and an account menu at the top right, content in
-  a white panel. New staff pages use `PageHeader` / `SettingsSection`
+- Staff pages are a dashboard: full-width navy bar with a gold bottom line
+  (college name and seal on the left, account menu on the right), left
+  sidebar below it (Home plus the role's sections), content in a white panel. New staff pages use `PageHeader` / `SettingsSection`
   (`src/components/page-header.tsx`) and the 13px type scale.
 
 ## Slices

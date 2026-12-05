@@ -36,13 +36,6 @@ const ICONS: Record<NavItem["key"], LucideIcon> = {
   staffAccounts: Users,
 };
 
-/** Page names for the top bar, by first path segment. */
-const PAGE_NAMES: Record<string, string> = {
-  home: "Home",
-  "staff-accounts": "Staff accounts",
-  account: "Change password",
-};
-
 function isCurrent(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -52,13 +45,32 @@ function initials(name: string) {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-function SidebarContent({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+/** College name and seal in the navy bar; leads to staff home. */
+export function BarWordmark() {
+  return (
+    <StaffLink href="/home" className="block rounded-md px-1 py-1" aria-label="St. Philip College staff home">
+      <Wordmark size="sm" />
+    </StaffLink>
+  );
+}
+
+function SidebarContent({
+  items,
+  onNavigate,
+  withWordmark = false,
+}: {
+  items: NavItem[];
+  onNavigate?: () => void;
+  withWordmark?: boolean;
+}) {
   const pathname = usePathname();
   return (
     <div className="flex h-full flex-col gap-6">
-      <StaffLink href="/home" onClick={onNavigate} className="block rounded-md px-2 pt-1" aria-label="St. Philip College staff home">
-        <Wordmark size="sm" tone="dark" />
-      </StaffLink>
+      {withWordmark && (
+        <div className="px-2 pt-1">
+          <Wordmark size="sm" tone="dark" />
+        </div>
+      )}
       <nav aria-label="Sections">
         <ul className="space-y-px">
           {items.map((item) => {
@@ -105,10 +117,10 @@ function SidebarContent({ items, onNavigate }: { items: NavItem[]; onNavigate?: 
   );
 }
 
-/** Left sidebar on wide screens. */
+/** Left sidebar on wide screens, below the navy bar. */
 export function Sidebar({ items }: { items: NavItem[] }) {
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-60 px-3 py-4 md:block">
+    <aside className="fixed bottom-0 left-0 top-14 hidden w-60 overflow-y-auto px-3 py-4 md:block">
       <SidebarContent items={items} />
     </aside>
   );
@@ -124,7 +136,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-brand"
+        className="flex size-8 items-center justify-center rounded-md text-white/80 hover:bg-white/10 hover:text-white"
         aria-label="Open menu"
       >
         <Menu aria-hidden className="size-4" />
@@ -144,38 +156,35 @@ export function MobileNav({ items }: { items: NavItem[] }) {
           >
             <X aria-hidden className="size-4" />
           </button>
-          <SidebarContent items={items} onNavigate={() => dialog.current?.close()} />
+          <SidebarContent items={items} onNavigate={() => dialog.current?.close()} withWordmark />
         </div>
       </dialog>
     </div>
   );
 }
 
-/** Where you are, shown at the left of the top bar. */
+/** Pages one level below a section, with the way back. */
+const TRAILS: { parent: string; href: string; page: string }[] = [
+  { parent: "Staff accounts", href: "/staff-accounts", page: "Account details" },
+];
+
+/** Breadcrumb above the page title on pages below a section. */
 export function PageTrail() {
   const pathname = usePathname();
-  const [first, ...rest] = pathname.split("/").filter(Boolean);
-  const name = PAGE_NAMES[first];
-  if (!name) return null;
-  const deeper = first === "staff-accounts" && rest.length > 0;
+  const trail = TRAILS.find((t) => pathname.startsWith(`${t.href}/`));
+  if (!trail) return null;
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0">
-      <ol className="flex items-center gap-1 text-13">
+    <nav aria-label="Breadcrumb" className="mb-3 min-w-0">
+      <ol className="flex items-center gap-1 text-12">
         <li className="truncate">
-          {deeper ? (
-            <StaffLink href={`/${first}`} className="text-muted hover:text-brand">
-              {name}
-            </StaffLink>
-          ) : (
-            <span className="font-medium text-brand">{name}</span>
-          )}
+          <StaffLink href={trail.href} className="text-muted hover:text-brand">
+            {trail.parent}
+          </StaffLink>
         </li>
-        {deeper && (
-          <>
-            <ChevronRight aria-hidden className="size-3.5 shrink-0 text-faint" />
-            <li className="truncate font-medium text-brand">Account details</li>
-          </>
-        )}
+        <ChevronRight aria-hidden className="size-3 shrink-0 text-faint" />
+        <li aria-current="page" className="truncate text-brand">
+          {trail.page}
+        </li>
       </ol>
     </nav>
   );
@@ -232,13 +241,13 @@ export function AccountMenu({ staff }: { staff: ShellStaff }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu for ${staff.name}`}
-        className="flex h-8 items-center gap-2 rounded-md pl-1 pr-1.5 hover:bg-hover sm:pr-2"
+        className="flex h-8 items-center gap-2 rounded-md pl-1 pr-1.5 hover:bg-white/10 sm:pr-2"
       >
-        <span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-brand text-11 font-semibold text-gold">
+        <span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-gold text-11 font-semibold text-brand">
           {initials(staff.name)}
         </span>
-        <span className="hidden max-w-40 truncate font-medium text-brand sm:block">{staff.name}</span>
-        <ChevronDown aria-hidden className="size-3.5 text-faint" />
+        <span className="hidden max-w-40 truncate font-medium text-white sm:block">{staff.name}</span>
+        <ChevronDown aria-hidden className="size-3.5 text-white/60" />
       </button>
 
       {open && (
