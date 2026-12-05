@@ -83,7 +83,9 @@ If it isn't in `prisma/migrations/`, it doesn't exist.
 ## Deploying
 
 Push to `main` on GitHub (`matiows/HSU-Management`); Vercel builds and deploys
-automatically. Other branches get preview URLs; previews have no database
+automatically to https://hsu-management.vercel.app. Commits must be authored
+by `matiows <matiowsgebremeskell@gmail.com>` (set in this repo's git config);
+Vercel's free plan blocks deploys from any other author. Other branches get preview URLs; previews have no database
 settings on purpose, so test clicks can never reach real student data.
 
 ## Safety rules for anyone (or any agent) working here
