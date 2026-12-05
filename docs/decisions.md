@@ -154,7 +154,12 @@ ask, don't assume. When a new decision is made, add it here.
   choice; `?lang=en` opens a link in English. No student home page; students
   arrive by direct links (`/register/new`, `/register/existing`,
   `/scholarship`, `/late-submission`).
-- Font: Noto Sans Ethiopic.
+- Student font: Noto Sans Ethiopic.
+- Staff site look (owner's request): a minimal, dense dashboard, not a plain
+  page. Left sidebar with Home and the role's sections (unbuilt ones marked
+  "Soon"); small text (13px base); an account menu at the top right with name,
+  email, role, Change password and Sign out. On phones the sidebar opens from
+  a menu button. Staff font: IBM Plex Sans.
 - We are **St. Philip College**, under Holy Sophia University; we are not HSU.
   Header: "St. Philip College" with a smaller "Holy Sophia University" line
   underneath. Amharic name: ቅዱስ ፊልጶስ ኮሌጅ.

@@ -1,6 +1,6 @@
-import { StaffLink } from "@/components/staff-link";
 import { notFound } from "next/navigation";
 import { NoAccess } from "@/components/no-access";
+import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
 import { db } from "@/lib/db";
 import { ROLES, ROLE_LABELS, canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
@@ -18,42 +18,51 @@ export default async function StaffAccountPage({ params }: { params: Promise<{ i
   const roles = ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }));
 
   return (
-    <div className="space-y-10">
-      <div className="space-y-1">
-        <StaffLink href="/staff-accounts" className="text-sm text-brand underline underline-offset-4">
-          All staff accounts
-        </StaffLink>
-        <h1 className="text-2xl font-semibold">{account.name}</h1>
-        <p className="text-muted">
-          {ROLE_LABELS[account.role]}
-          {!account.active && ", deactivated"}
-          {account.active && account.mustChangePassword && ", still using a temporary password"}
-        </p>
-      </div>
+    <div>
+      <PageHeader title={account.name}>
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-muted">
+          <span>{ROLE_LABELS[account.role]}</span>
+          {!account.active ? (
+            <StatusBadge tone="danger">Deactivated</StatusBadge>
+          ) : account.mustChangePassword ? (
+            <StatusBadge tone="warning">Temporary password</StatusBadge>
+          ) : (
+            <StatusBadge tone="success">Active</StatusBadge>
+          )}
+          {isSelf && <span className="text-faint">This is you</span>}
+        </div>
+      </PageHeader>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Details</h2>
+      <SettingsSection title="Details" description="Name, sign-in email and role. Every change is kept in the history.">
         <EditStaffForm
           staffId={account.id}
           initial={{ name: account.name, email: account.email, role: account.role }}
           roles={roles}
           isSelf={isSelf}
         />
-      </section>
+      </SettingsSection>
 
-      <section className="max-w-md space-y-3">
-        <h2 className="text-lg font-semibold">Password</h2>
+      <SettingsSection
+        title="Password"
+        description="Gives them a new temporary password. They'll choose their own at their next sign-in."
+      >
         <ResetPasswordForm staffId={account.id} name={account.name} />
-      </section>
+      </SettingsSection>
 
-      <section className="max-w-md space-y-3">
-        <h2 className="text-lg font-semibold">Access</h2>
+      <SettingsSection
+        title="Access"
+        description={
+          account.active
+            ? "A deactivated account can't sign in. Its history is kept, and you can reactivate it later."
+            : "This account is deactivated and can't sign in."
+        }
+      >
         {isSelf ? (
-          <p className="text-sm text-muted">You can&apos;t deactivate yourself. Ask another Super Admin.</p>
+          <p className="text-muted">You can&apos;t deactivate yourself. Ask another Super Admin.</p>
         ) : (
           <ActiveSwitch staffId={account.id} name={account.name} active={account.active} />
         )}
-      </section>
+      </SettingsSection>
     </div>
   );
 }

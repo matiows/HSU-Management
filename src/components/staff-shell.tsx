@@ -1,0 +1,272 @@
+"use client";
+
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  FileUp,
+  GraduationCap,
+  House,
+  KeyRound,
+  LogOut,
+  Menu,
+  Receipt,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { signOut } from "@/app/(staff)/actions";
+import { Wordmark } from "@/components/brand";
+import { StaffLink } from "@/components/staff-link";
+import type { Section } from "@/lib/permissions";
+
+export type NavItem = { key: "home" | Section; label: string; href: string | null };
+export type ShellStaff = { name: string; email: string; role: string };
+
+const ICONS: Record<NavItem["key"], LucideIcon> = {
+  home: House,
+  termsCourses: BookOpen,
+  resultsStatus: ClipboardCheck,
+  paymentReview: Receipt,
+  scholarshipReview: GraduationCap,
+  csvImport: FileUp,
+  staffAccounts: Users,
+};
+
+/** Page names for the top bar, by first path segment. */
+const PAGE_NAMES: Record<string, string> = {
+  home: "Home",
+  "staff-accounts": "Staff accounts",
+  account: "Change password",
+};
+
+function isCurrent(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+
+function SidebarContent({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <div className="flex h-full flex-col gap-6">
+      <StaffLink href="/home" onClick={onNavigate} className="block rounded-md px-2 pt-1" aria-label="St. Philip College staff home">
+        <Wordmark size="sm" tone="dark" />
+      </StaffLink>
+      <nav aria-label="Sections">
+        <ul className="space-y-px">
+          {items.map((item) => {
+            const Icon = ICONS[item.key];
+            const body = (
+              <>
+                <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
+                <span className="truncate">{item.label}</span>
+              </>
+            );
+            if (!item.href) {
+              return (
+                <li key={item.key} data-testid={`nav-${item.key}`}>
+                  <span
+                    aria-disabled="true"
+                    className="flex h-8 cursor-default items-center gap-2.5 rounded-md px-2 text-faint"
+                  >
+                    {body}
+                    <span className="ml-auto text-11 text-faint">Soon</span>
+                  </span>
+                </li>
+              );
+            }
+            const current = isCurrent(pathname, item.href);
+            return (
+              <li key={item.key} data-testid={`nav-${item.key}`}>
+                <StaffLink
+                  href={item.href}
+                  onClick={onNavigate}
+                  aria-current={current ? "page" : undefined}
+                  className={`relative flex h-8 items-center gap-2.5 rounded-md px-2 transition-colors ${
+                    current ? "bg-white font-medium text-brand shadow-sm ring-1 ring-line" : "text-muted hover:bg-hover hover:text-brand"
+                  }`}
+                >
+                  {current && <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-gold" />}
+                  {body}
+                </StaffLink>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+/** Left sidebar on wide screens. */
+export function Sidebar({ items }: { items: NavItem[] }) {
+  return (
+    <aside className="fixed inset-y-0 left-0 hidden w-60 px-3 py-4 md:block">
+      <SidebarContent items={items} />
+    </aside>
+  );
+}
+
+/** Menu button and slide-in sidebar on phones. */
+export function MobileNav({ items }: { items: NavItem[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pathname = usePathname();
+  useEffect(() => dialog.current?.close(), [pathname]);
+  return (
+    <div className="md:hidden">
+      <button
+        type="button"
+        onClick={() => dialog.current?.showModal()}
+        className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-brand"
+        aria-label="Open menu"
+      >
+        <Menu aria-hidden className="size-4" />
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Menu"
+        onClick={(event) => event.target === dialog.current && dialog.current.close()}
+        className="m-0 h-full max-h-none w-64 max-w-[85vw] bg-canvas p-0 text-13 text-brand backdrop:bg-brand/40"
+      >
+        <div className="relative h-full px-3 py-4">
+          <button
+            type="button"
+            onClick={() => dialog.current?.close()}
+            className="absolute right-2 top-3 flex size-8 items-center justify-center rounded-md text-muted hover:bg-hover"
+            aria-label="Close menu"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+          <SidebarContent items={items} onNavigate={() => dialog.current?.close()} />
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
+/** Where you are, shown at the left of the top bar. */
+export function PageTrail() {
+  const pathname = usePathname();
+  const [first, ...rest] = pathname.split("/").filter(Boolean);
+  const name = PAGE_NAMES[first];
+  if (!name) return null;
+  const deeper = first === "staff-accounts" && rest.length > 0;
+  return (
+    <nav aria-label="Breadcrumb" className="min-w-0">
+      <ol className="flex items-center gap-1 text-13">
+        <li className="truncate">
+          {deeper ? (
+            <StaffLink href={`/${first}`} className="text-muted hover:text-brand">
+              {name}
+            </StaffLink>
+          ) : (
+            <span className="font-medium text-brand">{name}</span>
+          )}
+        </li>
+        {deeper && (
+          <>
+            <ChevronRight aria-hidden className="size-3.5 shrink-0 text-faint" />
+            <li className="truncate font-medium text-brand">Account details</li>
+          </>
+        )}
+      </ol>
+    </nav>
+  );
+}
+
+/** Avatar button at the top right with the signed-in person, Change password and Sign out. */
+export function AccountMenu({ staff }: { staff: ShellStaff }) {
+  const [open, setOpen] = useState(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const onPointer = (event: PointerEvent) => {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function moveFocus(event: React.KeyboardEvent) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    const next = event.key === "ArrowDown" ? index + 1 : index - 1;
+    items[(next + items.length) % items.length]?.focus();
+  }
+
+  const itemClass =
+    "flex h-8 w-full items-center gap-2 rounded px-2 text-left text-13 text-brand hover:bg-canvas focus:bg-canvas focus:outline-none";
+
+  return (
+    <div ref={wrapper} className="relative">
+      <button
+        ref={button}
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account menu for ${staff.name}`}
+        className="flex h-8 items-center gap-2 rounded-md pl-1 pr-1.5 hover:bg-hover sm:pr-2"
+      >
+        <span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-brand text-11 font-semibold text-gold">
+          {initials(staff.name)}
+        </span>
+        <span className="hidden max-w-40 truncate font-medium text-brand sm:block">{staff.name}</span>
+        <ChevronDown aria-hidden className="size-3.5 text-faint" />
+      </button>
+
+      {open && (
+        <div
+          ref={menu}
+          role="menu"
+          aria-label="Account"
+          onKeyDown={moveFocus}
+          className="absolute right-0 top-full z-30 mt-1 w-64 rounded-lg border border-line bg-white p-1 shadow-lg"
+        >
+          <div data-testid="signed-in-as" className="px-2 py-2">
+            <p className="truncate font-medium text-brand">{staff.name}</p>
+            <p className="truncate text-12 text-muted">{staff.email}</p>
+            <p className="mt-1.5 inline-block rounded border border-line px-1.5 text-11 text-muted">{staff.role}</p>
+          </div>
+          <div className="my-1 h-px bg-line" />
+          <StaffLink href="/account/password" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+            <KeyRound aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
+            Change password
+          </StaffLink>
+          <form action={signOut}>
+            <button type="submit" role="menuitem" className={itemClass}>
+              <LogOut aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
+              Sign out
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

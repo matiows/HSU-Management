@@ -54,14 +54,19 @@ on `127.0.0.1` / `localhost`.
 - Students have no home page; they arrive through direct form links.
 - Student pages are Amharic by default with an English switch; the browser
   remembers the choice, and `?lang=en` opens a link in English.
-- Font: Noto Sans Ethiopic. Branded **St. Philip College** under Holy Sophia
-  University; navy and gold from the HSU logo (details in `docs/decisions.md`).
+- Student font: Noto Sans Ethiopic. Branded **St. Philip College** under Holy
+  Sophia University; navy and gold from the HSU logo (details in
+  `docs/decisions.md`).
+- Staff pages are a dashboard: left sidebar (Home plus the role's sections),
+  top bar with the page name and an account menu at the top right, content in
+  a white panel. New staff pages use `PageHeader` / `SettingsSection`
+  (`src/components/page-header.tsx`) and the 13px type scale.
 
 ## Slices
 
 - [x] **0. Foundation:** test tooling, GitHub test runs, seed script, audit
   history table, page layout with Amharic/English switch.
-- [ ] **1. Staff login and roles:** Super Admin creates staff with a temporary
+- [x] **1. Staff login and roles:** Super Admin creates staff with a temporary
   password; forced change at first sign-in; four roles enforced on every page.
 - [ ] **2. Terms, courses and settings (Admin+):** course page (add/edit the
   catalog), Populi-format terms, courses per term, open/close registration,

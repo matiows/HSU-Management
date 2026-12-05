@@ -15,6 +15,12 @@
   --gold-deep: #d2b417;
   --danger: #b42318;
   --success: #116b3a;
+
+  /* Staff site chrome: cool navy-tinted greys, so the navy text and gold stay the only colour. */
+  --canvas: #f4f5f8;
+  --line: #e3e6ee;
+  --faint: #7d859c;
+  --hover: #eaecf2;
 }
 
 body {
@@ -25,6 +31,19 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--gold);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
