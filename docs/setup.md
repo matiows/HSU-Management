@@ -137,10 +137,18 @@ If it isn't in `prisma/migrations/`, it doesn't exist.
 ## Deploying
 
 Push to `main` on GitHub (`matiows/HSU-Management`); Vercel builds and deploys
-automatically to https://hsu-management.vercel.app. Commits must be authored
-by `matiows <matiowsgebremeskell@gmail.com>` (set in this repo's git config);
-Vercel's free plan blocks deploys from any other author. Other branches get preview URLs; previews have no database
-settings on purpose, so test clicks can never reach real student data.
+automatically to https://st-philip-college.vercel.app (Vercel account
+`matiows`, project `matiows-projects/st-philip-college`, region `fra1`).
+Commits must be authored by `matiows <matiowsgebremeskell@gmail.com>` (set in
+this repo's git config); Vercel's free plan blocks deploys from any other
+author. Vercel matches the author through the GitHub login linked to the
+Vercel account, and GitHub can be linked to only one Vercel account at a time:
+linking it elsewhere blocks every deploy here. Other branches get preview
+URLs; previews have no database settings on purpose, so test clicks can never
+reach real student data.
+
+Production env vars on Vercel: `DATABASE_URL`, `DIRECT_URL`,
+`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`.
 
 ## Safety rules for anyone (or any agent) working here
 

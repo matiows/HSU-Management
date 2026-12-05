@@ -67,10 +67,13 @@ Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
  `next build` / `next start`, pointing local builds at production.
 - Keep the Supabase CLI unlinked from the cloud project.
 - Commits must be authored by `matiows <matiowsgebremeskell@gmail.com>` (set in
-  this repo's git config) or Vercel blocks the deploy.
+  this repo's git config) or Vercel blocks the deploy. Vercel matches the
+  author through the GitHub login linked to the Vercel account; GitHub can be
+  linked to only one Vercel account at a time.
 - Cursor occupies port 3100 locally; browser tests use 3210.
 - GitHub: account `matiows`, private repo `matiows/HSU-Management`. Vercel:
-  project `mati-s/hsu-management`, live at https://hsu-management.vercel.app.
+  account `matiows`, project `matiows-projects/st-philip-college`, live at
+  https://st-philip-college.vercel.app.
 
 ## Decided product rules (summary)
 
