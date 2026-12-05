@@ -1,55 +1,87 @@
 "use client";
 
 import type { StaffRole } from "@prisma/client";
-import { useActionState } from "react";
+import { Plus } from "lucide-react";
+import { useActionState, useRef, useState } from "react";
 import {
   ConfirmSubmit,
+  Dialog,
   Field,
   FormError,
   FormSuccess,
   SubmitButton,
   TemporaryPassword,
+  buttonClass,
   inputClass,
 } from "@/components/form-parts";
 import { changeActive, createStaff, resetPassword, updateStaff } from "./actions";
 
 type RoleOption = { value: StaffRole; label: string };
 
-export function CreateStaffForm({ roles }: { roles: RoleOption[] }) {
-  const [state, action] = useActionState(createStaff, undefined);
+/** "New account" button that opens the create form in a dialog. */
+export function NewAccountButton({ roles }: { roles: RoleOption[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  // A new key after closing gives the next account a blank form.
+  const [round, setRound] = useState(0);
   return (
-    <div className="space-y-4">
-      {state?.created && (
+    <div>
+      <button type="button" onClick={() => dialog.current?.showModal()} className={buttonClass("primary")}>
+        <Plus aria-hidden className="size-3.5" strokeWidth={2.5} />
+        New account
+      </button>
+      <Dialog dialogRef={dialog} title="New staff account" width="max-w-md" onClose={() => setRound((n) => n + 1)}>
+        <CreateStaffForm key={round} roles={roles} onDone={() => dialog.current?.close()} />
+      </Dialog>
+    </div>
+  );
+}
+
+function CreateStaffForm({ roles, onDone }: { roles: RoleOption[]; onDone: () => void }) {
+  const [state, action] = useActionState(createStaff, undefined);
+  if (state?.created) {
+    return (
+      <div className="space-y-3">
         <TemporaryPassword
           intro={`Account created for ${state.created.name}. Give them this temporary password:`}
           password={state.created.temporaryPassword}
         />
-      )}
-      <form action={action} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end" key={state?.created?.temporaryPassword}>
-        <div className="sm:col-span-4">
-          <FormError message={state?.error} />
+        <div className="flex justify-end">
+          <button type="button" onClick={onDone} className={buttonClass("secondary")}>
+            Done
+          </button>
         </div>
-        <Field label="Name">
-          <input name="name" required defaultValue={state?.values?.name} className={inputClass} />
-        </Field>
-        <Field label="Email">
-          <input name="email" type="email" required defaultValue={state?.values?.email} className={inputClass} />
-        </Field>
-        <Field label="Role">
-          <select name="role" required defaultValue={state?.values?.role ?? ""} className={inputClass}>
-            <option value="" disabled>
-              Choose…
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="space-y-3">
+      <p className="text-muted">They&apos;ll get a temporary password and choose their own when they first sign in.</p>
+      <FormError message={state?.error} />
+      <Field label="Name">
+        <input name="name" required defaultValue={state?.values?.name} className={inputClass} />
+      </Field>
+      <Field label="Email">
+        <input name="email" type="email" required defaultValue={state?.values?.email} className={inputClass} />
+      </Field>
+      <Field label="Role">
+        <select name="role" required defaultValue={state?.values?.role ?? ""} className={inputClass}>
+          <option value="" disabled>
+            Choose…
+          </option>
+          {roles.map((role) => (
+            <option key={role.value} value={role.value}>
+              {role.label}
             </option>
-            {roles.map((role) => (
-              <option key={role.value} value={role.value}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+          ))}
+        </select>
+      </Field>
+      <div className="flex justify-end gap-2 pt-1">
+        <button type="button" onClick={onDone} className={buttonClass("secondary")}>
+          Cancel
+        </button>
         <SubmitButton pendingText="Creating…">Create account</SubmitButton>
-      </form>
-    </div>
+      </div>
+    </form>
   );
 }
 
@@ -67,7 +99,7 @@ export function EditStaffForm({
   const [state, action] = useActionState(updateStaff.bind(null, staffId), undefined);
   const values = state?.values ?? initial;
   return (
-    <form action={action} className="max-w-md space-y-4">
+    <form action={action} className="space-y-3">
       <FormError message={state?.error} />
       <FormSuccess message={state?.message} />
       <Field label="Name">
@@ -86,7 +118,9 @@ export function EditStaffForm({
           ))}
         </select>
       </Field>
-      <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
+      <div className="pt-1">
+        <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
+      </div>
     </form>
   );
 }
@@ -97,11 +131,6 @@ export function ActiveSwitch({ staffId, name, active }: { staffId: string; name:
     <form action={action} className="space-y-3">
       <FormError message={state?.error} />
       <FormSuccess message={state?.message} />
-      <p className="text-sm text-muted">
-        {active
-          ? "A deactivated account can't sign in. Its history is kept, and you can reactivate it later."
-          : "This account is deactivated and can't sign in."}
-      </p>
       {active ? (
         <ConfirmSubmit
           variant="danger"
@@ -125,15 +154,11 @@ export function ResetPasswordForm({ staffId, name }: { staffId: string; name: st
   return (
     <form action={action} className="space-y-3">
       <FormError message={state?.error} />
-      {state?.temporaryPassword ? (
+      {state?.temporaryPassword && (
         <TemporaryPassword
           intro={`New temporary password for ${name}. Their old password no longer works.`}
           password={state.temporaryPassword}
         />
-      ) : (
-        <p className="text-sm text-muted">
-          Gives them a new temporary password. They&apos;ll choose their own at their next sign-in.
-        </p>
       )}
       <ConfirmSubmit
         title={`Reset ${name}'s password?`}

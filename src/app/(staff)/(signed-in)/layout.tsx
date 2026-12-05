@@ -1,37 +1,38 @@
-import { StaffLink } from "@/components/staff-link";
-import { BrandBar } from "@/components/brand";
-import { ROLE_LABELS } from "@/lib/permissions";
+import { AccountMenu, MobileNav, PageTrail, Sidebar, type NavItem } from "@/components/staff-shell";
+import { ROLE_LABELS, sectionsFor } from "@/lib/permissions";
 import { getSession } from "@/lib/staff-session";
-import { signOut } from "../actions";
 
-// Each page checks access itself; this layout only draws the header.
+// Each page checks access itself; this layout only draws the frame.
 export default async function SignedInLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   const staff = session.status === "signed-in" ? session.staff : null;
 
+  const items: NavItem[] = staff
+    ? [
+        { key: "home", label: "Home", href: "/home" },
+        ...sectionsFor(staff.role).map(({ section, label, href }) => ({ key: section, label, href })),
+      ]
+    : [];
+
   return (
-    <>
-      <BrandBar width="max-w-4xl">
-        {staff && (
-          <nav className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-brand-foreground">
-            <span data-testid="signed-in-as">
-              {staff.name} <span className="text-white/70">({ROLE_LABELS[staff.role]})</span>
-            </span>
-            <StaffLink href="/home" className="underline-offset-4 hover:text-gold hover:underline">
-              Home
-            </StaffLink>
-            <StaffLink href="/account/password" className="underline-offset-4 hover:text-gold hover:underline">
-              Change password
-            </StaffLink>
-            <form action={signOut}>
-              <button type="submit" className="underline-offset-4 hover:text-gold hover:underline">
-                Sign out
-              </button>
-            </form>
-          </nav>
-        )}
-      </BrandBar>
-      <main className="mx-auto max-w-4xl px-4 py-8">{children}</main>
-    </>
+    <div className="min-h-screen bg-canvas text-brand">
+      {staff && <Sidebar items={items} />}
+      <div className={staff ? "md:pl-60" : undefined}>
+        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-canvas px-3 md:pl-10 md:pr-2">
+          {staff && <MobileNav items={items} />}
+          <PageTrail />
+          {staff && (
+            <div className="ml-auto">
+              <AccountMenu staff={{ name: staff.name, email: staff.email, role: ROLE_LABELS[staff.role] }} />
+            </div>
+          )}
+        </header>
+        <main className="md:px-2 md:pb-2">
+          <div className="min-h-[calc(100vh-3rem)] border-t border-line bg-white md:min-h-[calc(100vh-3.5rem)] md:rounded-lg md:border">
+            <div className="max-w-5xl px-4 py-5 md:px-8 md:py-6">{children}</div>
+          </div>
+        </main>
+      </div>
+    </div>
   );
 }

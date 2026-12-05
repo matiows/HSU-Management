@@ -52,3 +52,25 @@ export async function signInAndWait(page: Page, staff: TestStaff, path = "/home"
   await signIn(page, staff.email, staff.password);
   await expect(page).toHaveURL(path);
 }
+
+/** Opens the account menu at the top right and returns it. */
+export async function openAccountMenu(page: Page) {
+  await page.getByRole("button", { name: /^Account menu/ }).click();
+  const menu = page.getByRole("menu", { name: "Account" });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+export async function signOut(page: Page) {
+  const menu = await openAccountMenu(page);
+  await menu.getByRole("menuitem", { name: "Sign out" }).click();
+}
+
+/** The sidebar links; on phones they sit behind the menu button. */
+export async function openSidebar(page: Page) {
+  const menuButton = page.getByRole("button", { name: "Open menu" });
+  if (await menuButton.isVisible()) await menuButton.click();
+  const nav = page.getByRole("navigation", { name: "Sections" }).filter({ visible: true });
+  await expect(nav).toBeVisible();
+  return nav;
+}

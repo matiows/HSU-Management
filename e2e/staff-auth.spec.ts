@@ -1,6 +1,15 @@
 import type { StaffRole } from "@prisma/client";
 import { expect, test, type Browser } from "@playwright/test";
-import { createTestStaff, findStaffByEmail, signIn, signInAndWait, type TestStaff } from "./helpers";
+import {
+  createTestStaff,
+  findStaffByEmail,
+  openAccountMenu,
+  openSidebar,
+  signIn,
+  signInAndWait,
+  signOut,
+  type TestStaff,
+} from "./helpers";
 
 const INCORRECT = "Email or password is incorrect.";
 const DEACTIVATED = "This account has been deactivated. Contact a Super Admin.";
@@ -26,10 +35,12 @@ test.describe("signing in and out", () => {
     const admin = await createTestStaff("ADMIN");
     await signIn(page, admin.email.toUpperCase(), admin.password);
     await expect(page).toHaveURL("/home");
-    await expect(page.getByTestId("signed-in-as")).toContainText(admin.name);
-    await expect(page.getByTestId("signed-in-as")).toContainText("(Admin)");
+    const menu = await openAccountMenu(page);
+    await expect(menu.getByTestId("signed-in-as")).toContainText(admin.name);
+    await expect(menu.getByTestId("signed-in-as")).toContainText(admin.email);
+    await expect(menu.getByTestId("signed-in-as")).toContainText("Admin");
 
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await menu.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/?reason=signed-out");
     await expect(page.getByTestId("form-success")).toHaveText("You've signed out.");
 
@@ -150,7 +161,7 @@ test.describe("temporary passwords", () => {
     await expect(page).toHaveURL("/home");
     expect((await findStaffByEmail(staff.email)).mustChangePassword).toBe(false);
 
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await signIn(page, staff.email, "MyOwnPass2026");
     await expect(page).toHaveURL("/home");
   });
@@ -158,7 +169,8 @@ test.describe("temporary passwords", () => {
   test("staff can change their own password", async ({ page }) => {
     const staff = await createTestStaff("TEACHER");
     await signInAndWait(page, staff);
-    await page.getByRole("link", { name: "Change password" }).click();
+    const menu = await openAccountMenu(page);
+    await menu.getByRole("menuitem", { name: "Change password" }).click();
     await expect(page).toHaveURL("/account/password");
 
     await page.getByLabel("Current password").fill("not-my-password-1");
@@ -173,7 +185,7 @@ test.describe("temporary passwords", () => {
     await page.getByRole("button", { name: "Change password" }).click();
     await expect(page.getByTestId("form-success")).toHaveText("Your password has been changed.");
 
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await signIn(page, staff.email, staff.password);
     await expect(page.getByTestId("form-error")).toHaveText(INCORRECT);
     await signIn(page, staff.email, "BrandNew2026");
@@ -226,6 +238,8 @@ test.describe("staff accounts (Super Admin)", () => {
 
   test("creating an account shows the temporary password once, and it works", async ({ page, browser, context }) => {
     const email = `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.local`;
+    await page.getByRole("button", { name: "New account" }).click();
+    await expect(page.getByRole("dialog", { name: "New staff account" })).toBeVisible();
     await page.getByLabel("Name").fill("Selam Tesfaye");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Role").selectOption("TEACHER");
@@ -244,6 +258,12 @@ test.describe("staff accounts (Super Admin)", () => {
     await expect(row).toContainText("Teacher");
     await expect(row).toContainText("Temporary password");
 
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.getByRole("button", { name: "New account" }).click();
+    await expect(page.getByLabel("Name")).toHaveValue("");
+    await expect(page.getByTestId("temporary-password")).toHaveCount(0);
+
     await page.reload();
     await expect(page.getByTestId("temporary-password")).toHaveCount(0);
 
@@ -253,6 +273,7 @@ test.describe("staff accounts (Super Admin)", () => {
   });
 
   test("a duplicate email is refused", async ({ page }) => {
+    await page.getByRole("button", { name: "New account" }).click();
     await page.getByLabel("Name").fill("Copy Cat");
     await page.getByLabel("Email").fill(owner.email);
     await page.getByLabel("Role").selectOption("ADMIN");
@@ -275,7 +296,7 @@ test.describe("staff accounts (Super Admin)", () => {
     const other = await newPage(browser);
     await signIn(other, newEmail, person.password);
     await expect(other).toHaveURL("/home");
-    await expect(other.getByTestId("signed-in-as")).toContainText("(Assistant)");
+    await expect((await openAccountMenu(other)).getByTestId("signed-in-as")).toContainText("Assistant");
   });
 
   test("deactivating signs the person out on their next click; reactivating lets them back in", async ({
@@ -294,7 +315,7 @@ test.describe("staff accounts (Super Admin)", () => {
     await expect(page.getByTestId("form-success")).toHaveText("Account deactivated.");
     await expect(page.getByRole("button", { name: "Reactivate account" })).toBeVisible();
 
-    await theirs.getByRole("link", { name: "Home" }).click();
+    await (await openSidebar(theirs)).getByRole("link", { name: "Home" }).click();
     await expect(theirs).toHaveURL("/?reason=deactivated");
     await expect(theirs.getByTestId("form-error")).toHaveText(DEACTIVATED);
 

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+import { IBM_Plex_Sans } from "next/font/google";
 import "../globals.css";
 import { COLLEGE_NAME } from "@/components/brand";
 
-const geistSans = localFont({
-  src: "../fonts/GeistVF.woff",
-  weight: "100 900",
+const plex = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-staff",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -16,8 +18,8 @@ export default function StaffLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.className} antialiased`}>{children}</body>
+    <html lang="en" className={plex.variable}>
+      <body className="font-staff text-13 antialiased">{children}</body>
     </html>
   );
 }

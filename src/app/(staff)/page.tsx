@@ -20,20 +20,21 @@ export default async function StaffSignInPage({
   }
 
   return (
-    <main className="grid min-h-screen md:grid-cols-[1.1fr_1fr]">
-      <section className="flex flex-col justify-between gap-10 bg-gradient-to-br from-brand to-brand-deep px-6 py-10 md:px-14 md:py-16">
+    <main className="grid min-h-screen bg-white md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <section className="flex flex-col items-start justify-between gap-6 bg-gradient-to-br from-brand to-brand-deep px-6 py-6 md:px-12 md:py-12">
         <Wordmark size="lg" />
-        <p className="max-w-sm text-white/75">
+        <p className="hidden max-w-xs text-white/70 md:block">
           Staff site for registrations, payments, scholarships and late submissions.
         </p>
       </section>
 
       <section className="flex items-center justify-center px-6 py-10">
-        <div className="w-full max-w-sm space-y-6">
-          <h1 className="text-2xl font-semibold">Staff sign in</h1>
+        <div className="w-full max-w-80 space-y-5">
+          <h1 className="text-20 font-semibold">Staff sign in</h1>
           {reason === "deactivated" && <FormError message={DEACTIVATED} />}
           {reason === "signed-out" && <FormSuccess message={SIGNED_OUT} />}
           <SignInForm next={next} />
+          <p className="text-12 text-faint">Forgot your password? Ask a Super Admin to reset it.</p>
         </div>
       </section>
     </main>
