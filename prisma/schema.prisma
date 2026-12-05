@@ -1,0 +1,409 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Supabase: DATABASE_URL is the pooled connection (runtime),
+// DIRECT_URL is the direct connection (migrations).
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------- Staff ----------
+
+enum StaffRole {
+  TEACHER
+  ASSISTANT
+  ADMIN
+  SUPER_ADMIN
+}
+
+model StaffUser {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  name      String
+  role      StaffRole
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  paymentReviews     PaymentSubmission[]      @relation("PaymentReviewer")
+  scholarshipReviews ScholarshipApplication[] @relation("ScholarshipReviewer")
+  grantsGiven        ScholarshipGrant[]       @relation("GrantGivenBy")
+  grantsRevoked      ScholarshipGrant[]       @relation("GrantRevokedBy")
+  flagsResolved      StaffFlag[]
+}
+
+// ---------- Calendar & courses ----------
+
+model Course {
+  id       String @id @default(cuid())
+  code     String @unique // HSU short code, e.g. HMA-ETHM-501
+  nameAm   String
+  nameEn   String
+  sequence Int    @unique // 1 = Bible Study, 2 = Science and Religion, 3 = Apologetics
+
+  termCourses         TermCourse[]
+  grants              ScholarshipGrant[]
+  scholarshipRequests ScholarshipApplicationCourse[]
+}
+
+// Populi-style label, e.g. "2026-2027: Fall 3 (11-12/2026)"
+model Term {
+  id                     String    @id @default(cuid())
+  label                  String    @unique
+  academicYear           String // "2026-2027"
+  season                 String // "Fall", "Spring", "Summer"
+  seasonNumber           Int // the 3 in "Fall 3"
+  startsOn               DateTime?
+  endsOn                 DateTime?
+  acceptingRegistrations Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+
+  termCourses   TermCourse[]
+  registrations Registration[]
+}
+
+// A course in a specific term (Fall 1 Bible Study ≠ Fall 3 Bible Study)
+model TermCourse {
+  id       String @id @default(cuid())
+  termId   String
+  courseId String
+  term     Term   @relation(fields: [termId], references: [id])
+  course   Course @relation(fields: [courseId], references: [id])
+
+  registrations Registration[]
+
+  @@unique([termId, courseId])
+}
+
+// ---------- Students ----------
+
+enum StudentStatus {
+  ACTIVE
+  GRADUATED
+  NOT_ACTIVE
+  WITHDRAWAL_SUBMITTED
+  PROSPECTIVE
+  DEFERRED
+}
+
+enum StudentSource {
+  NEW_FORM
+  CSV_IMPORT
+  STAFF
+}
+
+model Student {
+  id            String        @id @default(cuid())
+  firstName     String
+  lastName      String
+  phone         String?
+  email         String?
+  status        StudentStatus @default(PROSPECTIVE)
+  source        StudentSource
+  // Answers to new-student intake questions (field list not finalized yet)
+  intakeAnswers Json?
+
+  telegramChatId    String? @unique
+  telegramLinkToken String? @unique
+  telegramLanguage  String  @default("am")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  registrations           Registration[]
+  scholarshipApplications ScholarshipApplication[]
+  grants                  ScholarshipGrant[]
+  lateSubmissions         LateSubmission[]
+  files                   StoredFile[]
+
+  @@index([firstName])
+  @@index([lastName])
+  @@index([phone])
+  @@index([email])
+}
+
+// ---------- Registrations ----------
+
+enum RegistrationChoice {
+  NEW_STUDENT
+  NEXT_COURSE
+  RETAKE
+  CONTINUE_AFTER_FAIL // took next course while a fail is still open
+  STAFF_SELECTED
+  IMPORTED_HISTORY
+}
+
+enum CourseResult {
+  UNSET
+  PASSED
+  FAILED
+}
+
+enum PaymentStatus {
+  NOT_SUBMITTED
+  PENDING_REVIEW
+  APPROVED
+  DECLINED
+  COVERED_BY_SCHOLARSHIP
+}
+
+// One student, one course, one term
+model Registration {
+  id           String             @id @default(cuid())
+  studentId    String
+  termId       String
+  termCourseId String
+  student      Student            @relation(fields: [studentId], references: [id])
+  term         Term               @relation(fields: [termId], references: [id])
+  termCourse   TermCourse         @relation(fields: [termCourseId], references: [id])
+  choice       RegistrationChoice
+  result       CourseResult       @default(UNSET)
+
+  wantsScholarship  Boolean @default(false)
+  claimsSponsorship Boolean @default(false)
+
+  // Fee snapshot at registration time; amountDue reflects any scholarship
+  feeAmount          Int
+  scholarshipPercent Int           @default(0)
+  amountDue          Int
+  paymentStatus      PaymentStatus @default(NOT_SUBMITTED)
+
+  // Feedback on the previous course (questions not finalized yet)
+  feedbackAnswers   Json?
+  notActiveLastTerm Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payments                PaymentSubmission[]
+  scholarshipApplications ScholarshipApplication[]
+  lateSubmissions         LateSubmission[]
+  flags                   StaffFlag[]
+
+  @@unique([studentId, termId])
+  @@index([termCourseId])
+  @@index([paymentStatus])
+}
+
+// ---------- Payments ----------
+
+model BankAccount {
+  id            String  @id @default(cuid())
+  bankName      String
+  accountName   String
+  accountNumber String
+  active        Boolean @default(true)
+  sortOrder     Int     @default(0)
+
+  payments PaymentSubmission[]
+}
+
+enum PaymentReviewStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+// Every receipt upload is kept, so re-uploads after a decline keep history
+model PaymentSubmission {
+  id             String              @id @default(cuid())
+  registrationId String
+  registration   Registration        @relation(fields: [registrationId], references: [id])
+  bankAccountId  String
+  bankAccount    BankAccount         @relation(fields: [bankAccountId], references: [id])
+  receiptFileId  String              @unique
+  receiptFile    StoredFile          @relation(fields: [receiptFileId], references: [id])
+  amountExpected Int
+  status         PaymentReviewStatus @default(PENDING)
+  reviewMessage  String?
+  reviewedById   String?
+  reviewedBy     StaffUser?          @relation("PaymentReviewer", fields: [reviewedById], references: [id])
+  reviewedAt     DateTime?
+  createdAt      DateTime            @default(now())
+
+  @@index([status])
+}
+
+// ---------- Scholarships ----------
+
+enum ScholarshipStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  ARCHIVED
+}
+
+model ScholarshipApplication {
+  id              String            @id @default(cuid())
+  studentId       String
+  student         Student           @relation(fields: [studentId], references: [id])
+  // Set when submitted inside a registration; null for the standalone form
+  registrationId  String?
+  registration    Registration?     @relation(fields: [registrationId], references: [id])
+  // 2 short structured + 3 short paragraphs (wording not finalized yet)
+  answers         Json
+  status          ScholarshipStatus @default(PENDING)
+  decisionMessage String?
+  reviewedById    String?
+  reviewedBy      StaffUser?        @relation("ScholarshipReviewer", fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  createdAt       DateTime          @default(now())
+
+  courses ScholarshipApplicationCourse[]
+  grants  ScholarshipGrant[]
+
+  @@index([status])
+}
+
+model ScholarshipApplicationCourse {
+  applicationId String
+  courseId      String
+  application   ScholarshipApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  course        Course                 @relation(fields: [courseId], references: [id])
+
+  @@id([applicationId, courseId])
+}
+
+enum GrantStatus {
+  ACTIVE
+  REVOKED
+}
+
+// Active until revoked. Auto-applies when moving to the next course;
+// retakes require staff review.
+model ScholarshipGrant {
+  id            String                  @id @default(cuid())
+  studentId     String
+  courseId      String
+  student       Student                 @relation(fields: [studentId], references: [id])
+  course        Course                  @relation(fields: [courseId], references: [id])
+  percent       Int // 1-100
+  status        GrantStatus             @default(ACTIVE)
+  applicationId String?
+  application   ScholarshipApplication? @relation(fields: [applicationId], references: [id])
+  grantedById   String?
+  grantedBy     StaffUser?              @relation("GrantGivenBy", fields: [grantedById], references: [id])
+  revokedById   String?
+  revokedBy     StaffUser?              @relation("GrantRevokedBy", fields: [revokedById], references: [id])
+  revokedAt     DateTime?
+  createdAt     DateTime                @default(now())
+
+  @@index([studentId, courseId, status])
+}
+
+// ---------- Late submissions ----------
+
+enum AssignmentType {
+  PRACTICAL_EXERCISE // ተግባራዊ ልምምድ
+  DISCUSSION // ውይይት
+  PERSONAL_REFLECTION // ግላዊ ምልከታ
+  MIDTERM_EXAM // አጋማሽ ፈተና
+  RESEARCH_PAPER // ጥናታዊ ጽሑፍ
+  EXAM // ፈተና
+}
+
+model LateSubmission {
+  id             String         @id @default(cuid())
+  studentId      String
+  student        Student        @relation(fields: [studentId], references: [id])
+  registrationId String
+  registration   Registration   @relation(fields: [registrationId], references: [id])
+  week           Int // 1-8
+  assignmentType AssignmentType
+  lateReason     String
+  fileId         String         @unique
+  file           StoredFile     @relation(fields: [fileId], references: [id])
+  createdAt      DateTime       @default(now())
+
+  @@index([registrationId, week])
+}
+
+// ---------- Files ----------
+
+enum StorageProvider {
+  SUPABASE
+  GOOGLE_DRIVE
+}
+
+enum FileKind {
+  PAYMENT_RECEIPT
+  LATE_WORK
+}
+
+// Index of every stored file so Drive sync later doesn't need to browse Drive
+model StoredFile {
+  id           String          @id @default(cuid())
+  kind         FileKind
+  provider     StorageProvider @default(SUPABASE)
+  bucket       String
+  path         String // HSU/{term}/{course}/{type}/{filename}
+  fileName     String // FirstName_LastName_TermShort_CourseCode_Type_YYYYMMDD-HHMMSS.ext
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  driveFileId  String?
+  studentId    String
+  student      Student         @relation(fields: [studentId], references: [id])
+  createdAt    DateTime        @default(now())
+
+  payment        PaymentSubmission?
+  lateSubmission LateSubmission?
+
+  @@index([studentId])
+}
+
+// ---------- Staff flags (conflicts needing a human) ----------
+
+enum FlagType {
+  SPONSORSHIP_CLAIM_MISMATCH // claimed "I have sponsorship" but no active grant
+  RETAKE_SCHOLARSHIP_REVIEW // active grant on a retake; not auto-applied
+  RESULT_CONFLICT // pass/fail entered after registration contradicts their choice
+}
+
+model StaffFlag {
+  id             String       @id @default(cuid())
+  type           FlagType
+  registrationId String
+  registration   Registration @relation(fields: [registrationId], references: [id])
+  note           String?
+  resolved       Boolean      @default(false)
+  resolvedById   String?
+  resolvedBy     StaffUser?   @relation(fields: [resolvedById], references: [id])
+  resolvedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([resolved, type])
+}
+
+// ---------- Settings & message templates ----------
+
+// Singleton row (id = "global")
+model Settings {
+  id                String   @id @default("global")
+  registrationFee   Int      @default(1600)
+  paymentNoteAm     String?
+  paymentNoteEn     String?
+  supportEmail      String?
+  supportPhone      String?
+  supportTelegram   String?
+  lateMediaTelegram String? // username for large / audio / video late work
+  updatedAt         DateTime @updatedAt
+}
+
+enum TemplateKey {
+  SCHOLARSHIP_APPROVED
+  SCHOLARSHIP_DECLINED
+  PAYMENT_APPROVED
+  PAYMENT_DECLINED
+  PAY_REMAINDER
+}
+
+// Defaults; staff can edit a message per send without changing these
+model MessageTemplate {
+  key    TemplateKey @id
+  bodyAm String
+  bodyEn String
+}
