@@ -5,7 +5,20 @@ Amharic diploma courses. It sits on top of HSU's existing systems (Populi,
 learn.holysophia.net) without any API access to them; it never enrolls
 students on HSU.
 
-Read `docs/setup.md` before touching the database or deploying.
+Start here:
+
+- `docs/v1-plan.md`: the slice plan and **current status / what's next**.
+- `docs/decisions.md`: every product decision the owner has made.
+- `docs/setup.md`: environments, database rules, tests, deploys. Read before
+  touching the database or deploying.
+
+## Working with the owner
+
+- One topic at a time. For every question give a recommendation plus a short
+  explanation under each option. Use the multiple-choice question tool.
+- Formatting: bold only the question itself; options and body text stay plain.
+- Plain language over jargon; lead with the outcome.
+- Report mistakes and failed steps openly, right away.
 
 ## Working rules
 
@@ -45,6 +58,18 @@ Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
 - **TermCourse:** a course in a specific term (don't call it an "offering").
 - **Registration:** one student, one course, one term.
 
+## Environment gotchas
+
+- Run `nvm use` first; this Mac defaults to Node 18, the project needs 26.
+- Never load `.env.production.local` into a shell. Use
+  `npx dotenv -e .env.production.local -o -- <one command>`.
+- Keep the Supabase CLI unlinked from the cloud project.
+- Commits must be authored by `matiows <matiowsgebremeskell@gmail.com>` (set in
+  this repo's git config) or Vercel blocks the deploy.
+- Cursor occupies port 3100 locally; browser tests use 3210.
+- GitHub: account `matiows`, private repo `matiows/HSU-Management`. Vercel:
+  project `mati-s/hsu-management`, live at https://hsu-management.vercel.app.
+
 ## Decided product rules (summary)
 
 - Student site: Amharic default, English toggle. Staff site: English.
@@ -65,5 +90,4 @@ Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
   images on site; audio/video via a Telegram username shown in the form.
 - Student Telegram bot: notify + website links only; site works without it.
 
-The full decision record is the interactive map canvas in the Cursor project
-(`hsu-system-map.canvas.tsx`).
+The full decision record is `docs/decisions.md`.

@@ -30,6 +30,17 @@ on their own, shipped with automated tests that prove it works.
 All tests run on every push and refuse to run against any database that isn't
 on `127.0.0.1` / `localhost`.
 
+## Status (update after every slice)
+
+- **Done:** Slice 0, merged in [PR #1](https://github.com/matiows/HSU-Management/pull/1)
+  and live. Production has migrations `init`, `lock_down_public_access`,
+  `audit_history`.
+- **Next:** Slice 1, staff login and roles. Start by listing its open questions.
+- **Waiting on the owner:** HSU logo files and colours; check of the
+  placeholder Amharic page titles in `src/i18n/am.ts`; exact form fields and
+  wording (before Slices 5, 6, 8, 9); bank accounts and support contacts
+  (Slice 2); Populi CSV export sample (Slice 3).
+
 ## Site layout
 
 - Main address (`/`) is the staff sign-in page (Teacher, Assistant, Admin,
