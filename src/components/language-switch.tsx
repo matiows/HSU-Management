@@ -9,7 +9,7 @@ export function LanguageSwitch({ lang, label }: { lang: Lang; label: string }) {
       href={`?lang=${target}`}
       lang={target}
       data-testid="language-switch"
-      className="rounded border border-border px-3 py-1.5 text-sm hover:bg-gray-50"
+      className="rounded border border-white/40 px-3 py-1.5 text-sm text-brand-foreground hover:border-gold hover:text-gold"
     >
       {label}
     </a>

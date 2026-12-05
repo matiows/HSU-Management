@@ -17,6 +17,11 @@ export async function resetDatabase() {
   await db.$executeRawUnsafe(`truncate table ${tables} restart identity cascade`);
 }
 
+/** Removes every sign-in account from the local Supabase Auth. */
+export async function resetAuthUsers() {
+  await db.$executeRawUnsafe(`delete from auth.users`);
+}
+
 export async function createStaff(role: "TEACHER" | "ASSISTANT" | "ADMIN" | "SUPER_ADMIN" = "ADMIN") {
   return db.staffUser.create({
     data: { email: `${role.toLowerCase()}-${Date.now()}@test.local`, name: `Test ${role}`, role },

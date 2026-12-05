@@ -19,12 +19,25 @@ enum StaffRole {
   SUPER_ADMIN
 }
 
+/// Wrong-password counter per email (the email may not belong to any account).
+model SignInLimit {
+  email       String    @id
+  failures    Int       @default(0)
+  windowStart DateTime
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
 model StaffUser {
   id        String    @id @default(cuid())
   email     String    @unique
   name      String
   role      StaffRole
   active    Boolean   @default(true)
+  /// Supabase Auth user id (auth.users.id) used for sign-in.
+  authUserId         String?  @unique
+  /// True while the person still has a temporary password.
+  mustChangePassword Boolean  @default(true)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 

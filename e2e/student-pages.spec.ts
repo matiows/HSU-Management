@@ -52,6 +52,17 @@ test("an unknown ?lang value is ignored and the page stays Amharic", async ({ pa
   await expect(page.locator("html")).toHaveAttribute("lang", "am");
 });
 
+test("student pages show the college name in the chosen language", async ({ page }) => {
+  await page.goto("/register/new");
+  const wordmark = page.getByTestId("wordmark");
+  await expect(wordmark).toContainText("ቅዱስ ፊልጶስ ኮሌጅ");
+  await expect(wordmark).toContainText("Holy Sophia University");
+
+  await page.getByTestId("language-switch").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(wordmark).toContainText("St. Philip College");
+});
+
 test("student pages use Noto Sans Ethiopic", async ({ page }) => {
   await page.goto("/register/new");
   const fontFamily = await page.locator("body").evaluate((el) => getComputedStyle(el).fontFamily);

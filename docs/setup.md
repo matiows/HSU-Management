@@ -31,7 +31,7 @@ local Supabase in Docker  ◄─ all dev & tests   Supabase "HSU's Project" (eu-
 | `npm run dev` on your laptop | local Docker copy | `.env` (local demo keys; gitignored) |
 | Vercel preview deploys (branches) | none (pages only, nothing saves) | none set |
 | Vercel production (`main`) | HSU's Project | Vercel env vars (Production) |
-| Migration dry runs / pushes | HSU's Project | `.env.production.local` (gitignored) |
+| Migration dry runs / pushes | HSU's Project | `.env.prod-admin.local` (gitignored) |
 
 Production facts: project ref `dkrxkmfbzuynofcsbpre`, region `eu-central-1`,
 pooler host `aws-1-eu-central-1.pooler.supabase.com` (port 6543 pooled for the
@@ -54,14 +54,36 @@ npm run dev                 # http://localhost:3000, uses the local copy via .en
 supabase stop               # when done (add --no-backup to throw local data away)
 ```
 
-Never load `.env.production.local` into your shell (`source`, `set -a`, etc.).
+Never load `.env.prod-admin.local` into your shell (`source`, `set -a`, etc.).
 Prisma prefers shell values over `.env`, so a leftover production URL would
 silently redirect local commands to production. Use `npx dotenv -e
-.env.production.local -o -- …` for the single command that needs it.
+.env.prod-admin.local -o -- …` for the single command that needs it.
+
+The production file is deliberately **not** called `.env.production.local`:
+Next.js loads that name by itself for `next build` / `next start`, so a local
+production build would talk to production. Never create a file with that
+name. To run the browser tests the way GitHub does (production build):
+`npx dotenv -e .env -o -- env CI=1 npx playwright test`.
+
+### Staff sign-in locally
+
+Staff sign in through the local Supabase Auth. The Next.js server makes every
+sign-in call (with `SUPABASE_PUBLISHABLE_KEY`, not exposed to browsers) and
+keeps the session in an http-only cookie that lasts 7 days from last use.
+To get a first account on a fresh local copy:
+
+```bash
+npm run staff:first-super-admin -- --name "Your Name" --email you@example.com
+```
+
+It prints a temporary password; sign in at http://localhost:3000 and choose
+your own. Create everyone else on the Staff accounts page. `npm test` wipes
+local staff and sign-in accounts, so run the command again afterwards.
 
 Keep the CLI unlinked from the cloud project (`supabase/.temp` must not hold a
 project link); a linked CLI renames the local containers and can target
-production.
+production. Commands given `--project-ref` (e.g. `supabase projects api-keys`)
+quietly write `supabase/.temp/linked-project.json`; delete it straight after.
 
 ## Tests
 
@@ -101,11 +123,12 @@ the local keys.
    risky, then:
    ```bash
    # list what would be applied
-   npx dotenv -e .env.production.local -o -- npx prisma migrate status
+   npx dotenv -e .env.prod-admin.local -o -- npx prisma migrate status
    # apply (only after the owner agrees)
-   npx dotenv -e .env.production.local -o -- npx prisma migrate deploy
+   npx dotenv -e .env.prod-admin.local -o -- npx prisma migrate deploy
    ```
-5. Apply the migration **before** deploying code that needs it.
+5. Apply the migration **before** deploying code that needs it. The same goes
+   for new Vercel environment variables.
 6. Never edit a migration that has reached production. Fix forward with a new one.
 
 Never change tables, policies or grants by hand in the Supabase dashboard.
@@ -131,6 +154,18 @@ settings on purpose, so test clicks can never reach real student data.
   in the same transaction as the change. A database trigger makes the table
   add-only.
 - Report real results: if a step failed or was skipped, say so.
+
+## First Super Admin on production
+
+Done once, with the owner's yes, after the `staff_sign_in` migration is live:
+
+```bash
+npx dotenv -e .env.prod-admin.local -o -- npm run staff:first-super-admin -- \
+  --name "Owner Name" --email owner@example.com --production
+```
+
+The command refuses to touch a non-local database without `--production`,
+and refuses to run at all once a Super Admin exists.
 
 ## Planned, not built yet
 

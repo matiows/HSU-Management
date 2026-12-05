@@ -61,8 +61,10 @@ Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
 ## Environment gotchas
 
 - Run `nvm use` first; this Mac defaults to Node 18, the project needs 26.
-- Never load `.env.production.local` into a shell. Use
-  `npx dotenv -e .env.production.local -o -- <one command>`.
+- Never load `.env.prod-admin.local` into a shell. Use
+ `npx dotenv -e .env.prod-admin.local -o -- <one command>`.
+- Never create `.env.production.local`: Next.js loads it on its own for
+ `next build` / `next start`, pointing local builds at production.
 - Keep the Supabase CLI unlinked from the cloud project.
 - Commits must be authored by `matiows <matiowsgebremeskell@gmail.com>` (set in
   this repo's git config) or Vercel blocks the deploy.
@@ -72,6 +74,9 @@ Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
 
 ## Decided product rules (summary)
 
+- We are St. Philip College under Holy Sophia University, not HSU. Navy
+ `#0D1D41` and gold `#FFCF01` from the HSU logo; the HSU seal appears only
+ beside the "Holy Sophia University" line.
 - Student site: Amharic default, English toggle. Staff site: English.
 - Two student forms (New, Existing). Existing students find themselves by
   searching name / email / phone and clicking their name; no student login.
