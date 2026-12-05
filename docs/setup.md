@@ -70,9 +70,9 @@ the local keys.
    risky, then:
    ```bash
    # list what would be applied
-   npx dotenv -e .env.production.local -- npx prisma migrate status
+   npx dotenv -e .env.production.local -o -- npx prisma migrate status
    # apply (only after the owner agrees)
-   npx dotenv -e .env.production.local -- npx prisma migrate deploy
+   npx dotenv -e .env.production.local -o -- npx prisma migrate deploy
    ```
 5. Apply the migration **before** deploying code that needs it.
 6. Never edit a migration that has reached production. Fix forward with a new one.
