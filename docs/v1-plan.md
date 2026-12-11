@@ -8,12 +8,15 @@ on their own, shipped with automated tests that prove it works.
 
 ## How every slice runs
 
-1. **Questions first.** List everything undecided in the slice; the owner answers.
-   Nothing is guessed.
-2. **Acceptance checklist.** Plain-language list of what "done" means. The owner
-   approves it before code is written.
-3. **Tests, then code.** Each checklist item becomes a test; build until all pass.
-4. **Evidence.** Test output plus screenshots from the local copy.
+Details and the prompts to paste are in `docs/workflow.md`. One fresh chat per
+step; never one long chat for a whole slice.
+
+1. **Grill.** The agent interviews the owner until nothing in the slice is
+   undecided. Nothing is guessed.
+2. **Spec and tickets.** Written to `docs/slices/slice-N/`; the owner approves
+   them once. Each ticket is a thin end-to-end piece that fits one chat.
+3. **Build, one ticket per chat.** Tests first, then code, until green.
+4. **Close.** A few screenshots, Status updated below.
 5. **Ship.** Each slice is a branch and pull request. GitHub runs the tests; the
    owner merges, which deploys to production. Database changes are applied to
    production only after the owner's yes, before the code that needs them.
@@ -44,7 +47,8 @@ on `127.0.0.1` / `localhost`.
   [PR #5](https://github.com/matiows/HSU-Management/pull/5). Production has
   migration `terms_courses_settings` (applied with the owner's yes on
   11 Dec 2026, before the merge) and the three courses.
-- **Next:** Slice 3, CSV import. Start by listing its open questions.
+- **Next:** owner merges PR #5. Then Slice 3, CSV import: new chat, grill the
+  owner (`docs/workflow.md`). Slices 3–11 all stay in scope for January.
 - **Waiting on the owner:** check of the placeholder Amharic page titles
   (together with the form wording); exact form fields and wording (before
   Slices 5, 6, 8, 9); Populi CSV export sample (Slice 3). Bank accounts and
