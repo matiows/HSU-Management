@@ -208,8 +208,10 @@ test.describe("staff home and role access", () => {
         items.map((item) => item.getAttribute("data-testid")!.replace("section-", "")),
       );
       expect(shown).toEqual(sections);
-      for (const section of sections.filter((s) => s !== "staffAccounts")) {
-        await expect(page.getByTestId(`section-${section}`)).toContainText("Coming soon");
+      for (const section of sections) {
+        const built = section === "termsCourses" || section === "staffAccounts";
+        if (built) await expect(page.getByTestId(`section-${section}`).getByRole("link")).toContainText("Open");
+        else await expect(page.getByTestId(`section-${section}`)).toContainText("Coming soon");
       }
     });
   }

@@ -3,14 +3,10 @@ import { auditedChange } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { generateTemporaryPassword } from "@/lib/password";
 import { ROLES } from "@/lib/permissions";
+import { fail, ok, type Result } from "@/lib/result";
 import { clearFailures } from "@/lib/sign-in-limit";
 import { staffEditProblem } from "@/lib/staff-rules";
 import { createAdminClient } from "@/lib/supabase";
-
-export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
-
-const ok = <T>(value: T): Result<T> => ({ ok: true, value });
-const fail = (error: string): Result<never> => ({ ok: false, error });
 
 const DUPLICATE_EMAIL = "A staff account with this email already exists.";
 

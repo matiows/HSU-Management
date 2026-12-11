@@ -163,15 +163,17 @@ export function MobileNav({ items }: { items: NavItem[] }) {
   );
 }
 
-/** Pages one level below a section, with the way back. */
-const TRAILS: { parent: string; href: string; page: string }[] = [
-  { parent: "Staff accounts", href: "/staff-accounts", page: "Account details" },
+/** Pages one level below a section, with the way back. First match wins. */
+const TRAILS: { under: string; parent: string; href: string; page: string }[] = [
+  { under: "/staff-accounts/", parent: "Staff accounts", href: "/staff-accounts", page: "Account details" },
+  { under: "/terms-courses/terms/new", parent: "Terms and courses", href: "/terms-courses", page: "New term" },
+  { under: "/terms-courses/terms/", parent: "Terms and courses", href: "/terms-courses", page: "Term details" },
 ];
 
 /** Breadcrumb above the page title on pages below a section. */
 export function PageTrail() {
   const pathname = usePathname();
-  const trail = TRAILS.find((t) => pathname.startsWith(`${t.href}/`));
+  const trail = TRAILS.find((t) => pathname.startsWith(t.under));
   if (!trail) return null;
   return (
     <nav aria-label="Breadcrumb" className="mb-3 min-w-0">

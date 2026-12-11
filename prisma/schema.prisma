@@ -29,17 +29,17 @@ model SignInLimit {
 }
 
 model StaffUser {
-  id        String    @id @default(cuid())
-  email     String    @unique
-  name      String
-  role      StaffRole
-  active    Boolean   @default(true)
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  role               StaffRole
+  active             Boolean   @default(true)
   /// Supabase Auth user id (auth.users.id) used for sign-in.
-  authUserId         String?  @unique
+  authUserId         String?   @unique
   /// True while the person still has a temporary password.
-  mustChangePassword Boolean  @default(true)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  mustChangePassword Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   paymentReviews     PaymentSubmission[]      @relation("PaymentReviewer")
   scholarshipReviews ScholarshipApplication[] @relation("ScholarshipReviewer")
@@ -69,11 +69,12 @@ model AuditEntry {
 // ---------- Calendar & courses ----------
 
 model Course {
-  id       String @id @default(cuid())
-  code     String @unique // HSU short code, e.g. HMA-ETHM-501
+  id       String  @id @default(cuid())
+  code     String  @unique // HSU short code, e.g. HMA-ETHM-501
   nameAm   String
   nameEn   String
-  sequence Int    @unique // 1 = Bible Study, 2 = Science and Religion, 3 = Apologetics
+  sequence Int     @unique // 1 = Bible Study, 2 = Science and Religion, 3 = Apologetics
+  active   Boolean @default(true) // false = retired: can't be added to terms
 
   termCourses         TermCourse[]
   grants              ScholarshipGrant[]
@@ -82,15 +83,18 @@ model Course {
 
 // Populi-style label, e.g. "2026-2027: Fall 3 (11-12/2026)"
 model Term {
-  id                     String    @id @default(cuid())
-  label                  String    @unique
-  academicYear           String // "2026-2027"
-  season                 String // "Fall", "Spring", "Summer"
-  seasonNumber           Int // the 3 in "Fall 3"
-  startsOn               DateTime?
-  endsOn                 DateTime?
-  acceptingRegistrations Boolean   @default(false)
-  createdAt              DateTime  @default(now())
+  id           String    @id @default(cuid())
+  label        String    @unique
+  academicYear String // "2026-2027"
+  season       String // "Fall", "Spring", "Summer"
+  seasonNumber Int // the 3 in "Fall 3"
+  startsOn     DateTime? @db.Date
+  endsOn       DateTime? @db.Date
+  fee          Int // birr, same for every course in the term
+  // Registration is open while now is in [opensAt, closesAt); no closesAt = open until closed
+  opensAt      DateTime?
+  closesAt     DateTime?
+  createdAt    DateTime  @default(now())
 
   termCourses   TermCourse[]
   registrations Registration[]
@@ -414,7 +418,6 @@ model StaffFlag {
 // Singleton row (id = "global")
 model Settings {
   id                String   @id @default("global")
-  registrationFee   Int      @default(1600)
   paymentNoteAm     String?
   paymentNoteEn     String?
   supportEmail      String?

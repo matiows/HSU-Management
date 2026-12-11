@@ -43,12 +43,22 @@ export function SettingsSection({
   );
 }
 
-/** Small status label with a coloured dot. */
-export function StatusBadge({ tone, children }: { tone: "success" | "warning" | "danger" | "neutral"; children: React.ReactNode }) {
+/** Small status label with a coloured dot. `wrap` lets long text break onto a second line. */
+export function StatusBadge({
+  tone,
+  wrap = false,
+  children,
+}: {
+  tone: "success" | "warning" | "danger" | "neutral";
+  wrap?: boolean;
+  children: React.ReactNode;
+}) {
   const dot = { success: "bg-success", warning: "bg-gold-deep", danger: "bg-danger", neutral: "bg-faint" }[tone];
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line bg-white px-1.5 text-12 text-brand">
-      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />
+    <span
+      className={`inline-flex items-center gap-1.5 rounded border border-line bg-white px-1.5 text-12 text-brand ${wrap ? "" : "whitespace-nowrap"}`}
+    >
+      <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
       {children}
     </span>
   );
