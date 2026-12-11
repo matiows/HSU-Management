@@ -11,6 +11,7 @@ export const SEED_TERM = {
   academicYear: "2026-2027",
   season: "Fall",
   seasonNumber: 3,
+  fee: 1600,
 } as const;
 
 /** Local test data only. Safe to run repeatedly. */

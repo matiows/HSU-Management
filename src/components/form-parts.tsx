@@ -3,26 +3,10 @@
 import { Check, Copy } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { buttonClass, type ButtonSize as Size, type ButtonVariant as Variant } from "@/components/styles";
 
-type Variant = "primary" | "secondary" | "danger";
-type Size = "sm" | "md" | "lg";
-
-const BUTTON_SIZES: Record<Size, string> = { sm: "h-7 px-2", md: "h-8 px-3", lg: "h-9 px-3" };
-
-export function buttonClass(variant: Variant, extra = "", size: Size = "md") {
-  const styles = {
-    primary: "bg-gold text-brand hover:bg-gold-deep",
-    secondary: "border border-line bg-white text-brand hover:bg-canvas",
-    danger: "border border-danger/30 bg-white text-danger hover:bg-red-50",
-  }[variant];
-  return `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-13 font-medium transition-colors disabled:opacity-60 ${BUTTON_SIZES[size]} ${styles} ${extra}`;
-}
-
-export function inputClassFor(size: "md" | "lg") {
-  return `${size === "lg" ? "h-9" : "h-8"} w-full rounded-md border border-line bg-white px-2.5 text-13 text-foreground placeholder:text-faint hover:border-border focus:border-brand focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-gold/60 disabled:bg-canvas disabled:text-faint`;
-}
-
-export const inputClass = inputClassFor("md");
+// Server components import these from "@/components/styles" directly.
+export { buttonClass, checkboxClass, inputClass, inputClassFor, textareaClass } from "@/components/styles";
 
 export function Field({
   label,
@@ -36,7 +20,7 @@ export function Field({
   return (
     <div className="space-y-1">
       <label className="block space-y-1">
-        <span className="text-12 font-medium text-brand">{label}</span>
+        <span className="block text-12 font-medium text-brand">{label}</span>
         {children}
       </label>
       {hint && <p className="text-12 text-faint">{hint}</p>}
@@ -149,6 +133,16 @@ export function FormError({ message }: { message?: string }) {
     <p role="alert" data-testid="form-error" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-13 text-danger">
       {message}
     </p>
+  );
+}
+
+/** A caution the person can read and still continue past. */
+export function FormWarning({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div role="alert" data-testid="form-warning" className="space-y-2 rounded-md border border-[#ecd77a] bg-[#fffbea] px-3 py-2 text-13 text-brand">
+      <p className="font-medium">{title}</p>
+      {children}
+    </div>
   );
 }
 

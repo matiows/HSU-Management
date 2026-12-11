@@ -85,7 +85,8 @@ Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
   searching name / email / phone and clicking their name; no student login.
 - Steps: basic info → course & payment → scholarship questions (only if they
   ticked "consider me", after a confirm popup) → review & submit.
-- Fee 1600 (admin-editable). Receipt counts only after staff approve it.
+- Fee is set per term by an Admin (pre-filled from the last term; 1600 to
+  start). Receipt counts only after staff approve it.
 - Scholarship grants are per course, can be partial %, active until revoked;
   auto-apply when moving to the next course, never on a retake (staff review).
 - Pass/fail and status are set manually by staff. Late results never change a

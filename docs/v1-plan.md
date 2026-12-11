@@ -40,12 +40,16 @@ on `127.0.0.1` / `localhost`.
   migrations `staff_sign_in` and `sign_in_limit` and the owner's Super Admin
   (`matiowsgebremeskell@gmail.com`, "Matiows"). The site moved to a new
   Vercel project: https://st-philip-college.vercel.app.
-- **Next:** Slice 2, terms, courses and settings. Start by listing its open
-  questions.
+- **In review:** Slice 2, terms, courses and settings, in
+  [PR #5](https://github.com/matiows/HSU-Management/pull/5). Production has
+  migration `terms_courses_settings` (applied with the owner's yes on
+  11 Dec 2026, before the merge) and the three courses.
+- **Next:** Slice 3, CSV import. Start by listing its open questions.
 - **Waiting on the owner:** check of the placeholder Amharic page titles
   (together with the form wording); exact form fields and wording (before
-  Slices 5, 6, 8, 9); bank accounts and support contacts (Slice 2); Populi CSV
-  export sample (Slice 3).
+  Slices 5, 6, 8, 9); Populi CSV export sample (Slice 3). Bank accounts and
+  contacts are entered by an Admin on the live site (Terms and courses →
+  Payment / Contacts).
 
 ## Site layout
 
@@ -68,9 +72,11 @@ on `127.0.0.1` / `localhost`.
   history table, page layout with Amharic/English switch.
 - [x] **1. Staff login and roles:** Super Admin creates staff with a temporary
   password; forced change at first sign-in; four roles enforced on every page.
-- [ ] **2. Terms, courses and settings (Admin+):** course page (add/edit the
-  catalog), Populi-format terms, courses per term, open/close registration,
-  fee, bank accounts, support contacts.
+- [ ] **2. Terms, courses and settings (Admin+):** one "Terms and courses"
+  section with tabs Terms, Courses, Payment, Contacts. Course catalog (add,
+  edit, reorder, retire), Populi-format terms with a fee per term, courses per
+  term, open/close now or on a schedule (Addis Ababa time), bank accounts,
+  "why we charge" note, contacts.
 - [ ] **3. CSV import (Admin+):** template, upload, review summary (new vs update),
   last course / term / result / status / scholarship.
 - [ ] **4. Student directory (staff):** search, history, pass/fail and status

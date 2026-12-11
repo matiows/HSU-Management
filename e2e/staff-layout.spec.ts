@@ -8,6 +8,7 @@ const NAV: Record<StaffRole, string[]> = {
   ADMIN: ["home", "termsCourses", "resultsStatus", "paymentReview", "scholarshipReview", "csvImport"],
   SUPER_ADMIN: ["home", "termsCourses", "resultsStatus", "paymentReview", "scholarshipReview", "csvImport", "staffAccounts"],
 };
+const BUILT = ["home", "termsCourses", "staffAccounts"];
 
 test.describe("sidebar", () => {
   for (const [role, keys] of Object.entries(NAV) as [StaffRole, string[]][]) {
@@ -18,7 +19,7 @@ test.describe("sidebar", () => {
         items.map((item) => item.getAttribute("data-testid")!.replace("nav-", "")),
       );
       expect(shown).toEqual(keys);
-      for (const key of keys.filter((k) => k !== "home" && k !== "staffAccounts")) {
+      for (const key of keys.filter((k) => !BUILT.includes(k))) {
         await expect(nav.getByTestId(`nav-${key}`)).toContainText("Soon");
         await expect(nav.getByTestId(`nav-${key}`).getByRole("link")).toHaveCount(0);
       }

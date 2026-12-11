@@ -30,13 +30,20 @@ export async function auditedChange<T>(
   apply: (tx: Prisma.TransactionClient) => Promise<ChangeOutcome<T>>,
   client: PrismaClient = db,
 ): Promise<T> {
-  return client.$transaction(async (tx) => {
-    const { before, after, result, entityId } = await apply(tx);
-    const id = entityId ?? change.entityId;
-    if (!id) throw new Error("auditedChange: no entityId for the audit entry.");
-    await tx.auditEntry.create({
-      data: { ...change, entityId: id, before: toJson(before), after: toJson(after) },
-    });
-    return result;
+  return client.$transaction((tx) => auditedChangeIn(tx, change, apply));
+}
+
+/** Same as `auditedChange`, inside a transaction that is already open. */
+export async function auditedChangeIn<T>(
+  tx: Prisma.TransactionClient,
+  change: StaffChange,
+  apply: (tx: Prisma.TransactionClient) => Promise<ChangeOutcome<T>>,
+): Promise<T> {
+  const { before, after, result, entityId } = await apply(tx);
+  const id = entityId ?? change.entityId;
+  if (!id) throw new Error("auditedChange: no entityId for the audit entry.");
+  await tx.auditEntry.create({
+    data: { ...change, entityId: id, before: toJson(before), after: toJson(after) },
   });
+  return result;
 }

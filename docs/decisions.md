@@ -14,6 +14,66 @@ ask, don't assume. When a new decision is made, add it here.
 - One course per student per term. New students default to Bible Study.
 - Courses are managed on an Admin page (Slice 2), Admin + Super Admin only.
   Terms: Admin + Super Admin only.
+- One sidebar item, "Terms and courses", with tabs: Terms, Courses, Payment
+  (bank accounts and the "why we charge" note), Contacts.
+
+### Courses (Slice 2)
+
+- Admins add, edit, reorder (move up / down) and retire courses; a retired
+  course can be brought back. No deleting. A course holds code, Amharic name,
+  English name and position; new courses go at the end.
+- Codes: capital letters, digits and hyphens; unique. Names are always
+  editable; the code locks once anyone has registered for the course (file
+  folders and records carry it).
+- Retiring only stops a course from being added to terms; terms that already
+  have it keep it.
+- The three confirmed courses reach production through a migration (owner's
+  yes first).
+- "Next course" is the next one in the current order. What happens when that
+  course isn't running in a term, or is retired: parked until there are more
+  than three courses (the owner noted the order may change and a term may not
+  run every course).
+
+### Terms (Slice 2)
+
+- The Admin pastes the label from Populi. The site checks only its shape
+  (consecutive years, colon, any season word, a number, months in brackets),
+  shows the year / season / number it read, and refuses a duplicate.
+- Optional start and end dates. List order: start date, newest first; terms
+  without a start date at the top, newest added first.
+- Editable and deletable until the first student registers. After that the
+  label is locked and the term can't be deleted; dates, fee and adding courses
+  stay editable, and a course with registrations can't be unticked.
+- New terms have every active course ticked; the Admin unticks what isn't
+  running. Open / close is for the whole term only.
+- Fee per term (same for every course in it), pre-filled from the most
+  recently added term, 1600 if there is none. Whole birr above 0. A change
+  applies only to registrations made afterwards (each registration keeps its
+  fee); it's in the audit history.
+
+### Opening registration (Slice 2)
+
+- Each term has an optional opening window: "opens at" and "closes at"
+  (Gregorian calendar, Addis Ababa time). Open whenever now is inside the
+  window; no closing time means open until closed. "Open now" sets the opening
+  time to now; "Close now" sets the closing time to now.
+- Times use the 12-hour clock with AM / PM, both when entered and when shown
+  (e.g. "Open until 31 Dec 2026, 6:00 PM"). Admins pick the time from three
+  dropdowns: hour (1–12), minutes (00, 15, 30, 45) and AM / PM. A saved time
+  on another minute (e.g. from "Open now") is added to the list for that term
+  so saving keeps it.
+- Picking a date with no time set fills in the earliest time of that day for
+  opening (12:00 AM) and the latest for closing (11:59 PM); the Admin can
+  change it.
+- "Addis Ababa time" is written in the description where times are set, not
+  next to every time shown.
+- A term needs at least one course to be opened or scheduled.
+- Several terms may be open at once. Overlapping windows, or opening while
+  another term is open, show a warning (not a block); the other term is never
+  closed automatically.
+- When more than one term is open, the student form asks which term (only
+  then). When none is open, students see a fixed "registration is closed"
+  message plus the support contacts (wording with the form wording).
 
 ## Student forms
 
@@ -42,7 +102,17 @@ ask, don't assume. When a new decision is made, add it here.
 
 ## Payment
 
-- Fee 1600 (Admin-editable) plus a short "why we charge" note.
+- Fee 1600 (Admin-editable, set per term; see Terms) plus a short "why we
+  charge" note: one note for all terms, Amharic and English, edited by
+  Admins, blank until the owner sends the wording.
+- Bank accounts: bank name, account holder, account number. Admins add, edit,
+  reorder and turn them off / on; no deleting (receipts point to them);
+  turned-off accounts are hidden from students. No limit on how many.
+- Contacts tab: support email, phone and Telegram, plus the Telegram username
+  for late audio / video work. All optional. Telegram usernames: 5–32
+  letters, digits or underscores, typed with or without "@", shown with it.
+- Real bank accounts and contacts are entered on the live site by the owner or
+  an Admin after Slice 2 ships.
 - One receipt per registration. Payment links open the payment form with
   student / term / course / amount already filled; student picks one of 2–3
   banks (that bank's details shown) and uploads the receipt.
@@ -55,8 +125,6 @@ ask, don't assume. When a new decision is made, add it here.
 - Fee breakdown (full / % / due) shown only to students who have a scholarship.
 - Staff actions: Approve, Approve & next, Decline (with message), Decline &
   next, Send payment form, Grant sponsorship / send scholarship form.
-- Real bank accounts: owner provides at implementation.
-
 ## Scholarships
 
 - A grant = student + course + %; active until revoked.

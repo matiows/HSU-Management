@@ -64,6 +64,93 @@ export async function openAccountMenu(page: Page) {
 export async function signOut(page: Page) {
   const menu = await openAccountMenu(page);
   await menu.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL("/?reason=signed-out");
+}
+
+/** A unique tag for data one test creates, so parallel tests don't see each other's rows. */
+export function testTag() {
+  return randomUUID().slice(0, 6).toUpperCase();
+}
+
+/** A Populi-shaped term label that no other test uses. */
+export function testTermLabel(tag: string, season = "Fall", number = 3) {
+  const year = 3000 + Math.floor(Math.random() * 5000);
+  return `${year}-${year + 1}: ${season} ${number} (e2e-${tag})`;
+}
+
+/** Courses added together at the end of the order, so they sit next to each other. */
+export async function createTestCourses(courses: { tag: string; nameEn: string }[]) {
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`select pg_advisory_xact_lock(hashtext('course_positions'))`;
+    const last = (await tx.course.aggregate({ _max: { sequence: true } }))._max.sequence ?? 0;
+    const created = [];
+    for (const [index, { tag, nameEn }] of courses.entries()) {
+      created.push(
+        await tx.course.create({ data: { code: `E2E-${tag}`, nameAm: `ኮርስ ${tag}`, nameEn, sequence: last + index + 1 } }),
+      );
+    }
+    return created;
+  });
+}
+
+export async function createTestCourse(tag: string, nameEn = `Course ${tag}`) {
+  const [course] = await createTestCourses([{ tag, nameEn }]);
+  return course;
+}
+
+/** A term (with the given courses) straight in the database. */
+export async function createTestTerm(label: string, courseIds: string[], window: { opensAt?: Date } = {}) {
+  return db.term.create({
+    data: {
+      label,
+      academicYear: label.slice(0, 9),
+      season: "Fall",
+      seasonNumber: 3,
+      fee: 1600,
+      opensAt: window.opensAt,
+      termCourses: { create: courseIds.map((courseId) => ({ courseId })) },
+    },
+  });
+}
+
+/** A student registered for a course in a term. */
+export async function registerTestStudent(termId: string, courseId: string) {
+  const termCourse = await db.termCourse.findUniqueOrThrow({ where: { termId_courseId: { termId, courseId } } });
+  const student = await db.student.create({ data: { firstName: "E2E", lastName: "Student", source: "NEW_FORM" } });
+  return db.registration.create({
+    data: { studentId: student.id, termId, termCourseId: termCourse.id, choice: "NEW_STUDENT", feeAmount: 1600, amountDue: 1600 },
+  });
+}
+
+/** Removes the terms, courses, bank accounts and students a test created (their audit entries stay). */
+export async function removeTestData(tag: string) {
+  const terms = await db.term.findMany({ where: { label: { contains: `(e2e-${tag})` } }, select: { id: true } });
+  const courses = await db.course.findMany({ where: { code: { contains: tag } }, select: { id: true } });
+  const termIds = terms.map((t) => t.id);
+  const courseIds = courses.map((c) => c.id);
+  const registrations = await db.registration.findMany({
+    where: { OR: [{ termId: { in: termIds } }, { termCourse: { courseId: { in: courseIds } } }] },
+    select: { id: true, studentId: true },
+  });
+  await db.registration.deleteMany({ where: { id: { in: registrations.map((r) => r.id) } } });
+  await db.student.deleteMany({ where: { id: { in: registrations.map((r) => r.studentId) } } });
+  await db.termCourse.deleteMany({ where: { OR: [{ termId: { in: termIds } }, { courseId: { in: courseIds } }] } });
+  await db.term.deleteMany({ where: { id: { in: termIds } } });
+  await db.course.deleteMany({ where: { id: { in: courseIds } } });
+  await db.bankAccount.deleteMany({ where: { bankName: { contains: tag } } });
+}
+
+export async function findTermByLabel(label: string) {
+  return db.term.findUniqueOrThrow({ where: { label }, include: { termCourses: true } });
+}
+
+/** The page fits the screen without sideways scrolling. */
+export async function expectNoSidewaysScroll(page: Page) {
+  const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
 }
 
 /** The sidebar links; on phones they sit behind the menu button. */

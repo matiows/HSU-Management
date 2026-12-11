@@ -31,7 +31,7 @@ export const SECTION_LINKS: readonly SectionLink[] = [
     section: "termsCourses",
     label: "Terms and courses",
     description: "Course catalog, terms, registration windows, fee and bank accounts.",
-    href: null,
+    href: "/terms-courses",
   },
   {
     section: "resultsStatus",

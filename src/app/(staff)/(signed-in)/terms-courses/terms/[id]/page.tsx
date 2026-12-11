@@ -1,0 +1,94 @@
+import { notFound } from "next/navigation";
+import { NoAccess } from "@/components/no-access";
+import { PageHeader, SettingsSection } from "@/components/page-header";
+import { addisInputs, dayInput, windowState } from "@/lib/catalog-rules";
+import { db } from "@/lib/db";
+import { canAccess } from "@/lib/permissions";
+import { requireStaff } from "@/lib/staff-session";
+import { getTerm } from "@/lib/terms";
+import { DeleteTermForm, TermForm, WindowPanel, type TermCourseOption } from "../../term-forms";
+import { TermStatus } from "../../term-status";
+
+export default async function TermPage({ params }: { params: Promise<{ id: string }> }) {
+  const staff = await requireStaff();
+  if (!canAccess(staff.role, "termsCourses")) return <NoAccess />;
+  const { id } = await params;
+  const term = await getTerm(id);
+  if (!term) notFound();
+
+  const state = windowState(term, new Date());
+  const registered = term._count.registrations;
+  const locked = registered > 0;
+
+  // Courses already in the term (retired ones too) plus active courses that could be added.
+  const registrations = new Map(term.termCourses.map((tc) => [tc.courseId, tc._count.registrations]));
+  const allCourses = await db.course.findMany({ orderBy: { sequence: "asc" } });
+  const options: TermCourseOption[] = allCourses
+    .filter((course) => course.active || registrations.has(course.id))
+    .map((course) => ({
+      id: course.id,
+      code: course.code,
+      nameEn: course.nameEn,
+      active: course.active,
+      registrations: registrations.get(course.id) ?? 0,
+    }));
+  const inTermIds = [...registrations.keys()];
+
+  return (
+    <div>
+      <PageHeader title={term.label}>
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-muted">
+          <TermStatus state={state} />
+          <span>
+            {registered} registered · Fee {term.fee.toLocaleString("en-US")} birr
+          </span>
+        </div>
+      </PageHeader>
+
+      <SettingsSection
+        title="Registration"
+        description="Students can register while the term is open. Several terms may be open at once; students then choose."
+      >
+        <WindowPanel
+          termId={term.id}
+          isOpen={state.state === "open"}
+          hasCourses={inTermIds.length > 0}
+          initial={{ opens: addisInputs(term.opensAt), closes: addisInputs(term.closesAt) }}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title="Details"
+        description={
+          locked
+            ? "Students have registered, so the label is locked. Dates, fee and adding courses still work."
+            : "Everything can change until the first student registers."
+        }
+      >
+        <TermForm
+          termId={term.id}
+          labelLocked={locked}
+          initial={{
+            label: term.label,
+            startsOn: dayInput(term.startsOn),
+            endsOn: dayInput(term.endsOn),
+            fee: String(term.fee),
+          }}
+          courses={options}
+          initialCourseIds={inTermIds}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title="Delete"
+        description={locked ? undefined : "Only possible while nobody has registered in this term."}
+      >
+        {locked ? (
+          <p className="text-muted">This term can&apos;t be deleted: students have registered in it.</p>
+        ) : (
+          <DeleteTermForm termId={term.id} label={term.label} />
+        )}
+      </SettingsSection>
+    </div>
+  );
+}

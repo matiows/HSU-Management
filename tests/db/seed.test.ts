@@ -19,16 +19,16 @@ describe("seed script (local test data)", () => {
     expect(courses).toHaveLength(SEED_COURSES.length);
   });
 
-  it("loads one sample term containing all 3 courses", async () => {
+  it("loads one sample term containing all 3 courses, with the fee at 1600", async () => {
     const terms = await db.term.findMany({ include: { termCourses: true } });
     expect(terms).toHaveLength(1);
-    expect(terms[0].label).toBe(SEED_TERM.label);
+    expect(terms[0]).toMatchObject({ label: SEED_TERM.label, fee: 1600 });
     expect(terms[0].termCourses).toHaveLength(3);
   });
 
-  it("creates the settings row with the fee at 1600", async () => {
+  it("creates the settings row", async () => {
     const settings = await db.settings.findMany();
     expect(settings).toHaveLength(1);
-    expect(settings[0]).toMatchObject({ id: "global", registrationFee: 1600 });
+    expect(settings[0].id).toBe("global");
   });
 });
