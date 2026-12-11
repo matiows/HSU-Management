@@ -41,8 +41,9 @@ on `127.0.0.1` / `localhost`.
   (`matiowsgebremeskell@gmail.com`, "Matiows"). The site moved to a new
   Vercel project: https://st-philip-college.vercel.app.
 - **In review:** Slice 2, terms, courses and settings, in
-  [PR #5](https://github.com/matiows/HSU-Management/pull/5). Production needs
-  migration `terms_courses_settings` (owner's yes) before the merge.
+  [PR #5](https://github.com/matiows/HSU-Management/pull/5). Production has
+  migration `terms_courses_settings` (applied with the owner's yes on
+  11 Dec 2026, before the merge) and the three courses.
 - **Next:** Slice 3, CSV import. Start by listing its open questions.
 - **Waiting on the owner:** check of the placeholder Amharic page titles
   (together with the form wording); exact form fields and wording (before
