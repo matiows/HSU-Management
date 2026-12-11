@@ -54,9 +54,19 @@ ask, don't assume. When a new decision is made, add it here.
 ### Opening registration (Slice 2)
 
 - Each term has an optional opening window: "opens at" and "closes at"
-  (Gregorian calendar, Addis Ababa time, 24-hour clock). Open whenever now is
-  inside the window; no closing time means open until closed. "Open now" sets
-  the opening time to now; "Close now" sets the closing time to now.
+  (Gregorian calendar, Addis Ababa time). Open whenever now is inside the
+  window; no closing time means open until closed. "Open now" sets the opening
+  time to now; "Close now" sets the closing time to now.
+- Times use the 12-hour clock with AM / PM, both when entered and when shown
+  (e.g. "Open until 31 Dec 2026, 6:00 PM"). Admins pick the time from three
+  dropdowns: hour (1–12), minutes (00, 15, 30, 45) and AM / PM. A saved time
+  on another minute (e.g. from "Open now") is added to the list for that term
+  so saving keeps it.
+- Picking a date with no time set fills in the earliest time of that day for
+  opening (12:00 AM) and the latest for closing (11:59 PM); the Admin can
+  change it.
+- "Addis Ababa time" is written in the description where times are set, not
+  next to every time shown.
 - A term needs at least one course to be opened or scheduled.
 - Several terms may be open at once. Overlapping windows, or opening while
   another term is open, show a warning (not a block); the other term is never

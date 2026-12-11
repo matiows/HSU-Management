@@ -13,8 +13,16 @@ import {
   inputClass,
 } from "@/components/form-parts";
 import { StaffLink } from "@/components/staff-link";
-import { parseTermLabel } from "@/lib/catalog-rules";
-import type { Overlap } from "@/lib/terms";
+import {
+  HOURS,
+  PERIODS,
+  defaultClock,
+  minuteChoices,
+  parseTermLabel,
+  type Clock,
+  type TimeInput,
+} from "@/lib/catalog-rules";
+import type { Overlap, WindowInput } from "@/lib/terms";
 import {
   closeNowAction,
   createTermAction,
@@ -194,8 +202,6 @@ function OverlapList({ overlaps }: { overlaps: Overlap[] }) {
   );
 }
 
-type WindowValues = { opensDate: string; opensTime: string; closesDate: string; closesTime: string };
-
 /** Open now / Close now and the scheduled opening window. */
 export function WindowPanel({
   termId,
@@ -206,14 +212,23 @@ export function WindowPanel({
   termId: string;
   isOpen: boolean;
   hasCourses: boolean;
-  initial: WindowValues;
+  initial: WindowInput;
 }) {
   const [nowState, nowAction] = useActionState<FormState, FormData>(
     isOpen ? () => closeNowAction(termId) : openNowAction.bind(null, termId),
     undefined,
   );
-  const [scheduleState, saveSchedule] = useActionState<FormState, FormData>(scheduleAction.bind(null, termId), undefined);
-  const values = (scheduleState?.values as WindowValues | undefined) ?? initial;
+  // The schedule form remounts after each save and whenever the saved window changes (e.g. Open now),
+  // so its fields always start from what's saved or what the Admin just submitted.
+  const [schedule, saveSchedule] = useActionState<{ state: FormState; round: number }, FormData>(
+    async (previous, formData) => ({
+      state: await scheduleAction(termId, previous.state, formData),
+      round: previous.round + 1,
+    }),
+    { state: undefined, round: 0 },
+  );
+  const scheduleState = schedule.state;
+  const values = scheduleState?.window ?? initial;
 
   return (
     <div className="space-y-5">
@@ -244,12 +259,12 @@ export function WindowPanel({
         )}
       </form>
 
-      <form action={saveSchedule} className="space-y-3 border-t border-line pt-4">
+      <form key={`${schedule.round}:${JSON.stringify(initial)}`} action={saveSchedule} className="space-y-3 border-t border-line pt-4">
         <div>
           <h3 className="font-medium">Schedule</h3>
           <p className="text-12 text-muted">
-            Addis Ababa time, 24-hour clock (e.g. 18:30). Leave the closing time blank to stay open until closed;
-            clear both to remove the schedule.
+            All times are Addis Ababa time. Leave the closing date blank to stay open until closed; clear both dates
+            to remove the schedule.
           </p>
         </div>
         <FormError message={scheduleState?.error} />
@@ -262,8 +277,8 @@ export function WindowPanel({
             </button>
           </FormWarning>
         )}
-        <TimeRow label="Opens" prefix="opens" what="Opening" date={values.opensDate} time={values.opensTime} />
-        <TimeRow label="Closes" prefix="closes" what="Closing" date={values.closesDate} time={values.closesTime} />
+        <TimeRow label="Opens" prefix="opens" what="opening" initial={values.opens} />
+        <TimeRow label="Closes" prefix="closes" what="closing" initial={values.closes} />
         <SubmitButton variant="secondary" pendingText="Saving…">
           Save schedule
         </SubmitButton>
@@ -272,36 +287,95 @@ export function WindowPanel({
   );
 }
 
+/** A date plus hour / minutes / AM-PM dropdowns. The time is only sent while a date is chosen. */
 function TimeRow({
   label,
   prefix,
   what,
-  date,
-  time,
+  initial,
 }: {
   label: string;
   prefix: "opens" | "closes";
-  what: string;
-  date: string;
-  time: string;
+  what: "opening" | "closing";
+  initial: TimeInput;
 }) {
+  const [time, setTime] = useState(initial);
+  const Name = what === "opening" ? "Opening" : "Closing";
+  const noDate = !time.date;
+
+  function pickDate(date: string) {
+    setTime((current) =>
+      date && !current.hour && !current.minute && !current.period
+        ? { date, ...defaultClock(what) }
+        : { ...current, date },
+    );
+  }
+  const pick = (part: keyof Clock) => (event: React.ChangeEvent<HTMLSelectElement>) =>
+    setTime((current) => ({ ...current, [part]: event.target.value }));
+
   return (
-    <fieldset className="grid grid-cols-[3.5rem_minmax(0,1fr)_5rem] items-center gap-2">
+    <fieldset className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-2">
       <legend className="sr-only">{label}</legend>
-      <span aria-hidden className="text-12 font-medium">
+      <span aria-hidden className="pt-1.5 text-12 font-medium">
         {label}
       </span>
-      <input name={`${prefix}Date`} type="date" aria-label={`${what} date`} defaultValue={date} className={inputClass} />
-      <input
-        name={`${prefix}Time`}
-        aria-label={`${what} time`}
-        defaultValue={time}
-        placeholder="HH:MM"
-        inputMode="numeric"
-        maxLength={5}
-        autoComplete="off"
-        className={`${inputClass} tabular`}
-      />
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12.5rem]">
+        <input
+          name={`${prefix}Date`}
+          type="date"
+          aria-label={`${Name} date`}
+          value={time.date}
+          onChange={(event) => pickDate(event.target.value)}
+          className={inputClass}
+        />
+        <div className="grid grid-cols-3 gap-1.5">
+          <select
+            name={`${prefix}Hour`}
+            aria-label={`${Name} hour`}
+            value={time.hour}
+            onChange={pick("hour")}
+            disabled={noDate}
+            className={`${inputClass} tabular px-1.5`}
+          >
+            <option value="" disabled>
+              –
+            </option>
+            {HOURS.map((hour) => (
+              <option key={hour}>{hour}</option>
+            ))}
+          </select>
+          <select
+            name={`${prefix}Minute`}
+            aria-label={`${Name} minutes`}
+            value={time.minute}
+            onChange={pick("minute")}
+            disabled={noDate}
+            className={`${inputClass} tabular px-1.5`}
+          >
+            <option value="" disabled>
+              –
+            </option>
+            {minuteChoices(time.minute).map((minute) => (
+              <option key={minute}>{minute}</option>
+            ))}
+          </select>
+          <select
+            name={`${prefix}Period`}
+            aria-label={`${Name} AM or PM`}
+            value={time.period}
+            onChange={pick("period")}
+            disabled={noDate}
+            className={`${inputClass} px-1.5`}
+          >
+            <option value="" disabled>
+              –
+            </option>
+            {PERIODS.map((period) => (
+              <option key={period}>{period}</option>
+            ))}
+          </select>
+        </div>
+      </div>
     </fieldset>
   );
 }

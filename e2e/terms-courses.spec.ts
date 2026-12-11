@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addisInputs } from "../src/lib/catalog-rules";
 import {
   createTestCourse,
   createTestCourses,
@@ -261,34 +262,52 @@ test.describe("opening registration", () => {
     await page.getByRole("button", { name: "Open now" }).click();
     await continuePastOverlap(page, "Open anyway");
     await expect(page.getByTestId("term-status")).toHaveText("Open");
+    const opened = addisInputs((await findTermByLabel(term.label)).opensAt);
+    await expect(page.getByLabel("Opening date")).toHaveValue(opened.date);
+    await expect(page.getByLabel("Opening minutes")).toHaveValue(opened.minute);
     await page.getByRole("button", { name: "Close now" }).click();
     await expect(page.getByTestId("term-status")).toHaveText("Closed");
   });
 
-  test("schedules opening and closing times in Addis Ababa time", async ({ page }) => {
+  test("schedules opening and closing times in Addis Ababa time, on the 12-hour clock", async ({ page }) => {
     const course = await createTestCourse(tag);
     const term = await createTestTerm(testTermLabel(tag), [course.id]);
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
+    await expect(page.getByText("All times are Addis Ababa time.")).toBeVisible();
     await page.getByLabel("Opening date").fill("2030-12-15");
-    await page.getByLabel("Opening time").fill("09:00");
+    await page.getByLabel("Opening hour").selectOption("9");
+    await page.getByLabel("Opening minutes").selectOption("15");
+    await page.getByLabel("Opening AM or PM").selectOption("AM");
     await page.getByLabel("Closing date").fill("2030-12-31");
-    await page.getByLabel("Closing time").fill("18:00");
+    await page.getByLabel("Closing hour").selectOption("6");
+    await page.getByLabel("Closing minutes").selectOption("00");
+    await page.getByLabel("Closing AM or PM").selectOption("PM");
     await page.getByRole("button", { name: "Save schedule" }).click();
     await continuePastOverlap(page, "Save anyway");
-    await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2030, 09:00, closes 31 Dec 2030, 18:00");
+    await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2030, 9:15 AM, closes 31 Dec 2030, 6:00 PM");
     const saved = await findTermByLabel(term.label);
-    expect(saved.opensAt).toEqual(new Date("2030-12-15T06:00:00Z"));
+    expect(saved.opensAt).toEqual(new Date("2030-12-15T06:15:00Z"));
     expect(saved.closesAt).toEqual(new Date("2030-12-31T15:00:00Z"));
+    await expect(page.getByLabel("Opening minutes")).toHaveValue("15");
+    await expect(page.getByLabel("Closing AM or PM")).toHaveValue("PM");
   });
 
-  test("refuses a time that isn't on the 24-hour clock", async ({ page }) => {
+  test("a date without a time fills in the start and the end of that day", async ({ page }) => {
     const course = await createTestCourse(tag);
     const term = await createTestTerm(testTermLabel(tag), [course.id]);
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
+    await expect(page.getByLabel("Opening hour")).toBeDisabled();
     await page.getByLabel("Opening date").fill("2030-12-15");
-    await page.getByLabel("Opening time").fill("9pm");
+    await expect(page.getByLabel("Opening hour")).toHaveValue("12");
+    await expect(page.getByLabel("Opening minutes")).toHaveValue("00");
+    await expect(page.getByLabel("Opening AM or PM")).toHaveValue("AM");
+    await page.getByLabel("Closing date").fill("2030-12-31");
+    await expect(page.getByLabel("Closing hour")).toHaveValue("11");
+    await expect(page.getByLabel("Closing minutes")).toHaveValue("59");
+    await expect(page.getByLabel("Closing AM or PM")).toHaveValue("PM");
     await page.getByRole("button", { name: "Save schedule" }).click();
-    await expect(page.getByTestId("form-error")).toContainText("24-hour clock");
+    await continuePastOverlap(page, "Save anyway");
+    await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2030, 12:00 AM, closes 31 Dec 2030, 11:59 PM");
   });
 
   test("a term without courses can't be opened", async ({ page }) => {

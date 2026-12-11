@@ -34,9 +34,6 @@ export default async function TermPage({ params }: { params: Promise<{ id: strin
     }));
   const inTermIds = [...registrations.keys()];
 
-  const opens = addisInputs(term.opensAt);
-  const closes = addisInputs(term.closesAt);
-
   return (
     <div>
       <PageHeader title={term.label}>
@@ -56,7 +53,7 @@ export default async function TermPage({ params }: { params: Promise<{ id: strin
           termId={term.id}
           isOpen={state.state === "open"}
           hasCourses={inTermIds.length > 0}
-          initial={{ opensDate: opens.date, opensTime: opens.time, closesDate: closes.date, closesTime: closes.time }}
+          initial={{ opens: addisInputs(term.opensAt), closes: addisInputs(term.closesAt) }}
         />
       </SettingsSection>
 

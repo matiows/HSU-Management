@@ -15,6 +15,7 @@ import {
   windowState,
   windowsOverlap,
   type TermLabel,
+  type TimeInput,
   type Window,
 } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
@@ -233,7 +234,12 @@ async function saveWindow(
   return ok({ saved: true });
 }
 
-export type WindowInput = { opensDate: string; opensTime: string; closesDate: string; closesTime: string };
+export type WindowInput = { opens: TimeInput; closes: TimeInput };
+
+/** The form shows whole minutes; a time saved to the second by "Open now" stays as it was. */
+function keepSavedMinute(picked: Date | null, saved: Date | null): Date | null {
+  return picked && saved && Math.floor(picked.getTime() / 60_000) === Math.floor(saved.getTime() / 60_000) ? saved : picked;
+}
 
 /** Sets or clears the scheduled opening and closing times. */
 export async function setTermWindow(
@@ -247,11 +253,14 @@ export async function setTermWindow(
   if (!actor.ok) return actor;
   const term = await findTerm(termId);
   if (!term) return fail("That term doesn't exist.");
-  const opensAt = parseAddisTime(input.opensDate, input.opensTime, "opening");
+  const opensAt = parseAddisTime(input.opens, "opening");
   if (!opensAt.ok) return opensAt;
-  const closesAt = parseAddisTime(input.closesDate, input.closesTime, "closing");
+  const closesAt = parseAddisTime(input.closes, "closing");
   if (!closesAt.ok) return closesAt;
-  const window = { opensAt: opensAt.value, closesAt: closesAt.value };
+  const window = {
+    opensAt: keepSavedMinute(opensAt.value, term.opensAt),
+    closesAt: keepSavedMinute(closesAt.value, term.closesAt),
+  };
   const problem = windowProblem(window);
   if (problem) return fail(problem);
   if (sameMoment(window.opensAt, term.opensAt) && sameMoment(window.closesAt, term.closesAt)) return ok({ saved: true });

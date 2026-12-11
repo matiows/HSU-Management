@@ -3,9 +3,11 @@ import {
   addisInputs,
   cleanCourse,
   closeNowWindow,
+  defaultClock,
   describeWindow,
   formatAddis,
   formatDay,
+  minuteChoices,
   openNowWindow,
   parseAddisTime,
   parseDate,
@@ -102,25 +104,46 @@ describe("term dates", () => {
   });
 });
 
-describe("opening and closing times (Addis Ababa, 24-hour clock)", () => {
-  it("turns an Addis Ababa date and time into the right moment", () => {
-    expect(parseAddisTime("2026-12-15", "09:00", "opening")).toEqual({ ok: true, value: at("2026-12-15T06:00:00Z") });
-    expect(parseAddisTime("2026-12-15", "0:30", "opening")).toEqual({ ok: true, value: at("2026-12-14T21:30:00Z") });
-    expect(parseAddisTime("", "", "closing")).toEqual({ ok: true, value: null });
+describe("opening and closing times (Addis Ababa, 12-hour clock)", () => {
+  const time = (date: string, hour = "", minute = "", period = "") => ({ date, hour, minute, period });
+
+  it("turns an Addis Ababa date and 12-hour time into the right moment", () => {
+    expect(parseAddisTime(time("2026-12-15", "9", "00", "AM"), "opening")).toEqual({ ok: true, value: at("2026-12-15T06:00:00Z") });
+    expect(parseAddisTime(time("2026-12-15", "6", "30", "PM"), "opening")).toEqual({ ok: true, value: at("2026-12-15T15:30:00Z") });
+    expect(parseAddisTime(time("2026-12-15", "12", "15", "AM"), "opening")).toEqual({ ok: true, value: at("2026-12-14T21:15:00Z") });
+    expect(parseAddisTime(time("2026-12-15", "12", "00", "PM"), "opening")).toEqual({ ok: true, value: at("2026-12-15T09:00:00Z") });
+    expect(parseAddisTime(time(""), "closing")).toEqual({ ok: true, value: null });
   });
 
-  it("needs both parts, a real date and a 24-hour time", () => {
-    expect(parseAddisTime("2026-12-15", "", "opening")).toMatchObject({ ok: false, error: expect.stringMatching(/both a date and a time/) });
-    expect(parseAddisTime("2026-13-01", "09:00", "opening")).toMatchObject({ ok: false, error: "Enter a valid opening date." });
-    for (const bad of ["24:00", "9am", "09:60", "0900"]) {
-      expect(parseAddisTime("2026-12-15", bad, "closing")).toMatchObject({ ok: false, error: expect.stringMatching(/24-hour clock/) });
+  it("a date without a time means the start of the day to open, the end of the day to close", () => {
+    expect(parseAddisTime(time("2026-12-15"), "opening")).toEqual({ ok: true, value: at("2026-12-14T21:00:00Z") });
+    expect(parseAddisTime(time("2026-12-15"), "closing")).toEqual({ ok: true, value: at("2026-12-15T20:59:00Z") });
+    expect(defaultClock("opening")).toEqual({ hour: "12", minute: "00", period: "AM" });
+    expect(defaultClock("closing")).toEqual({ hour: "11", minute: "59", period: "PM" });
+  });
+
+  it("needs a real date, and all three time parts once any is chosen", () => {
+    expect(parseAddisTime(time("", "9", "00", "AM"), "opening")).toEqual({ ok: false, error: "Choose a date for the opening time." });
+    expect(parseAddisTime(time("2026-13-01", "9", "00", "AM"), "opening")).toEqual({ ok: false, error: "Enter a valid opening date." });
+    for (const bad of [time("2026-12-15", "9"), time("2026-12-15", "13", "00", "AM"), time("2026-12-15", "0", "00", "AM"), time("2026-12-15", "9", "60", "PM"), time("2026-12-15", "9", "00", "XM")]) {
+      expect(parseAddisTime(bad, "closing")).toEqual({ ok: false, error: "Choose the hour, minutes and AM or PM for the closing time." });
     }
   });
 
-  it("shows moments back in Addis Ababa time", () => {
-    expect(formatAddis(at("2026-12-15T15:30:00Z"))).toBe("15 Dec 2026, 18:30");
-    expect(addisInputs(at("2026-12-14T21:30:00Z"))).toEqual({ date: "2026-12-15", time: "00:30" });
-    expect(addisInputs(null)).toEqual({ date: "", time: "" });
+  it("offers minutes in 15-minute steps, plus a saved minute that isn't one of them", () => {
+    expect(minuteChoices("")).toEqual(["00", "15", "30", "45"]);
+    expect(minuteChoices("30")).toEqual(["00", "15", "30", "45"]);
+    expect(minuteChoices("37")).toEqual(["00", "15", "30", "37", "45"]);
+    expect(minuteChoices("59")).toEqual(["00", "15", "30", "45", "59"]);
+  });
+
+  it("shows moments back in Addis Ababa time on the 12-hour clock", () => {
+    expect(formatAddis(at("2026-12-15T15:30:00Z"))).toBe("15 Dec 2026, 6:30 PM");
+    expect(formatAddis(at("2026-12-14T21:05:00Z"))).toBe("15 Dec 2026, 12:05 AM");
+    expect(formatAddis(at("2026-12-15T09:00:00Z"))).toBe("15 Dec 2026, 12:00 PM");
+    expect(addisInputs(at("2026-12-14T21:30:00Z"))).toEqual({ date: "2026-12-15", hour: "12", minute: "30", period: "AM" });
+    expect(addisInputs(at("2026-12-15T15:37:42Z"))).toEqual({ date: "2026-12-15", hour: "6", minute: "37", period: "PM" });
+    expect(addisInputs(null)).toEqual({ date: "", hour: "", minute: "", period: "" });
     expect(formatDay(at("2026-11-02T00:00:00Z"))).toBe("2 Nov 2026");
   });
 
@@ -150,10 +173,10 @@ describe("whether a term is open", () => {
   });
 
   it("describes the state for staff", () => {
-    expect(describeWindow({ state: "open", closesAt: at("2026-12-20T15:00:00Z") })).toBe("Open until 20 Dec 2026, 18:00");
+    expect(describeWindow({ state: "open", closesAt: at("2026-12-20T15:00:00Z") })).toBe("Open until 20 Dec 2026, 6:00 PM");
     expect(describeWindow({ state: "open", closesAt: null })).toBe("Open");
     expect(describeWindow({ state: "scheduled", opensAt: at("2026-12-15T06:00:00Z"), closesAt: null })).toBe(
-      "Opens on 15 Dec 2026, 09:00",
+      "Opens on 15 Dec 2026, 9:00 AM",
     );
     expect(describeWindow({ state: "closed" })).toBe("Closed");
   });

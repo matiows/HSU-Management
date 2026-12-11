@@ -16,7 +16,8 @@ import { createStaff, db, registerStudent, resetDatabase } from "./helpers";
 
 const FALL_3 = "2026-2027: Fall 3 (11-12/2026)";
 const SPRING_1 = "2027-2028: Spring 1 (1-2/2027)";
-const NO_WINDOW = { opensDate: "", opensTime: "", closesDate: "", closesTime: "" };
+const time = (date = "", hour = "", minute = "", period = "") => ({ date, hour, minute, period });
+const NO_WINDOW = { opens: time(), closes: time() };
 
 let adminId: string;
 let courseIds: string[];
@@ -183,7 +184,7 @@ describe("opening and closing registration", () => {
 
   it("schedules opening and closing times in Addis Ababa time, and can clear them", async () => {
     const id = await makeTerm();
-    const window = { opensDate: "2026-12-15", opensTime: "09:00", closesDate: "2026-12-31", closesTime: "18:00" };
+    const window = { opens: time("2026-12-15", "9", "00", "AM"), closes: time("2026-12-31", "6", "00", "PM") };
     expect(await setTermWindow(adminId, id, window, false, now)).toEqual({ ok: true, value: { saved: true } });
     expect(await term(id)).toMatchObject({ opensAt: new Date("2026-12-15T06:00:00Z"), closesAt: new Date("2026-12-31T15:00:00Z") });
     expect(await setTermWindow(adminId, id, NO_WINDOW, false, now)).toMatchObject({ ok: true });
@@ -191,9 +192,27 @@ describe("opening and closing registration", () => {
     expect(await actions(id)).toEqual(["term.create", "term.schedule", "term.schedule"]);
   });
 
+  it("dates without a time open at the start of the day and close at its end", async () => {
+    const id = await makeTerm();
+    await setTermWindow(adminId, id, { opens: time("2026-12-15"), closes: time("2026-12-31") }, false, now);
+    expect(await term(id)).toMatchObject({ opensAt: new Date("2026-12-14T21:00:00Z"), closesAt: new Date("2026-12-31T20:59:00Z") });
+  });
+
+  it("saving the schedule keeps an Open now moment exactly, and an unchanged schedule records nothing", async () => {
+    const id = await makeTerm();
+    const openedAt = new Date("2026-12-11T07:37:42.123Z"); // 10:37 AM in Addis Ababa
+    await openTermNow(adminId, id, false, openedAt);
+    const opens = time("2026-12-11", "10", "37", "AM");
+    expect(await setTermWindow(adminId, id, { opens, closes: time() }, false, openedAt)).toEqual({ ok: true, value: { saved: true } });
+    expect(await actions(id)).toEqual(["term.create", "term.open_now"]);
+
+    await setTermWindow(adminId, id, { opens, closes: time("2026-12-31", "6", "00", "PM") }, false, openedAt);
+    expect(await term(id)).toMatchObject({ opensAt: openedAt, closesAt: new Date("2026-12-31T15:00:00Z") });
+  });
+
   it("refuses a closing time before the opening time", async () => {
     const id = await makeTerm();
-    const window = { opensDate: "2026-12-15", opensTime: "09:00", closesDate: "2026-12-15", closesTime: "08:00" };
+    const window = { opens: time("2026-12-15", "9", "00", "AM"), closes: time("2026-12-15", "8", "00", "AM") };
     expect(await setTermWindow(adminId, id, window, false, now)).toMatchObject({ ok: false, error: expect.stringMatching(/after the opening/) });
   });
 
@@ -201,7 +220,7 @@ describe("opening and closing registration", () => {
     const id = await makeTerm({ courseIds: [] });
     const message = "Add at least one course to this term before opening or scheduling it.";
     expect(await openTermNow(adminId, id, false, now)).toEqual({ ok: false, error: message });
-    expect(await setTermWindow(adminId, id, { ...NO_WINDOW, opensDate: "2026-12-15", opensTime: "09:00" }, false, now)).toEqual({
+    expect(await setTermWindow(adminId, id, { ...NO_WINDOW, opens: time("2026-12-15", "9", "00", "AM") }, false, now)).toEqual({
       ok: false,
       error: message,
     });
@@ -233,14 +252,15 @@ describe("opening and closing registration", () => {
   it("warns when a scheduled window overlaps another term's window, not when it doesn't", async () => {
     const fall = await makeTerm();
     const spring = await makeTerm({ label: SPRING_1 });
-    await setTermWindow(adminId, fall, { opensDate: "2026-12-15", opensTime: "09:00", closesDate: "2026-12-20", closesTime: "18:00" }, false, now);
+    const fallWindow = { opens: time("2026-12-15", "9", "00", "AM"), closes: time("2026-12-20", "6", "00", "PM") };
+    await setTermWindow(adminId, fall, fallWindow, false, now);
 
-    const overlapping = { opensDate: "2026-12-20", opensTime: "12:00", closesDate: "", closesTime: "" };
+    const overlapping = { opens: time("2026-12-20", "12", "00", "PM"), closes: time() };
     expect(await setTermWindow(adminId, spring, overlapping, false, now)).toEqual({
       ok: true,
-      value: { saved: false, overlaps: [{ label: FALL_3, description: "Opens on 15 Dec 2026, 09:00, closes 20 Dec 2026, 18:00" }] },
+      value: { saved: false, overlaps: [{ label: FALL_3, description: "Opens on 15 Dec 2026, 9:00 AM, closes 20 Dec 2026, 6:00 PM" }] },
     });
-    const after = { opensDate: "2026-12-20", opensTime: "18:00", closesDate: "", closesTime: "" };
+    const after = { opens: time("2026-12-20", "6", "00", "PM"), closes: time() };
     expect(await setTermWindow(adminId, spring, after, false, now)).toEqual({ ok: true, value: { saved: true } });
   });
 });

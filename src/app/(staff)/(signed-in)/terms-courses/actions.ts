@@ -35,6 +35,8 @@ export type FormState =
       overlaps?: Overlap[];
       values?: Record<string, string>;
       courseIds?: string[];
+      /** What the Admin picked in the schedule form, shown again after a refusal or warning. */
+      window?: WindowInput;
     }
   | undefined;
 
@@ -117,15 +119,16 @@ export async function closeNowAction(termId: string): Promise<FormState> {
 export async function scheduleAction(termId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   if (!actor) return { error: NO_ACCESS };
-  const input: WindowInput = {
-    opensDate: text(formData, "opensDate"),
-    opensTime: text(formData, "opensTime"),
-    closesDate: text(formData, "closesDate"),
-    closesTime: text(formData, "closesTime"),
-  };
+  const time = (prefix: "opens" | "closes") => ({
+    date: text(formData, `${prefix}Date`),
+    hour: text(formData, `${prefix}Hour`),
+    minute: text(formData, `${prefix}Minute`),
+    period: text(formData, `${prefix}Period`),
+  });
+  const input: WindowInput = { opens: time("opens"), closes: time("closes") };
   const result = await setTermWindow(actor.id, termId, input, formData.get("confirmed") === "1");
-  if (!result.ok) return { error: result.error, values: input };
-  if (!result.value.saved) return { overlaps: result.value.overlaps, values: input };
+  if (!result.ok) return { error: result.error, window: input };
+  if (!result.value.saved) return { overlaps: result.value.overlaps, window: input };
   refresh();
   return { message: "Schedule saved." };
 }

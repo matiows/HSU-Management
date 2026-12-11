@@ -91,20 +91,41 @@ export type WindowState =
   | { state: "scheduled"; opensAt: Date; closesAt: Date | null }
   | { state: "closed" };
 
-/** A date and a 24-hour time, both in Addis Ababa time (both blank = none). */
-export function parseAddisTime(date: string, time: string, what: "opening" | "closing"): Result<Date | null> {
-  const dayText = date.trim();
-  const timeText = time.trim();
-  if (!dayText && !timeText) return ok(null);
-  if (!dayText || !timeText) return fail(`Enter both a date and a time for the ${what} time.`);
+export type Clock = { hour: string; minute: string; period: string };
+/** A date field plus the hour (1–12) / minutes / AM-PM dropdowns, in Addis Ababa time. */
+export type TimeInput = Clock & { date: string };
+
+export const BLANK_TIME: TimeInput = { date: "", hour: "", minute: "", period: "" };
+export const HOURS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+export const MINUTES = ["00", "15", "30", "45"];
+export const PERIODS = ["AM", "PM"];
+
+/** Used when a date is picked without a time: opening starts the day, closing ends it. */
+export function defaultClock(what: "opening" | "closing"): Clock {
+  return what === "opening" ? { hour: "12", minute: "00", period: "AM" } : { hour: "11", minute: "59", period: "PM" };
+}
+
+/** The minute choices, plus a saved minute that isn't one of them (e.g. from "Open now"). */
+export function minuteChoices(selected: string): string[] {
+  return selected && !MINUTES.includes(selected) ? [...MINUTES, selected].sort() : MINUTES;
+}
+
+function minutesOfDay({ hour, minute, period }: Clock): number | null {
+  if (!/^(?:[1-9]|1[0-2])$/.test(hour) || !/^[0-5]\d$/.test(minute) || !PERIODS.includes(period)) return null;
+  return ((Number(hour) % 12) + (period === "PM" ? 12 : 0)) * 60 + Number(minute);
+}
+
+/** The moment an Addis Ababa date and 12-hour time stand for (no date = none). */
+export function parseAddisTime(input: TimeInput, what: "opening" | "closing"): Result<Date | null> {
+  const dayText = input.date.trim();
+  const clock = { hour: input.hour.trim(), minute: input.minute.trim(), period: input.period.trim() };
+  const clockGiven = Boolean(clock.hour || clock.minute || clock.period);
+  if (!dayText) return clockGiven ? fail(`Choose a date for the ${what} time.`) : ok(null);
   const day = parseDay(dayText);
   if (!day) return fail(`Enter a valid ${what} date.`);
-  const match = /^(\d{1,2}):(\d{2})$/.exec(timeText);
-  const [hours, minutes] = match ? [Number(match[1]), Number(match[2])] : [NaN, NaN];
-  if (!(hours <= 23 && minutes <= 59)) {
-    return fail(`Write the ${what} time as HH:MM on the 24-hour clock, e.g. 09:00 or 18:30.`);
-  }
-  return ok(new Date(day.getTime() + (hours * 60 + minutes) * 60_000 - ADDIS_OFFSET_MS));
+  const minutes = minutesOfDay(clockGiven ? clock : defaultClock(what));
+  if (minutes === null) return fail(`Choose the hour, minutes and AM or PM for the ${what} time.`);
+  return ok(new Date(day.getTime() + minutes * 60_000 - ADDIS_OFFSET_MS));
 }
 
 export function windowProblem({ opensAt, closesAt }: Window): string | null {
@@ -138,16 +159,6 @@ export function closeNowWindow(window: Window, now: Date): Window {
 
 // ---------- Display ----------
 
-const addisFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "Africa/Addis_Ababa",
-});
-
 const dayFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -155,9 +166,10 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** e.g. "15 Dec 2026, 09:00" in Addis Ababa time. */
+/** e.g. "15 Dec 2026, 9:00 AM" in Addis Ababa time. */
 export function formatAddis(date: Date): string {
-  return addisFormat.format(date);
+  const { hour, minute, period } = addisInputs(date);
+  return `${formatDay(new Date(date.getTime() + ADDIS_OFFSET_MS))}, ${hour}:${minute} ${period}`;
 }
 
 /** A calendar date (stored without a time), e.g. "15 Dec 2026". */
@@ -174,11 +186,17 @@ export function describeWindow(state: WindowState): string {
   return "Closed";
 }
 
-/** Values for a date field and a time field, in Addis Ababa time. */
-export function addisInputs(date: Date | null): { date: string; time: string } {
-  if (!date) return { date: "", time: "" };
-  const iso = new Date(date.getTime() + ADDIS_OFFSET_MS).toISOString();
-  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+/** Values for the date field and the time dropdowns, in Addis Ababa time. */
+export function addisInputs(date: Date | null): TimeInput {
+  if (!date) return BLANK_TIME;
+  const addis = new Date(date.getTime() + ADDIS_OFFSET_MS);
+  const hours = addis.getUTCHours();
+  return {
+    date: addis.toISOString().slice(0, 10),
+    hour: String(hours % 12 || 12),
+    minute: String(addis.getUTCMinutes()).padStart(2, "0"),
+    period: hours < 12 ? "AM" : "PM",
+  };
 }
 
 export function dayInput(date: Date | null): string {
