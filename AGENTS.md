@@ -5,12 +5,17 @@ Amharic diploma courses. It sits on top of HSU's existing systems (Populi,
 learn.holysophia.net) without any API access to them; it never enrolls
 students on HSU.
 
-Start here:
+Start here (every new chat):
 
 - `docs/v1-plan.md`: the slice plan and **current status / what's next**.
+- `docs/workflow.md`: how each feature is built (grill → spec + tickets → one
+  fresh chat per ticket) and the prompts the owner pastes.
+- `docs/codebase.md`: code map and patterns to copy; read it instead of
+  exploring the whole repo.
 - `docs/decisions.md`: every product decision the owner has made.
 - `docs/setup.md`: environments, database rules, tests, deploys. Read before
   touching the database or deploying.
+- `docs/slices/slice-N/`: spec and tickets of the slice being built.
 
 ## Working with the owner
 
@@ -41,10 +46,11 @@ Vitest + Playwright, run by GitHub Actions.
 
 ## How work is done
 
-V1 is built slice by slice (`docs/v1-plan.md`): open questions → owner
-answers → acceptance checklist → owner approves → tests from the checklist →
-build until green → evidence (test output, screenshots) → pull request; the
-owner merges. Production database changes only with the owner's yes.
+V1 is built slice by slice (`docs/v1-plan.md`), following `docs/workflow.md`:
+grill the owner → spec and tickets the owner approves → one fresh chat per
+ticket, tests first → pull request; the owner merges. Keep chats short: one
+feature or ticket per chat. Production database changes only with the
+owner's yes.
 
 Every staff change goes through `auditedChange()` (`src/lib/audit.ts`).
 Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
