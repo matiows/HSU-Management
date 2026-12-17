@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import { auditedLabeledChangeIn } from "@/lib/audit";
 import { db } from "@/lib/db";
 import {
   editTokenExpiry,
@@ -7,7 +8,9 @@ import {
   feeSnapshot,
   findStarterCourse,
   isDuplicatePrimaryContact,
+  isEditTokenActive,
   listEligibleTerms,
+  NEW_FORM_ACTOR_LABEL,
   normalizePhoneDigits,
   parseNewStudentBasicInfo,
   type NewStudentBasicInput,
@@ -250,3 +253,282 @@ export async function submitNewStudentForm(
     throw error;
   }
 }
+
+export type ThankYouView =
+  | {
+      status: "editable" | "readonly";
+      registrationId: string;
+      studentId: string;
+      summary: NewFormSubmitSuccess["summary"];
+      eligibleTerms: Array<{ id: string; label: string; fee: number }>;
+      currentTermId: string;
+      contacts: SupportContacts;
+      editToken: string;
+    }
+  | {
+      status: "cancelled" | "missing";
+      contacts: SupportContacts;
+    };
+
+async function loadRegistrationByToken(token: string) {
+  return db.registration.findUnique({
+    where: { editToken: token },
+    include: {
+      student: true,
+      term: true,
+      termCourse: { include: { course: true } },
+    },
+  });
+}
+
+export async function getThankYouByToken(token: string, now = new Date()): Promise<ThankYouView> {
+  const contacts = await supportContacts();
+  const registration = await loadRegistrationByToken(token);
+  if (!registration) return { status: "missing", contacts };
+
+  const { starter, eligibleTerms } = await getNewFormEligibility(now);
+  const summary = {
+    firstName: registration.student.firstName,
+    middleName: registration.student.middleName,
+    lastName: registration.student.lastName,
+    phone: registration.student.phone ?? "",
+    email: registration.student.email ?? "",
+    termLabel: registration.term.label,
+    courseNameAm: registration.termCourse.course.nameAm,
+    courseNameEn: registration.termCourse.course.nameEn,
+  };
+
+  const editable = isEditTokenActive(registration, now);
+  return {
+    status: editable ? "editable" : "readonly",
+    registrationId: registration.id,
+    studentId: registration.studentId,
+    summary,
+    eligibleTerms: starter
+      ? eligibleTerms.map((term) => ({ id: term.id, label: term.label, fee: term.fee }))
+      : [],
+    currentTermId: registration.termId,
+    contacts,
+    editToken: token,
+  };
+}
+
+export type EditNewFormInput = NewStudentBasicInput & {
+  termId: string;
+};
+
+export type EditNewFormResult =
+  | { ok: true }
+  | { ok: false; code: NewFormErrorCode | "EXPIRED"; error: string; contacts: SupportContacts };
+
+export async function editNewFormByToken(
+  token: string,
+  input: EditNewFormInput,
+  now = new Date(),
+): Promise<EditNewFormResult> {
+  const contacts = await supportContacts();
+  const registration = await loadRegistrationByToken(token);
+  if (!registration || !isEditTokenActive(registration, now)) {
+    return { ok: false, code: "EXPIRED", error: "This response can no longer be edited.", contacts };
+  }
+
+  const parsed = parseNewStudentBasicInfo(input);
+  if (!parsed.ok) return { ok: false, code: "VALIDATION", error: parsed.error, contacts };
+
+  const { starter, eligibleTerms } = await getNewFormEligibility(now);
+  if (!starter) {
+    return { ok: false, code: "UNAVAILABLE", error: UNAVAILABLE_MESSAGE, contacts };
+  }
+
+  const termChanging = input.termId !== registration.termId;
+  let chosen = eligibleTerms.find((term) => term.id === input.termId);
+  if (termChanging) {
+    if (!chosen) return { ok: false, code: "INELIGIBLE_TERM", error: INELIGIBLE_MESSAGE, contacts };
+  } else {
+    // Current term may have closed; basic-info edit still allowed without moving term.
+    chosen =
+      chosen ??
+      ({
+        id: registration.termId,
+        label: registration.term.label,
+        fee: registration.feeAmount,
+        starterTermCourseId: registration.termCourseId,
+      } as (typeof eligibleTerms)[number]);
+  }
+
+  const phoneDigits = normalizePhoneDigits(parsed.value.phone);
+  const emailKey = parsed.value.email;
+
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-phone:${phoneDigits}`}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-email:${emailKey}`}))`;
+
+      const others = await tx.student.findMany({
+        where: { id: { not: registration.studentId } },
+        select: { id: true, phone: true, email: true },
+      });
+      if (isDuplicatePrimaryContact({ phone: parsed.value.phone, email: parsed.value.email }, others)) {
+        throw new DuplicateContactError();
+      }
+
+      const studentBefore = {
+        firstName: registration.student.firstName,
+        middleName: registration.student.middleName,
+        lastName: registration.student.lastName,
+        phone: registration.student.phone,
+        email: registration.student.email,
+      };
+      const studentAfter = {
+        firstName: parsed.value.firstName,
+        middleName: parsed.value.middleName,
+        lastName: parsed.value.lastName,
+        phone: parsed.value.phone,
+        email: parsed.value.email,
+      };
+
+      await auditedLabeledChangeIn(
+        tx,
+        {
+          actorLabel: NEW_FORM_ACTOR_LABEL,
+          action: "student.newForm.edit",
+          entityType: "Student",
+          entityId: registration.studentId,
+        },
+        async (inner) => {
+          await inner.student.update({
+            where: { id: registration.studentId },
+            data: studentAfter,
+          });
+          return { before: studentBefore, after: studentAfter, result: undefined };
+        },
+      );
+
+      if (termChanging && chosen) {
+        const fees = feeSnapshot(chosen.fee);
+        await auditedLabeledChangeIn(
+          tx,
+          {
+            actorLabel: NEW_FORM_ACTOR_LABEL,
+            action: "registration.newForm.edit",
+            entityType: "Registration",
+            entityId: registration.id,
+          },
+          async (inner) => {
+            const updated = await inner.registration.update({
+              where: { id: registration.id },
+              data: {
+                termId: chosen.id,
+                termCourseId: chosen.starterTermCourseId,
+                feeAmount: fees.feeAmount,
+                amountDue: fees.amountDue,
+                scholarshipPercent: 0,
+              },
+            });
+            return {
+              before: {
+                termId: registration.termId,
+                feeAmount: registration.feeAmount,
+                amountDue: registration.amountDue,
+              },
+              after: {
+                termId: updated.termId,
+                feeAmount: updated.feeAmount,
+                amountDue: updated.amountDue,
+              },
+              result: undefined,
+            };
+          },
+        );
+      }
+    });
+  } catch (error) {
+    if (error instanceof DuplicateContactError) {
+      return { ok: false, code: "DUPLICATE", error: DUPLICATE_MESSAGE, contacts };
+    }
+    throw error;
+  }
+
+  return { ok: true };
+}
+
+class DuplicateContactError extends Error {
+  constructor() {
+    super("duplicate");
+    this.name = "DuplicateContactError";
+  }
+}
+
+export type CancelNewFormResult =
+  | { ok: true; deletedStudent: boolean }
+  | { ok: false; code: "EXPIRED" | "MISSING"; error: string; contacts: SupportContacts };
+
+export async function cancelNewFormByToken(
+  token: string,
+  now = new Date(),
+): Promise<CancelNewFormResult> {
+  const contacts = await supportContacts();
+  const registration = await loadRegistrationByToken(token);
+  if (!registration) {
+    return { ok: false, code: "MISSING", error: "This registration was already cancelled.", contacts };
+  }
+  if (!isEditTokenActive(registration, now)) {
+    return { ok: false, code: "EXPIRED", error: "This response can no longer be cancelled.", contacts };
+  }
+
+  const studentId = registration.studentId;
+  const otherRegs = await db.registration.count({
+    where: { studentId, id: { not: registration.id } },
+  });
+  const deleteStudent = otherRegs === 0 && registration.student.source === "NEW_FORM";
+
+  await db.$transaction(async (tx) => {
+    await auditedLabeledChangeIn(
+      tx,
+      {
+        actorLabel: NEW_FORM_ACTOR_LABEL,
+        action: "registration.newForm.cancel",
+        entityType: "Registration",
+        entityId: registration.id,
+      },
+      async (inner) => {
+        await inner.registration.delete({ where: { id: registration.id } });
+        return {
+          before: {
+            studentId,
+            termId: registration.termId,
+            editToken: registration.editToken,
+          },
+          after: { cancelled: true },
+          result: undefined,
+        };
+      },
+    );
+
+    if (deleteStudent) {
+      await auditedLabeledChangeIn(
+        tx,
+        {
+          actorLabel: NEW_FORM_ACTOR_LABEL,
+          action: "student.newForm.cancel",
+          entityType: "Student",
+          entityId: studentId,
+        },
+        async (inner) => {
+          const before = {
+            firstName: registration.student.firstName,
+            lastName: registration.student.lastName,
+            email: registration.student.email,
+            phone: registration.student.phone,
+            source: registration.student.source,
+          };
+          await inner.student.delete({ where: { id: studentId } });
+          return { before, after: { deleted: true }, result: undefined };
+        },
+      );
+    }
+  });
+
+  return { ok: true, deletedStudent: deleteStudent };
+}
+

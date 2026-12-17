@@ -150,3 +150,23 @@ export function parseNewStudentBasicInfo(input: NewStudentBasicInput): Result<Ne
 export function editTokenExpiry(from: Date): Date {
   return new Date(from.getTime() + EDIT_TOKEN_HOURS * 60 * 60 * 1000);
 }
+
+/** Actor label stored on audit rows for New-form token edits and cancel. */
+export const NEW_FORM_ACTOR_LABEL = "New student form";
+
+export type EditTokenRegistration = {
+  editToken: string | null;
+  editTokenExpiresAt: Date | null;
+  paymentStatus: string;
+};
+
+/**
+ * Edit is allowed until 48h after submit, and until receipt Approved
+ * (Track B), whichever comes first.
+ */
+export function isEditTokenActive(registration: EditTokenRegistration, now: Date): boolean {
+  if (!registration.editToken || !registration.editTokenExpiresAt) return false;
+  if (registration.editTokenExpiresAt.getTime() <= now.getTime()) return false;
+  if (registration.paymentStatus === "APPROVED") return false;
+  return true;
+}

@@ -1,5 +1,5 @@
 # 04: Thank-you, edit token, cancel
-Status: todo
+Status: done (branch `slice-5-new-form`)
 Blocked by: 02
 Type: AFK
 
@@ -12,26 +12,26 @@ cancel; freeze edit when token expired (48h) or when payment is approved
 
 ## Acceptance
 
-- [ ] Thank-you shows name, phone, email, term label, course name + support
+- [x] Thank-you shows name, phone, email, term label, course name + support
       contacts + Edit response link (secret token in URL).
-- [ ] Valid token: edit basic info (same validation + duplicate checks,
+- [x] Valid token: edit basic info (same validation + duplicate checks,
       email stored lowercased); change term only among currently eligible
       open terms (starter course fixed); changing term re-snapshots fee /
       amountDue.
-- [ ] If token valid but current term no longer open: basic-info + cancel
+- [x] If token valid but current term no longer open: basic-info + cancel
       still work; term picker only lists still-eligible terms (or none).
-- [ ] Cancel: confirm dialog; deletes registration; if student has no other
+- [x] Cancel: confirm dialog; deletes registration; if student has no other
       registrations and `source = NEW_FORM`, deletes student; token dead;
       cancelled message + contacts.
-- [ ] Expired or missing token / already cancelled: read-only message +
+- [x] Expired or missing token / already cancelled: read-only message +
       contacts (no edit).
-- [ ] Guard: if registration payment is `APPROVED` (or equivalent “receipt
+- [x] Guard: if registration payment is `APPROVED` (or equivalent “receipt
       approved” signal once Track B exists), edit behaves as expired even
       inside 48h.
-- [ ] Edits and cancel go through `auditedChange` (or equivalent) with a
+- [x] Edits and cancel go through `auditedChange` (or equivalent) with a
       clear non-staff actor; appear on student change history when the
       student still exists.
-- [ ] Database tests for edit, term fee re-snapshot, cancel+student delete,
+- [x] Database tests for edit, term fee re-snapshot, cancel+student delete,
       expire, duplicate-on-edit; browser tests for thank-you summary, edit
       save, cancel confirm (Amharic or English).
 

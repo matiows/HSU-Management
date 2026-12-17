@@ -200,4 +200,46 @@ test.describe("new student form", () => {
       await removeTestData(tag);
     }
   });
+
+  test("thank-you shows summary; edit saves; cancel confirms", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "thank-you edit/cancel once on desktop");
+
+    const tag = testTag();
+    const { term } = await openEligibleTerm(tag);
+    await setSupportContacts(tag);
+    const digits = `${Date.now()}`.slice(-6);
+    const phone = `0933${digits}`;
+    const email = `thanks-${tag.toLowerCase()}@example.com`;
+
+    try {
+      await page.goto("/register/new?lang=en");
+      await fillBasic(page, {
+        firstName: "Sara",
+        middleName: "Bekele",
+        lastName: "Hailu",
+        phone,
+        email,
+      });
+      await page.getByTestId("continue-basic").click();
+      await chooseTermIfNeeded(page, term.id, term.label);
+      await page.getByTestId("submit-new-form").click();
+      await expect(page.getByTestId("new-form-thanks")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("thanks-summary")).toContainText("Sara");
+      await expect(page.getByTestId("thanks-summary")).toContainText(email.toLowerCase());
+      await expect(page.getByTestId("support-contacts")).toBeVisible();
+
+      await page.getByTestId("edit-response").click();
+      await page.getByTestId("edit-phone").fill(`0944${digits}`);
+      await page.getByTestId("save-edit").click();
+      await expect(page.getByTestId("thanks-summary")).toContainText(`0944${digits}`);
+
+      await page.getByTestId("cancel-registration").click();
+      await page.getByTestId("confirm-cancel").click();
+      await expect(page.getByTestId("thanks-cancelled")).toContainText("cancelled");
+      expect(await db.student.findFirst({ where: { email: email.toLowerCase() } })).toBeNull();
+    } finally {
+      await removeTestData(tag);
+      await db.student.deleteMany({ where: { email: email.toLowerCase() } });
+    }
+  });
 });

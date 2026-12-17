@@ -49,17 +49,20 @@ model StaffUser {
   auditEntries       AuditEntry[]
 }
 
-// Add-only history of staff changes; a database trigger rejects edits and deletes.
+// Add-only history of changes; a database trigger rejects edits and deletes.
+// Staff changes set staffUserId; student-form token edits set actorLabel instead.
 model AuditEntry {
-  id          String    @id @default(cuid())
-  staffUserId String
-  staffUser   StaffUser @relation(fields: [staffUserId], references: [id])
+  id          String     @id @default(cuid())
+  staffUserId String?
+  staffUser   StaffUser? @relation(fields: [staffUserId], references: [id])
+  /// Non-staff actor label when staffUserId is null (e.g. New student form).
+  actorLabel  String?
   action      String // e.g. "registration.result.set"
   entityType  String // e.g. "Registration"
   entityId    String
   before      Json?
   after       Json?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime   @default(now())
 
   @@index([entityType, entityId])
   @@index([staffUserId])

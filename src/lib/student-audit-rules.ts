@@ -5,9 +5,13 @@ export const STUDENT_HISTORY_PAGE_SIZE = 20;
 const ACTION_LABELS: Record<string, string> = {
   "student.setStatus": "Changed status",
   "student.updateProfile": "Updated profile",
+  "student.newForm.edit": "Edited New-form details",
+  "student.newForm.cancel": "Cancelled New-form registration",
   "registration.setResult": "Set course result",
   "registration.addHistory": "Added past course history",
   "registration.deleteHistory": "Deleted staff-added history",
+  "registration.newForm.edit": "Edited New-form registration",
+  "registration.newForm.cancel": "Cancelled New-form registration",
   "staffFlag.resolve": "Resolved a result conflict",
 };
 

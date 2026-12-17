@@ -1,21 +1,42 @@
 import { getLangAndMessages } from "@/i18n/server";
+import { getThankYouByToken } from "@/lib/new-student";
+import { ThanksPanel } from "../thanks-panel";
 
-/** Stub thank-you until ticket 04 fills in summary, edit, and cancel. */
-export default async function NewFormThanksStubPage({
+export default async function NewFormThanksPage({
   params,
 }: {
   params: Promise<{ token: string }>;
 }) {
-  const { token } = await params;
-  const { t } = await getLangAndMessages();
+  const { token: raw } = await params;
+  const token = decodeURIComponent(raw);
+  const { lang, t } = await getLangAndMessages();
+  const view = await getThankYouByToken(token);
+
+  if (view.status === "editable" || view.status === "readonly") {
+    return (
+      <ThanksPanel
+        lang={lang}
+        t={t}
+        token={view.editToken}
+        mode={view.status}
+        summary={view.summary}
+        contacts={view.contacts}
+        eligibleTerms={view.eligibleTerms}
+        currentTermId={view.currentTermId}
+      />
+    );
+  }
 
   return (
-    <section className="space-y-3" data-testid="new-form-thanks">
-      <h1 className="text-2xl font-semibold text-brand">{t.newForm.thanks.title}</h1>
-      <p className="text-muted">{t.newForm.thanks.stub}</p>
-      <p className="sr-only" data-testid="thanks-token">
-        {token}
-      </p>
-    </section>
+    <ThanksPanel
+      lang={lang}
+      t={t}
+      token={token}
+      mode={view.status}
+      summary={null}
+      contacts={view.contacts}
+      eligibleTerms={[]}
+      currentTermId=""
+    />
   );
 }

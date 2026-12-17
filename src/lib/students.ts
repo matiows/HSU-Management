@@ -798,7 +798,7 @@ export async function listStudentChangeHistory(
       id: row.id,
       action: row.action,
       summary: formatStudentAuditAction(row.action),
-      staffName: row.staffUser.name,
+      staffName: row.staffUser?.name ?? row.actorLabel ?? "Unknown",
       whenLabel: formatStudentAuditWhen(row.createdAt),
       createdAt: row.createdAt,
     })),

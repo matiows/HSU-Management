@@ -4,6 +4,7 @@ import {
   feeSnapshot,
   findStarterCourse,
   isDuplicatePrimaryContact,
+  isEditTokenActive,
   isValidEmailShape,
   isValidNewStudentPhone,
   listEligibleTerms,
@@ -191,5 +192,34 @@ describe("feeSnapshot", () => {
   it("sets feeAmount and amountDue to the term fee (no scholarship % in Track A)", () => {
     expect(feeSnapshot(1600)).toEqual({ feeAmount: 1600, amountDue: 1600 });
     expect(feeSnapshot(2000)).toEqual({ feeAmount: 2000, amountDue: 2000 });
+  });
+});
+
+describe("isEditTokenActive", () => {
+  const token = "secret";
+  const future = new Date("2026-11-17T12:00:00.000Z");
+
+  it("is active before expiry when payment is not approved", () => {
+    expect(
+      isEditTokenActive(
+        { editToken: token, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED" },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it("is inactive when expired, missing, or payment approved", () => {
+    expect(
+      isEditTokenActive(
+        { editToken: token, editTokenExpiresAt: new Date("2026-11-14T12:00:00.000Z"), paymentStatus: "NOT_SUBMITTED" },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isEditTokenActive({ editToken: null, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED" }, now),
+    ).toBe(false);
+    expect(
+      isEditTokenActive({ editToken: token, editTokenExpiresAt: future, paymentStatus: "APPROVED" }, now),
+    ).toBe(false);
   });
 });
