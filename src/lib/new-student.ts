@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   editTokenExpiry,
+  emailForStore,
   feeSnapshot,
   findStarterCourse,
   isDuplicatePrimaryContact,
@@ -129,6 +130,21 @@ export async function primaryContactTaken(phone: string, email: string): Promise
     select: { id: true, phone: true, email: true },
   });
   return isDuplicatePrimaryContact({ phone, email }, others);
+}
+
+/** Blur helpers: check one primary field at a time. */
+export async function primaryPhoneTaken(phone: string): Promise<boolean> {
+  const digits = normalizePhoneDigits(phone);
+  if (digits.length < 9) return false;
+  const others = await db.student.findMany({ select: { phone: true } });
+  return others.some((other) => other.phone && normalizePhoneDigits(other.phone) === digits);
+}
+
+export async function primaryEmailTaken(email: string): Promise<boolean> {
+  if (!email.trim()) return false;
+  const key = emailForStore(email);
+  const others = await db.student.findMany({ select: { email: true } });
+  return others.some((other) => other.email && emailForStore(other.email) === key);
 }
 
 /**

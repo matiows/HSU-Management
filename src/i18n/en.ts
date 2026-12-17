@@ -15,4 +15,56 @@ export const en: Messages = {
     scholarship: { title: "Scholarship application" },
     lateSubmission: { title: "Late submission" },
   },
+  support: {
+    heading: "Need help?",
+    email: "Email",
+    phone: "Phone",
+    telegram: "Telegram",
+  },
+  newForm: {
+    closed: {
+      body: "Registration is not open for new students right now. If you need help, use the contacts below.",
+    },
+    steps: {
+      basic: "Basic information",
+      course: "Course and term",
+    },
+    fields: {
+      firstName: "First name",
+      middleName: "Middle name",
+      lastName: "Last name",
+      phone: "Phone number",
+      email: "Email",
+      middleOrLastHint: "Enter at least a middle name or a last name.",
+    },
+    actions: {
+      continue: "Continue",
+      back: "Back",
+      submit: "Submit",
+      submitting: "Submitting…",
+    },
+    courseStep: {
+      courseLabel: "Course",
+      termLabel: "Term",
+      termConfirm: "You will register for this open term.",
+      pickTerm: "Which open term do you want to register for?",
+    },
+    duplicate: {
+      message:
+        "We already have a student with this phone or email. Use the Existing student form, or contact support.",
+      existingLink: "Go to the Existing student form",
+    },
+    errors: {
+      firstName: "Enter your first name.",
+      middleOrLast: "Enter your middle name or last name.",
+      phone: "Enter a phone number with at least 9 digits.",
+      email: "Enter a valid email address.",
+      term: "Choose a term.",
+      generic: "Something went wrong. Please try again.",
+    },
+    thanks: {
+      title: "Thank you",
+      stub: "Your registration was received.",
+    },
+  },
 };

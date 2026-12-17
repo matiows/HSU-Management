@@ -1,5 +1,5 @@
 # 01: New-form eligibility and match rules
-Status: todo
+Status: done (branch `slice-5-new-form`)
 Blocked by: none
 Type: AFK
 
@@ -12,20 +12,20 @@ term. No UI yet.
 
 ## Acceptance
 
-- [ ] Starter course = first **active** catalog course by Admin position;
+- [x] Starter course = first **active** catalog course by Admin position;
       retired courses are skipped.
-- [ ] Eligible terms = currently open terms that include that starter course
+- [x] Eligible terms = currently open terms that include that starter course
       as a term course; empty list means registration unavailable for New form.
-- [ ] Phone: strip spaces, dashes, leading `+`; require at least 9 digits;
+- [x] Phone: strip spaces, dashes, leading `+`; require at least 9 digits;
       duplicate compare uses digits only on primary phone.
-- [ ] Email: basic shape check; compare case-insensitively; helper to store
+- [x] Email: basic shape check; compare case-insensitively; helper to store
       lowercased.
-- [ ] Duplicate match: true if another student's primary phone digits or
+- [x] Duplicate match: true if another student's primary phone digits or
       primary email (lowercased) equals the candidate; secondary contacts
       ignored.
-- [ ] Fee snapshot helper: `{ feeAmount, amountDue }` both equal the term's
+- [x] Fee snapshot helper: `{ feeAmount, amountDue }` both equal the term's
       fee (Track A has no scholarship %).
-- [ ] Rule tests in `tests/rules/` cover the above (including several open
+- [x] Rule tests in `tests/rules/` cover the above (including several open
       terms, open term without starter, email case, phone punctuation).
 
 ## Notes
