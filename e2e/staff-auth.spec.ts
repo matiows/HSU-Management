@@ -195,10 +195,17 @@ test.describe("temporary passwords", () => {
 
 test.describe("staff home and role access", () => {
   const EXPECTED: Record<StaffRole, string[]> = {
-    TEACHER: ["resultsStatus"],
-    ASSISTANT: ["paymentReview"],
-    ADMIN: ["termsCourses", "resultsStatus", "paymentReview", "scholarshipReview", "csvImport"],
-    SUPER_ADMIN: ["termsCourses", "resultsStatus", "paymentReview", "scholarshipReview", "csvImport", "staffAccounts"],
+    TEACHER: ["studentDirectory"],
+    ASSISTANT: ["studentDirectory", "paymentReview"],
+    ADMIN: ["studentDirectory", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
+    SUPER_ADMIN: [
+      "studentDirectory",
+      "termsCourses",
+      "paymentReview",
+      "scholarshipReview",
+      "csvImport",
+      "staffAccounts",
+    ],
   };
 
   for (const [role, sections] of Object.entries(EXPECTED) as [StaffRole, string[]][]) {
@@ -209,7 +216,7 @@ test.describe("staff home and role access", () => {
       );
       expect(shown).toEqual(sections);
       for (const section of sections) {
-        const built = section === "termsCourses" || section === "staffAccounts";
+        const built = section === "studentDirectory" || section === "termsCourses" || section === "staffAccounts";
         if (built) await expect(page.getByTestId(`section-${section}`).getByRole("link")).toContainText("Open");
         else await expect(page.getByTestId(`section-${section}`)).toContainText("Coming soon");
       }

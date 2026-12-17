@@ -1,0 +1,191 @@
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import {
+  createTestCourse,
+  createTestStaff,
+  createTestTerm,
+  expectNoSidewaysScroll,
+  openSidebar,
+  removeTestData,
+  signInAndWait,
+  testTag,
+  testTermLabel,
+} from "./helpers";
+
+const db = new PrismaClient();
+
+let tag: string;
+
+test.beforeEach(() => {
+  tag = testTag();
+});
+
+test.afterEach(async () => {
+  const students = await db.student.findMany({
+    where: { lastName: { contains: tag } },
+    select: { id: true },
+  });
+  const studentIds = students.map((s) => s.id);
+  if (studentIds.length > 0) {
+    await db.registration.deleteMany({ where: { studentId: { in: studentIds } } });
+    await db.student.deleteMany({ where: { id: { in: studentIds } } });
+  }
+  await removeTestData(tag);
+});
+
+async function createDirectoryStudent(data: {
+  firstName: string;
+  lastName?: string;
+  middleName?: string;
+  title?: string;
+  phone?: string;
+  email?: string;
+  status?: "ACTIVE" | "GRADUATED" | "PROSPECTIVE";
+}) {
+  return db.student.create({
+    data: {
+      firstName: data.firstName,
+      middleName: data.middleName,
+      lastName: data.lastName ?? `Dir${tag}`,
+      title: data.title,
+      phone: data.phone,
+      email: data.email,
+      status: data.status ?? "ACTIVE",
+      source: "STAFF",
+    },
+  });
+}
+
+async function registerStudent(
+  studentId: string,
+  termId: string,
+  courseId: string,
+  result: "UNSET" | "PASSED" | "FAILED" = "UNSET",
+) {
+  const termCourse = await db.termCourse.findUniqueOrThrow({ where: { termId_courseId: { termId, courseId } } });
+  return db.registration.create({
+    data: {
+      studentId,
+      termId,
+      termCourseId: termCourse.id,
+      choice: "STAFF_SELECTED",
+      result,
+      feeAmount: 1600,
+      amountDue: 1600,
+    },
+  });
+}
+
+test.describe("student directory", () => {
+  test("signed-out visits are sent to sign-in", async ({ page }) => {
+    await page.goto("/students");
+    await expect(page).toHaveURL(/\/\?next=/);
+  });
+
+  for (const role of ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
+    test(`${role} can open the directory from the sidebar`, async ({ page }) => {
+      await signInAndWait(page, await createTestStaff(role));
+      const nav = await openSidebar(page);
+      await expect(nav.getByTestId("nav-studentDirectory")).toBeVisible();
+      await expect(nav.getByTestId("nav-resultsStatus")).toHaveCount(0);
+      await nav.getByRole("link", { name: "Student directory" }).click();
+      await expect(page).toHaveURL("/students");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Student directory");
+    });
+  }
+
+  test("Assistant can search, filter and see paginated rows", async ({ page }) => {
+    const course = await createTestCourse(`${tag}B`, `Bible ${tag}`);
+    const other = await createTestCourse(`${tag}S`, `Science ${tag}`);
+    const term = await createTestTerm(testTermLabel(tag), [course.id, other.id]);
+
+    const target = await createDirectoryStudent({
+      title: "Dn.",
+      firstName: "Mulu",
+      middleName: "Kassa",
+      lastName: `Ayele${tag}`,
+      phone: "+251 911-234-567",
+      email: `mulu-${tag}@test.local`,
+      status: "ACTIVE",
+    });
+    await registerStudent(target.id, term.id, course.id, "PASSED");
+
+    await createDirectoryStudent({
+      firstName: "Other",
+      lastName: `Person${tag}`,
+      phone: "0911000000",
+      email: `other-${tag}@test.local`,
+      status: "GRADUATED",
+    });
+    await registerStudent(
+      (
+        await createDirectoryStudent({
+          firstName: "Science",
+          lastName: `Only${tag}`,
+          status: "ACTIVE",
+        })
+      ).id,
+      term.id,
+      other.id,
+      "UNSET",
+    );
+
+    for (let i = 0; i < 50; i++) {
+      await createDirectoryStudent({
+        firstName: `Pad${String(i).padStart(2, "0")}`,
+        lastName: `Page${tag}`,
+      });
+    }
+
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto("/students");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Student directory");
+
+    const rows = page.getByTestId("student-row");
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByTestId("directory-page-info")).toContainText(/\d{2,}/);
+    await expect(page.getByRole("navigation", { name: "Pagination" })).toBeVisible();
+
+    await page.getByLabel("Search").fill(`Ayele${tag}`);
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(`Dn. Mulu Kassa Ayele${tag}`);
+    await expect(rows.first()).toContainText(`Bible ${tag}`);
+    await expect(rows.first()).toContainText("Passed");
+
+    await page.getByLabel("Search").fill("911-234");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(rows.filter({ hasText: `Ayele${tag}` })).toHaveCount(1);
+
+    await page.getByLabel("Search").fill("");
+    await page.getByLabel("Status").selectOption("ACTIVE");
+    await page.getByLabel("Course").selectOption({ label: `Bible ${tag}` });
+    await page.getByLabel("Term").selectOption({ label: term.label });
+    await page.getByLabel("Result").selectOption("PASSED");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(`Dn. Mulu Kassa Ayele${tag}`);
+
+    await rows.first().click();
+    await expect(page).toHaveURL(`/students/${target.id}`);
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Student directory");
+  });
+
+  test("fits a small phone without sideways scrolling", async ({ page }) => {
+    await createDirectoryStudent({ firstName: "Phone", lastName: `Fit${tag}` });
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto("/students");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Student directory");
+    await expectNoSidewaysScroll(page);
+  });
+});
+
+test.describe("staff home directory link", () => {
+  test("home shows Student directory for an Assistant", async ({ page }) => {
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await expect(page.getByTestId("section-studentDirectory")).toContainText("Student directory");
+    await expect(page.getByTestId("section-resultsStatus")).toHaveCount(0);
+    await page.getByTestId("section-studentDirectory").getByRole("link").click();
+    await expect(page).toHaveURL("/students");
+  });
+});

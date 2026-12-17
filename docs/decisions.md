@@ -95,7 +95,9 @@ ask, don't assume. When a new decision is made, add it here.
   see it). Ticking it with no active grant on file still submits and raises a
   staff flag.
 - Late pass/fail entered after registration never changes the registration
-  automatically; it raises a staff conflict flag.
+  automatically; it raises a staff conflict flag when the new result
+  contradicts the **later** registration's course choice (see Student
+  directory). Unrelated late grades do not raise a flag.
 - Pass/fail and graduation status are set manually by staff.
 - The site never enrolls anyone on HSU; teachers do that later.
 - Saving half-finished forms: parked.
@@ -188,17 +190,92 @@ ask, don't assume. When a new decision is made, add it here.
 - A deactivated account trying to sign in sees "This account has been
   deactivated. Contact a Super Admin."
 - The new password must differ from the temporary one.
-- Who can view the student directory and the late submissions list: decided
-  in Slices 4 and 9.
+- Who can view the late submissions list: decided in Slice 9.
 - Fixed roles: Teacher, Assistant, Admin, Super Admin.
-  - Terms and courses: Admin, Super Admin
+  - Student directory (view): Teacher, Assistant, Admin, Super Admin
   - Pass/fail and student status: Teacher, Admin, Super Admin
+  - Student profile edit: Super Admin only
+  - Terms and courses: Admin, Super Admin
   - Payment review: Assistant, Admin, Super Admin
   - Scholarship review: Admin, Super Admin
   - CSV import: Admin, Super Admin
 - Staff site is English only. Main address (`/`) is the staff sign-in page.
 - Every staff change is recorded in the audit history (who, when, what, before,
   after). Student submissions are their own records, not audit entries.
+
+## Student directory (Slice 4)
+
+- Sidebar label: **Student directory**. One section for all four roles. Edit
+  controls are hidden or disabled for roles that cannot use them (Assistants
+  are view-only; profile edit is Super Admin only).
+- Flow: directory list → click a student → student page (profile, course
+  history, Teacher+ status and pass/fail, change history). No staff "add
+  student" in V1; new students come from the New student form (Slice 5). The
+  117 loaded profiles are found and maintained here.
+- List: always show everyone on open (paginated, 50 per page). Search and
+  filters narrow the list. Sort: most recent activity first — whichever is
+  newer between the student's last profile/status update and their latest
+  registration.
+- Search: one box; partial match on first / middle / last name, email, or
+  phone, including secondary email and secondary phone. Phone match compares
+  digits only (ignore spaces, dashes, and a leading `+`), and only when the
+  query looks like a phone (digits and phone punctuation), so digits inside a
+  name do not become a phone search.
+- Filters: student status; catalog course; term; result (Passed / Failed /
+  Not set). Status filters the student record. Course, term, and result match
+  students who have **at least one** registration matching the chosen filters
+  (AND). Term filter alone is enough to list without typing a search.
+- List columns: name, phone, email, status, latest course + term + result.
+  Each row opens the student page. Name: title (when set) + first / middle /
+  last. Empty latest course cell: "No course yet". Filled cell: English course
+  name · term label · result (Not set / Passed / Failed). Latest registration
+  for that cell is the one with the newest of its createdAt / updatedAt.
+
+- Batch pass/fail: available only when **both** course and term filters are
+  set. Checkboxes on the list; "select all" means the current page only.
+  Teacher+ set Not set / Passed / Failed for the selected students' matching
+  registration, with a confirm that shows the count. Student status is never
+  batch-edited.
+- Student page — profile: show all imported Populi fields (name parts, phones,
+  emails, gender, date of birth, address, education, church role/parish,
+  program, application term / id) plus status and source. Hide Telegram
+  fields (Slice 10). Source and application id are read-only. Super Admin
+  edits the other shown fields. Duplicate phone or email (another student
+  already has it): warn and name the other student, but allow save.
+- Student status: all six values (active, graduated, not active, withdrawal
+  submitted, prospective, deferred). Teacher+ change with a confirm. One
+  student at a time.
+- Course history: newest first. Each row shows term, course, result, and
+  registration choice (new / next / retake / …). Payment and scholarship
+  details wait for Slices 7–8.
+- Pass/fail on a history row: Teacher+ choose Not set / Passed / Failed, with
+  a short confirm. Audited. Changing a result never auto-edits a later
+  registration.
+- Result conflict: when the saved result contradicts how a **later**
+  registration chose its course (e.g. they took "next course" after this one
+  and this one is then marked Failed; or they chose retake /
+  continue-after-fail and this one is then marked Passed), create a
+  `RESULT_CONFLICT` staff flag, show it on the student page and on that
+  history row. Do not flag every late grade — only real contradictions.
+  Teacher+ can resolve the flag on the student page (optional short note,
+  audited). No separate flags inbox in this slice.
+- Add past course history (for the 117 and corrections): Teacher+ pick an
+  existing term and a catalog course, set result in the same step; choice =
+  staff-selected history; fee snapshot = that term's fee; payment status =
+  not submitted; amount due = fee. Still one course per student per term. If
+  the course is not yet on that term and the term is **not** open for
+  registration, saving adds the course to the term (audited). If the term is
+  open, block and tell staff to ask an Admin (or pick another term). The term
+  itself must already exist under Terms and courses.
+- Delete history: Teacher+ may delete a **staff-added** history row only
+  (confirm). Rows created by student forms are not deletable in this slice.
+- Change history on the student page: compact list of recent staff changes for
+  this student (status, results, profile, flags, history add/delete), last 20
+  with "show more". Visible to everyone who can open the directory. Audit
+  records are still written for every change even without opening this panel.
+- Out of scope for Slice 4: creating students, payment/scholarship UI, CSV
+  import, Telegram, a global flags inbox, select-all across pages, paste-many
+  search.
 
 ## CSV import
 

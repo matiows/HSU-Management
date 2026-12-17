@@ -4,7 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
-  ClipboardCheck,
+  Contact,
   FileUp,
   GraduationCap,
   House,
@@ -28,8 +28,9 @@ export type ShellStaff = { name: string; email: string; role: string };
 
 const ICONS: Record<NavItem["key"], LucideIcon> = {
   home: House,
+  studentDirectory: Contact,
   termsCourses: BookOpen,
-  resultsStatus: ClipboardCheck,
+  resultsStatus: Contact,
   paymentReview: Receipt,
   scholarshipReview: GraduationCap,
   csvImport: FileUp,
@@ -165,6 +166,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
 
 /** Pages one level below a section, with the way back. First match wins. */
 const TRAILS: { under: string; parent: string; href: string; page: string }[] = [
+  { under: "/students/", parent: "Student directory", href: "/students", page: "Student" },
   { under: "/staff-accounts/", parent: "Staff accounts", href: "/staff-accounts", page: "Account details" },
   { under: "/terms-courses/terms/new", parent: "Terms and courses", href: "/terms-courses", page: "New term" },
   { under: "/terms-courses/terms/", parent: "Terms and courses", href: "/terms-courses", page: "Term details" },
