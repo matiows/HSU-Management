@@ -100,10 +100,13 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   Creates Student + Registration. No bank, receipt, or scholarship UI.
 - **Track B:** extends the same form with payment + scholarship student path
   and private Storage. Staff queues / grants stay in Slices 7–8 unless a
-  Track B decision must land earlier.
+  Track B decision must land earlier. Track B ships as **extra Slice 5
+  tickets** after Track A (not under 7–8). See **Track B** below.
 - **Status after pay (Track B / Slice 7 — do not drop):** New-form submit
   leaves the student `prospective`. When staff **Approve** a receipt for that
   student, set status to `active` (Teacher+ can still change status later).
+- Track A is build-only; no live students register on Track A alone. No
+  backfill or pay-nudge for Track A-only rows when Track B lands.
 
 ### New student form — Track A (owner, 17 Dec 2026)
 
@@ -170,14 +173,133 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
 - The site never enrolls anyone on HSU; teachers do that later.
 - Saving half-finished forms: parked.
 
+### New student form — Track B (owner, 17–18 Dec 2026)
+
+Payment + scholarship on the New form, plus private Storage. Staff payment
+queue, decline/re-upload UI, grant %, carry-over, remainder links, and
+standalone `/scholarship` stay in Slices 7–8. Tickets: extra Slice 5 tickets
+after Track A (`docs/slices/slice-5/track-b-spec.md`).
+
+**Receipt required unless scholarship**
+
+- Pay-only: bank pick optional; **receipt required** to submit.
+- “Consider me for scholarship” ticked: receipt optional; may also upload
+  (both paths allowed on one submit).
+- Form stays open with zero active banks (details may be shared outside the
+  site). Show active banks when any exist; bank pick is always optional.
+  `PaymentSubmission.bankAccountId` may be null.
+
+**Step 2 layout (course & payment)**
+
+- Order: fee → why-we-charge note → banks → receipt → “consider me” at the
+  bottom.
+- Fee display: number + Birr / ብር (e.g. “1,600 Birr” / “1,600 ብር”). No %
+  breakdown on New form (no grant yet).
+- Why-we-charge: seed working Amharic/English defaults (Admins edit on Payment
+  tab). If a language’s note is empty, hide the note block; still show fee and
+  banks.
+  - EN default: “This fee helps cover the cost of the online system Holy
+    Sophia University uses for registration and courses (costs are managed in
+    USD).”
+  - AM default: “ይህ ክፍያ ቅዱስ ሶፊያ ዩኒቨርሲቲ ለምዝገባና ለትምህርት
+    የሚጠቀምበትን የኦንላይን ስርዓት ወጪ ለመሸፈን ይረዳል (ወጪዎቹ በ USD
+    ይተዳደራሉ)።”
+
+**Soft confirm (“consider me”)**
+
+- Click opens confirm first; checkbox stays ticked only after Confirm. Cancel
+  leaves it unticked.
+- EN title: “Apply for a scholarship?” Body: Scholarships are for students who
+  truly cannot cover the course fee. If you confirm, you’ll answer a few short
+  questions. (No mention of receipt optional.)
+- AM title: ለስኮላርሺፕ ማመልከት ይፈልጋሉ? Body: ስኮላርሺፕ የሚሰጠው የኮርስ
+  ክፍያውን በእውነት መሸፈን ለማይችሉ ተማሪዎች ነው። ከተስማሙ ጥቂት አጭር
+  ጥያቄዎችን ይመልሳሉ።
+- Untick after step 3: answers stay in **client state only** for that
+  tab/session; retick shows them pre-filled; submit without the tick creates
+  no `ScholarshipApplication`. Refresh loses them (no draft save).
+
+**Scholarship step 3 — working copy (owner may edit in testing)**
+
+- Intro EN: “Fill out this scholarship questionnaire honestly so we can award
+  scholarships fairly.”
+- Intro AM: ስኮላርሺፑን በፍትሃዊ መንገድ እናዳርስ ዘንድ ይህን የስኮላርሺፕ
+  መጠይቅ በታማኝነት ይሙሉ።
+- Q1 structured — situation: Employed / Self-employed / Studying (other
+  program) / Not employed / Other. AM options: ሠራተኛ · የራስ ሥራ · በሌላ
+  ፕሮግራም ተማሪ · ሥራ የሌለኝ · ሌላ.
+- Q2 structured — can pay without help: No / Only part of it / Yes, but it
+  would be a serious hardship. AM: አይ · ከፊሉን ብቻ · አዎ፣ ግን በጣም ከባድ
+  ይሆንብኛል.
+- Q3 paragraph EN: Briefly explain why you need a scholarship for this course.
+  AM: ለዚህ ኮርስ ስኮላርሺፕ ለምን እንደሚያስፈልግዎ ይጻፉ።
+- Q4 paragraph EN: What inspired you to take this course, or what is your
+  reason for wanting to study it? AM: ይህን ኮርስ ለመማር ያነሳሳዎት ወይም
+  ይፈለጉበት ምክንያት ምንድን ነው?
+- Q5 paragraph EN: Is there additional information you would like to share
+  with us? AM: ሊያጋሩን የሚፈልጉት ተጨማሪ መረጃ አለ?
+- All five required when step 3 is shown. Paragraphs: max ~1000 characters;
+  hard block over limit; character counter only when near the end (~last 100).
+- Answers JSON keys: `situation`, `canPay`, `needReason`, `courseHelp`,
+  `other`. Application links to the registration’s course via
+  `ScholarshipApplicationCourse` (starter course).
+
+**Submit rows / payment status**
+
+- Pay only: `wantsScholarship` false; `paymentStatus` = `PENDING_REVIEW`;
+  `PaymentSubmission` + `StoredFile`.
+- Scholarship only: `wantsScholarship` true; `paymentStatus` =
+  `AWAITING_SCHOLARSHIP` (new enum value); `ScholarshipApplication` (+ course
+  row); no payment/file rows.
+- Both: `wantsScholarship` true; `paymentStatus` = `PENDING_REVIEW`; payment +
+  file + scholarship rows.
+- Fee fields unchanged until a grant (Slice 8): `feeAmount` = term fee,
+  `scholarshipPercent` = 0, `amountDue` = full fee.
+- `PaymentSubmission.amountExpected` = registration `amountDue` at submit.
+  Term change on Edit updates `amountExpected` to the new `amountDue`.
+- Later status transitions after grant/decline: Slice 7–8 (not Track B).
+
+**Receipt upload (student)**
+
+- Types: JPEG, PNG, WebP, PDF, HEIC; max 10 MB; one file; clear inline errors.
+- Upload to private Storage **temp** on step 2; **Next** blocked until upload
+  succeeds. Final Submit only promotes + writes DB rows (HEIC → JPEG on
+  promote). Signed temp-upload URL valid **2 hours**. Abandoned temps deleted
+  after **24 hours** (daily Vercel cron).
+- Replace and Remove allowed on step 2 before submit.
+
+**Thank-you (Track B)**
+
+- Track A summary + Edit + contacts, plus a short path-specific status line:
+  receipt pending review / scholarship received / both. No pay CTA (Slice 7 /
+  Telegram later).
+
+**Edit / cancel with payment or scholarship**
+
+- Same Track A edit window (48h or until receipt **Approved**).
+- Scope unchanged: basic info, term, cancel. Scholarship answers not editable
+  via token. Pending `PaymentSubmission` / file stay on the registration when
+  term changes (Storage path/name not rewritten); `amountExpected` updates.
+- Cancel: delete registration + pending payment/scholarship rows + Storage
+  object for that receipt.
+
+**Merge onto Track A**
+
+- Additive; no feature flag. Ticket order: Storage foundations → payment UI →
+  scholarship step → submit wiring. Do not show payment upload UI before
+  Storage works.
+
 ## Payment
 
 - Fee 1600 (Admin-editable, set per term; see Terms) plus a short "why we
   charge" note: one note for all terms, Amharic and English, edited by
-  Admins, blank until the owner sends the wording.
+  Admins. Track B seeds working defaults (see Track B); if a language’s note
+  is empty at runtime, hide that note on the student form.
 - Bank accounts: bank name, account holder, account number. Admins add, edit,
   reorder and turn them off / on; no deleting (receipts point to them);
-  turned-off accounts are hidden from students. No limit on how many.
+  turned-off accounts are hidden from students. No limit on how many. Bank
+  pick on the New form is **optional** (payment details may be shared outside
+  the site); `PaymentSubmission.bankAccountId` may be null.
 - Contacts tab: support email, phone and Telegram, plus the Telegram username
   for late audio / video work. All optional. Telegram usernames: 5–32
   letters, digits or underscores, typed with or without "@", shown with it.
@@ -200,12 +322,14 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
 - A grant = student + course + %; active until revoked.
 - Active grant auto-applies when moving to the **next** course. Never on a
   retake / repeat of a failed course: staff must review (flag).
-- Form: 2 short structured questions + 3 short paragraphs (wording later).
+- Form: 2 short structured questions + 3 short paragraphs. New-form working
+  wording and keys are under **Track B** (owner may edit in testing).
 - Inside registration it's the conditional step 3 above. A standalone
   scholarship form also exists (anytime / staff-sent links), following the same
   course rules from the student's latest registration.
-- Which course they can apply for: New → Bible Study; passed → next; failed →
-  failed course or next; result not set → previous and/or next.
+- Which course they can apply for: New → first active catalog course (by Admin
+  order); passed → next; failed → failed course or next; result not set →
+  previous and/or next.
 - Approve and Decline each have a default message; staff can edit it for that
   one send without changing the saved default. Archive is silent.
 - Review: Admin + Super Admin only; reviewers can see archives.
@@ -372,8 +496,23 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
 
 - V1: private Supabase Storage, staff access only through the staff site.
   Google Drive sync later (the site keeps its own file index).
-- Folder: `HSU/{term}/{course}/{type}/`.
-- File name: `FirstName_LastName_TermShort_CourseCode_Type_YYYYMMDD-HHMMSS.ext`.
+- One private bucket (e.g. `hsu-files`). Browser never uses the service role.
+  Student upload: server issues a short-lived signed upload URL into `tmp/…`
+  (2 hours). On submit the server moves into the final path and writes
+  `StoredFile`. Staff later get short-lived signed download URLs only through
+  staff pages (Slice 7+). No public bucket policies.
+- Folder: `HSU/{term}/{course}/{type}/` where `{term}` and file `TermShort` are
+  the same slug from the Populi label (e.g. `2026-2027_Fall_3`, parentheses
+  date dropped); `{course}` = catalog course code (e.g. `HMA-ETHM-501`);
+  `{type}` for receipts = `receipt`.
+- File name:
+  `FirstName_LastName_TermShort_CourseCode_Type_YYYYMMDD-HHMMSS.ext`.
+  First + last when both exist; if last empty, first + middle. Sanitize: keep
+  Latin and Ethiopic letters, digits, `_`; spaces → `_`; strip other
+  punctuation. Timestamp in Africa/Addis_Ababa.
+- Receipts: JPEG, PNG, WebP, PDF, HEIC; max 10 MB. HEIC converts to JPEG on
+  promote (final path stores `.jpg`). Abandoned `tmp/` objects deleted after
+  24 hours via daily Vercel cron.
 
 ## Language and look
 

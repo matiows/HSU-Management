@@ -35,10 +35,11 @@ receipt approve is recorded there for Track B / Slice 7. Build split handoff:
 
 ## Out of scope
 
-- Payment, banks, receipt upload, Storage (Track B / Slice 7)
-- Scholarship tick, questions, applications (Track B / Slice 8)
+- Payment, banks, receipt upload, Storage → Track B
+  (`docs/slices/slice-5/track-b-spec.md`, tickets 05–08)
+- Scholarship tick, questions, applications → Track B
 - Existing student form (Slice 6)
-- Staff payment / scholarship queues
+- Staff payment / scholarship queues (Slices 7–8)
 - Telegram (Slice 10)
 - Saving half-finished forms (parked)
 - Auto status→`active` (wired when receipt Approve exists)
@@ -51,3 +52,5 @@ receipt approve is recorded there for Track B / Slice 7. Build split handoff:
 | 02 | Submit creates student + registration | 01       | AFK  |
 | 03 | New-form wizard UI                  | 02         | AFK  |
 | 04 | Thank-you, edit token, cancel       | 02         | AFK  |
+
+Track B tickets 05–08: see `docs/slices/slice-5/track-b-spec.md`.

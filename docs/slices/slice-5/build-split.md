@@ -45,23 +45,24 @@ Slices 7–8 unless a decision must land earlier.
 - Existing-form payment / "I have sponsorship" (Slice 6).
 - Telegram (Slice 10).
 
-**Where tickets live after the Track B grill**
+**Where tickets live**
 
-Propose in the Track B spec: extra Slice 5 tickets after Track A, or tickets
-under Slices 7–8. Record in `docs/decisions.md` and `docs/v1-plan.md`.
+**Extra Slice 5 tickets 05–08** after Track A (owner, Track B grill). Spec:
+`docs/slices/slice-5/track-b-spec.md`. Slices 7–8 remain staff-side.
 
-**Status:** Not grilled yet. Fresh chat; read this file + `docs/decisions.md`
-first. Do not re-ask Track A.
+**Status:** Grilled (17–18 Dec 2026). Decisions in `docs/decisions.md` under
+**New student form — Track B** (+ Payment / Scholarships / Files updates).
+Owner should approve `track-b-spec.md` and tickets 05–08, then build in order
+05 → 06 → 07 → 08 (no feature flag; Storage before payment UI).
 
 ## Already decided (do not re-ask)
 
-See `docs/decisions.md` — Student forms (including Track A), Payment,
+See `docs/decisions.md` — Student forms (Track A + Track B), Payment,
 Scholarships, Files, Language and look, Opening registration, Terms and
 courses.
 
 ## Still open
 
-- Track B: receipt constraints, Storage ops, merge onto Track A, ticket
-  placement (Slice 5 vs 7–8).
-- Owner may tweak New-form i18n wording during testing (Track A ships real
-  copy, not lorem).
+- Owner may tweak New-form / scholarship i18n wording during testing.
+- Staff-side payment and scholarship review behaviour when those slices are
+  grilled (7–8), including transitions out of `AWAITING_SCHOLARSHIP`.

@@ -15,7 +15,10 @@ import {
   parseNewStudentBasicInfo,
   type NewStudentBasicInput,
 } from "@/lib/new-student-rules";
+import { parseScholarshipAnswers, type ScholarshipAnswers } from "@/lib/scholarship-rules";
 import { getSettings } from "@/lib/settings";
+import { promoteTempReceipt, storageBucket, type StoredFileMetadata } from "@/lib/storage";
+import { createAdminClient } from "@/lib/supabase";
 
 export type SupportContacts = {
   supportEmail: string | null;
@@ -23,8 +26,16 @@ export type SupportContacts = {
   supportTelegram: string | null;
 };
 
+export type ThankYouPathKind = "receipt" | "scholarship" | "both";
+
 export type NewFormSubmitInput = NewStudentBasicInput & {
   termId: string;
+  wantsScholarship?: boolean;
+  bankAccountId?: string | null;
+  tempReceiptPath?: string | null;
+  originalReceiptName?: string | null;
+  receiptMimeType?: string | null;
+  scholarshipAnswers?: ScholarshipAnswers | null;
 };
 
 export type NewFormSubmitSuccess = {
@@ -33,6 +44,7 @@ export type NewFormSubmitSuccess = {
   editToken: string;
   editTokenExpiresAt: Date;
   thankYouPath: string;
+  thankYouPathKind: ThankYouPathKind;
   summary: {
     firstName: string;
     middleName: string | null;
@@ -150,9 +162,19 @@ export async function primaryEmailTaken(email: string): Promise<boolean> {
   return others.some((other) => other.email && emailForStore(other.email) === key);
 }
 
+function thankYouPathKind(input: {
+  wantsScholarship: boolean;
+  hasReceipt: boolean;
+}): ThankYouPathKind {
+  if (input.wantsScholarship && input.hasReceipt) return "both";
+  if (input.wantsScholarship) return "scholarship";
+  return "receipt";
+}
+
 /**
  * Creates a prospective NEW_FORM student and NEW_STUDENT registration in one
- * transaction. Initial create is not audited (student submission).
+ * transaction, plus payment / scholarship rows for Track B. Initial create is
+ * not audited (student submission).
  */
 export async function submitNewStudentForm(
   input: NewFormSubmitInput,
@@ -163,6 +185,35 @@ export async function submitNewStudentForm(
   const parsed = parseNewStudentBasicInfo(input);
   if (!parsed.ok) return failSubmit("VALIDATION", parsed.error, contacts);
 
+  const wantsScholarship = Boolean(input.wantsScholarship);
+  const tempReceiptPath = input.tempReceiptPath?.trim() || null;
+  const hasReceipt = Boolean(tempReceiptPath);
+
+  if (!wantsScholarship && !hasReceipt) {
+    return failSubmit("VALIDATION", "Upload a receipt, or apply for a scholarship.", contacts);
+  }
+
+  let scholarshipAnswers: ScholarshipAnswers | null = null;
+  if (wantsScholarship) {
+    if (!input.scholarshipAnswers) {
+      return failSubmit("VALIDATION", "Please answer all scholarship questions.", contacts);
+    }
+    const answers = parseScholarshipAnswers(input.scholarshipAnswers);
+    if (!answers.ok) {
+      return failSubmit("VALIDATION", "Please answer all scholarship questions.", contacts);
+    }
+    scholarshipAnswers = answers.value;
+  }
+
+  if (hasReceipt) {
+    if (!tempReceiptPath?.startsWith("tmp/")) {
+      return failSubmit("VALIDATION", "The receipt upload is missing. Please upload again.", contacts);
+    }
+    if (!input.originalReceiptName?.trim() || !input.receiptMimeType?.trim()) {
+      return failSubmit("VALIDATION", "The receipt upload is missing. Please upload again.", contacts);
+    }
+  }
+
   const { starter, eligibleTerms } = await getNewFormEligibility(now);
   if (!starter || eligibleTerms.length === 0) {
     return failSubmit("UNAVAILABLE", UNAVAILABLE_MESSAGE, contacts);
@@ -171,11 +222,45 @@ export async function submitNewStudentForm(
   const chosen = eligibleTerms.find((term) => term.id === input.termId);
   if (!chosen) return failSubmit("INELIGIBLE_TERM", INELIGIBLE_MESSAGE, contacts);
 
+  if (input.bankAccountId) {
+    const bank = await db.bankAccount.findFirst({
+      where: { id: input.bankAccountId, active: true },
+      select: { id: true },
+    });
+    if (!bank) return failSubmit("VALIDATION", "That bank account is not available.", contacts);
+  }
+
   const phoneDigits = normalizePhoneDigits(parsed.value.phone);
   const emailKey = parsed.value.email;
   const editToken = newEditToken();
   const editTokenExpiresAt = editTokenExpiry(now);
   const fees = feeSnapshot(chosen.fee);
+  const paymentStatus = wantsScholarship && !hasReceipt ? "AWAITING_SCHOLARSHIP" : "PENDING_REVIEW";
+  const pathKind = thankYouPathKind({ wantsScholarship, hasReceipt });
+
+  // Promote before the DB write so we never store a PaymentSubmission without a file.
+  // On DB failure / duplicate, delete the final object so Storage is not left orphaned.
+  let promotedPath: string | null = null;
+  let promotedFile: StoredFileMetadata | null = null;
+
+  if (hasReceipt && tempReceiptPath) {
+    const result = await promoteTempReceipt({
+      tempPath: tempReceiptPath,
+      originalName: input.originalReceiptName!.trim(),
+      mimeType: input.receiptMimeType!.trim(),
+      // Real student id is written on StoredFile after create; path/name do not use it.
+      studentId: "pending",
+      firstName: parsed.value.firstName,
+      middleName: parsed.value.middleName,
+      lastName: parsed.value.lastName,
+      termLabel: chosen.label,
+      courseCode: starter.code,
+      at: now,
+    });
+    if (!result.ok) return failSubmit("VALIDATION", result.error, contacts);
+    promotedFile = result.value;
+    promotedPath = promotedFile.path;
+  }
 
   try {
     const created = await db.$transaction(async (tx) => {
@@ -211,18 +296,60 @@ export async function submitNewStudentForm(
           feeAmount: fees.feeAmount,
           amountDue: fees.amountDue,
           scholarshipPercent: 0,
-          paymentStatus: "NOT_SUBMITTED",
-          wantsScholarship: false,
+          paymentStatus,
+          wantsScholarship,
           claimsSponsorship: false,
           editToken,
           editTokenExpiresAt,
         },
       });
 
+      if (promotedFile) {
+        const file = await tx.storedFile.create({
+          data: {
+            kind: promotedFile.kind,
+            provider: promotedFile.provider,
+            bucket: promotedFile.bucket,
+            path: promotedFile.path,
+            fileName: promotedFile.fileName,
+            originalName: promotedFile.originalName,
+            mimeType: promotedFile.mimeType,
+            sizeBytes: promotedFile.sizeBytes,
+            studentId: student.id,
+          },
+        });
+        await tx.paymentSubmission.create({
+          data: {
+            registrationId: registration.id,
+            bankAccountId: input.bankAccountId || null,
+            receiptFileId: file.id,
+            amountExpected: fees.amountDue,
+            status: "PENDING",
+          },
+        });
+      }
+
+      if (wantsScholarship && scholarshipAnswers) {
+        const application = await tx.scholarshipApplication.create({
+          data: {
+            studentId: student.id,
+            registrationId: registration.id,
+            answers: scholarshipAnswers,
+            status: "PENDING",
+          },
+        });
+        await tx.scholarshipApplicationCourse.create({
+          data: { applicationId: application.id, courseId: starter.id },
+        });
+      }
+
       return { duplicate: false as const, student, registration };
     });
 
     if (created.duplicate) {
+      if (promotedPath) {
+        await createAdminClient().storage.from(storageBucket()).remove([promotedPath]);
+      }
       return failSubmit("DUPLICATE", DUPLICATE_MESSAGE, contacts);
     }
 
@@ -234,6 +361,7 @@ export async function submitNewStudentForm(
         editToken,
         editTokenExpiresAt,
         thankYouPath: thankYouPathForToken(editToken),
+        thankYouPathKind: pathKind,
         summary: {
           firstName: created.student.firstName,
           middleName: created.student.middleName,
@@ -247,6 +375,9 @@ export async function submitNewStudentForm(
       },
     };
   } catch (error) {
+    if (promotedPath) {
+      await createAdminClient().storage.from(storageBucket()).remove([promotedPath]);
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return failSubmit("DUPLICATE", DUPLICATE_MESSAGE, contacts);
     }
@@ -260,6 +391,7 @@ export type ThankYouView =
       registrationId: string;
       studentId: string;
       summary: NewFormSubmitSuccess["summary"];
+      pathKind: ThankYouPathKind;
       eligibleTerms: Array<{ id: string; label: string; fee: number }>;
       currentTermId: string;
       contacts: SupportContacts;
@@ -270,6 +402,14 @@ export type ThankYouView =
       contacts: SupportContacts;
     };
 
+function pathKindFromRegistration(registration: {
+  wantsScholarship: boolean;
+  payments: unknown[];
+}): ThankYouPathKind {
+  const hasReceipt = registration.payments.length > 0;
+  return thankYouPathKind({ wantsScholarship: registration.wantsScholarship, hasReceipt });
+}
+
 async function loadRegistrationByToken(token: string) {
   return db.registration.findUnique({
     where: { editToken: token },
@@ -277,6 +417,8 @@ async function loadRegistrationByToken(token: string) {
       student: true,
       term: true,
       termCourse: { include: { course: true } },
+      payments: { include: { receiptFile: true } },
+      scholarshipApplications: true,
     },
   });
 }
@@ -304,6 +446,7 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
     registrationId: registration.id,
     studentId: registration.studentId,
     summary,
+    pathKind: pathKindFromRegistration(registration),
     eligibleTerms: starter
       ? eligibleTerms.map((term) => ({ id: term.id, label: term.label, fee: term.fee }))
       : [],
@@ -425,6 +568,11 @@ export async function editNewFormByToken(
                 scholarshipPercent: 0,
               },
             });
+            // Pending receipts keep the same Storage path/name; only amountExpected updates.
+            await inner.paymentSubmission.updateMany({
+              where: { registrationId: registration.id, status: "PENDING" },
+              data: { amountExpected: fees.amountDue },
+            });
             return {
               before: {
                 termId: registration.termId,
@@ -481,6 +629,10 @@ export async function cancelNewFormByToken(
     where: { studentId, id: { not: registration.id } },
   });
   const deleteStudent = otherRegs === 0 && registration.student.source === "NEW_FORM";
+  const storagePaths = registration.payments.map((payment) => payment.receiptFile.path);
+  const fileIds = registration.payments.map((payment) => payment.receiptFile.id);
+  const paymentIds = registration.payments.map((payment) => payment.id);
+  const scholarshipIds = registration.scholarshipApplications.map((app) => app.id);
 
   await db.$transaction(async (tx) => {
     await auditedLabeledChangeIn(
@@ -492,6 +644,18 @@ export async function cancelNewFormByToken(
         entityId: registration.id,
       },
       async (inner) => {
+        if (paymentIds.length) {
+          await inner.paymentSubmission.deleteMany({ where: { id: { in: paymentIds } } });
+        }
+        if (fileIds.length) {
+          await inner.storedFile.deleteMany({ where: { id: { in: fileIds } } });
+        }
+        if (scholarshipIds.length) {
+          await inner.scholarshipApplicationCourse.deleteMany({
+            where: { applicationId: { in: scholarshipIds } },
+          });
+          await inner.scholarshipApplication.deleteMany({ where: { id: { in: scholarshipIds } } });
+        }
         await inner.registration.delete({ where: { id: registration.id } });
         return {
           before: {
@@ -528,6 +692,10 @@ export async function cancelNewFormByToken(
       );
     }
   });
+
+  if (storagePaths.length) {
+    await createAdminClient().storage.from(storageBucket()).remove(storagePaths);
+  }
 
   return { ok: true, deletedStudent: deleteStudent };
 }

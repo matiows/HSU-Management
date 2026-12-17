@@ -20,6 +20,7 @@ export default async function NewFormThanksPage({
         token={view.editToken}
         mode={view.status}
         summary={view.summary}
+        pathKind={view.pathKind}
         contacts={view.contacts}
         eligibleTerms={view.eligibleTerms}
         currentTermId={view.currentTermId}

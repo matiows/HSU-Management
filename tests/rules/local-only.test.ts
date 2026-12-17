@@ -1,6 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { assertLocalDatabase, isLocalDatabaseUrl } from "@/lib/local-only";
+import {
+  assertLocalDatabase,
+  assertLocalSupabase,
+  isLocalDatabaseUrl,
+  isLocalSupabaseUrl,
+} from "@/lib/local-only";
 
 const LOCAL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const PRODUCTION_LIKE =
@@ -42,6 +47,14 @@ describe("local database guard", () => {
 
   it("allows a fully local setup", () => {
     expect(() => assertLocalDatabase({ DATABASE_URL: LOCAL, DIRECT_URL: LOCAL })).not.toThrow();
+  });
+
+  it("accepts local Supabase API URLs and refuses remote ones", () => {
+    expect(isLocalSupabaseUrl("http://127.0.0.1:54321")).toBe(true);
+    expect(isLocalSupabaseUrl("https://dkrxkmfbzuynofcsbpre.supabase.co")).toBe(false);
+    expect(() =>
+      assertLocalSupabase({ NEXT_PUBLIC_SUPABASE_URL: "https://dkrxkmfbzuynofcsbpre.supabase.co" }),
+    ).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
   });
 
   it.each([

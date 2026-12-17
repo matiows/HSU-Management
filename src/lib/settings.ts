@@ -90,6 +90,15 @@ export function listBankAccounts() {
   return db.bankAccount.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
 }
 
+/** Active banks for student forms (no staff role check). */
+export function listActiveBankAccounts() {
+  return db.bankAccount.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: { id: true, bankName: true, accountName: true, accountNumber: true },
+  });
+}
+
 export async function createBankAccount(actorId: string, input: BankInput): Promise<Result<{ bankAccountId: string }>> {
   const actor = await termsCoursesActor(actorId);
   if (!actor.ok) return actor;
