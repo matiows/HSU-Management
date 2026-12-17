@@ -1,5 +1,5 @@
 # 02: Submit creates student + registration
-Status: todo
+Status: done (branch `slice-5-new-form`)
 Blocked by: 01
 Type: AFK
 
@@ -13,22 +13,22 @@ on the registration if needed.
 
 ## Acceptance
 
-- [ ] Prisma migration adds registration edit-token fields (secret + expiry;
+- [x] Prisma migration adds registration edit-token fields (secret + expiry;
       names as implemented) used by ticket 04.
-- [ ] Successful submit creates Student with `source = NEW_FORM`, status
+- [x] Successful submit creates Student with `source = NEW_FORM`, status
       `PROSPECTIVE`, lowercased email, required name/phone rules enforced.
-- [ ] Registration: `choice = NEW_STUDENT`, starter `termCourse` on the chosen
+- [x] Registration: `choice = NEW_STUDENT`, starter `termCourse` on the chosen
       eligible term, fee snapshot, `paymentStatus = NOT_SUBMITTED`,
       wantsScholarship/claimsSponsorship false; edit token set, expiry = now +
       48 hours.
-- [ ] Rejects when no eligible term, term not eligible, starter course missing,
+- [x] Rejects when no eligible term, term not eligible, starter course missing,
       validation fail, or primary phone/email matches an existing student
       (same message contract the UI will use for Existing form + contacts).
-- [ ] One transaction; concurrent duplicate contact cannot create two students.
-- [ ] Initial create is **not** an audit row (student submission).
-- [ ] Database tests cover success, duplicate phone, duplicate email
+- [x] One transaction; concurrent duplicate contact cannot create two students.
+- [x] Initial create is **not** an audit row (student submission).
+- [x] Database tests cover success, duplicate phone, duplicate email
       (different case), ineligible term, and fee snapshot.
-- [ ] No browser wizard required yet (ticket 03); a minimal server entry point
+- [x] No browser wizard required yet (ticket 03); a minimal server entry point
       or test-only caller is enough.
 
 ## Notes

@@ -223,6 +223,11 @@ model Registration {
   feedbackAnswers   Json?
   notActiveLastTerm Boolean @default(false)
 
+  /// Secret in the thank-you / edit URL; null after cancel or when cleared.
+  editToken          String?   @unique
+  /// Edit allowed until this time (and until receipt approved — Track B).
+  editTokenExpiresAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

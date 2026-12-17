@@ -1,8 +1,12 @@
 import { windowState } from "@/lib/catalog-rules";
+import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly } from "@/lib/student-directory-rules";
 
 /** Same basic shape as staff profile email checks. */
 const EMAIL_SHAPE = /^\S+@\S+\.\S+$/;
+
+/** How long the thank-you edit token stays valid after submit. */
+export const EDIT_TOKEN_HOURS = 48;
 
 export type CatalogCourseRef = {
   id: string;
@@ -97,4 +101,52 @@ export function isDuplicatePrimaryContact(
 /** Track A fee snapshot: no scholarship %, so amount due equals the term fee. */
 export function feeSnapshot(termFee: number): FeeSnapshot {
   return { feeAmount: termFee, amountDue: termFee };
+}
+
+export type NewStudentBasicInput = {
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+};
+
+export type NewStudentBasicInfo = {
+  firstName: string;
+  middleName: string | null;
+  /** Empty string when the student only gave a middle name (DB column is required). */
+  lastName: string;
+  phone: string;
+  email: string;
+};
+
+/**
+ * Required: first name, phone, email, and at least one of middle or last.
+ * Email is lowercased for storage; phone is trimmed as entered.
+ */
+export function parseNewStudentBasicInfo(input: NewStudentBasicInput): Result<NewStudentBasicInfo> {
+  const firstName = input.firstName.trim();
+  const middleName = input.middleName.trim();
+  const lastName = input.lastName.trim();
+  const phone = input.phone.trim();
+  const emailRaw = input.email.trim();
+
+  if (!firstName) return fail("Enter your first name.");
+  if (!middleName && !lastName) return fail("Enter your middle name or last name.");
+  if (!phone) return fail("Enter your phone number.");
+  if (!isValidNewStudentPhone(phone)) return fail("Enter a phone number with at least 9 digits.");
+  if (!emailRaw) return fail("Enter your email address.");
+  if (!isValidEmailShape(emailRaw)) return fail("Enter a valid email address.");
+
+  return ok({
+    firstName,
+    middleName: middleName || null,
+    lastName,
+    phone,
+    email: emailForStore(emailRaw),
+  });
+}
+
+export function editTokenExpiry(from: Date): Date {
+  return new Date(from.getTime() + EDIT_TOKEN_HOURS * 60 * 60 * 1000);
 }
