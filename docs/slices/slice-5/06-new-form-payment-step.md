@@ -1,5 +1,5 @@
 # 06: New-form payment step (fee, banks, receipt upload)
-Status: done (branch `slice-5-track-b`; PR not opened yet)
+Status: done ([PR #11](https://github.com/matiows/HSU-Management/pull/11))
 Blocked by: 05
 Type: AFK
 

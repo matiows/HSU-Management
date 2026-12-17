@@ -1,5 +1,5 @@
 # 05: Storage foundations, schema, file rules, temp cleanup
-Status: done (branch `slice-5-track-b`; PR not opened yet)
+Status: done ([PR #11](https://github.com/matiows/HSU-Management/pull/11))
 Blocked by: Track A ticket 02 (stable registration submit)
 Type: AFK
 

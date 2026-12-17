@@ -1,5 +1,5 @@
 # 08: Submit wiring, thank-you status, edit/cancel cleanup
-Status: done (branch `slice-5-track-b`; PR not opened yet)
+Status: done ([PR #11](https://github.com/matiows/HSU-Management/pull/11))
 Blocked by: 06, 07
 Type: AFK
 
