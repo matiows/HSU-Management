@@ -1,5 +1,5 @@
 # 07: Student change history panel
-Status: todo
+Status: done (https://github.com/matiows/HSU-Management/pull/9)
 Blocked by: 03, 06
 Type: AFK
 
@@ -11,13 +11,13 @@ more". Visible to every role that can open the directory.
 
 ## Acceptance
 
-- [ ] Panel lists up to 20 recent changes: who, when, what (plain English),
+- [x] Panel lists up to 20 recent changes: who, when, what (plain English),
       newest first.
-- [ ] "Show more" loads the next page of entries for that student.
-- [ ] Includes changes from status, result, profile edit, history add/delete,
+- [x] "Show more" loads the next page of entries for that student.
+- [x] Includes changes from status, result, profile edit, history add/delete,
       and flag resolve (once those actions exist).
-- [ ] Assistant can see the panel; no edit actions on it.
-- [ ] Db + browser tests: perform a change, open student, see the entry.
+- [x] Assistant can see the panel; no edit actions on it.
+- [x] Db + browser tests: perform a change, open student, see the entry.
 
 ## Notes
 

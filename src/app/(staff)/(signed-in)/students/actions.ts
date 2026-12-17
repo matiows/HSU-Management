@@ -1,0 +1,146 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { NO_ACCESS } from "@/lib/auth-messages";
+import { canAccess, canEditStudentProfile } from "@/lib/permissions";
+import { requireStaff } from "@/lib/staff-session";
+import {
+  addPastHistory,
+  batchSetRegistrationResults,
+  deleteStaffHistory,
+  listStudentChangeHistory,
+  resolveResultConflict,
+  setRegistrationResult,
+  setStudentStatus,
+  updateStudentProfile,
+  type StudentChangeEntry,
+} from "@/lib/students";
+import { PROFILE_FIELDS, type DuplicateContact, type ProfileInput } from "@/lib/student-profile-rules";
+
+export type FormState =
+  | {
+      error?: string;
+      message?: string;
+      values?: Record<string, string>;
+      duplicates?: DuplicateContact[];
+      updated?: number;
+      skipped?: number;
+    }
+  | undefined;
+
+const text = (formData: FormData, name: string) => String(formData.get(name) ?? "");
+
+function refreshStudent(studentId: string) {
+  revalidatePath(`/students/${studentId}`);
+  revalidatePath("/students");
+}
+
+async function requireResultsEditor() {
+  const staff = await requireStaff();
+  return canAccess(staff.role, "resultsStatus") ? staff : null;
+}
+
+export async function setStatusAction(
+  studentId: string,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const actor = await requireResultsEditor();
+  if (!actor) return { error: NO_ACCESS };
+  const status = text(formData, "status");
+  const result = await setStudentStatus(actor.id, studentId, status);
+  if (!result.ok) return { error: result.error, values: { status } };
+  refreshStudent(studentId);
+  return { message: "Status updated." };
+}
+
+export async function setResultAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireResultsEditor();
+  if (!actor) return { error: NO_ACCESS };
+  const registrationId = text(formData, "registrationId");
+  const resultValue = text(formData, "result");
+  const result = await setRegistrationResult(actor.id, registrationId, resultValue);
+  if (!result.ok) return { error: result.error, values: { result: resultValue } };
+  refreshStudent(studentId);
+  return { message: "Result updated." };
+}
+
+export async function resolveConflictAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireResultsEditor();
+  if (!actor) return { error: NO_ACCESS };
+  const flagId = text(formData, "flagId");
+  const note = text(formData, "resolveNote");
+  const result = await resolveResultConflict(actor.id, flagId, note);
+  if (!result.ok) return { error: result.error, values: { resolveNote: note } };
+  refreshStudent(studentId);
+  return { message: "Conflict resolved." };
+}
+
+export async function batchSetResultsAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireResultsEditor();
+  if (!actor) return { error: NO_ACCESS };
+  const courseId = text(formData, "courseId");
+  const termId = text(formData, "termId");
+  const resultValue = text(formData, "result");
+  const studentIds = formData.getAll("studentIds").map(String);
+  const result = await batchSetRegistrationResults(actor.id, {
+    courseId,
+    termId,
+    studentIds,
+    result: resultValue,
+  });
+  if (!result.ok) {
+    return { error: result.error, values: { courseId, termId, result: resultValue } };
+  }
+  revalidatePath("/students");
+  const { updated, skipped } = result.value;
+  const message =
+    skipped === 0
+      ? `Updated ${updated} student${updated === 1 ? "" : "s"}.`
+      : `Updated ${updated}, skipped ${skipped} without a matching registration.`;
+  return { message, updated, skipped };
+}
+
+export async function updateProfileAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const staff = await requireStaff();
+  if (!canEditStudentProfile(staff.role)) return { error: NO_ACCESS };
+  const input = Object.fromEntries(PROFILE_FIELDS.map((field) => [field, text(formData, field)])) as ProfileInput;
+  const result = await updateStudentProfile(staff.id, studentId, input, formData.get("confirmDuplicate") === "1");
+  if (!result.ok) return { error: result.error, values: input };
+  if (!result.value.saved) return { duplicates: result.value.duplicates, values: input };
+  refreshStudent(studentId);
+  return { message: "Profile saved.", values: input };
+}
+
+export async function addHistoryAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireResultsEditor();
+  if (!actor) return { error: NO_ACCESS };
+  const values = { termId: text(formData, "termId"), courseId: text(formData, "courseId"), result: text(formData, "result") };
+  const result = await addPastHistory(actor.id, studentId, values);
+  if (!result.ok) return { error: result.error, values };
+  refreshStudent(studentId);
+  return {
+    message: result.value.termCourseAdded
+      ? "History added. The course was added to that term."
+      : "History added.",
+  };
+}
+
+export async function deleteHistoryAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireResultsEditor();
+  if (!actor) return { error: NO_ACCESS };
+  const result = await deleteStaffHistory(actor.id, text(formData, "registrationId"));
+  if (!result.ok) return { error: result.error };
+  refreshStudent(studentId);
+  return { message: "History row deleted." };
+}
+
+export async function loadMoreChangeHistoryAction(
+  studentId: string,
+  page: number,
+): Promise<{ ok: true; entries: StudentChangeEntry[]; hasMore: boolean } | { ok: false; error: string }> {
+  const staff = await requireStaff();
+  if (!canAccess(staff.role, "studentDirectory")) return { ok: false, error: NO_ACCESS };
+  const result = await listStudentChangeHistory(studentId, page);
+  return { ok: true, entries: result.entries, hasMore: result.hasMore };
+}

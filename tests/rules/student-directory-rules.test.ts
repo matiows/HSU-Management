@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   DIRECTORY_PAGE_SIZE,
   digitsOnly,
+  formatDateOfBirth,
   formatLatestCourseCell,
+  formatRegistrationChoice,
   formatStudentName,
+  formatStudentSource,
   formatStudentStatus,
   latestRegistration,
   matchesDirectoryFilters,
@@ -101,6 +104,20 @@ describe("list labels and latest course", () => {
     expect(formatStudentStatus("ACTIVE")).toBe("Active");
     expect(formatStudentStatus("NOT_ACTIVE")).toBe("Not active");
     expect(formatStudentStatus("WITHDRAWAL_SUBMITTED")).toBe("Withdrawal submitted");
+  });
+
+  it("formats registration choice, source and date of birth in plain English", () => {
+    expect(formatRegistrationChoice("NEW_STUDENT")).toBe("New student");
+    expect(formatRegistrationChoice("NEXT_COURSE")).toBe("Next course");
+    expect(formatRegistrationChoice("RETAKE")).toBe("Retake");
+    expect(formatRegistrationChoice("CONTINUE_AFTER_FAIL")).toBe("Continue after fail");
+    expect(formatRegistrationChoice("STAFF_SELECTED")).toBe("Staff-added history");
+    expect(formatRegistrationChoice("IMPORTED_HISTORY")).toBe("Imported history");
+    expect(formatStudentSource("NEW_FORM")).toBe("New form");
+    expect(formatStudentSource("CSV_IMPORT")).toBe("CSV import");
+    expect(formatStudentSource("STAFF")).toBe("Staff");
+    expect(formatDateOfBirth(new Date("1998-01-03T00:00:00.000Z"))).toBe("3 Jan 1998");
+    expect(formatDateOfBirth(null)).toBe("—");
   });
 
   it("picks the registration with the newest createdAt or updatedAt", () => {

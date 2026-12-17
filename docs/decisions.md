@@ -255,10 +255,20 @@ ask, don't assume. When a new decision is made, add it here.
   registration chose its course (e.g. they took "next course" after this one
   and this one is then marked Failed; or they chose retake /
   continue-after-fail and this one is then marked Passed), create a
-  `RESULT_CONFLICT` staff flag, show it on the student page and on that
-  history row. Do not flag every late grade — only real contradictions.
-  Teacher+ can resolve the flag on the student page (optional short note,
-  audited). No separate flags inbox in this slice.
+  `RESULT_CONFLICT` staff flag on the registration whose result was just
+  saved, show it on the student page and on that history row. One
+  unresolved flag per conflicting later registration; each flag’s note
+  names the later course, term, and choice. Do not flag every late grade —
+  only real contradictions. On every result save: auto-resolve unresolved
+  `RESULT_CONFLICT` flags for that registration that no longer apply;
+  create new flags only for conflicts that still apply and aren’t already
+  open for the same later registration. Teacher+ can resolve a flag on the
+  student page (optional short note, audited). No separate flags inbox in
+  this slice.
+- Registration choice labels (staff English): New student, Next course,
+  Retake, Continue after fail, Staff-added history, Imported history.
+- Date of birth: show as e.g. 3 Jan 1998; Super Admin edits with a date
+  picker.
 - Add past course history (for the 117 and corrections): Teacher+ pick an
   existing term and a catalog course, set result in the same step; choice =
   staff-selected history; fee snapshot = that term's fee; payment status =

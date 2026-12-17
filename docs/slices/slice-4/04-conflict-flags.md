@@ -1,5 +1,5 @@
 # 04: Conflict flags
-Status: todo
+Status: done (https://github.com/matiows/HSU-Management/pull/9)
 Blocked by: 03
 Type: AFK
 
@@ -11,18 +11,18 @@ and let Teacher+ resolve it (optional note, audited).
 
 ## Acceptance
 
-- [ ] Pure rule: given a registration’s new result and later registrations’
+- [x] Pure rule: given a registration’s new result and later registrations’
       choices, returns whether a conflict exists (and which later registration).
       Cases: next-course after a new Failed; retake / continue-after-fail after
       a new Passed; no flag when the choice still fits; no flag when there is
       no later registration.
-- [ ] Saving a conflicting result creates an unresolved `StaffFlag` of type
+- [x] Saving a conflicting result creates an unresolved `StaffFlag` of type
       `RESULT_CONFLICT` (does not rewrite the later registration).
-- [ ] Student page shows unresolved conflict(s); history row indicates the
+- [x] Student page shows unresolved conflict(s); history row indicates the
       conflict.
-- [ ] Teacher+ resolve with optional note; `resolved`, `resolvedBy`,
+- [x] Teacher+ resolve with optional note; `resolved`, `resolvedBy`,
       `resolvedAt` set; audited. Assistant cannot resolve.
-- [ ] Rule + db + browser tests cover raise and resolve.
+- [x] Rule + db + browser tests cover raise and resolve.
 
 ## Notes
 

@@ -1,5 +1,5 @@
 # 05: Batch pass/fail
-Status: todo
+Status: done (https://github.com/matiows/HSU-Management/pull/9)
 Blocked by: 04
 Type: AFK
 
@@ -12,15 +12,15 @@ per registration.
 
 ## Acceptance
 
-- [ ] Checkboxes and batch controls appear only when course and term filters
+- [x] Checkboxes and batch controls appear only when course and term filters
       are both set; hidden otherwise.
-- [ ] Select all selects every row on the **current page** only (not other
+- [x] Select all selects every row on the **current page** only (not other
       pages).
-- [ ] Confirm shows how many students will be updated and the chosen result.
-- [ ] Each selected student’s registration for that term + course is updated;
+- [x] Confirm shows how many students will be updated and the chosen result.
+- [x] Each selected student’s registration for that term + course is updated;
       missing match is skipped with a clear summary of updated vs skipped.
-- [ ] Assistant sees no batch controls; server rejects batch actions.
-- [ ] Db + browser tests: filter, select two on page, batch set Passed, confirm
+- [x] Assistant sees no batch controls; server rejects batch actions.
+- [x] Db + browser tests: filter, select two on page, batch set Passed, confirm
       counts.
 
 ## Notes

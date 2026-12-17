@@ -11,6 +11,7 @@ import {
   parseDirectoryParams,
 } from "@/lib/student-directory-rules";
 import { directoryFilterOptions, listDirectory } from "@/lib/students";
+import { BatchStudentList } from "./batch-results";
 
 const columns = "md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_7rem_minmax(0,1.6fr)_1rem]";
 
@@ -22,8 +23,13 @@ export default async function StudentDirectoryPage({
   const staff = await requireStaff();
   if (!canAccess(staff.role, "studentDirectory")) return <NoAccess />;
 
+  const canBatch = canAccess(staff.role, "resultsStatus");
   const params = parseDirectoryParams(await searchParams);
+  const batchReady = Boolean(params.courseId && params.termId);
   const [list, options] = await Promise.all([listDirectory(params), directoryFilterOptions()]);
+  const courseLabel = options.courses.find((course) => course.id === params.courseId)?.nameEn ?? "Course";
+  const termLabel = options.terms.find((term) => term.id === params.termId)?.label ?? "Term";
+  const showBatch = canBatch && batchReady;
 
   const queryFor = (page: number) => {
     const query = new URLSearchParams();
@@ -115,47 +121,58 @@ export default async function StudentDirectoryPage({
         </div>
       </form>
 
-      <div className="overflow-hidden rounded-lg border border-line">
-        <div
-          aria-hidden
-          className={`hidden gap-4 border-b border-line bg-canvas px-4 py-2 text-12 font-medium text-muted md:grid ${columns}`}
-        >
-          <span>Name</span>
-          <span>Phone</span>
-          <span>Email</span>
-          <span>Status</span>
-          <span>Latest course</span>
-          <span />
+      {showBatch ? (
+        <BatchStudentList
+          key={`${params.courseId}-${params.termId}-${list.page}`}
+          courseId={params.courseId!}
+          termId={params.termId!}
+          courseLabel={courseLabel}
+          termLabel={termLabel}
+          rows={list.rows}
+        />
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-line">
+          <div
+            aria-hidden
+            className={`hidden gap-4 border-b border-line bg-canvas px-4 py-2 text-12 font-medium text-muted md:grid ${columns}`}
+          >
+            <span>Name</span>
+            <span>Phone</span>
+            <span>Email</span>
+            <span>Status</span>
+            <span>Latest course</span>
+            <span />
+          </div>
+          <ul className="divide-y divide-line" aria-label="Students">
+            {list.rows.map((row) => (
+              <li key={row.id} data-testid="student-row">
+                <StaffLink
+                  href={`/students/${row.id}`}
+                  className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-4 py-2.5 transition-colors hover:bg-canvas ${columns}`}
+                >
+                  <span className="truncate font-medium">{row.name}</span>
+                  <span className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">
+                    {row.phone ?? "—"}
+                  </span>
+                  <span className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">
+                    {row.email ?? "—"}
+                  </span>
+                  <span className="col-start-2 row-start-1 justify-self-end md:col-start-auto md:row-start-auto md:justify-self-start">
+                    <StatusBadge tone="neutral">{row.statusLabel}</StatusBadge>
+                  </span>
+                  <span className="col-span-2 truncate text-12 text-muted md:col-span-1 md:text-13 md:text-brand">
+                    {row.latestCourseLabel}
+                  </span>
+                  <ChevronRight aria-hidden className="hidden size-3.5 text-faint group-hover:text-brand md:block" />
+                </StaffLink>
+              </li>
+            ))}
+          </ul>
+          {list.rows.length === 0 && (
+            <p className="px-4 py-6 text-center text-muted">No students match these filters.</p>
+          )}
         </div>
-        <ul className="divide-y divide-line" aria-label="Students">
-          {list.rows.map((row) => (
-            <li key={row.id} data-testid="student-row">
-              <StaffLink
-                href={`/students/${row.id}`}
-                className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-4 py-2.5 transition-colors hover:bg-canvas ${columns}`}
-              >
-                <span className="truncate font-medium">{row.name}</span>
-                <span className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">
-                  {row.phone ?? "—"}
-                </span>
-                <span className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">
-                  {row.email ?? "—"}
-                </span>
-                <span className="col-start-2 row-start-1 justify-self-end md:col-start-auto md:row-start-auto md:justify-self-start">
-                  <StatusBadge tone="neutral">{row.statusLabel}</StatusBadge>
-                </span>
-                <span className="col-span-2 truncate text-12 text-muted md:col-span-1 md:text-13 md:text-brand">
-                  {row.latestCourseLabel}
-                </span>
-                <ChevronRight aria-hidden className="hidden size-3.5 text-faint group-hover:text-brand md:block" />
-              </StaffLink>
-            </li>
-          ))}
-        </ul>
-        {list.rows.length === 0 && (
-          <p className="px-4 py-6 text-center text-muted">No students match these filters.</p>
-        )}
-      </div>
+      )}
 
       <div
         data-testid="directory-page-info"

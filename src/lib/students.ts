@@ -1,16 +1,55 @@
-import type { StudentStatus } from "@prisma/client";
+import type { CourseResult, Prisma, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
+import { isUniqueViolation, profileEditActor, resultsStatusActor } from "@/lib/admin-actor";
+import { auditedChange, auditedChangeIn } from "@/lib/audit";
+import { windowState } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
 import {
+  conflictNoteDisplay,
+  conflictNoteFor,
+  findResultConflicts,
+  laterRegistrationIdFromNote,
+} from "@/lib/result-conflict-rules";
+import { fail, ok, type Result } from "@/lib/result";
+import {
+  formatStudentAuditAction,
+  formatStudentAuditWhen,
+  STUDENT_HISTORY_PAGE_SIZE,
+} from "@/lib/student-audit-rules";
+import {
+  COURSE_RESULT_OPTIONS,
   DIRECTORY_PAGE_SIZE,
+  formatCourseResult,
+  formatDateOfBirth,
   formatLatestCourseCell,
+  formatRegistrationChoice,
   formatStudentName,
+  formatStudentSource,
   formatStudentStatus,
   latestRegistration,
   matchesDirectoryFilters,
   matchesDirectorySearch,
+  registrationActivityAt,
+  STUDENT_STATUS_OPTIONS,
   studentActivityAt,
   type DirectoryParams,
 } from "@/lib/student-directory-rules";
+import {
+  changedProfileFields,
+  findDuplicateContacts,
+  parseProfileInput,
+  type DuplicateContact,
+  type ProfileInput,
+} from "@/lib/student-profile-rules";
+
+const STUDENT_NOT_FOUND = "That student is not in the directory.";
+const REGISTRATION_NOT_FOUND = "That course history row was not found.";
+const FLAG_NOT_FOUND = "That conflict flag was not found.";
+const BAD_STATUS = "Choose a valid student status.";
+const BAD_RESULT = "Choose Not set, Passed or Failed.";
+const TERM_NOT_FOUND = "That term was not found.";
+const COURSE_NOT_FOUND = "That course was not found.";
+const BATCH_NEEDS_FILTERS = "Choose both a course and a term before batch-setting results.";
+const BATCH_NEEDS_STUDENTS = "Select at least one student on this page.";
 
 export type StudentDirectoryRow = {
   id: string;
@@ -132,4 +171,636 @@ export async function directoryFilterOptions() {
     }),
   ]);
   return { courses, terms };
+}
+
+export type StudentPageProfile = {
+  title: string | null;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  phone: string | null;
+  secondaryPhone: string | null;
+  email: string | null;
+  secondaryEmail: string | null;
+  gender: string | null;
+  dateOfBirth: Date | null;
+  dateOfBirthLabel: string;
+  address: string | null;
+  education: string | null;
+  churchServiceRole: string | null;
+  churchParish: string | null;
+  program: string | null;
+  applicationTerm: string | null;
+  applicationId: string | null;
+  status: StudentStatus;
+  statusLabel: string;
+  source: StudentSource;
+  sourceLabel: string;
+};
+
+export type StudentConflictFlag = {
+  id: string;
+  registrationId: string;
+  note: string;
+  displayNote: string;
+};
+
+export type StudentHistoryRow = {
+  id: string;
+  termLabel: string;
+  courseNameEn: string;
+  courseCode: string;
+  result: CourseResult;
+  resultLabel: string;
+  choice: RegistrationChoice;
+  choiceLabel: string;
+  unresolvedConflictCount: number;
+};
+
+export type StudentPage = {
+  id: string;
+  name: string;
+  profile: StudentPageProfile;
+  history: StudentHistoryRow[];
+  conflicts: StudentConflictFlag[];
+};
+
+function isStudentStatus(value: string): value is StudentStatus {
+  return STUDENT_STATUS_OPTIONS.some((option) => option.value === value);
+}
+
+function isCourseResult(value: string): value is CourseResult {
+  return COURSE_RESULT_OPTIONS.some((option) => option.value === value);
+}
+
+/** Teacher+ set the student's status (one at a time). */
+export async function setStudentStatus(
+  actorId: string,
+  studentId: string,
+  status: StudentStatus | string,
+): Promise<Result<{ studentId: string }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+  if (!isStudentStatus(status)) return fail(BAD_STATUS);
+
+  const student = await db.student.findUnique({ where: { id: studentId } });
+  if (!student) return fail(STUDENT_NOT_FOUND);
+  if (student.status === status) return ok({ studentId });
+
+  await auditedChange(
+    { staffUserId: actor.value.id, action: "student.setStatus", entityType: "Student", entityId: studentId },
+    async (tx) => {
+      const updated = await tx.student.update({ where: { id: studentId }, data: { status } });
+      return {
+        before: { status: student.status },
+        after: { status: updated.status },
+        result: { studentId },
+      };
+    },
+  );
+  return ok({ studentId });
+}
+
+/** Sync RESULT_CONFLICT flags for a registration after its result is set. */
+async function syncResultConflictFlags(
+  tx: Prisma.TransactionClient,
+  registration: { id: string; studentId: string; createdAt: Date },
+  result: CourseResult,
+  actorId: string,
+) {
+  const siblings = await tx.registration.findMany({
+    where: { studentId: registration.studentId, id: { not: registration.id } },
+    include: {
+      term: { select: { label: true } },
+      termCourse: { include: { course: { select: { nameEn: true } } } },
+    },
+  });
+  const later = siblings
+    .filter((reg) => reg.createdAt > registration.createdAt)
+    .map((reg) => ({
+      id: reg.id,
+      choice: reg.choice,
+      courseNameEn: reg.termCourse.course.nameEn,
+      termLabel: reg.term.label,
+    }));
+  const needed = findResultConflicts(result, later);
+  const neededByLater = new Map(needed.map((conflict) => [conflict.laterRegistrationId, conflict]));
+
+  const openFlags = await tx.staffFlag.findMany({
+    where: { registrationId: registration.id, type: "RESULT_CONFLICT", resolved: false },
+  });
+
+  for (const flag of openFlags) {
+    const laterId = laterRegistrationIdFromNote(flag.note);
+    if (laterId && neededByLater.has(laterId)) {
+      neededByLater.delete(laterId);
+      continue;
+    }
+    await tx.staffFlag.update({
+      where: { id: flag.id },
+      data: { resolved: true, resolvedById: actorId, resolvedAt: new Date() },
+    });
+  }
+
+  for (const conflict of neededByLater.values()) {
+    await tx.staffFlag.create({
+      data: {
+        type: "RESULT_CONFLICT",
+        registrationId: registration.id,
+        note: conflictNoteFor(conflict),
+      },
+    });
+  }
+}
+
+/** Teacher+ set pass/fail on one registration; raises or clears conflict flags. */
+export async function setRegistrationResult(
+  actorId: string,
+  registrationId: string,
+  result: CourseResult | string,
+): Promise<Result<{ registrationId: string; studentId: string }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+  if (!isCourseResult(result)) return fail(BAD_RESULT);
+
+  const registration = await db.registration.findUnique({ where: { id: registrationId } });
+  if (!registration) return fail(REGISTRATION_NOT_FOUND);
+
+  if (registration.result === result) {
+    await db.$transaction(async (tx) => {
+      await syncResultConflictFlags(tx, registration, result, actor.value.id);
+    });
+    return ok({ registrationId, studentId: registration.studentId });
+  }
+
+  await auditedChange(
+    {
+      staffUserId: actor.value.id,
+      action: "registration.setResult",
+      entityType: "Registration",
+      entityId: registrationId,
+    },
+    async (tx) => {
+      const updated = await tx.registration.update({ where: { id: registrationId }, data: { result } });
+      await syncResultConflictFlags(tx, registration, result, actor.value.id);
+      return {
+        before: { result: registration.result },
+        after: { result: updated.result },
+        result: { registrationId, studentId: registration.studentId },
+      };
+    },
+  );
+  return ok({ registrationId, studentId: registration.studentId });
+}
+
+/** Teacher+ batch-set pass/fail for selected students' matching course+term row. */
+export async function batchSetRegistrationResults(
+  actorId: string,
+  input: { courseId: string; termId: string; studentIds: string[]; result: CourseResult | string },
+): Promise<Result<{ updated: number; skipped: number }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+  if (!isCourseResult(input.result)) return fail(BAD_RESULT);
+  if (!input.courseId.trim() || !input.termId.trim()) return fail(BATCH_NEEDS_FILTERS);
+
+  const studentIds = [...new Set(input.studentIds.map((id) => id.trim()).filter(Boolean))];
+  if (studentIds.length === 0) return fail(BATCH_NEEDS_STUDENTS);
+
+  let updated = 0;
+  let skipped = 0;
+  for (const studentId of studentIds) {
+    const registration = await db.registration.findFirst({
+      where: {
+        studentId,
+        termId: input.termId,
+        termCourse: { courseId: input.courseId },
+      },
+      select: { id: true },
+    });
+    if (!registration) {
+      skipped += 1;
+      continue;
+    }
+    const result = await setRegistrationResult(actor.value.id, registration.id, input.result);
+    if (!result.ok) return result;
+    updated += 1;
+  }
+  return ok({ updated, skipped });
+}
+
+/** Teacher+ resolve an unresolved RESULT_CONFLICT flag. */
+export async function resolveResultConflict(
+  actorId: string,
+  flagId: string,
+  resolveNote?: string,
+): Promise<Result<{ flagId: string; studentId: string }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+
+  const flag = await db.staffFlag.findUnique({
+    where: { id: flagId },
+    include: { registration: { select: { studentId: true } } },
+  });
+  if (!flag || flag.type !== "RESULT_CONFLICT") return fail(FLAG_NOT_FOUND);
+  if (flag.resolved) {
+    return ok({ flagId, studentId: flag.registration.studentId });
+  }
+
+  const trimmed = resolveNote?.trim() || "";
+  const nextNote = trimmed
+    ? `${flag.note ?? ""}\nResolved: ${trimmed}`.trim()
+    : flag.note;
+
+  await auditedChange(
+    {
+      staffUserId: actor.value.id,
+      action: "staffFlag.resolve",
+      entityType: "StaffFlag",
+      entityId: flagId,
+    },
+    async (tx) => {
+      const updated = await tx.staffFlag.update({
+        where: { id: flagId },
+        data: {
+          resolved: true,
+          resolvedById: actor.value.id,
+          resolvedAt: new Date(),
+          note: nextNote,
+        },
+      });
+      return {
+        before: { resolved: false, note: flag.note },
+        after: { resolved: true, note: updated.note, resolvedById: updated.resolvedById },
+        result: { flagId, studentId: flag.registration.studentId },
+      };
+    },
+  );
+  return ok({ flagId, studentId: flag.registration.studentId });
+}
+
+/** Student page: profile (no Telegram), course history, unresolved conflict flags. */
+export async function getStudentPage(id: string): Promise<StudentPage | null> {
+  const student = await db.student.findUnique({
+    where: { id },
+    include: {
+      registrations: {
+        include: {
+          term: { select: { label: true } },
+          termCourse: { include: { course: { select: { nameEn: true, code: true } } } },
+          flags: {
+            where: { type: "RESULT_CONFLICT", resolved: false },
+            select: { id: true, note: true, registrationId: true },
+          },
+        },
+      },
+    },
+  });
+  if (!student) return null;
+
+  const conflicts: StudentConflictFlag[] = student.registrations.flatMap((reg) =>
+    reg.flags.map((flag) => ({
+      id: flag.id,
+      registrationId: flag.registrationId,
+      note: flag.note ?? "",
+      displayNote: conflictNoteDisplay(flag.note),
+    })),
+  );
+
+  const history = [...student.registrations]
+    .sort((a, b) => registrationActivityAt(b).getTime() - registrationActivityAt(a).getTime())
+    .map((reg) => ({
+      id: reg.id,
+      termLabel: reg.term.label,
+      courseNameEn: reg.termCourse.course.nameEn,
+      courseCode: reg.termCourse.course.code,
+      result: reg.result,
+      resultLabel: formatCourseResult(reg.result),
+      choice: reg.choice,
+      choiceLabel: formatRegistrationChoice(reg.choice),
+      unresolvedConflictCount: reg.flags.length,
+    }));
+
+  return {
+    id: student.id,
+    name: formatStudentName(student),
+    profile: {
+      title: student.title,
+      firstName: student.firstName,
+      middleName: student.middleName,
+      lastName: student.lastName,
+      phone: student.phone,
+      secondaryPhone: student.secondaryPhone,
+      email: student.email,
+      secondaryEmail: student.secondaryEmail,
+      gender: student.gender,
+      dateOfBirth: student.dateOfBirth,
+      dateOfBirthLabel: formatDateOfBirth(student.dateOfBirth),
+      address: student.address,
+      education: student.education,
+      churchServiceRole: student.churchServiceRole,
+      churchParish: student.churchParish,
+      program: student.program,
+      applicationTerm: student.applicationTerm,
+      applicationId: student.applicationId,
+      status: student.status,
+      statusLabel: formatStudentStatus(student.status),
+      source: student.source,
+      sourceLabel: formatStudentSource(student.source),
+    },
+    history,
+    conflicts,
+  };
+}
+
+export type ProfileOutcome =
+  | { saved: true; studentId: string }
+  | { saved: false; duplicates: DuplicateContact[] };
+
+/**
+ * Super Admin edits the profile fields (not status, source, application id or Telegram).
+ * When a changed phone or email already belongs to another student, nothing is saved until
+ * the caller confirms; the warning names the other student.
+ */
+export async function updateStudentProfile(
+  actorId: string,
+  studentId: string,
+  input: ProfileInput,
+  confirmDuplicate = false,
+): Promise<Result<ProfileOutcome>> {
+  const actor = await profileEditActor(actorId);
+  if (!actor.ok) return actor;
+
+  const parsed = parseProfileInput(input);
+  if (!parsed.ok) return parsed;
+  const values = parsed.value;
+
+  const student = await db.student.findUnique({ where: { id: studentId } });
+  if (!student) return fail(STUDENT_NOT_FOUND);
+
+  const changed = changedProfileFields(student, values);
+  if (changed.length === 0) return ok({ saved: true, studentId });
+
+  if (!confirmDuplicate) {
+    const candidate = {
+      phone: changed.includes("phone") ? values.phone : null,
+      secondaryPhone: changed.includes("secondaryPhone") ? values.secondaryPhone : null,
+      email: changed.includes("email") ? values.email : null,
+      secondaryEmail: changed.includes("secondaryEmail") ? values.secondaryEmail : null,
+    };
+    if (candidate.phone || candidate.secondaryPhone || candidate.email || candidate.secondaryEmail) {
+      const others = await db.student.findMany({
+        where: { id: { not: studentId } },
+        select: {
+          id: true,
+          title: true,
+          firstName: true,
+          middleName: true,
+          lastName: true,
+          phone: true,
+          secondaryPhone: true,
+          email: true,
+          secondaryEmail: true,
+        },
+      });
+      const duplicates = findDuplicateContacts(
+        candidate,
+        others.map((other) => ({
+          id: other.id,
+          name: formatStudentName(other),
+          phone: other.phone,
+          secondaryPhone: other.secondaryPhone,
+          email: other.email,
+          secondaryEmail: other.secondaryEmail,
+        })),
+      );
+      if (duplicates.length > 0) return ok({ saved: false, duplicates });
+    }
+  }
+
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  for (const field of changed) {
+    before[field] = student[field];
+    after[field] = values[field];
+  }
+
+  await auditedChange(
+    { staffUserId: actor.value.id, action: "student.updateProfile", entityType: "Student", entityId: studentId },
+    async (tx) => {
+      await tx.student.update({ where: { id: studentId }, data: values });
+      return { before, after, result: undefined };
+    },
+  );
+  return ok({ saved: true, studentId });
+}
+
+export type PastHistoryInput = { termId: string; courseId: string; result: CourseResult | string };
+
+const ONE_PER_TERM = "That student already has a course in that term. Delete the staff-added row first to change it.";
+const OPEN_TERM_MISSING_COURSE =
+  "That term is open for registration and doesn't have this course yet. Ask an Admin to add the course to the term, or pick another term.";
+const STAFF_ROWS_ONLY = "Only staff-added history rows can be deleted.";
+const ROW_HAS_RECORDS = "That row has payments, scholarship or late-submission records and can't be deleted here.";
+
+/**
+ * Teacher+ add a past course row: existing term + catalog course + result. If the course isn't on
+ * a term that is not open, it's added to the term first (audited); on an open term it's blocked.
+ */
+export async function addPastHistory(
+  actorId: string,
+  studentId: string,
+  input: PastHistoryInput,
+  now = new Date(),
+): Promise<Result<{ registrationId: string; termCourseAdded: boolean }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+  if (!isCourseResult(input.result)) return fail(BAD_RESULT);
+  const result: CourseResult = input.result;
+
+  const [student, term, course] = await Promise.all([
+    db.student.findUnique({ where: { id: studentId }, select: { id: true } }),
+    db.term.findUnique({ where: { id: input.termId } }),
+    db.course.findUnique({ where: { id: input.courseId } }),
+  ]);
+  if (!student) return fail(STUDENT_NOT_FOUND);
+  if (!term) return fail(TERM_NOT_FOUND);
+  if (!course) return fail(COURSE_NOT_FOUND);
+
+  const existing = await db.registration.findUnique({
+    where: { studentId_termId: { studentId, termId: term.id } },
+    select: { id: true },
+  });
+  if (existing) return fail(ONE_PER_TERM);
+
+  const termCourse = await db.termCourse.findUnique({
+    where: { termId_courseId: { termId: term.id, courseId: course.id } },
+  });
+  if (!termCourse && windowState(term, now).state === "open") return fail(OPEN_TERM_MISSING_COURSE);
+
+  try {
+    const created = await auditedChange(
+      { staffUserId: actor.value.id, action: "registration.addHistory", entityType: "Registration" },
+      async (tx) => {
+        let termCourseId = termCourse?.id;
+        if (!termCourseId) {
+          termCourseId = await auditedChangeIn(
+            tx,
+            { staffUserId: actor.value.id, action: "termCourse.addForHistory", entityType: "TermCourse" },
+            async (inner) => {
+              const added = await inner.termCourse.create({ data: { termId: term.id, courseId: course.id } });
+              return {
+                before: null,
+                after: { termId: term.id, courseId: course.id },
+                entityId: added.id,
+                result: added.id,
+              };
+            },
+          );
+        }
+        const registration = await tx.registration.create({
+          data: {
+            studentId,
+            termId: term.id,
+            termCourseId,
+            choice: "STAFF_SELECTED",
+            result,
+            feeAmount: term.fee,
+            amountDue: term.fee,
+            paymentStatus: "NOT_SUBMITTED",
+          },
+        });
+        return {
+          before: null,
+          after: {
+            studentId,
+            termId: term.id,
+            courseId: course.id,
+            choice: registration.choice,
+            result: registration.result,
+            feeAmount: registration.feeAmount,
+          },
+          entityId: registration.id,
+          result: { registrationId: registration.id, termCourseAdded: !termCourse },
+        };
+      },
+    );
+    return ok(created);
+  } catch (error) {
+    if (isUniqueViolation(error)) return fail(ONE_PER_TERM);
+    throw error;
+  }
+}
+
+/** Teacher+ delete a staff-added history row (never one made by a student form or import). */
+export async function deleteStaffHistory(
+  actorId: string,
+  registrationId: string,
+): Promise<Result<{ registrationId: string; studentId: string }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+
+  const registration = await db.registration.findUnique({
+    where: { id: registrationId },
+    include: {
+      term: { select: { label: true } },
+      termCourse: { include: { course: { select: { code: true } } } },
+      _count: { select: { payments: true, scholarshipApplications: true, lateSubmissions: true } },
+    },
+  });
+  if (!registration) return fail(REGISTRATION_NOT_FOUND);
+  if (registration.choice !== "STAFF_SELECTED") return fail(STAFF_ROWS_ONLY);
+  const counts = registration._count;
+  if (counts.payments + counts.scholarshipApplications + counts.lateSubmissions > 0) return fail(ROW_HAS_RECORDS);
+
+  await auditedChange(
+    { staffUserId: actor.value.id, action: "registration.deleteHistory", entityType: "Registration", entityId: registrationId },
+    async (tx) => {
+      await tx.staffFlag.deleteMany({ where: { registrationId } });
+      await tx.registration.delete({ where: { id: registrationId } });
+      return {
+        before: {
+          studentId: registration.studentId,
+          term: registration.term.label,
+          courseCode: registration.termCourse.course.code,
+          choice: registration.choice,
+          result: registration.result,
+        },
+        after: null,
+        result: undefined,
+      };
+    },
+  );
+  return ok({ registrationId, studentId: registration.studentId });
+}
+
+export type StudentChangeEntry = {
+  id: string;
+  action: string;
+  summary: string;
+  staffName: string;
+  whenLabel: string;
+  createdAt: Date;
+};
+
+export type StudentChangeHistoryPage = {
+  entries: StudentChangeEntry[];
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+};
+
+/** Compact staff change history for one student (profile, status, regs, flags). */
+export async function listStudentChangeHistory(
+  studentId: string,
+  page = 1,
+): Promise<StudentChangeHistoryPage> {
+  const safePage = page >= 1 ? page : 1;
+  const pageSize = STUDENT_HISTORY_PAGE_SIZE;
+
+  const registrations = await db.registration.findMany({
+    where: { studentId },
+    select: { id: true },
+  });
+  const registrationIds = registrations.map((reg) => reg.id);
+  const flags =
+    registrationIds.length === 0
+      ? []
+      : await db.staffFlag.findMany({
+          where: { registrationId: { in: registrationIds } },
+          select: { id: true },
+        });
+  const flagIds = flags.map((flag) => flag.id);
+
+  const orFilters: Prisma.AuditEntryWhereInput[] = [{ entityType: "Student", entityId: studentId }];
+  if (registrationIds.length > 0) {
+    orFilters.push({ entityType: "Registration", entityId: { in: registrationIds } });
+  }
+  if (flagIds.length > 0) {
+    orFilters.push({ entityType: "StaffFlag", entityId: { in: flagIds } });
+  }
+
+  const rows = await db.auditEntry.findMany({
+    where: { OR: orFilters },
+    orderBy: { createdAt: "desc" },
+    skip: (safePage - 1) * pageSize,
+    take: pageSize + 1,
+    include: { staffUser: { select: { name: true } } },
+  });
+
+  const hasMore = rows.length > pageSize;
+  const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
+
+  return {
+    page: safePage,
+    pageSize,
+    hasMore,
+    entries: pageRows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      summary: formatStudentAuditAction(row.action),
+      staffName: row.staffUser.name,
+      whenLabel: formatStudentAuditWhen(row.createdAt),
+      createdAt: row.createdAt,
+    })),
+  };
 }

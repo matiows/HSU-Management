@@ -1,17 +1,57 @@
 import { NoAccess } from "@/components/no-access";
-import { PageHeader } from "@/components/page-header";
-import { db } from "@/lib/db";
-import { canAccess } from "@/lib/permissions";
+import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
+import { canAccess, canEditStudentProfile } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
-import { formatStudentName } from "@/lib/student-directory-rules";
+import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
+import { directoryFilterOptions, getStudentPage, listStudentChangeHistory } from "@/lib/students";
+import { ChangeHistoryPanel } from "../change-history";
+import {
+  AddHistoryForm,
+  DeleteHistoryForm,
+  ProfileEditForm,
+  ResolveConflictForm,
+  ResultForm,
+  StatusForm,
+} from "../student-forms";
 
-/** Stub until ticket 02 wires the full student page. */
-export default async function StudentStubPage({ params }: { params: Promise<{ id: string }> }) {
+function display(value: string | null | undefined): string {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : "—";
+}
+
+function statusTone(status: string): "success" | "warning" | "danger" | "neutral" {
+  if (status === "ACTIVE") return "success";
+  if (status === "GRADUATED") return "neutral";
+  if (status === "NOT_ACTIVE" || status === "WITHDRAWAL_SUBMITTED") return "danger";
+  return "warning";
+}
+
+function resultTone(result: string): "success" | "warning" | "danger" | "neutral" {
+  if (result === "PASSED") return "success";
+  if (result === "FAILED") return "danger";
+  return "neutral";
+}
+
+function ProfileField({ label, value, readOnly = false }: { label: string; value: string; readOnly?: boolean }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-b border-line py-2 last:border-b-0">
+      <dt className="text-12 text-muted">
+        {label}
+        {readOnly ? <span className="block text-faint">Read-only</span> : null}
+      </dt>
+      <dd className="min-w-0 break-words text-brand">{value}</dd>
+    </div>
+  );
+}
+
+export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "studentDirectory")) return <NoAccess />;
 
+  const canEditResults = canAccess(staff.role, "resultsStatus");
+  const canEditProfile = canEditStudentProfile(staff.role);
   const { id } = await params;
-  const student = await db.student.findUnique({ where: { id } });
+  const [student, changeHistory] = await Promise.all([getStudentPage(id), listStudentChangeHistory(id, 1)]);
 
   if (!student) {
     return (
@@ -21,12 +61,195 @@ export default async function StudentStubPage({ params }: { params: Promise<{ id
     );
   }
 
+  const { profile, history, conflicts } = student;
+  const historyOptions = canEditResults ? await directoryFilterOptions() : null;
+  const profileInitial = Object.fromEntries(
+    PROFILE_FIELDS.map((field) => [
+      field,
+      field === "dateOfBirth" ? dateToInputValue(profile.dateOfBirth) : (profile[field] ?? ""),
+    ]),
+  ) as Record<ProfileField, string>;
+  const historyColumns = canEditResults
+    ? "md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,11rem)_minmax(0,1fr)]"
+    : "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1fr)]";
+
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title={formatStudentName(student)}
-        description="Full profile and course history come in the next ticket."
-      />
+    <div className="space-y-5" data-testid="student-page">
+      <PageHeader title={student.name}>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <StatusBadge tone={statusTone(profile.status)}>{profile.statusLabel}</StatusBadge>
+          <span className="text-muted">{profile.sourceLabel}</span>
+          {conflicts.length > 0 ? (
+            <StatusBadge tone="warning">
+              {conflicts.length} result conflict{conflicts.length === 1 ? "" : "s"}
+            </StatusBadge>
+          ) : null}
+        </div>
+      </PageHeader>
+
+      {conflicts.length > 0 ? (
+        <SettingsSection
+          title="Result conflicts"
+          description="A saved result no longer fits a later course choice. Resolve after checking."
+        >
+          <ul className="space-y-4" data-testid="conflict-list">
+            {conflicts.map((flag) => (
+              <li key={flag.id} className="rounded-md border border-line p-3" data-testid="conflict-flag">
+                {canEditResults ? (
+                  <ResolveConflictForm
+                    studentId={student.id}
+                    flagId={flag.id}
+                    displayNote={flag.displayNote}
+                  />
+                ) : (
+                  <p className="text-brand">{flag.displayNote}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </SettingsSection>
+      ) : null}
+
+      <SettingsSection title="Profile" description="Imported Populi fields. Messaging fields are not shown here.">
+        <dl data-testid="student-profile">
+          <ProfileField label="Title" value={display(profile.title)} />
+          <ProfileField label="First name" value={profile.firstName} />
+          <ProfileField label="Middle name" value={display(profile.middleName)} />
+          <ProfileField label="Last name" value={profile.lastName} />
+          <ProfileField label="Phone" value={display(profile.phone)} />
+          <ProfileField label="Secondary phone" value={display(profile.secondaryPhone)} />
+          <ProfileField label="Email" value={display(profile.email)} />
+          <ProfileField label="Secondary email" value={display(profile.secondaryEmail)} />
+          <ProfileField label="Gender" value={display(profile.gender)} />
+          <ProfileField label="Date of birth" value={profile.dateOfBirthLabel} />
+          <ProfileField label="Address" value={display(profile.address)} />
+          <ProfileField label="Education" value={display(profile.education)} />
+          <ProfileField label="Church role" value={display(profile.churchServiceRole)} />
+          <ProfileField label="Church parish" value={display(profile.churchParish)} />
+          <ProfileField label="Program" value={display(profile.program)} />
+          <ProfileField label="Application term" value={display(profile.applicationTerm)} />
+          <ProfileField label="Application id" value={display(profile.applicationId)} readOnly />
+          <ProfileField label="Status" value={profile.statusLabel} />
+          <ProfileField label="Source" value={profile.sourceLabel} readOnly />
+        </dl>
+      </SettingsSection>
+
+      {canEditProfile ? (
+        <SettingsSection
+          title="Edit profile"
+          description="Super Admin only. Source and application id can't be changed; use Status below for status."
+        >
+          <details data-testid="profile-edit">
+            <summary className="cursor-pointer text-13 font-medium text-brand">Edit profile fields</summary>
+            <div className="pt-3">
+              <ProfileEditForm studentId={student.id} initial={profileInitial} />
+            </div>
+          </details>
+        </SettingsSection>
+      ) : null}
+
+      {canEditResults ? (
+        <SettingsSection title="Status" description="Teacher+ can change the student's status. Confirm before saving.">
+          <StatusForm key={profile.status} studentId={student.id} currentStatus={profile.status} />
+        </SettingsSection>
+      ) : null}
+
+      {canEditResults && historyOptions ? (
+        <SettingsSection
+          title="Add past course history"
+          description="Teacher+ can add a past course for any existing term. If the course is not on a closed term yet, it is added to the term."
+        >
+          <AddHistoryForm studentId={student.id} terms={historyOptions.terms} courses={historyOptions.courses} />
+        </SettingsSection>
+      ) : null}
+
+      <SettingsSection title="Course history" description="Newest activity first. Payment and scholarship details come later.">
+        {history.length === 0 ? (
+          <p className="text-muted" data-testid="history-empty">
+            No course history yet.
+          </p>
+        ) : (
+          <div className="overflow-hidden rounded-lg border border-line" data-testid="course-history">
+            <div
+              aria-hidden
+              className={`hidden gap-3 border-b border-line bg-canvas px-3 py-2 text-12 font-medium text-muted md:grid ${historyColumns}`}
+            >
+              <span>Term</span>
+              <span>Course</span>
+              <span>Result</span>
+              <span>Choice</span>
+            </div>
+            <ul>
+              {history.map((row) => (
+                <li
+                  key={row.id}
+                  data-testid="history-row"
+                  className={`grid gap-1 border-b border-line px-3 py-3 last:border-b-0 md:items-start md:gap-3 ${historyColumns} md:grid`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-12 text-muted md:hidden">Term</p>
+                    <p className="break-words text-brand">{row.termLabel}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-12 text-muted md:hidden">Course</p>
+                    <p className="break-words text-brand">{row.courseNameEn}</p>
+                    <p className="text-12 text-faint">{row.courseCode}</p>
+                  </div>
+                  <div className="min-w-0">
+                    {canEditResults ? (
+                      <ResultForm
+                        key={`${row.id}-${row.result}`}
+                        studentId={student.id}
+                        registrationId={row.id}
+                        currentResult={row.result}
+                        courseName={row.courseNameEn}
+                        termLabel={row.termLabel}
+                      />
+                    ) : (
+                      <>
+                        <p className="text-12 text-muted md:hidden">Result</p>
+                        <StatusBadge tone={resultTone(row.result)}>{row.resultLabel}</StatusBadge>
+                      </>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-12 text-muted md:hidden">Choice</p>
+                    <p className="text-brand">{row.choiceLabel}</p>
+                    {row.unresolvedConflictCount > 0 ? (
+                      <p className="pt-1 text-12 text-danger" data-testid="history-conflict">
+                        {row.unresolvedConflictCount === 1
+                          ? "Has a result conflict"
+                          : `${row.unresolvedConflictCount} result conflicts`}
+                      </p>
+                    ) : null}
+                    {canEditResults && row.choice === "STAFF_SELECTED" ? (
+                      <div className="pt-2">
+                        <DeleteHistoryForm
+                          studentId={student.id}
+                          registrationId={row.id}
+                          courseName={row.courseNameEn}
+                          termLabel={row.termLabel}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </SettingsSection>
+
+      <SettingsSection
+        title="Change history"
+        description="Recent staff changes for this student. Everyone who can open the directory can read it."
+      >
+        <ChangeHistoryPanel
+          studentId={student.id}
+          initialEntries={changeHistory.entries}
+          initialHasMore={changeHistory.hasMore}
+        />
+      </SettingsSection>
     </div>
   );
 }

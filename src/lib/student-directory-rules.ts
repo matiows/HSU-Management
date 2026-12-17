@@ -1,4 +1,5 @@
-import type { CourseResult, StudentStatus } from "@prisma/client";
+import type { CourseResult, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
+import { formatDay } from "@/lib/catalog-rules";
 
 export const DIRECTORY_PAGE_SIZE = 50;
 
@@ -26,6 +27,21 @@ const RESULT_LABELS: Record<CourseResult, string> = {
   UNSET: "Not set",
   PASSED: "Passed",
   FAILED: "Failed",
+};
+
+const CHOICE_LABELS: Record<RegistrationChoice, string> = {
+  NEW_STUDENT: "New student",
+  NEXT_COURSE: "Next course",
+  RETAKE: "Retake",
+  CONTINUE_AFTER_FAIL: "Continue after fail",
+  STAFF_SELECTED: "Staff-added history",
+  IMPORTED_HISTORY: "Imported history",
+};
+
+const SOURCE_LABELS: Record<StudentSource, string> = {
+  NEW_FORM: "New form",
+  CSV_IMPORT: "CSV import",
+  STAFF: "Staff",
 };
 
 export type DirectorySearchFields = {
@@ -140,6 +156,20 @@ export function formatStudentStatus(status: StudentStatus): string {
 
 export function formatCourseResult(result: CourseResult): string {
   return RESULT_LABELS[result];
+}
+
+export function formatRegistrationChoice(choice: RegistrationChoice): string {
+  return CHOICE_LABELS[choice];
+}
+
+export function formatStudentSource(source: StudentSource): string {
+  return SOURCE_LABELS[source];
+}
+
+/** Calendar date of birth, e.g. "3 Jan 1998". */
+export function formatDateOfBirth(date: Date | null | undefined): string {
+  if (!date) return "—";
+  return formatDay(date);
 }
 
 export function registrationActivityAt(reg: RegistrationActivity): Date {

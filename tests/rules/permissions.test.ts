@@ -1,6 +1,6 @@
 import type { StaffRole } from "@prisma/client";
 import { describe, expect, it } from "vitest";
-import { canAccess, sectionsFor, type Section } from "@/lib/permissions";
+import { canAccess, canEditStudentProfile, sectionsFor, type Section } from "@/lib/permissions";
 
 // Exactly the role table in docs/decisions.md (sidebar / home links only).
 const EXPECTED: Record<string, Section[]> = {
@@ -51,5 +51,12 @@ describe("role permissions", () => {
     expect(canAccess("TEACHER", "resultsStatus")).toBe(true);
     expect(canAccess("ADMIN", "resultsStatus")).toBe(true);
     expect(canAccess("SUPER_ADMIN", "resultsStatus")).toBe(true);
+  });
+
+  it("only Super Admins can edit student profiles", () => {
+    expect(canEditStudentProfile("SUPER_ADMIN")).toBe(true);
+    for (const role of ["TEACHER", "ASSISTANT", "ADMIN"] as const) {
+      expect(canEditStudentProfile(role)).toBe(false);
+    }
   });
 });
