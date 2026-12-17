@@ -4,13 +4,20 @@ import { revalidatePath } from "next/cache";
 import { NO_ACCESS } from "@/lib/auth-messages";
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
-import { resolveResultConflict, setRegistrationResult, setStudentStatus } from "@/lib/students";
+import {
+  batchSetRegistrationResults,
+  resolveResultConflict,
+  setRegistrationResult,
+  setStudentStatus,
+} from "@/lib/students";
 
 export type FormState =
   | {
       error?: string;
       message?: string;
       values?: Record<string, string>;
+      updated?: number;
+      skipped?: number;
     }
   | undefined;
 
@@ -60,4 +67,29 @@ export async function resolveConflictAction(studentId: string, _state: FormState
   if (!result.ok) return { error: result.error, values: { resolveNote: note } };
   refreshStudent(studentId);
   return { message: "Conflict resolved." };
+}
+
+export async function batchSetResultsAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireResultsEditor();
+  if (!actor) return { error: NO_ACCESS };
+  const courseId = text(formData, "courseId");
+  const termId = text(formData, "termId");
+  const resultValue = text(formData, "result");
+  const studentIds = formData.getAll("studentIds").map(String);
+  const result = await batchSetRegistrationResults(actor.id, {
+    courseId,
+    termId,
+    studentIds,
+    result: resultValue,
+  });
+  if (!result.ok) {
+    return { error: result.error, values: { courseId, termId, result: resultValue } };
+  }
+  revalidatePath("/students");
+  const { updated, skipped } = result.value;
+  const message =
+    skipped === 0
+      ? `Updated ${updated} student${updated === 1 ? "" : "s"}.`
+      : `Updated ${updated}, skipped ${skipped} without a matching registration.`;
+  return { message, updated, skipped };
 }

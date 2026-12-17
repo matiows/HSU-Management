@@ -33,6 +33,8 @@ const REGISTRATION_NOT_FOUND = "That course history row was not found.";
 const FLAG_NOT_FOUND = "That conflict flag was not found.";
 const BAD_STATUS = "Choose a valid student status.";
 const BAD_RESULT = "Choose Not set, Passed or Failed.";
+const BATCH_NEEDS_FILTERS = "Choose both a course and a term before batch-setting results.";
+const BATCH_NEEDS_STUDENTS = "Select at least one student on this page.";
 
 export type StudentDirectoryRow = {
   id: string;
@@ -334,6 +336,41 @@ export async function setRegistrationResult(
     },
   );
   return ok({ registrationId, studentId: registration.studentId });
+}
+
+/** Teacher+ batch-set pass/fail for selected students' matching course+term row. */
+export async function batchSetRegistrationResults(
+  actorId: string,
+  input: { courseId: string; termId: string; studentIds: string[]; result: CourseResult | string },
+): Promise<Result<{ updated: number; skipped: number }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+  if (!isCourseResult(input.result)) return fail(BAD_RESULT);
+  if (!input.courseId.trim() || !input.termId.trim()) return fail(BATCH_NEEDS_FILTERS);
+
+  const studentIds = [...new Set(input.studentIds.map((id) => id.trim()).filter(Boolean))];
+  if (studentIds.length === 0) return fail(BATCH_NEEDS_STUDENTS);
+
+  let updated = 0;
+  let skipped = 0;
+  for (const studentId of studentIds) {
+    const registration = await db.registration.findFirst({
+      where: {
+        studentId,
+        termId: input.termId,
+        termCourse: { courseId: input.courseId },
+      },
+      select: { id: true },
+    });
+    if (!registration) {
+      skipped += 1;
+      continue;
+    }
+    const result = await setRegistrationResult(actor.value.id, registration.id, input.result);
+    if (!result.ok) return result;
+    updated += 1;
+  }
+  return ok({ updated, skipped });
 }
 
 /** Teacher+ resolve an unresolved RESULT_CONFLICT flag. */

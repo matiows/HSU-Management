@@ -244,6 +244,63 @@ test.describe("student directory", () => {
   });
 });
 
+test.describe("batch pass/fail", () => {
+  test("Teacher can batch-set Passed for two students when course and term filters are set", async ({ page }) => {
+    test.setTimeout(60_000);
+    const course = await createTestCourse(`${tag}Bat`, `Batch Bible ${tag}`);
+    const other = await createTestCourse(`${tag}Oth`, `Other ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}bat`), [course.id, other.id]);
+    const a = await createDirectoryStudent({ firstName: "Batch", lastName: `A${tag}`, status: "ACTIVE" });
+    const b = await createDirectoryStudent({ firstName: "Batch", lastName: `B${tag}`, status: "ACTIVE" });
+    const skip = await createDirectoryStudent({ firstName: "Batch", lastName: `Skip${tag}`, status: "ACTIVE" });
+    await registerStudent(a.id, term.id, course.id, "UNSET");
+    await registerStudent(b.id, term.id, course.id, "UNSET");
+    await registerStudent(skip.id, term.id, other.id, "UNSET");
+
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+    await page.goto("/students");
+    await expect(page.getByTestId("batch-results")).toHaveCount(0);
+
+    await page.getByLabel("Course").selectOption({ label: `Batch Bible ${tag}` });
+    await page.getByLabel("Term").selectOption({ label: term.label });
+    await page.getByRole("button", { name: "Apply" }).click();
+
+    const batch = page.getByTestId("batch-results");
+    await expect(batch).toBeVisible();
+    const checkboxes = page.getByTestId("batch-student-checkbox");
+    await expect(checkboxes).toHaveCount(2);
+    await checkboxes.nth(0).check();
+    await checkboxes.nth(1).check();
+    await expect(checkboxes.nth(0)).toBeChecked();
+    await expect(checkboxes.nth(1)).toBeChecked();
+    await page.getByTestId("batch-result").selectOption("PASSED");
+    await batch.getByRole("button", { name: "Set result for selected" }).click();
+    const confirm = page.getByRole("dialog").filter({ hasText: "Batch set results?" });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText(`Batch Bible ${tag}`);
+    await confirm.getByRole("button", { name: "Save results" }).click();
+    await expect(batch.getByTestId("form-success")).toContainText("Updated 2");
+
+    expect((await db.registration.findFirstOrThrow({ where: { studentId: a.id } })).result).toBe("PASSED");
+    expect((await db.registration.findFirstOrThrow({ where: { studentId: b.id } })).result).toBe("PASSED");
+    expect((await db.registration.findFirstOrThrow({ where: { studentId: skip.id } })).result).toBe("UNSET");
+  });
+
+  test("Assistant does not see batch controls even with course and term filters", async ({ page }) => {
+    const course = await createTestCourse(`${tag}As`, `Assist Batch ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}as`), [course.id]);
+    const student = await createDirectoryStudent({ firstName: "Assist", lastName: `Batch${tag}` });
+    await registerStudent(student.id, term.id, course.id, "UNSET");
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto("/students");
+    await page.getByLabel("Course").selectOption({ label: `Assist Batch ${tag}` });
+    await page.getByLabel("Term").selectOption({ label: term.label });
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByTestId("batch-results")).toHaveCount(0);
+    await expect(page.getByTestId("student-row").first()).toBeVisible();
+  });
+});
+
 test.describe("staff home directory link", () => {
   test("home shows Student directory for an Assistant", async ({ page }) => {
     await signInAndWait(page, await createTestStaff("ASSISTANT"));
