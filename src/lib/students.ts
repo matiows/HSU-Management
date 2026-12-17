@@ -1,7 +1,13 @@
-import type { CourseResult, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
+import type { CourseResult, Prisma, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
 import { resultsStatusActor } from "@/lib/admin-actor";
 import { auditedChange } from "@/lib/audit";
 import { db } from "@/lib/db";
+import {
+  conflictNoteDisplay,
+  conflictNoteFor,
+  findResultConflicts,
+  laterRegistrationIdFromNote,
+} from "@/lib/result-conflict-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import {
   COURSE_RESULT_OPTIONS,
@@ -24,6 +30,7 @@ import {
 
 const STUDENT_NOT_FOUND = "That student is not in the directory.";
 const REGISTRATION_NOT_FOUND = "That course history row was not found.";
+const FLAG_NOT_FOUND = "That conflict flag was not found.";
 const BAD_STATUS = "Choose a valid student status.";
 const BAD_RESULT = "Choose Not set, Passed or Failed.";
 
@@ -174,6 +181,13 @@ export type StudentPageProfile = {
   sourceLabel: string;
 };
 
+export type StudentConflictFlag = {
+  id: string;
+  registrationId: string;
+  note: string;
+  displayNote: string;
+};
+
 export type StudentHistoryRow = {
   id: string;
   termLabel: string;
@@ -183,6 +197,7 @@ export type StudentHistoryRow = {
   resultLabel: string;
   choice: RegistrationChoice;
   choiceLabel: string;
+  unresolvedConflictCount: number;
 };
 
 export type StudentPage = {
@@ -190,6 +205,7 @@ export type StudentPage = {
   name: string;
   profile: StudentPageProfile;
   history: StudentHistoryRow[];
+  conflicts: StudentConflictFlag[];
 };
 
 function isStudentStatus(value: string): value is StudentStatus {
@@ -228,7 +244,59 @@ export async function setStudentStatus(
   return ok({ studentId });
 }
 
-/** Teacher+ set pass/fail on one registration. Conflict flags land in ticket 04. */
+/** Sync RESULT_CONFLICT flags for a registration after its result is set. */
+async function syncResultConflictFlags(
+  tx: Prisma.TransactionClient,
+  registration: { id: string; studentId: string; createdAt: Date },
+  result: CourseResult,
+  actorId: string,
+) {
+  const siblings = await tx.registration.findMany({
+    where: { studentId: registration.studentId, id: { not: registration.id } },
+    include: {
+      term: { select: { label: true } },
+      termCourse: { include: { course: { select: { nameEn: true } } } },
+    },
+  });
+  const later = siblings
+    .filter((reg) => reg.createdAt > registration.createdAt)
+    .map((reg) => ({
+      id: reg.id,
+      choice: reg.choice,
+      courseNameEn: reg.termCourse.course.nameEn,
+      termLabel: reg.term.label,
+    }));
+  const needed = findResultConflicts(result, later);
+  const neededByLater = new Map(needed.map((conflict) => [conflict.laterRegistrationId, conflict]));
+
+  const openFlags = await tx.staffFlag.findMany({
+    where: { registrationId: registration.id, type: "RESULT_CONFLICT", resolved: false },
+  });
+
+  for (const flag of openFlags) {
+    const laterId = laterRegistrationIdFromNote(flag.note);
+    if (laterId && neededByLater.has(laterId)) {
+      neededByLater.delete(laterId);
+      continue;
+    }
+    await tx.staffFlag.update({
+      where: { id: flag.id },
+      data: { resolved: true, resolvedById: actorId, resolvedAt: new Date() },
+    });
+  }
+
+  for (const conflict of neededByLater.values()) {
+    await tx.staffFlag.create({
+      data: {
+        type: "RESULT_CONFLICT",
+        registrationId: registration.id,
+        note: conflictNoteFor(conflict),
+      },
+    });
+  }
+}
+
+/** Teacher+ set pass/fail on one registration; raises or clears conflict flags. */
 export async function setRegistrationResult(
   actorId: string,
   registrationId: string,
@@ -240,7 +308,11 @@ export async function setRegistrationResult(
 
   const registration = await db.registration.findUnique({ where: { id: registrationId } });
   if (!registration) return fail(REGISTRATION_NOT_FOUND);
+
   if (registration.result === result) {
+    await db.$transaction(async (tx) => {
+      await syncResultConflictFlags(tx, registration, result, actor.value.id);
+    });
     return ok({ registrationId, studentId: registration.studentId });
   }
 
@@ -253,6 +325,7 @@ export async function setRegistrationResult(
     },
     async (tx) => {
       const updated = await tx.registration.update({ where: { id: registrationId }, data: { result } });
+      await syncResultConflictFlags(tx, registration, result, actor.value.id);
       return {
         before: { result: registration.result },
         after: { result: updated.result },
@@ -263,7 +336,57 @@ export async function setRegistrationResult(
   return ok({ registrationId, studentId: registration.studentId });
 }
 
-/** Read-only student page: profile (no Telegram) and course history newest first. */
+/** Teacher+ resolve an unresolved RESULT_CONFLICT flag. */
+export async function resolveResultConflict(
+  actorId: string,
+  flagId: string,
+  resolveNote?: string,
+): Promise<Result<{ flagId: string; studentId: string }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+
+  const flag = await db.staffFlag.findUnique({
+    where: { id: flagId },
+    include: { registration: { select: { studentId: true } } },
+  });
+  if (!flag || flag.type !== "RESULT_CONFLICT") return fail(FLAG_NOT_FOUND);
+  if (flag.resolved) {
+    return ok({ flagId, studentId: flag.registration.studentId });
+  }
+
+  const trimmed = resolveNote?.trim() || "";
+  const nextNote = trimmed
+    ? `${flag.note ?? ""}\nResolved: ${trimmed}`.trim()
+    : flag.note;
+
+  await auditedChange(
+    {
+      staffUserId: actor.value.id,
+      action: "staffFlag.resolve",
+      entityType: "StaffFlag",
+      entityId: flagId,
+    },
+    async (tx) => {
+      const updated = await tx.staffFlag.update({
+        where: { id: flagId },
+        data: {
+          resolved: true,
+          resolvedById: actor.value.id,
+          resolvedAt: new Date(),
+          note: nextNote,
+        },
+      });
+      return {
+        before: { resolved: false, note: flag.note },
+        after: { resolved: true, note: updated.note, resolvedById: updated.resolvedById },
+        result: { flagId, studentId: flag.registration.studentId },
+      };
+    },
+  );
+  return ok({ flagId, studentId: flag.registration.studentId });
+}
+
+/** Student page: profile (no Telegram), course history, unresolved conflict flags. */
 export async function getStudentPage(id: string): Promise<StudentPage | null> {
   const student = await db.student.findUnique({
     where: { id },
@@ -272,11 +395,24 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
         include: {
           term: { select: { label: true } },
           termCourse: { include: { course: { select: { nameEn: true, code: true } } } },
+          flags: {
+            where: { type: "RESULT_CONFLICT", resolved: false },
+            select: { id: true, note: true, registrationId: true },
+          },
         },
       },
     },
   });
   if (!student) return null;
+
+  const conflicts: StudentConflictFlag[] = student.registrations.flatMap((reg) =>
+    reg.flags.map((flag) => ({
+      id: flag.id,
+      registrationId: flag.registrationId,
+      note: flag.note ?? "",
+      displayNote: conflictNoteDisplay(flag.note),
+    })),
+  );
 
   const history = [...student.registrations]
     .sort((a, b) => registrationActivityAt(b).getTime() - registrationActivityAt(a).getTime())
@@ -289,6 +425,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
       resultLabel: formatCourseResult(reg.result),
       choice: reg.choice,
       choiceLabel: formatRegistrationChoice(reg.choice),
+      unresolvedConflictCount: reg.flags.length,
     }));
 
   return {
@@ -319,5 +456,6 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
       sourceLabel: formatStudentSource(student.source),
     },
     history,
+    conflicts,
   };
 }

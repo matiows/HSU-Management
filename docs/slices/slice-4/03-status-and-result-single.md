@@ -1,5 +1,5 @@
 # 03: Status and pass/fail (single)
-Status: todo
+Status: done (pending PR for Slice 4 tickets 02–07)
 Blocked by: 02
 Type: AFK
 
@@ -10,14 +10,14 @@ confirm. Assistants cannot. All changes go through `auditedChange`.
 
 ## Acceptance
 
-- [ ] Teacher, Admin, Super Admin can change status to any of the six values;
+- [x] Teacher, Admin, Super Admin can change status to any of the six values;
       confirm before save; success updates the page.
-- [ ] Assistant attempting the status action (UI hidden and server rejects)
+- [x] Assistant attempting the status action (UI hidden and server rejects)
       gets no change.
-- [ ] Teacher+ set a registration result to Not set / Passed / Failed with
+- [x] Teacher+ set a registration result to Not set / Passed / Failed with
       confirm; audited; UI updates on that history row.
-- [ ] Assistant cannot set results (UI + server).
-- [ ] Rule/db tests for permissions and persistence; browser tests for Teacher
+- [x] Assistant cannot set results (UI + server).
+- [x] Rule/db tests for permissions and persistence; browser tests for Teacher
       happy path and Assistant blocked.
 
 ## Notes

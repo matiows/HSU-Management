@@ -87,6 +87,7 @@ describe("getStudentPage", () => {
     expect(page!.profile).not.toHaveProperty("telegramChatId");
     expect(page!.profile).not.toHaveProperty("telegramLinkToken");
     expect(page!.history).toEqual([]);
+    expect(page!.conflicts).toEqual([]);
   });
 
   it("returns course history newest first with result and choice labels", async () => {
@@ -140,10 +141,13 @@ describe("getStudentPage", () => {
       resultLabel: "Not set",
       choice: "NEXT_COURSE",
       choiceLabel: "Next course",
+      unresolvedConflictCount: 0,
     });
     expect(page!.history[1]).toMatchObject({
       resultLabel: "Passed",
       choiceLabel: "New student",
+      unresolvedConflictCount: 0,
     });
+    expect(page!.conflicts).toEqual([]);
   });
 });

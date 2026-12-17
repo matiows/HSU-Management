@@ -1,12 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ConfirmSubmit, Field, FormError, FormSuccess, inputClass } from "@/components/form-parts";
+import { ConfirmSubmit, Field, FormError, FormSuccess, inputClass, textareaClass } from "@/components/form-parts";
 import {
   COURSE_RESULT_OPTIONS,
   STUDENT_STATUS_OPTIONS,
 } from "@/lib/student-directory-rules";
-import { setResultAction, setStatusAction, type FormState } from "./actions";
+import { resolveConflictAction, setResultAction, setStatusAction, type FormState } from "./actions";
 
 export function StatusForm({
   studentId,
@@ -95,6 +95,38 @@ export function ResultForm({
         confirmText="Save result"
       >
         Save result
+      </ConfirmSubmit>
+    </form>
+  );
+}
+
+export function ResolveConflictForm({
+  studentId,
+  flagId,
+  displayNote,
+}: {
+  studentId: string;
+  flagId: string;
+  displayNote: string;
+}) {
+  const [state, action] = useActionState(resolveConflictAction.bind(null, studentId), undefined as FormState);
+
+  return (
+    <form action={action} className="space-y-2" data-testid="resolve-conflict-form">
+      <input type="hidden" name="flagId" value={flagId} />
+      <p className="text-brand">{displayNote}</p>
+      <FormError message={state?.error} />
+      <FormSuccess message={state?.message} />
+      <Field label="Resolve note (optional)" hint="Short note for the audit trail.">
+        <textarea
+          name="resolveNote"
+          rows={2}
+          className={textareaClass}
+          defaultValue={state?.values?.resolveNote ?? ""}
+        />
+      </Field>
+      <ConfirmSubmit title="Resolve this conflict?" body={displayNote} confirmText="Resolve">
+        Resolve
       </ConfirmSubmit>
     </form>
   );

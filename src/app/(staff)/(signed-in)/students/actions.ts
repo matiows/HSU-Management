@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { NO_ACCESS } from "@/lib/auth-messages";
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
-import { setRegistrationResult, setStudentStatus } from "@/lib/students";
+import { resolveResultConflict, setRegistrationResult, setStudentStatus } from "@/lib/students";
 
 export type FormState =
   | {
@@ -49,4 +49,15 @@ export async function setResultAction(studentId: string, _state: FormState, form
   if (!result.ok) return { error: result.error, values: { result: resultValue } };
   refreshStudent(studentId);
   return { message: "Result updated." };
+}
+
+export async function resolveConflictAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireResultsEditor();
+  if (!actor) return { error: NO_ACCESS };
+  const flagId = text(formData, "flagId");
+  const note = text(formData, "resolveNote");
+  const result = await resolveResultConflict(actor.id, flagId, note);
+  if (!result.ok) return { error: result.error, values: { resolveNote: note } };
+  refreshStudent(studentId);
+  return { message: "Conflict resolved." };
 }

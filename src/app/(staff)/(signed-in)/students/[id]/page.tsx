@@ -3,7 +3,7 @@ import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-head
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
 import { getStudentPage } from "@/lib/students";
-import { ResultForm, StatusForm } from "../student-forms";
+import { ResolveConflictForm, ResultForm, StatusForm } from "../student-forms";
 
 function display(value: string | null | undefined): string {
   const trimmed = value?.trim();
@@ -51,7 +51,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     );
   }
 
-  const { profile, history } = student;
+  const { profile, history, conflicts } = student;
   const historyColumns = canEditResults
     ? "md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,11rem)_minmax(0,1fr)]"
     : "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1fr)]";
@@ -62,8 +62,36 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <StatusBadge tone={statusTone(profile.status)}>{profile.statusLabel}</StatusBadge>
           <span className="text-muted">{profile.sourceLabel}</span>
+          {conflicts.length > 0 ? (
+            <StatusBadge tone="warning">
+              {conflicts.length} result conflict{conflicts.length === 1 ? "" : "s"}
+            </StatusBadge>
+          ) : null}
         </div>
       </PageHeader>
+
+      {conflicts.length > 0 ? (
+        <SettingsSection
+          title="Result conflicts"
+          description="A saved result no longer fits a later course choice. Resolve after checking."
+        >
+          <ul className="space-y-4" data-testid="conflict-list">
+            {conflicts.map((flag) => (
+              <li key={flag.id} className="rounded-md border border-line p-3" data-testid="conflict-flag">
+                {canEditResults ? (
+                  <ResolveConflictForm
+                    studentId={student.id}
+                    flagId={flag.id}
+                    displayNote={flag.displayNote}
+                  />
+                ) : (
+                  <p className="text-brand">{flag.displayNote}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </SettingsSection>
+      ) : null}
 
       <SettingsSection title="Profile" description="Imported Populi fields. Messaging fields are not shown here.">
         <dl data-testid="student-profile">
@@ -147,6 +175,13 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                   <div className="min-w-0">
                     <p className="text-12 text-muted md:hidden">Choice</p>
                     <p className="text-brand">{row.choiceLabel}</p>
+                    {row.unresolvedConflictCount > 0 ? (
+                      <p className="pt-1 text-12 text-danger" data-testid="history-conflict">
+                        {row.unresolvedConflictCount === 1
+                          ? "Has a result conflict"
+                          : `${row.unresolvedConflictCount} result conflicts`}
+                      </p>
+                    ) : null}
                   </div>
                 </li>
               ))}

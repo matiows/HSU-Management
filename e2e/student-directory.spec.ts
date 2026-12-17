@@ -27,6 +27,14 @@ test.afterEach(async () => {
   });
   const studentIds = students.map((s) => s.id);
   if (studentIds.length > 0) {
+    const registrations = await db.registration.findMany({
+      where: { studentId: { in: studentIds } },
+      select: { id: true },
+    });
+    const registrationIds = registrations.map((reg) => reg.id);
+    if (registrationIds.length > 0) {
+      await db.staffFlag.deleteMany({ where: { registrationId: { in: registrationIds } } });
+    }
     await db.registration.deleteMany({ where: { studentId: { in: studentIds } } });
     await db.student.deleteMany({ where: { id: { in: studentIds } } });
   }
@@ -297,5 +305,50 @@ test.describe("student status and result", () => {
     await expect(page.getByTestId("status-form")).toHaveCount(0);
     await expect(page.getByTestId("result-form")).toHaveCount(0);
     await expect(page.getByTestId("history-row")).toContainText("Passed");
+  });
+
+  test("Teacher sees a conflict flag after a contradictory result and can resolve it", async ({ page }) => {
+    test.setTimeout(60_000);
+    const bible = await createTestCourse(`${tag}B`, `Conflict Bible ${tag}`);
+    const science = await createTestCourse(`${tag}S`, `Conflict Science ${tag}`);
+    const firstTerm = await createTestTerm(testTermLabel(`${tag}f`), [bible.id]);
+    const secondTerm = await createTestTerm(testTermLabel(`${tag}s`), [science.id]);
+    const student = await createDirectoryStudent({
+      firstName: "Conflict",
+      lastName: `Flag${tag}`,
+      status: "ACTIVE",
+    });
+    const first = await registerStudent(student.id, firstTerm.id, bible.id, "UNSET");
+    await db.registration.update({
+      where: { id: first.id },
+      data: { createdAt: new Date("2025-11-01"), updatedAt: new Date("2025-11-01") },
+    });
+    const later = await registerStudent(student.id, secondTerm.id, science.id, "UNSET");
+    await db.registration.update({
+      where: { id: later.id },
+      data: {
+        choice: "NEXT_COURSE",
+        createdAt: new Date("2026-11-01"),
+        updatedAt: new Date("2026-11-01"),
+      },
+    });
+
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+    await page.goto(`/students/${student.id}`);
+
+    const firstRow = page.getByTestId("history-row").filter({ hasText: `Conflict Bible ${tag}` });
+    await firstRow.locator('select[name="result"]').selectOption("FAILED");
+    await firstRow.getByRole("button", { name: "Save result" }).click();
+    await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
+
+    await expect(page.getByTestId("conflict-list")).toBeVisible();
+    await expect(page.getByTestId("conflict-flag")).toContainText(`Conflict Science ${tag}`);
+    await expect(firstRow.getByTestId("history-conflict")).toContainText("result conflict");
+
+    const resolve = page.getByTestId("resolve-conflict-form");
+    await resolve.getByLabel("Resolve note (optional)").fill("Checked with registrar");
+    await resolve.getByRole("button", { name: "Resolve" }).click();
+    await page.getByRole("dialog", { name: "Resolve this conflict?" }).getByRole("button", { name: "Resolve" }).click();
+    await expect(page.getByTestId("conflict-list")).toHaveCount(0);
   });
 });
