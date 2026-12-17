@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { DEFAULT_PAYMENT_NOTE_AM, DEFAULT_PAYMENT_NOTE_EN } from "../src/lib/payment-note-defaults";
 
 export const SEED_COURSES = [
   { code: "HMA-ETHM-501", nameAm: "መጽሐፍ ቅዱስ ጥናት", nameEn: "Bible Study", sequence: 1 },
@@ -44,6 +45,23 @@ export async function seed(db: PrismaClient) {
   await db.settings.upsert({
     where: { id: "global" },
     update: {},
-    create: { id: "global" },
+    create: {
+      id: "global",
+      paymentNoteAm: DEFAULT_PAYMENT_NOTE_AM,
+      paymentNoteEn: DEFAULT_PAYMENT_NOTE_EN,
+    },
   });
+
+  // Older local DBs may already have an empty settings row; fill defaults once
+  // if both languages are still blank (never overwrite Admin edits).
+  const settings = await db.settings.findUnique({ where: { id: "global" } });
+  if (settings && settings.paymentNoteAm == null && settings.paymentNoteEn == null) {
+    await db.settings.update({
+      where: { id: "global" },
+      data: {
+        paymentNoteAm: DEFAULT_PAYMENT_NOTE_AM,
+        paymentNoteEn: DEFAULT_PAYMENT_NOTE_EN,
+      },
+    });
+  }
 }

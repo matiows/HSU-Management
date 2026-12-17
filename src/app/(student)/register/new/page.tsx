@@ -1,7 +1,7 @@
 import { SupportContacts } from "@/components/support-contacts";
 import { getLangAndMessages } from "@/i18n/server";
 import { getNewFormEligibility } from "@/lib/new-student";
-import { getSettings } from "@/lib/settings";
+import { getSettings, listActiveBankAccounts } from "@/lib/settings";
 import { NewFormWizard } from "./new-form-wizard";
 
 export default async function NewStudentRegistrationPage() {
@@ -13,7 +13,10 @@ export default async function NewStudentRegistrationPage() {
     supportTelegram: settings.supportTelegram,
   };
 
-  const { starter, eligibleTerms } = await getNewFormEligibility();
+  const [{ starter, eligibleTerms }, banks] = await Promise.all([
+    getNewFormEligibility(),
+    listActiveBankAccounts(),
+  ]);
 
   if (!starter || eligibleTerms.length === 0) {
     return (
@@ -32,6 +35,9 @@ export default async function NewStudentRegistrationPage() {
       course={{ id: starter.id, nameAm: starter.nameAm, nameEn: starter.nameEn }}
       terms={eligibleTerms.map((term) => ({ id: term.id, label: term.label, fee: term.fee }))}
       contacts={contacts}
+      banks={banks}
+      paymentNoteAm={settings.paymentNoteAm}
+      paymentNoteEn={settings.paymentNoteEn}
     />
   );
 }

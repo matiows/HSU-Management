@@ -29,7 +29,15 @@ async function makeOpenTerm(overrides: Partial<TermInput> = {}) {
   return result.value.termId;
 }
 
-function basic(overrides: Record<string, string> = {}) {
+const scholarshipAnswers = {
+  situation: "employed" as const,
+  canPay: "no" as const,
+  needReason: "Need help with the fee.",
+  courseHelp: "Want to study carefully.",
+  other: "Nothing else.",
+};
+
+function basic(overrides: Record<string, unknown> = {}) {
   return {
     firstName: "Mulu",
     middleName: "Bekele",
@@ -37,6 +45,8 @@ function basic(overrides: Record<string, string> = {}) {
     phone: "+251 911-234-567",
     email: "Mulu@Example.com",
     termId: "",
+    wantsScholarship: true as boolean,
+    scholarshipAnswers,
     ...overrides,
   };
 }
@@ -115,14 +125,15 @@ describe("submitNewStudentForm", () => {
       feeAmount: 1700,
       amountDue: 1700,
       scholarshipPercent: 0,
-      paymentStatus: "NOT_SUBMITTED",
-      wantsScholarship: false,
+      paymentStatus: "AWAITING_SCHOLARSHIP",
+      wantsScholarship: true,
       claimsSponsorship: false,
       editToken: result.value.editToken,
       editTokenExpiresAt: new Date("2026-11-17T12:00:00.000Z"),
     });
     expect(registration.termCourse.courseId).toBe(courseIds[0]);
     expect(result.value.thankYouPath).toBe(`/register/new/thanks/${result.value.editToken}`);
+    expect(result.value.thankYouPathKind).toBe("scholarship");
     expect(result.value.summary).toMatchObject({
       email: "mulu@example.com",
       termLabel: FALL_3,

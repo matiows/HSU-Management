@@ -99,14 +99,18 @@ export async function createTestCourse(tag: string, nameEn = `Course ${tag}`) {
 }
 
 /** A term (with the given courses) straight in the database. */
-export async function createTestTerm(label: string, courseIds: string[], window: { opensAt?: Date } = {}) {
+export async function createTestTerm(
+  label: string,
+  courseIds: string[],
+  window: { opensAt?: Date; fee?: number } = {},
+) {
   return db.term.create({
     data: {
       label,
       academicYear: label.slice(0, 9),
       season: "Fall",
       seasonNumber: 3,
-      fee: 1600,
+      fee: window.fee ?? 1600,
       opensAt: window.opensAt,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },
     },
@@ -132,8 +136,25 @@ export async function removeTestData(tag: string) {
     where: { OR: [{ termId: { in: termIds } }, { termCourse: { courseId: { in: courseIds } } }] },
     select: { id: true, studentId: true },
   });
-  await db.registration.deleteMany({ where: { id: { in: registrations.map((r) => r.id) } } });
-  await db.student.deleteMany({ where: { id: { in: registrations.map((r) => r.studentId) } } });
+  const registrationIds = registrations.map((r) => r.id);
+  const studentIds = registrations.map((r) => r.studentId);
+  const payments = await db.paymentSubmission.findMany({
+    where: { registrationId: { in: registrationIds } },
+    select: { id: true, receiptFileId: true },
+  });
+  const scholarshipIds = (
+    await db.scholarshipApplication.findMany({
+      where: { OR: [{ registrationId: { in: registrationIds } }, { studentId: { in: studentIds } }] },
+      select: { id: true },
+    })
+  ).map((row) => row.id);
+
+  await db.paymentSubmission.deleteMany({ where: { id: { in: payments.map((p) => p.id) } } });
+  await db.storedFile.deleteMany({ where: { id: { in: payments.map((p) => p.receiptFileId) } } });
+  await db.scholarshipApplicationCourse.deleteMany({ where: { applicationId: { in: scholarshipIds } } });
+  await db.scholarshipApplication.deleteMany({ where: { id: { in: scholarshipIds } } });
+  await db.registration.deleteMany({ where: { id: { in: registrationIds } } });
+  await db.student.deleteMany({ where: { id: { in: studentIds } } });
   await db.termCourse.deleteMany({ where: { OR: [{ termId: { in: termIds } }, { courseId: { in: courseIds } }] } });
   await db.term.deleteMany({ where: { id: { in: termIds } } });
   await db.course.deleteMany({ where: { id: { in: courseIds } } });

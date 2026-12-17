@@ -19,13 +19,20 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
 | Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection`, `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components) |
+| Receipt file names / paths | `src/lib/file-rules.ts` (term slug, sanitize, Addis timestamp) |
+| Private Storage (signed temp upload, promote, HEIC→JPEG, tmp cleanup) | `src/lib/storage.ts`; cron `src/app/api/cron/cleanup-temp-files/route.ts` (`CRON_SECRET`) |
+| Default why-we-charge notes | `src/lib/payment-note-defaults.ts` (seeded into Settings) |
+| Scholarship answer keys / limits | `src/lib/scholarship-rules.ts` |
+| Fee display (Birr/ብር) + receipt validation | `src/lib/payment-display-rules.ts` |
 
 Built so far: Slice 0 (foundation), Slice 1 (staff accounts and roles),
 Slice 2 (terms, courses, fee per term, opening window, bank accounts, payment
-note, contacts). The schema already has draft tables for later slices
-(`Student`, `Registration`, `PaymentSubmission`, `Scholarship*`,
-`LateSubmission`, `StoredFile`, `StaffFlag`, `MessageTemplate`); a slice may
-change them with a new migration.
+note, contacts), Slice 4 (student directory), Slice 5 Track A (New form
+register → thank-you / edit / cancel). Track B storage foundations add
+`AWAITING_SCHOLARSHIP`, nullable payment bank, and private Storage helpers
+before payment UI. The schema still has draft tables for later slices
+(`PaymentSubmission`, `Scholarship*`, `LateSubmission`, `StoredFile`, …);
+a slice may change them with a new migration.
 
 ## Patterns to copy (Slice 2 is the best example)
 

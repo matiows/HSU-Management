@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { DEFAULT_PAYMENT_NOTE_AM, DEFAULT_PAYMENT_NOTE_EN } from "@/lib/payment-note-defaults";
 import { SEED_COURSES, SEED_TERM, seed } from "../../prisma/seed-data";
 import { db, resetDatabase } from "./helpers";
 
@@ -26,9 +27,13 @@ describe("seed script (local test data)", () => {
     expect(terms[0].termCourses).toHaveLength(3);
   });
 
-  it("creates the settings row", async () => {
+  it("creates the settings row with working why-we-charge notes", async () => {
     const settings = await db.settings.findMany();
     expect(settings).toHaveLength(1);
-    expect(settings[0].id).toBe("global");
+    expect(settings[0]).toMatchObject({
+      id: "global",
+      paymentNoteEn: DEFAULT_PAYMENT_NOTE_EN,
+      paymentNoteAm: DEFAULT_PAYMENT_NOTE_AM,
+    });
   });
 });

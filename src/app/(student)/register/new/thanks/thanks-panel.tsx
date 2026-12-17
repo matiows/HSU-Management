@@ -28,6 +28,7 @@ export function ThanksPanel({
   token,
   mode,
   summary,
+  pathKind,
   contacts,
   eligibleTerms,
   currentTermId,
@@ -37,6 +38,7 @@ export function ThanksPanel({
   token: string;
   mode: "editable" | "readonly" | "cancelled" | "missing";
   summary: ThanksSummary | null;
+  pathKind?: "receipt" | "scholarship" | "both";
   contacts: SupportContactValues;
   eligibleTerms: ThanksTerm[];
   currentTermId: string;
@@ -44,6 +46,14 @@ export function ThanksPanel({
   const copy = t.newForm.thanks;
   const courseName = summary ? (lang === "am" ? summary.courseNameAm : summary.courseNameEn) : "";
   const [justCancelled, setJustCancelled] = useState(false);
+  const pathStatus =
+    pathKind === "scholarship"
+      ? copy.statusScholarship
+      : pathKind === "both"
+        ? copy.statusBoth
+        : pathKind === "receipt"
+          ? copy.statusReceipt
+          : null;
 
   if (mode === "cancelled" || mode === "missing" || justCancelled) {
     return (
@@ -66,6 +76,11 @@ export function ThanksPanel({
         <p className="text-muted" data-testid="thanks-status">
           {mode === "editable" ? copy.received : copy.readonly}
         </p>
+        {pathStatus && (
+          <p className="text-13 text-brand" data-testid="thanks-path-status">
+            {pathStatus}
+          </p>
+        )}
       </header>
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-13" data-testid="thanks-summary">

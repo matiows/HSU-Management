@@ -199,6 +199,7 @@ enum PaymentStatus {
   APPROVED
   DECLINED
   COVERED_BY_SCHOLARSHIP
+  AWAITING_SCHOLARSHIP
 }
 
 // One student, one course, one term
@@ -268,8 +269,9 @@ model PaymentSubmission {
   id             String              @id @default(cuid())
   registrationId String
   registration   Registration        @relation(fields: [registrationId], references: [id])
-  bankAccountId  String
-  bankAccount    BankAccount         @relation(fields: [bankAccountId], references: [id])
+  /// Optional: students may pay using details shared outside the site.
+  bankAccountId  String?
+  bankAccount    BankAccount?        @relation(fields: [bankAccountId], references: [id])
   receiptFileId  String              @unique
   receiptFile    StoredFile          @relation(fields: [receiptFileId], references: [id])
   amountExpected Int

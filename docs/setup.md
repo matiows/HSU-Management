@@ -151,7 +151,26 @@ URLs; previews have no database settings on purpose, so test clicks can never
 reach real student data.
 
 Production env vars on Vercel: `DATABASE_URL`, `DIRECT_URL`,
-`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`.
+`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`,
+`SUPABASE_STORAGE_BUCKET` (usually `hsu-files`), `CRON_SECRET` (protects
+`/api/cron/*`; Vercel Cron sends `Authorization: Bearer $CRON_SECRET`).
+
+### Private file storage (receipts)
+
+- One private Supabase Storage bucket: `hsu-files` (override with
+  `SUPABASE_STORAGE_BUCKET`). No public policies; the browser never uses the
+  secret key.
+- **Local:** listed in `supabase/config.jsonc` under `storage.buckets`. After
+  `supabase start`, `ensurePrivateBucket()` in `src/lib/storage.ts` also
+  creates it if missing. Temp uploads go under `tmp/…`; finals under
+  `HSU/{term}/{course}/receipt/…`.
+- **Production:** create the same private bucket in HSU's Supabase project
+  (Storage → New bucket → private, 10 MB limit, mime types JPEG/PNG/WebP/PDF/
+  HEIC) **only with the owner's yes**, before shipping Track B receipt
+  upload. Or let the first server call to `ensurePrivateBucket()` create it
+  using the secret key after that yes.
+- Daily Vercel cron (`vercel.json`) hits `/api/cron/cleanup-temp-files` and
+  deletes `tmp/` objects older than 24 hours.
 
 ## Safety rules for anyone (or any agent) working here
 

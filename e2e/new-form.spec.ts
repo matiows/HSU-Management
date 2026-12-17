@@ -77,8 +77,9 @@ async function fillBasic(
 }
 
 async function chooseTermIfNeeded(page: Page, termId: string, termLabel: string) {
+  await expect(page.getByTestId("course-confirm")).toBeVisible();
   const picker = page.getByTestId("term-picker");
-  if (await picker.count()) {
+  if (await picker.isVisible().catch(() => false)) {
     await picker.selectOption(termId);
     return;
   }
@@ -131,6 +132,16 @@ test.describe("new student form", () => {
       await page.getByTestId("continue-basic").click();
       await expect(page.getByTestId("course-confirm")).toContainText(starter.nameAm);
       await chooseTermIfNeeded(page, term.id, term.label);
+      await expect(page.getByTestId("fee-display")).toContainText("ብር");
+      // Until ticket 08 wires payment rows, scholarship path still uses Track A submit.
+      await page.getByTestId("scholarship-checkbox").click();
+      await page.getByTestId("scholarship-confirm-yes").click();
+      await page.getByTestId("continue-to-scholarship").click();
+      await page.getByTestId("scholarship-situation").selectOption("employed");
+      await page.getByTestId("scholarship-can-pay").selectOption("no");
+      await page.getByTestId("scholarship-need-reason").fill("Need help with the fee.");
+      await page.getByTestId("scholarship-course-help").fill("I want to learn carefully.");
+      await page.getByTestId("scholarship-other").fill("Nothing else.");
 
       await page.getByTestId("submit-new-form").click();
       await expect(page.getByTestId("new-form-thanks")).toBeVisible({ timeout: 15_000 });
@@ -222,6 +233,14 @@ test.describe("new student form", () => {
       });
       await page.getByTestId("continue-basic").click();
       await chooseTermIfNeeded(page, term.id, term.label);
+      await page.getByTestId("scholarship-checkbox").click();
+      await page.getByTestId("scholarship-confirm-yes").click();
+      await page.getByTestId("continue-to-scholarship").click();
+      await page.getByTestId("scholarship-situation").selectOption("not_employed");
+      await page.getByTestId("scholarship-can-pay").selectOption("hardship");
+      await page.getByTestId("scholarship-need-reason").fill("Cannot cover the fee alone.");
+      await page.getByTestId("scholarship-course-help").fill("Called to study apologetics.");
+      await page.getByTestId("scholarship-other").fill("Thank you.");
       await page.getByTestId("submit-new-form").click();
       await expect(page.getByTestId("new-form-thanks")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId("thanks-summary")).toContainText("Sara");
