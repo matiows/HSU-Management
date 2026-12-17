@@ -202,6 +202,10 @@ ask, don't assume. When a new decision is made, add it here.
 
 ## CSV import
 
+- Parked until after V1 (owner, 17 Dec 2026). The 117 students from the
+  Populi PDF are already in production through a one-off load; results and
+  status are entered by hand in the student directory (Slice 4). The file
+  source question (our template or Populi's export) is open for later.
 - Template columns: name, phone, email, status, last course, last term, last
   result, optional scholarship course and %.
 - Duplicates matched by phone / email → update the existing student, after a

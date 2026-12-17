@@ -131,15 +131,28 @@ enum StudentSource {
 }
 
 model Student {
-  id            String        @id @default(cuid())
-  firstName     String
-  lastName      String
-  phone         String?
-  email         String?
-  status        StudentStatus @default(PROSPECTIVE)
-  source        StudentSource
+  id                String        @id @default(cuid())
+  title             String?
+  firstName         String
+  middleName        String?
+  lastName          String
+  phone             String?
+  secondaryPhone    String?
+  email             String?
+  secondaryEmail    String?
+  gender            String?
+  dateOfBirth       DateTime?
+  address           String?
+  education         String?
+  churchServiceRole String?
+  churchParish      String?
+  program           String?
+  applicationTerm   String?
+  applicationId     String?       @unique
+  status            StudentStatus @default(PROSPECTIVE)
+  source            StudentSource
   // Answers to new-student intake questions (field list not finalized yet)
-  intakeAnswers Json?
+  intakeAnswers     Json?
 
   telegramChatId    String? @unique
   telegramLinkToken String? @unique
