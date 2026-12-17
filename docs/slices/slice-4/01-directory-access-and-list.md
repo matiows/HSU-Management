@@ -1,5 +1,5 @@
 # 01: Directory access and list
-Status: done (PR pending)
+Status: done (https://github.com/matiows/HSU-Management/pull/8)
 Blocked by: none
 Type: AFK
 
