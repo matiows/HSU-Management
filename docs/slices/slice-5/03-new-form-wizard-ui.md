@@ -1,5 +1,5 @@
 # 03: New-form wizard UI
-Status: done (branch `slice-5-new-form`)
+Status: done (https://github.com/matiows/HSU-Management/pull/10)
 Blocked by: 02
 Type: AFK
 

@@ -1,5 +1,5 @@
 # 02: Submit creates student + registration
-Status: done (branch `slice-5-new-form`)
+Status: done (https://github.com/matiows/HSU-Management/pull/10)
 Blocked by: 01
 Type: AFK
 
