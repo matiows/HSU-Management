@@ -1,6 +1,7 @@
 import type { CourseResult, Prisma, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
-import { resultsStatusActor } from "@/lib/admin-actor";
-import { auditedChange } from "@/lib/audit";
+import { isUniqueViolation, profileEditActor, resultsStatusActor } from "@/lib/admin-actor";
+import { auditedChange, auditedChangeIn } from "@/lib/audit";
+import { windowState } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
 import {
   conflictNoteDisplay,
@@ -27,12 +28,21 @@ import {
   studentActivityAt,
   type DirectoryParams,
 } from "@/lib/student-directory-rules";
+import {
+  changedProfileFields,
+  findDuplicateContacts,
+  parseProfileInput,
+  type DuplicateContact,
+  type ProfileInput,
+} from "@/lib/student-profile-rules";
 
 const STUDENT_NOT_FOUND = "That student is not in the directory.";
 const REGISTRATION_NOT_FOUND = "That course history row was not found.";
 const FLAG_NOT_FOUND = "That conflict flag was not found.";
 const BAD_STATUS = "Choose a valid student status.";
 const BAD_RESULT = "Choose Not set, Passed or Failed.";
+const TERM_NOT_FOUND = "That term was not found.";
+const COURSE_NOT_FOUND = "That course was not found.";
 const BATCH_NEEDS_FILTERS = "Choose both a course and a term before batch-setting results.";
 const BATCH_NEEDS_STUDENTS = "Select at least one student on this page.";
 
@@ -495,4 +505,225 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
     history,
     conflicts,
   };
+}
+
+export type ProfileOutcome =
+  | { saved: true; studentId: string }
+  | { saved: false; duplicates: DuplicateContact[] };
+
+/**
+ * Super Admin edits the profile fields (not status, source, application id or Telegram).
+ * When a changed phone or email already belongs to another student, nothing is saved until
+ * the caller confirms; the warning names the other student.
+ */
+export async function updateStudentProfile(
+  actorId: string,
+  studentId: string,
+  input: ProfileInput,
+  confirmDuplicate = false,
+): Promise<Result<ProfileOutcome>> {
+  const actor = await profileEditActor(actorId);
+  if (!actor.ok) return actor;
+
+  const parsed = parseProfileInput(input);
+  if (!parsed.ok) return parsed;
+  const values = parsed.value;
+
+  const student = await db.student.findUnique({ where: { id: studentId } });
+  if (!student) return fail(STUDENT_NOT_FOUND);
+
+  const changed = changedProfileFields(student, values);
+  if (changed.length === 0) return ok({ saved: true, studentId });
+
+  if (!confirmDuplicate) {
+    const candidate = {
+      phone: changed.includes("phone") ? values.phone : null,
+      secondaryPhone: changed.includes("secondaryPhone") ? values.secondaryPhone : null,
+      email: changed.includes("email") ? values.email : null,
+      secondaryEmail: changed.includes("secondaryEmail") ? values.secondaryEmail : null,
+    };
+    if (candidate.phone || candidate.secondaryPhone || candidate.email || candidate.secondaryEmail) {
+      const others = await db.student.findMany({
+        where: { id: { not: studentId } },
+        select: {
+          id: true,
+          title: true,
+          firstName: true,
+          middleName: true,
+          lastName: true,
+          phone: true,
+          secondaryPhone: true,
+          email: true,
+          secondaryEmail: true,
+        },
+      });
+      const duplicates = findDuplicateContacts(
+        candidate,
+        others.map((other) => ({
+          id: other.id,
+          name: formatStudentName(other),
+          phone: other.phone,
+          secondaryPhone: other.secondaryPhone,
+          email: other.email,
+          secondaryEmail: other.secondaryEmail,
+        })),
+      );
+      if (duplicates.length > 0) return ok({ saved: false, duplicates });
+    }
+  }
+
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  for (const field of changed) {
+    before[field] = student[field];
+    after[field] = values[field];
+  }
+
+  await auditedChange(
+    { staffUserId: actor.value.id, action: "student.updateProfile", entityType: "Student", entityId: studentId },
+    async (tx) => {
+      await tx.student.update({ where: { id: studentId }, data: values });
+      return { before, after, result: undefined };
+    },
+  );
+  return ok({ saved: true, studentId });
+}
+
+export type PastHistoryInput = { termId: string; courseId: string; result: CourseResult | string };
+
+const ONE_PER_TERM = "That student already has a course in that term. Delete the staff-added row first to change it.";
+const OPEN_TERM_MISSING_COURSE =
+  "That term is open for registration and doesn't have this course yet. Ask an Admin to add the course to the term, or pick another term.";
+const STAFF_ROWS_ONLY = "Only staff-added history rows can be deleted.";
+const ROW_HAS_RECORDS = "That row has payments, scholarship or late-submission records and can't be deleted here.";
+
+/**
+ * Teacher+ add a past course row: existing term + catalog course + result. If the course isn't on
+ * a term that is not open, it's added to the term first (audited); on an open term it's blocked.
+ */
+export async function addPastHistory(
+  actorId: string,
+  studentId: string,
+  input: PastHistoryInput,
+  now = new Date(),
+): Promise<Result<{ registrationId: string; termCourseAdded: boolean }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+  if (!isCourseResult(input.result)) return fail(BAD_RESULT);
+  const result: CourseResult = input.result;
+
+  const [student, term, course] = await Promise.all([
+    db.student.findUnique({ where: { id: studentId }, select: { id: true } }),
+    db.term.findUnique({ where: { id: input.termId } }),
+    db.course.findUnique({ where: { id: input.courseId } }),
+  ]);
+  if (!student) return fail(STUDENT_NOT_FOUND);
+  if (!term) return fail(TERM_NOT_FOUND);
+  if (!course) return fail(COURSE_NOT_FOUND);
+
+  const existing = await db.registration.findUnique({
+    where: { studentId_termId: { studentId, termId: term.id } },
+    select: { id: true },
+  });
+  if (existing) return fail(ONE_PER_TERM);
+
+  const termCourse = await db.termCourse.findUnique({
+    where: { termId_courseId: { termId: term.id, courseId: course.id } },
+  });
+  if (!termCourse && windowState(term, now).state === "open") return fail(OPEN_TERM_MISSING_COURSE);
+
+  try {
+    const created = await auditedChange(
+      { staffUserId: actor.value.id, action: "registration.addHistory", entityType: "Registration" },
+      async (tx) => {
+        let termCourseId = termCourse?.id;
+        if (!termCourseId) {
+          termCourseId = await auditedChangeIn(
+            tx,
+            { staffUserId: actor.value.id, action: "termCourse.addForHistory", entityType: "TermCourse" },
+            async (inner) => {
+              const added = await inner.termCourse.create({ data: { termId: term.id, courseId: course.id } });
+              return {
+                before: null,
+                after: { termId: term.id, courseId: course.id },
+                entityId: added.id,
+                result: added.id,
+              };
+            },
+          );
+        }
+        const registration = await tx.registration.create({
+          data: {
+            studentId,
+            termId: term.id,
+            termCourseId,
+            choice: "STAFF_SELECTED",
+            result,
+            feeAmount: term.fee,
+            amountDue: term.fee,
+            paymentStatus: "NOT_SUBMITTED",
+          },
+        });
+        return {
+          before: null,
+          after: {
+            studentId,
+            termId: term.id,
+            courseId: course.id,
+            choice: registration.choice,
+            result: registration.result,
+            feeAmount: registration.feeAmount,
+          },
+          entityId: registration.id,
+          result: { registrationId: registration.id, termCourseAdded: !termCourse },
+        };
+      },
+    );
+    return ok(created);
+  } catch (error) {
+    if (isUniqueViolation(error)) return fail(ONE_PER_TERM);
+    throw error;
+  }
+}
+
+/** Teacher+ delete a staff-added history row (never one made by a student form or import). */
+export async function deleteStaffHistory(
+  actorId: string,
+  registrationId: string,
+): Promise<Result<{ registrationId: string; studentId: string }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+
+  const registration = await db.registration.findUnique({
+    where: { id: registrationId },
+    include: {
+      term: { select: { label: true } },
+      termCourse: { include: { course: { select: { code: true } } } },
+      _count: { select: { payments: true, scholarshipApplications: true, lateSubmissions: true } },
+    },
+  });
+  if (!registration) return fail(REGISTRATION_NOT_FOUND);
+  if (registration.choice !== "STAFF_SELECTED") return fail(STAFF_ROWS_ONLY);
+  const counts = registration._count;
+  if (counts.payments + counts.scholarshipApplications + counts.lateSubmissions > 0) return fail(ROW_HAS_RECORDS);
+
+  await auditedChange(
+    { staffUserId: actor.value.id, action: "registration.deleteHistory", entityType: "Registration", entityId: registrationId },
+    async (tx) => {
+      await tx.staffFlag.deleteMany({ where: { registrationId } });
+      await tx.registration.delete({ where: { id: registrationId } });
+      return {
+        before: {
+          studentId: registration.studentId,
+          term: registration.term.label,
+          courseCode: registration.termCourse.course.code,
+          choice: registration.choice,
+          result: registration.result,
+        },
+        after: null,
+        result: undefined,
+      };
+    },
+  );
+  return ok({ registrationId, studentId: registration.studentId });
 }

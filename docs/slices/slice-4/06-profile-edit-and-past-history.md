@@ -1,5 +1,5 @@
 # 06: Profile edit and past history
-Status: todo
+Status: done (pending PR for Slice 4 tickets 02–07)
 Blocked by: 02
 Type: AFK
 
@@ -11,22 +11,22 @@ including auto-adding a catalog course onto a **closed** term when needed.
 
 ## Acceptance
 
-- [ ] Super Admin can edit shown profile fields except source and application
+- [x] Super Admin can edit shown profile fields except source and application
       id; Telegram fields stay absent. Teacher/Assistant/Admin cannot edit
       profile (UI + server).
-- [ ] Saving a phone or email another student already has: warn naming the
+- [x] Saving a phone or email another student already has: warn naming the
       other student; save still succeeds if they confirm/continue.
-- [ ] Teacher+ add history: pick existing term + catalog course + result;
+- [x] Teacher+ add history: pick existing term + catalog course + result;
       choice = `STAFF_SELECTED` (or agreed staff-history value); fee =
       term fee; `amountDue` = fee; payment = not submitted; one course per
       student per term enforced.
-- [ ] If the course is missing from the term and the term is not open: add
+- [x] If the course is missing from the term and the term is not open: add
       `TermCourse` (audited) then create the registration.
-- [ ] If the term is open and the course is missing: block with a clear
+- [x] If the term is open and the course is missing: block with a clear
       message (no auto-add).
-- [ ] Teacher+ delete a staff-added history row with confirm; cannot delete a
+- [x] Teacher+ delete a staff-added history row with confirm; cannot delete a
       non-staff-added registration.
-- [ ] Db + browser tests for edit, warn-on-duplicate, add history, auto-add on
+- [x] Db + browser tests for edit, warn-on-duplicate, add history, auto-add on
       closed term, block on open term, delete staff-added only.
 
 ## Notes

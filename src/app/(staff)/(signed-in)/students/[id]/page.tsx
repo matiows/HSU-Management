@@ -1,9 +1,17 @@
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
-import { canAccess } from "@/lib/permissions";
+import { canAccess, canEditStudentProfile } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
-import { getStudentPage } from "@/lib/students";
-import { ResolveConflictForm, ResultForm, StatusForm } from "../student-forms";
+import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
+import { directoryFilterOptions, getStudentPage } from "@/lib/students";
+import {
+  AddHistoryForm,
+  DeleteHistoryForm,
+  ProfileEditForm,
+  ResolveConflictForm,
+  ResultForm,
+  StatusForm,
+} from "../student-forms";
 
 function display(value: string | null | undefined): string {
   const trimmed = value?.trim();
@@ -40,6 +48,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   if (!canAccess(staff.role, "studentDirectory")) return <NoAccess />;
 
   const canEditResults = canAccess(staff.role, "resultsStatus");
+  const canEditProfile = canEditStudentProfile(staff.role);
   const { id } = await params;
   const student = await getStudentPage(id);
 
@@ -52,6 +61,13 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   }
 
   const { profile, history, conflicts } = student;
+  const historyOptions = canEditResults ? await directoryFilterOptions() : null;
+  const profileInitial = Object.fromEntries(
+    PROFILE_FIELDS.map((field) => [
+      field,
+      field === "dateOfBirth" ? dateToInputValue(profile.dateOfBirth) : (profile[field] ?? ""),
+    ]),
+  ) as Record<ProfileField, string>;
   const historyColumns = canEditResults
     ? "md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,11rem)_minmax(0,1fr)]"
     : "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1fr)]";
@@ -117,9 +133,32 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         </dl>
       </SettingsSection>
 
+      {canEditProfile ? (
+        <SettingsSection
+          title="Edit profile"
+          description="Super Admin only. Source and application id can't be changed; use Status below for status."
+        >
+          <details data-testid="profile-edit">
+            <summary className="cursor-pointer text-13 font-medium text-brand">Edit profile fields</summary>
+            <div className="pt-3">
+              <ProfileEditForm studentId={student.id} initial={profileInitial} />
+            </div>
+          </details>
+        </SettingsSection>
+      ) : null}
+
       {canEditResults ? (
         <SettingsSection title="Status" description="Teacher+ can change the student's status. Confirm before saving.">
           <StatusForm key={profile.status} studentId={student.id} currentStatus={profile.status} />
+        </SettingsSection>
+      ) : null}
+
+      {canEditResults && historyOptions ? (
+        <SettingsSection
+          title="Add past course history"
+          description="Teacher+ can add a past course for any existing term. If the course is not on a closed term yet, it is added to the term."
+        >
+          <AddHistoryForm studentId={student.id} terms={historyOptions.terms} courses={historyOptions.courses} />
         </SettingsSection>
       ) : null}
 
@@ -181,6 +220,16 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                           ? "Has a result conflict"
                           : `${row.unresolvedConflictCount} result conflicts`}
                       </p>
+                    ) : null}
+                    {canEditResults && row.choice === "STAFF_SELECTED" ? (
+                      <div className="pt-2">
+                        <DeleteHistoryForm
+                          studentId={student.id}
+                          registrationId={row.id}
+                          courseName={row.courseNameEn}
+                          termLabel={row.termLabel}
+                        />
+                      </div>
                     ) : null}
                   </div>
                 </li>

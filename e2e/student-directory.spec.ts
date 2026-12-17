@@ -409,3 +409,144 @@ test.describe("student status and result", () => {
     await expect(page.getByTestId("conflict-list")).toHaveCount(0);
   });
 });
+
+test.describe("profile edit and past history", () => {
+  test("Super Admin edits the profile; source and application id stay read-only", async ({ page }) => {
+    test.setTimeout(60_000);
+    const student = await createDirectoryStudent({ firstName: "Edit", lastName: `Me${tag}`, phone: "0911000111" });
+    await db.student.update({
+      where: { id: student.id },
+      data: { source: "CSV_IMPORT", applicationId: `APP-${tag}`, telegramChatId: `tg-${tag}` },
+    });
+
+    await signInAndWait(page, await createTestStaff("SUPER_ADMIN"));
+    await page.goto(`/students/${student.id}`);
+    await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
+    const form = page.getByTestId("profile-form");
+    await expect(form.locator('[name="source"], [name="applicationId"], [name*="telegram" i]')).toHaveCount(0);
+    await expect(form.locator('input[name="dateOfBirth"]')).toHaveAttribute("type", "date");
+
+    await form.locator('input[name="address"]').fill("Bole, Addis Ababa");
+    await form.locator('input[name="dateOfBirth"]').fill("1998-01-03");
+    await form.locator('input[name="firstName"]').fill("");
+    await form.getByRole("button", { name: "Save profile" }).click();
+    // The browser blocks an empty required first name.
+    await expect.poll(() => db.student.findUniqueOrThrow({ where: { id: student.id } }).then((s) => s.address)).toBeNull();
+
+    await form.locator('input[name="firstName"]').fill("Edited");
+    await form.getByRole("button", { name: "Save profile" }).click();
+    await expect(form.getByTestId("form-success")).toHaveText(/Profile saved/);
+    await expect(page.getByTestId("student-profile")).toContainText("Bole, Addis Ababa");
+    await expect(page.getByTestId("student-profile")).toContainText("3 Jan 1998");
+    await expect(page.getByTestId("student-profile")).toContainText("Edited");
+
+    const saved = await db.student.findUniqueOrThrow({ where: { id: student.id } });
+    expect(saved).toMatchObject({ firstName: "Edited", source: "CSV_IMPORT", applicationId: `APP-${tag}`, telegramChatId: `tg-${tag}` });
+  });
+
+  test("a phone another student has is warned about by name, and saves after Save anyway", async ({ page }) => {
+    test.setTimeout(60_000);
+    const other = await createDirectoryStudent({ firstName: "Abel", lastName: `Other${tag}`, phone: "+251 911-777-888" });
+    const student = await createDirectoryStudent({ firstName: "Dup", lastName: `Me${tag}`, phone: "0911000222" });
+
+    await signInAndWait(page, await createTestStaff("SUPER_ADMIN"));
+    await page.goto(`/students/${student.id}`);
+    await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
+    const form = page.getByTestId("profile-form");
+    await form.locator('input[name="phone"]').fill("251911777888");
+    await form.getByRole("button", { name: "Save profile" }).click();
+
+    const warning = form.getByTestId("form-warning");
+    await expect(warning).toContainText(`Abel Other${tag}`);
+    await expect(warning.getByRole("link", { name: `Abel Other${tag}` })).toHaveAttribute("href", `/students/${other.id}`);
+    expect((await db.student.findUniqueOrThrow({ where: { id: student.id } })).phone).toBe("0911000222");
+
+    await warning.getByRole("button", { name: "Save anyway" }).click();
+    await expect(form.getByTestId("form-success")).toHaveText(/Profile saved/);
+    expect((await db.student.findUniqueOrThrow({ where: { id: student.id } })).phone).toBe("251911777888");
+  });
+
+  for (const role of ["TEACHER", "ASSISTANT", "ADMIN"] as const) {
+    test(`${role} has no profile edit`, async ({ page }) => {
+      const student = await createDirectoryStudent({ firstName: "NoEdit", lastName: `Me${tag}` });
+      await signInAndWait(page, await createTestStaff(role));
+      await page.goto(`/students/${student.id}`);
+      await expect(page.getByTestId("student-profile")).toBeVisible();
+      await expect(page.getByTestId("profile-edit")).toHaveCount(0);
+      await expect(page.getByTestId("profile-form")).toHaveCount(0);
+    });
+  }
+
+  test("Assistant sees no add or delete history controls", async ({ page }) => {
+    const course = await createTestCourse(`${tag}A`, `Assist ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}a`), [course.id]);
+    const student = await createDirectoryStudent({ firstName: "View", lastName: `Only${tag}` });
+    await registerStudent(student.id, term.id, course.id);
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students/${student.id}`);
+    await expect(page.getByTestId("add-history-form")).toHaveCount(0);
+    await expect(page.getByTestId("delete-history-form")).toHaveCount(0);
+  });
+
+  test("Teacher adds history, auto-adds the course on a closed term, and is blocked on an open term", async ({ page }) => {
+    test.setTimeout(90_000);
+    const onTerm = await createTestCourse(`${tag}O`, `OnTerm ${tag}`);
+    const missing = await createTestCourse(`${tag}M`, `Missing ${tag}`);
+    const closedTerm = await createTestTerm(testTermLabel(`${tag}c`), [onTerm.id]);
+    const openTerm = await createTestTerm(testTermLabel(`${tag}o`), [onTerm.id], { opensAt: new Date("2020-01-01T00:00:00.000Z") });
+    const student = await createDirectoryStudent({ firstName: "Hist", lastName: `Add${tag}` });
+
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+    await page.goto(`/students/${student.id}`);
+    const form = page.getByTestId("add-history-form");
+
+    // Open term, course missing: blocked.
+    await form.locator('select[name="termId"]').selectOption(openTerm.id);
+    await form.locator('select[name="courseId"]').selectOption(missing.id);
+    await form.getByRole("button", { name: "Add history" }).click();
+    await page.getByRole("dialog", { name: "Add course history?" }).getByRole("button", { name: "Add history" }).click();
+    await expect(form.getByTestId("form-error")).toContainText(/open for registration/);
+    expect(await db.termCourse.count({ where: { termId: openTerm.id } })).toBe(1);
+    await expect(page.getByTestId("history-row")).toHaveCount(0);
+
+    // Closed term, course missing: added to the term, then registered.
+    await form.locator('select[name="termId"]').selectOption(closedTerm.id);
+    await form.locator('select[name="courseId"]').selectOption(missing.id);
+    await form.locator('select[name="result"]').selectOption("PASSED");
+    await form.getByRole("button", { name: "Add history" }).click();
+    await page.getByRole("dialog", { name: "Add course history?" }).getByRole("button", { name: "Add history" }).click();
+    await expect(page.getByTestId("history-row")).toHaveCount(1);
+    await expect(page.getByTestId("history-row")).toContainText(`Missing ${tag}`);
+    await expect(page.getByTestId("history-row")).toContainText("Staff-added history");
+    expect(await db.termCourse.count({ where: { termId: closedTerm.id } })).toBe(2);
+    const reg = await db.registration.findFirstOrThrow({ where: { studentId: student.id } });
+    expect(reg).toMatchObject({ choice: "STAFF_SELECTED", result: "PASSED", feeAmount: 1600, amountDue: 1600, paymentStatus: "NOT_SUBMITTED" });
+  });
+
+  test("Teacher deletes a staff-added row but cannot delete a student-form row", async ({ page }) => {
+    test.setTimeout(60_000);
+    const course = await createTestCourse(`${tag}D`, `Del ${tag}`);
+    const other = await createTestCourse(`${tag}E`, `Keep ${tag}`);
+    const t1 = await createTestTerm(testTermLabel(`${tag}d1`), [course.id]);
+    const t2 = await createTestTerm(testTermLabel(`${tag}d2`), [other.id]);
+    const student = await createDirectoryStudent({ firstName: "Del", lastName: `Hist${tag}` });
+    await registerStudent(student.id, t1.id, course.id); // STAFF_SELECTED
+    const termCourse = await db.termCourse.findUniqueOrThrow({ where: { termId_courseId: { termId: t2.id, courseId: other.id } } });
+    await db.registration.create({
+      data: { studentId: student.id, termId: t2.id, termCourseId: termCourse.id, choice: "NEW_STUDENT", feeAmount: 1600, amountDue: 1600 },
+    });
+
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+    await page.goto(`/students/${student.id}`);
+    await expect(page.getByTestId("history-row")).toHaveCount(2);
+    await expect(page.getByTestId("delete-history-form")).toHaveCount(1);
+
+    const row = page.getByTestId("history-row").filter({ hasText: `Del ${tag}` });
+    await row.getByRole("button", { name: "Delete row" }).click();
+    await page.getByRole("dialog", { name: "Delete this history row?" }).getByRole("button", { name: "Delete row" }).click();
+    await expect(page.getByTestId("history-row")).toHaveCount(1);
+    await expect(page.getByTestId("history-row")).toContainText(`Keep ${tag}`);
+    await expect(page.getByTestId("delete-history-form")).toHaveCount(0);
+    expect(await db.registration.count({ where: { studentId: student.id } })).toBe(1);
+  });
+});

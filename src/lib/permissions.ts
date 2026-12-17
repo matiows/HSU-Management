@@ -81,6 +81,11 @@ export function canAccess(role: StaffRole, section: Section): boolean {
   return SECTION_ROLES[section].includes(role);
 }
 
+/** Only Super Admins edit a student's profile fields. */
+export function canEditStudentProfile(role: StaffRole): boolean {
+  return role === "SUPER_ADMIN";
+}
+
 export function sectionsFor(role: StaffRole): SectionLink[] {
   return SECTION_LINKS.filter((link) => canAccess(role, link.section));
 }
