@@ -1,5 +1,5 @@
 # 03: Status and pass/fail (single)
-Status: done (pending PR for Slice 4 tickets 02–07)
+Status: done (https://github.com/matiows/HSU-Management/pull/9)
 Blocked by: 02
 Type: AFK
 
