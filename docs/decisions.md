@@ -218,13 +218,19 @@ ask, don't assume. When a new decision is made, add it here.
   registration.
 - Search: one box; partial match on first / middle / last name, email, or
   phone, including secondary email and secondary phone. Phone match compares
-  digits only (ignore spaces, dashes, and a leading `+`).
+  digits only (ignore spaces, dashes, and a leading `+`), and only when the
+  query looks like a phone (digits and phone punctuation), so digits inside a
+  name do not become a phone search.
 - Filters: student status; catalog course; term; result (Passed / Failed /
   Not set). Status filters the student record. Course, term, and result match
   students who have **at least one** registration matching the chosen filters
   (AND). Term filter alone is enough to list without typing a search.
 - List columns: name, phone, email, status, latest course + term + result.
-  Each row opens the student page.
+  Each row opens the student page. Name: title (when set) + first / middle /
+  last. Empty latest course cell: "No course yet". Filled cell: English course
+  name · term label · result (Not set / Passed / Failed). Latest registration
+  for that cell is the one with the newest of its createdAt / updatedAt.
+
 - Batch pass/fail: available only when **both** course and term filters are
   set. Checkboxes on the list; "select all" means the current page only.
   Teacher+ set Not set / Passed / Failed for the selected students' matching

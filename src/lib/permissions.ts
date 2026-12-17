@@ -1,6 +1,7 @@
 import type { StaffRole } from "@prisma/client";
 
 export type Section =
+  | "studentDirectory"
   | "termsCourses"
   | "resultsStatus"
   | "paymentReview"
@@ -9,7 +10,9 @@ export type Section =
   | "staffAccounts";
 
 export const SECTION_ROLES: Record<Section, readonly StaffRole[]> = {
+  studentDirectory: ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"],
   termsCourses: ["ADMIN", "SUPER_ADMIN"],
+  /** Teacher+ edit rights for later tickets; not a sidebar link. */
   resultsStatus: ["TEACHER", "ADMIN", "SUPER_ADMIN"],
   paymentReview: ["ASSISTANT", "ADMIN", "SUPER_ADMIN"],
   scholarshipReview: ["ADMIN", "SUPER_ADMIN"],
@@ -28,16 +31,16 @@ export type SectionLink = {
 /** Staff home order. */
 export const SECTION_LINKS: readonly SectionLink[] = [
   {
+    section: "studentDirectory",
+    label: "Student directory",
+    description: "Find students, view history, and record status and results.",
+    href: "/students",
+  },
+  {
     section: "termsCourses",
     label: "Terms and courses",
     description: "Course catalog, terms, registration windows, fee and bank accounts.",
     href: "/terms-courses",
-  },
-  {
-    section: "resultsStatus",
-    label: "Pass/fail and status",
-    description: "Record results and student status.",
-    href: null,
   },
   {
     section: "paymentReview",

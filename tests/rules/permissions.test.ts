@@ -2,14 +2,14 @@ import type { StaffRole } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { canAccess, sectionsFor, type Section } from "@/lib/permissions";
 
-// Exactly the role table in docs/decisions.md.
+// Exactly the role table in docs/decisions.md (sidebar / home links only).
 const EXPECTED: Record<string, Section[]> = {
-  TEACHER: ["resultsStatus"],
-  ASSISTANT: ["paymentReview"],
-  ADMIN: ["termsCourses", "resultsStatus", "paymentReview", "scholarshipReview", "csvImport"],
+  TEACHER: ["studentDirectory"],
+  ASSISTANT: ["studentDirectory", "paymentReview"],
+  ADMIN: ["studentDirectory", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
   SUPER_ADMIN: [
+    "studentDirectory",
     "termsCourses",
-    "resultsStatus",
     "paymentReview",
     "scholarshipReview",
     "csvImport",
@@ -23,6 +23,12 @@ describe("role permissions", () => {
       expect(sectionsFor(role as StaffRole).map((s) => s.section)).toEqual(sections);
     });
   }
+
+  it("every role can open the student directory", () => {
+    for (const role of ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
+      expect(canAccess(role, "studentDirectory")).toBe(true);
+    }
+  });
 
   it("only Super Admins can open Staff accounts", () => {
     expect(canAccess("SUPER_ADMIN", "staffAccounts")).toBe(true);
@@ -39,5 +45,11 @@ describe("role permissions", () => {
   it("Assistants can't set results or manage terms", () => {
     expect(canAccess("ASSISTANT", "resultsStatus")).toBe(false);
     expect(canAccess("ASSISTANT", "termsCourses")).toBe(false);
+  });
+
+  it("Teacher+ keep resultsStatus for later edit checks", () => {
+    expect(canAccess("TEACHER", "resultsStatus")).toBe(true);
+    expect(canAccess("ADMIN", "resultsStatus")).toBe(true);
+    expect(canAccess("SUPER_ADMIN", "resultsStatus")).toBe(true);
   });
 });

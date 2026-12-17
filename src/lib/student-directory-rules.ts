@@ -1,0 +1,207 @@
+import type { CourseResult, StudentStatus } from "@prisma/client";
+
+export const DIRECTORY_PAGE_SIZE = 50;
+
+const STUDENT_STATUSES: readonly StudentStatus[] = [
+  "ACTIVE",
+  "GRADUATED",
+  "NOT_ACTIVE",
+  "WITHDRAWAL_SUBMITTED",
+  "PROSPECTIVE",
+  "DEFERRED",
+];
+
+const COURSE_RESULTS: readonly CourseResult[] = ["UNSET", "PASSED", "FAILED"];
+
+const STATUS_LABELS: Record<StudentStatus, string> = {
+  ACTIVE: "Active",
+  GRADUATED: "Graduated",
+  NOT_ACTIVE: "Not active",
+  WITHDRAWAL_SUBMITTED: "Withdrawal submitted",
+  PROSPECTIVE: "Prospective",
+  DEFERRED: "Deferred",
+};
+
+const RESULT_LABELS: Record<CourseResult, string> = {
+  UNSET: "Not set",
+  PASSED: "Passed",
+  FAILED: "Failed",
+};
+
+export type DirectorySearchFields = {
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  email: string | null;
+  secondaryEmail: string | null;
+  phone: string | null;
+  secondaryPhone: string | null;
+};
+
+export type DirectoryRegistrationFilter = {
+  courseId: string;
+  termId: string;
+  result: CourseResult;
+};
+
+export type DirectoryFilters = {
+  status?: StudentStatus;
+  courseId?: string;
+  termId?: string;
+  result?: CourseResult;
+};
+
+export type DirectoryParams = DirectoryFilters & {
+  q: string;
+  page: number;
+};
+
+export type LatestCourseInput = {
+  courseNameEn: string;
+  termLabel: string;
+  result: CourseResult;
+};
+
+export type RegistrationActivity = {
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Digits only — ignores spaces, dashes, and a leading +. */
+export function digitsOnly(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
+function includesInsensitive(haystack: string | null | undefined, needle: string): boolean {
+  if (!haystack) return false;
+  return haystack.toLowerCase().includes(needle.toLowerCase());
+}
+
+export function matchesDirectorySearch(student: DirectorySearchFields, rawQuery: string): boolean {
+  const query = rawQuery.trim();
+  if (!query) return true;
+
+  if (
+    includesInsensitive(student.firstName, query) ||
+    includesInsensitive(student.middleName, query) ||
+    includesInsensitive(student.lastName, query) ||
+    includesInsensitive(student.email, query) ||
+    includesInsensitive(student.secondaryEmail, query)
+  ) {
+    return true;
+  }
+
+  // Phone match only when the query looks like a phone (digits and phone punctuation).
+  // Avoids treating digits inside a name tag as a phone search.
+  if (!/^[\d\s\-()+]+$/.test(query)) return false;
+  const queryDigits = digitsOnly(query);
+  if (!queryDigits) return false;
+  return (
+    digitsOnly(student.phone ?? "").includes(queryDigits) ||
+    digitsOnly(student.secondaryPhone ?? "").includes(queryDigits)
+  );
+}
+
+export function matchesDirectoryFilters(
+  student: { status: StudentStatus; registrations: DirectoryRegistrationFilter[] },
+  filters: DirectoryFilters,
+): boolean {
+  if (filters.status && student.status !== filters.status) return false;
+
+  const needsRegistration = Boolean(filters.courseId || filters.termId || filters.result);
+  if (!needsRegistration) return true;
+
+  return student.registrations.some((reg) => {
+    if (filters.courseId && reg.courseId !== filters.courseId) return false;
+    if (filters.termId && reg.termId !== filters.termId) return false;
+    if (filters.result && reg.result !== filters.result) return false;
+    return true;
+  });
+}
+
+export function formatStudentName(student: {
+  title: string | null;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+}): string {
+  const parts = [
+    student.title?.trim() || null,
+    student.firstName.trim(),
+    student.middleName?.trim() || null,
+    student.lastName.trim(),
+  ].filter((part): part is string => Boolean(part));
+  return parts.join(" ");
+}
+
+export function formatStudentStatus(status: StudentStatus): string {
+  return STATUS_LABELS[status];
+}
+
+export function formatCourseResult(result: CourseResult): string {
+  return RESULT_LABELS[result];
+}
+
+export function registrationActivityAt(reg: RegistrationActivity): Date {
+  return reg.updatedAt > reg.createdAt ? reg.updatedAt : reg.createdAt;
+}
+
+export function latestRegistration<T extends RegistrationActivity>(registrations: T[]): T | null {
+  if (registrations.length === 0) return null;
+  return registrations.reduce((best, reg) =>
+    registrationActivityAt(reg) > registrationActivityAt(best) ? reg : best,
+  );
+}
+
+export function formatLatestCourseCell(latest: LatestCourseInput | null): string {
+  if (!latest) return "No course yet";
+  return `${latest.courseNameEn} · ${latest.termLabel} · ${formatCourseResult(latest.result)}`;
+}
+
+export function studentActivityAt(studentUpdatedAt: Date, registrations: RegistrationActivity[]): Date {
+  const latest = latestRegistration(registrations);
+  if (!latest) return studentUpdatedAt;
+  const regAt = registrationActivityAt(latest);
+  return regAt > studentUpdatedAt ? regAt : studentUpdatedAt;
+}
+
+function asStatus(value: string | undefined): StudentStatus | undefined {
+  return value && (STUDENT_STATUSES as readonly string[]).includes(value) ? (value as StudentStatus) : undefined;
+}
+
+function asResult(value: string | undefined): CourseResult | undefined {
+  return value && (COURSE_RESULTS as readonly string[]).includes(value) ? (value as CourseResult) : undefined;
+}
+
+function asPage(value: string | undefined): number {
+  const page = Number.parseInt(value ?? "1", 10);
+  return Number.isFinite(page) && page >= 1 ? page : 1;
+}
+
+/** Read list filters from a URL search-params object (values may be string | string[]). */
+export function parseDirectoryParams(params: Record<string, string | string[] | undefined>): DirectoryParams {
+  const one = (key: string) => {
+    const value = params[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const courseId = one("courseId")?.trim() || undefined;
+  const termId = one("termId")?.trim() || undefined;
+  return {
+    q: (one("q") ?? "").trim(),
+    status: asStatus(one("status")),
+    courseId,
+    termId,
+    result: asResult(one("result")),
+    page: asPage(one("page")),
+  };
+}
+
+export const STUDENT_STATUS_OPTIONS = STUDENT_STATUSES.map((value) => ({
+  value,
+  label: STATUS_LABELS[value],
+}));
+
+export const COURSE_RESULT_OPTIONS = COURSE_RESULTS.map((value) => ({
+  value,
+  label: RESULT_LABELS[value],
+}));

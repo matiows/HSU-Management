@@ -3,12 +3,20 @@ import { expect, test } from "@playwright/test";
 import { createTestStaff, openAccountMenu, openSidebar, signInAndWait } from "./helpers";
 
 const NAV: Record<StaffRole, string[]> = {
-  TEACHER: ["home", "resultsStatus"],
-  ASSISTANT: ["home", "paymentReview"],
-  ADMIN: ["home", "termsCourses", "resultsStatus", "paymentReview", "scholarshipReview", "csvImport"],
-  SUPER_ADMIN: ["home", "termsCourses", "resultsStatus", "paymentReview", "scholarshipReview", "csvImport", "staffAccounts"],
+  TEACHER: ["home", "studentDirectory"],
+  ASSISTANT: ["home", "studentDirectory", "paymentReview"],
+  ADMIN: ["home", "studentDirectory", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
+  SUPER_ADMIN: [
+    "home",
+    "studentDirectory",
+    "termsCourses",
+    "paymentReview",
+    "scholarshipReview",
+    "csvImport",
+    "staffAccounts",
+  ],
 };
-const BUILT = ["home", "termsCourses", "staffAccounts"];
+const BUILT = ["home", "studentDirectory", "termsCourses", "staffAccounts"];
 
 test.describe("sidebar", () => {
   for (const [role, keys] of Object.entries(NAV) as [StaffRole, string[]][]) {
