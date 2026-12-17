@@ -11,6 +11,11 @@ import {
 } from "@/lib/result-conflict-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import {
+  formatStudentAuditAction,
+  formatStudentAuditWhen,
+  STUDENT_HISTORY_PAGE_SIZE,
+} from "@/lib/student-audit-rules";
+import {
   COURSE_RESULT_OPTIONS,
   DIRECTORY_PAGE_SIZE,
   formatCourseResult,
@@ -726,4 +731,76 @@ export async function deleteStaffHistory(
     },
   );
   return ok({ registrationId, studentId: registration.studentId });
+}
+
+export type StudentChangeEntry = {
+  id: string;
+  action: string;
+  summary: string;
+  staffName: string;
+  whenLabel: string;
+  createdAt: Date;
+};
+
+export type StudentChangeHistoryPage = {
+  entries: StudentChangeEntry[];
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+};
+
+/** Compact staff change history for one student (profile, status, regs, flags). */
+export async function listStudentChangeHistory(
+  studentId: string,
+  page = 1,
+): Promise<StudentChangeHistoryPage> {
+  const safePage = page >= 1 ? page : 1;
+  const pageSize = STUDENT_HISTORY_PAGE_SIZE;
+
+  const registrations = await db.registration.findMany({
+    where: { studentId },
+    select: { id: true },
+  });
+  const registrationIds = registrations.map((reg) => reg.id);
+  const flags =
+    registrationIds.length === 0
+      ? []
+      : await db.staffFlag.findMany({
+          where: { registrationId: { in: registrationIds } },
+          select: { id: true },
+        });
+  const flagIds = flags.map((flag) => flag.id);
+
+  const orFilters: Prisma.AuditEntryWhereInput[] = [{ entityType: "Student", entityId: studentId }];
+  if (registrationIds.length > 0) {
+    orFilters.push({ entityType: "Registration", entityId: { in: registrationIds } });
+  }
+  if (flagIds.length > 0) {
+    orFilters.push({ entityType: "StaffFlag", entityId: { in: flagIds } });
+  }
+
+  const rows = await db.auditEntry.findMany({
+    where: { OR: orFilters },
+    orderBy: { createdAt: "desc" },
+    skip: (safePage - 1) * pageSize,
+    take: pageSize + 1,
+    include: { staffUser: { select: { name: true } } },
+  });
+
+  const hasMore = rows.length > pageSize;
+  const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
+
+  return {
+    page: safePage,
+    pageSize,
+    hasMore,
+    entries: pageRows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      summary: formatStudentAuditAction(row.action),
+      staffName: row.staffUser.name,
+      whenLabel: formatStudentAuditWhen(row.createdAt),
+      createdAt: row.createdAt,
+    })),
+  };
 }

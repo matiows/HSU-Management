@@ -8,10 +8,12 @@ import {
   addPastHistory,
   batchSetRegistrationResults,
   deleteStaffHistory,
+  listStudentChangeHistory,
   resolveResultConflict,
   setRegistrationResult,
   setStudentStatus,
   updateStudentProfile,
+  type StudentChangeEntry,
 } from "@/lib/students";
 import { PROFILE_FIELDS, type DuplicateContact, type ProfileInput } from "@/lib/student-profile-rules";
 
@@ -131,4 +133,14 @@ export async function deleteHistoryAction(studentId: string, _state: FormState, 
   if (!result.ok) return { error: result.error };
   refreshStudent(studentId);
   return { message: "History row deleted." };
+}
+
+export async function loadMoreChangeHistoryAction(
+  studentId: string,
+  page: number,
+): Promise<{ ok: true; entries: StudentChangeEntry[]; hasMore: boolean } | { ok: false; error: string }> {
+  const staff = await requireStaff();
+  if (!canAccess(staff.role, "studentDirectory")) return { ok: false, error: NO_ACCESS };
+  const result = await listStudentChangeHistory(studentId, page);
+  return { ok: true, entries: result.entries, hasMore: result.hasMore };
 }

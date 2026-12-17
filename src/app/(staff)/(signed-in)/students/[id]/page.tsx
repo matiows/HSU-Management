@@ -3,7 +3,8 @@ import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-head
 import { canAccess, canEditStudentProfile } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
-import { directoryFilterOptions, getStudentPage } from "@/lib/students";
+import { directoryFilterOptions, getStudentPage, listStudentChangeHistory } from "@/lib/students";
+import { ChangeHistoryPanel } from "../change-history";
 import {
   AddHistoryForm,
   DeleteHistoryForm,
@@ -50,7 +51,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const canEditResults = canAccess(staff.role, "resultsStatus");
   const canEditProfile = canEditStudentProfile(staff.role);
   const { id } = await params;
-  const student = await getStudentPage(id);
+  const [student, changeHistory] = await Promise.all([getStudentPage(id), listStudentChangeHistory(id, 1)]);
 
   if (!student) {
     return (
@@ -237,6 +238,17 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             </ul>
           </div>
         )}
+      </SettingsSection>
+
+      <SettingsSection
+        title="Change history"
+        description="Recent staff changes for this student. Everyone who can open the directory can read it."
+      >
+        <ChangeHistoryPanel
+          studentId={student.id}
+          initialEntries={changeHistory.entries}
+          initialHasMore={changeHistory.hasMore}
+        />
       </SettingsSection>
     </div>
   );

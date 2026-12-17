@@ -8,6 +8,7 @@ import {
   openSidebar,
   removeTestData,
   signInAndWait,
+  signOut,
   testTag,
   testTermLabel,
 } from "./helpers";
@@ -241,6 +242,33 @@ test.describe("student directory", () => {
 
     await page.goto("/students/not-a-real-student");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Student not found");
+  });
+});
+
+test.describe("student change history", () => {
+  test("Assistant sees a change history entry after a Teacher updates status", async ({ page }) => {
+    const student = await createDirectoryStudent({
+      firstName: "Audit",
+      lastName: `Trail${tag}`,
+      status: "PROSPECTIVE",
+    });
+    const teacher = await createTestStaff("TEACHER");
+    await signInAndWait(page, teacher);
+    await page.goto(`/students/${student.id}`);
+    const statusForm = page.getByTestId("status-form");
+    await statusForm.locator('select[name="status"]').selectOption("ACTIVE");
+    await statusForm.getByRole("button", { name: "Save status" }).click();
+    await page.getByRole("dialog", { name: "Change status?" }).getByRole("button", { name: "Save status" }).click();
+    await expect(statusForm.locator('select[name="status"]')).toHaveValue("ACTIVE");
+
+    await signOut(page);
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students/${student.id}`);
+    const history = page.getByTestId("change-history");
+    await expect(history).toBeVisible();
+    await expect(history.getByTestId("change-history-entry").first()).toContainText("Changed status");
+    await expect(history.getByTestId("change-history-entry").first()).toContainText(teacher.name);
+    await expect(history.getByRole("button", { name: /save|edit|delete|resolve/i })).toHaveCount(0);
   });
 });
 
