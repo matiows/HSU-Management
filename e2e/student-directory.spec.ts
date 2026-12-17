@@ -178,6 +178,62 @@ test.describe("student directory", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Student directory");
     await expectNoSidewaysScroll(page);
   });
+
+  test("Assistant can open a student page with and without course history", async ({ page }) => {
+    const course = await createTestCourse(`${tag}P`, `Page Bible ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}p`), [course.id]);
+    const withHistory = await createDirectoryStudent({
+      title: "Dn.",
+      firstName: "View",
+      middleName: "Only",
+      lastName: `WithHist${tag}`,
+      phone: "0911555666",
+      email: `view-${tag}@test.local`,
+      status: "ACTIVE",
+    });
+    await db.student.update({
+      where: { id: withHistory.id },
+      data: {
+        gender: "Male",
+        dateOfBirth: new Date("1998-01-03T00:00:00.000Z"),
+        applicationId: `APP-${tag}`,
+        source: "CSV_IMPORT",
+        telegramChatId: `tg-${tag}`,
+      },
+    });
+    await registerStudent(withHistory.id, term.id, course.id, "PASSED");
+
+    const bare = await createDirectoryStudent({
+      firstName: "Bare",
+      lastName: `NoHist${tag}`,
+    });
+
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+
+    await page.goto(`/students/${withHistory.id}`);
+    await expect(page.getByTestId("student-page")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Dn. View Only WithHist${tag}`);
+    const profile = page.getByTestId("student-profile");
+    await expect(profile).toContainText("0911555666");
+    await expect(profile).toContainText(`view-${tag}@test.local`);
+    await expect(profile).toContainText("3 Jan 1998");
+    await expect(profile).toContainText(`APP-${tag}`);
+    await expect(profile).toContainText("CSV import");
+    await expect(profile).toContainText("Read-only");
+    await expect(profile.getByText("Telegram")).toHaveCount(0);
+    await expect(profile.getByText(`tg-${tag}`)).toHaveCount(0);
+    await expect(page.getByTestId("history-row")).toHaveCount(1);
+    await expect(page.getByTestId("history-row")).toContainText(`Page Bible ${tag}`);
+    await expect(page.getByTestId("history-row")).toContainText("Passed");
+    await expect(page.getByTestId("history-row")).toContainText("Staff-added history");
+    await expect(page.getByRole("button", { name: /edit|save|change status|set result/i })).toHaveCount(0);
+
+    await page.goto(`/students/${bare.id}`);
+    await expect(page.getByTestId("history-empty")).toHaveText("No course history yet.");
+
+    await page.goto("/students/not-a-real-student");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Student not found");
+  });
 });
 
 test.describe("staff home directory link", () => {

@@ -1,13 +1,18 @@
-import type { StudentStatus } from "@prisma/client";
+import type { CourseResult, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   DIRECTORY_PAGE_SIZE,
+  formatCourseResult,
+  formatDateOfBirth,
   formatLatestCourseCell,
+  formatRegistrationChoice,
   formatStudentName,
+  formatStudentSource,
   formatStudentStatus,
   latestRegistration,
   matchesDirectoryFilters,
   matchesDirectorySearch,
+  registrationActivityAt,
   studentActivityAt,
   type DirectoryParams,
 } from "@/lib/student-directory-rules";
@@ -132,4 +137,106 @@ export async function directoryFilterOptions() {
     }),
   ]);
   return { courses, terms };
+}
+
+export type StudentPageProfile = {
+  title: string | null;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  phone: string | null;
+  secondaryPhone: string | null;
+  email: string | null;
+  secondaryEmail: string | null;
+  gender: string | null;
+  dateOfBirth: Date | null;
+  dateOfBirthLabel: string;
+  address: string | null;
+  education: string | null;
+  churchServiceRole: string | null;
+  churchParish: string | null;
+  program: string | null;
+  applicationTerm: string | null;
+  applicationId: string | null;
+  status: StudentStatus;
+  statusLabel: string;
+  source: StudentSource;
+  sourceLabel: string;
+};
+
+export type StudentHistoryRow = {
+  id: string;
+  termLabel: string;
+  courseNameEn: string;
+  courseCode: string;
+  result: CourseResult;
+  resultLabel: string;
+  choice: RegistrationChoice;
+  choiceLabel: string;
+};
+
+export type StudentPage = {
+  id: string;
+  name: string;
+  profile: StudentPageProfile;
+  history: StudentHistoryRow[];
+};
+
+/** Read-only student page: profile (no Telegram) and course history newest first. */
+export async function getStudentPage(id: string): Promise<StudentPage | null> {
+  const student = await db.student.findUnique({
+    where: { id },
+    include: {
+      registrations: {
+        include: {
+          term: { select: { label: true } },
+          termCourse: { include: { course: { select: { nameEn: true, code: true } } } },
+        },
+      },
+    },
+  });
+  if (!student) return null;
+
+  const history = [...student.registrations]
+    .sort((a, b) => registrationActivityAt(b).getTime() - registrationActivityAt(a).getTime())
+    .map((reg) => ({
+      id: reg.id,
+      termLabel: reg.term.label,
+      courseNameEn: reg.termCourse.course.nameEn,
+      courseCode: reg.termCourse.course.code,
+      result: reg.result,
+      resultLabel: formatCourseResult(reg.result),
+      choice: reg.choice,
+      choiceLabel: formatRegistrationChoice(reg.choice),
+    }));
+
+  return {
+    id: student.id,
+    name: formatStudentName(student),
+    profile: {
+      title: student.title,
+      firstName: student.firstName,
+      middleName: student.middleName,
+      lastName: student.lastName,
+      phone: student.phone,
+      secondaryPhone: student.secondaryPhone,
+      email: student.email,
+      secondaryEmail: student.secondaryEmail,
+      gender: student.gender,
+      dateOfBirth: student.dateOfBirth,
+      dateOfBirthLabel: formatDateOfBirth(student.dateOfBirth),
+      address: student.address,
+      education: student.education,
+      churchServiceRole: student.churchServiceRole,
+      churchParish: student.churchParish,
+      program: student.program,
+      applicationTerm: student.applicationTerm,
+      applicationId: student.applicationId,
+      status: student.status,
+      statusLabel: formatStudentStatus(student.status),
+      source: student.source,
+      sourceLabel: formatStudentSource(student.source),
+    },
+    history,
+  };
 }

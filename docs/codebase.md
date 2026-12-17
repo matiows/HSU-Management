@@ -11,10 +11,10 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (placeholders until Slices 5–9) |
 | Student text | `src/i18n/am.ts`, `src/i18n/en.ts` (only place for student-facing words) |
 | Staff sign-in, first password, sign-out | `src/app/(staff)/` |
-| Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list; student page stub until Slice 4 ticket 02) |
+| Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page) |
 | Staff layout, sidebar, breadcrumbs | `src/components/staff-shell.tsx` (`TRAILS` for breadcrumbs) |
 | Roles and sidebar sections | `src/lib/permissions.ts` (`canAccess(role, section)`; `studentDirectory` for all roles) |
-| Student directory rules / list | `src/lib/student-directory-rules.ts`, `src/lib/students.ts` (`listDirectory`) |
+| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`) |
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
