@@ -1,0 +1,251 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { Dialog, Field } from "@/components/form-parts";
+import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
+import { buttonClass, inputClass } from "@/components/styles";
+import type { Lang, Messages } from "@/i18n";
+import { formatStudentName } from "@/lib/student-directory-rules";
+import { cancelThanksAction, editThanksAction } from "./actions";
+
+export type ThanksSummary = {
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  phone: string;
+  email: string;
+  termLabel: string;
+  courseNameAm: string;
+  courseNameEn: string;
+};
+
+export type ThanksTerm = { id: string; label: string };
+
+export function ThanksPanel({
+  lang,
+  t,
+  token,
+  mode,
+  summary,
+  contacts,
+  eligibleTerms,
+  currentTermId,
+}: {
+  lang: Lang;
+  t: Messages;
+  token: string;
+  mode: "editable" | "readonly" | "cancelled" | "missing";
+  summary: ThanksSummary | null;
+  contacts: SupportContactValues;
+  eligibleTerms: ThanksTerm[];
+  currentTermId: string;
+}) {
+  const copy = t.newForm.thanks;
+  const courseName = summary ? (lang === "am" ? summary.courseNameAm : summary.courseNameEn) : "";
+  const [justCancelled, setJustCancelled] = useState(false);
+
+  if (mode === "cancelled" || mode === "missing" || justCancelled) {
+    return (
+      <section className="space-y-4" data-testid="new-form-thanks">
+        <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
+        <p className="text-muted" data-testid={justCancelled || mode === "cancelled" ? "thanks-cancelled" : "thanks-status"}>
+          {justCancelled || mode === "cancelled" ? copy.cancelled : copy.missing}
+        </p>
+        <SupportContacts contacts={contacts} t={t.support} />
+      </section>
+    );
+  }
+
+  if (!summary) return null;
+
+  return (
+    <section className="space-y-5" data-testid="new-form-thanks">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
+        <p className="text-muted" data-testid="thanks-status">
+          {mode === "editable" ? copy.received : copy.readonly}
+        </p>
+      </header>
+
+      <dl className="space-y-2 rounded-md border border-line p-3 text-13" data-testid="thanks-summary">
+        <SummaryRow
+          label={copy.summary.name}
+          value={formatStudentName({ title: null, ...summary })}
+        />
+        <SummaryRow label={copy.summary.phone} value={summary.phone} />
+        <SummaryRow label={copy.summary.email} value={summary.email} />
+        <SummaryRow label={copy.summary.term} value={summary.termLabel} />
+        <SummaryRow label={copy.summary.course} value={courseName} />
+      </dl>
+
+      <SupportContacts contacts={contacts} t={t.support} />
+
+      {mode === "editable" && (
+        <EditableBlock
+          t={t}
+          token={token}
+          summary={summary}
+          eligibleTerms={eligibleTerms}
+          currentTermId={currentTermId}
+          onCancelled={() => setJustCancelled(true)}
+        />
+      )}
+    </section>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+      <dt className="shrink-0 font-medium text-brand sm:w-28">{label}</dt>
+      <dd className="text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+function EditableBlock({
+  t,
+  token,
+  summary,
+  eligibleTerms,
+  currentTermId,
+  onCancelled,
+}: {
+  t: Messages;
+  token: string;
+  summary: ThanksSummary;
+  eligibleTerms: ThanksTerm[];
+  currentTermId: string;
+  onCancelled: () => void;
+}) {
+  const router = useRouter();
+  const copy = t.newForm.thanks;
+  const fields = t.newForm.fields;
+  const [editing, setEditing] = useState(false);
+  const [firstName, setFirstName] = useState(summary.firstName);
+  const [middleName, setMiddleName] = useState(summary.middleName ?? "");
+  const [lastName, setLastName] = useState(summary.lastName);
+  const [phone, setPhone] = useState(summary.phone);
+  const [email, setEmail] = useState(summary.email);
+  const [termId, setTermId] = useState(currentTermId);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const cancelDialog = useRef<HTMLDialogElement>(null);
+
+  const termStillListed = eligibleTerms.some((term) => term.id === currentTermId);
+
+  function save() {
+    startTransition(async () => {
+      const result = await editThanksAction({
+        token,
+        firstName,
+        middleName,
+        lastName,
+        phone,
+        email,
+        termId: eligibleTerms.some((term) => term.id === termId) ? termId : currentTermId,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setEditing(false);
+      router.refresh();
+    });
+  }
+
+  function confirmCancel() {
+    startTransition(async () => {
+      const result = await cancelThanksAction(token);
+      cancelDialog.current?.close();
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      onCancelled();
+    });
+  }
+
+  return (
+    <div className="space-y-3">
+      {!editing ? (
+        <button
+          type="button"
+          className={buttonClass("secondary")}
+          onClick={() => setEditing(true)}
+          data-testid="edit-response"
+        >
+          {copy.editResponse}
+        </button>
+      ) : (
+        <div className="space-y-3 rounded-md border border-line p-3" data-testid="edit-form">
+          {!termStillListed && <p className="text-13 text-muted">{copy.termClosedHint}</p>}
+          <Field label={fields.firstName}>
+            <input className={inputClass} value={firstName} onChange={(e) => setFirstName(e.target.value)} data-testid="edit-first-name" />
+          </Field>
+          <Field label={fields.middleName}>
+            <input className={inputClass} value={middleName} onChange={(e) => setMiddleName(e.target.value)} data-testid="edit-middle-name" />
+          </Field>
+          <Field label={fields.lastName}>
+            <input className={inputClass} value={lastName} onChange={(e) => setLastName(e.target.value)} data-testid="edit-last-name" />
+          </Field>
+          <Field label={fields.phone}>
+            <input className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} data-testid="edit-phone" />
+          </Field>
+          <Field label={fields.email}>
+            <input className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="edit-email" />
+          </Field>
+          {eligibleTerms.length > 0 && (
+            <Field label={copy.termStillOpen}>
+              <select
+                className={inputClass}
+                value={eligibleTerms.some((term) => term.id === termId) ? termId : ""}
+                onChange={(e) => setTermId(e.target.value)}
+                data-testid="edit-term"
+              >
+                {!termStillListed && <option value="">— {summary.termLabel}</option>}
+                {eligibleTerms.map((term) => (
+                  <option key={term.id} value={term.id}>
+                    {term.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {error && (
+            <p role="alert" className="text-13 text-danger" data-testid="edit-error">
+              {error}
+            </p>
+          )}
+          <button type="button" className={buttonClass("primary")} disabled={pending} onClick={save} data-testid="save-edit">
+            {pending ? copy.saving : copy.save}
+          </button>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={buttonClass("danger")}
+        disabled={pending}
+        onClick={() => cancelDialog.current?.showModal()}
+        data-testid="cancel-registration"
+      >
+        {copy.cancel}
+      </button>
+
+      <Dialog dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
+        <p className="text-muted">{copy.cancelConfirmBody}</p>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className={buttonClass("secondary")} onClick={() => cancelDialog.current?.close()}>
+            {copy.cancelAbort}
+          </button>
+          <button type="button" className={buttonClass("danger")} onClick={confirmCancel} data-testid="confirm-cancel">
+            {copy.cancelConfirm}
+          </button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}

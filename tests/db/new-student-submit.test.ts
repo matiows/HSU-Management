@@ -1,0 +1,209 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createCourse, setCourseActive } from "@/lib/courses";
+import { getNewFormEligibility, primaryContactTaken, submitNewStudentForm } from "@/lib/new-student";
+import { updateContacts } from "@/lib/settings";
+import { createTerm, openTermNow, type TermInput } from "@/lib/terms";
+import { createStaff, db, resetDatabase } from "./helpers";
+
+const FALL_3 = "2026-2027: Fall 3 (11-12/2026)";
+const SPRING_1 = "2027-2028: Spring 1 (1-2/2027)";
+const now = new Date("2026-11-15T12:00:00.000Z");
+
+let adminId: string;
+let courseIds: string[];
+
+const termInput = (overrides: Partial<TermInput> = {}): TermInput => ({
+  label: FALL_3,
+  startsOn: "",
+  endsOn: "",
+  fee: "1600",
+  courseIds,
+  ...overrides,
+});
+
+async function makeOpenTerm(overrides: Partial<TermInput> = {}) {
+  const result = await createTerm(adminId, termInput(overrides));
+  if (!result.ok) throw new Error(result.error);
+  const opened = await openTermNow(adminId, result.value.termId, true, now);
+  if (!opened.ok) throw new Error(opened.error);
+  return result.value.termId;
+}
+
+function basic(overrides: Record<string, string> = {}) {
+  return {
+    firstName: "Mulu",
+    middleName: "Bekele",
+    lastName: "Ayele",
+    phone: "+251 911-234-567",
+    email: "Mulu@Example.com",
+    termId: "",
+    ...overrides,
+  };
+}
+
+beforeEach(async () => {
+  await resetDatabase();
+  adminId = (await createStaff("ADMIN")).id;
+  courseIds = [];
+  for (const [code, nameEn, nameAm] of [
+    ["HMA-ETHM-501", "Bible Study", "መጽሐፍ ቅዱስ ጥናት"],
+    ["HMA-ETHM-502", "Science and Religion", "ሳይንስ እና ሃይማኖት"],
+    ["HMA-ETHM-503", "Apologetics", "ዕቅበተ እምነት"],
+  ] as const) {
+    const result = await createCourse(adminId, { code, nameAm, nameEn });
+    if (!result.ok) throw new Error(result.error);
+    courseIds.push(result.value.courseId);
+  }
+  const contacts = await updateContacts(adminId, {
+    supportEmail: "help@example.com",
+    supportPhone: "+251 911 000 000",
+    supportTelegram: "hsu_help",
+    lateMediaTelegram: "",
+  });
+  if (!contacts.ok) throw new Error(contacts.error);
+});
+
+describe("getNewFormEligibility", () => {
+  it("lists open terms that include the first active catalog course", async () => {
+    const termId = await makeOpenTerm({ courseIds: [courseIds[0], courseIds[1]] });
+    await makeOpenTerm({
+      label: SPRING_1,
+      fee: "1800",
+      courseIds: [courseIds[1]],
+    });
+
+    const { starter, eligibleTerms } = await getNewFormEligibility(now);
+    expect(starter?.id).toBe(courseIds[0]);
+    expect(eligibleTerms.map((t) => t.id)).toEqual([termId]);
+  });
+
+  it("skips a retired first course and uses the next active one", async () => {
+    await setCourseActive(adminId, courseIds[0], false);
+    const termId = await makeOpenTerm({ courseIds: [courseIds[1]] });
+    const { starter, eligibleTerms } = await getNewFormEligibility(now);
+    expect(starter?.id).toBe(courseIds[1]);
+    expect(eligibleTerms.map((t) => t.id)).toEqual([termId]);
+  });
+});
+
+describe("submitNewStudentForm", () => {
+  it("creates a prospective NEW_FORM student and NEW_STUDENT registration with fee snapshot and edit token", async () => {
+    const termId = await makeOpenTerm({ fee: "1700" });
+    const result = await submitNewStudentForm(basic({ termId }), now);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const student = await db.student.findUniqueOrThrow({ where: { id: result.value.studentId } });
+    expect(student).toMatchObject({
+      firstName: "Mulu",
+      middleName: "Bekele",
+      lastName: "Ayele",
+      phone: "+251 911-234-567",
+      email: "mulu@example.com",
+      status: "PROSPECTIVE",
+      source: "NEW_FORM",
+    });
+
+    const registration = await db.registration.findUniqueOrThrow({
+      where: { id: result.value.registrationId },
+      include: { termCourse: true },
+    });
+    expect(registration).toMatchObject({
+      choice: "NEW_STUDENT",
+      termId,
+      termCourseId: expect.any(String),
+      feeAmount: 1700,
+      amountDue: 1700,
+      scholarshipPercent: 0,
+      paymentStatus: "NOT_SUBMITTED",
+      wantsScholarship: false,
+      claimsSponsorship: false,
+      editToken: result.value.editToken,
+      editTokenExpiresAt: new Date("2026-11-17T12:00:00.000Z"),
+    });
+    expect(registration.termCourse.courseId).toBe(courseIds[0]);
+    expect(result.value.thankYouPath).toBe(`/register/new/thanks/${result.value.editToken}`);
+    expect(result.value.summary).toMatchObject({
+      email: "mulu@example.com",
+      termLabel: FALL_3,
+      courseNameEn: "Bible Study",
+    });
+
+    expect(
+      await db.auditEntry.count({ where: { entityType: { in: ["Student", "Registration"] } } }),
+    ).toBe(0);
+  });
+
+  it("rejects a duplicate primary phone", async () => {
+    const termId = await makeOpenTerm();
+    const first = await submitNewStudentForm(basic({ termId, email: "one@example.com" }), now);
+    expect(first.ok).toBe(true);
+
+    const second = await submitNewStudentForm(
+      basic({ termId, firstName: "Other", email: "two@example.com", phone: "251911234567" }),
+      now,
+    );
+    expect(second).toMatchObject({
+      ok: false,
+      code: "DUPLICATE",
+      contacts: { supportEmail: "help@example.com" },
+    });
+    expect(await db.student.count()).toBe(1);
+  });
+
+  it("rejects a duplicate primary email ignoring case", async () => {
+    const termId = await makeOpenTerm();
+    expect((await submitNewStudentForm(basic({ termId }), now)).ok).toBe(true);
+
+    const second = await submitNewStudentForm(
+      basic({ termId, phone: "09110000000", email: "MULU@example.com" }),
+      now,
+    );
+    expect(second).toMatchObject({ ok: false, code: "DUPLICATE" });
+    expect(await primaryContactTaken("09119999999", "mulu@example.com")).toBe(true);
+  });
+
+  it("rejects when no eligible open term exists", async () => {
+    const result = await submitNewStudentForm(basic({ termId: "missing" }), now);
+    expect(result).toMatchObject({
+      ok: false,
+      code: "UNAVAILABLE",
+      contacts: { supportTelegram: "hsu_help" },
+    });
+    expect(await db.student.count()).toBe(0);
+  });
+
+  it("rejects a term that is open but does not include the starter course", async () => {
+    const bad = await makeOpenTerm({
+      label: SPRING_1,
+      courseIds: [courseIds[1]],
+    });
+    await makeOpenTerm({ courseIds: [courseIds[0]] });
+
+    const result = await submitNewStudentForm(basic({ termId: bad }), now);
+    expect(result).toMatchObject({ ok: false, code: "INELIGIBLE_TERM" });
+    expect(await db.registration.count()).toBe(0);
+  });
+
+  it("rejects validation failures without writing rows", async () => {
+    const termId = await makeOpenTerm();
+    const result = await submitNewStudentForm(basic({ termId, email: "not-an-email", phone: "123" }), now);
+    expect(result).toMatchObject({ ok: false, code: "VALIDATION" });
+    expect(await db.student.count()).toBe(0);
+  });
+
+  it("does not create two students when concurrent submits share a contact", async () => {
+    const termId = await makeOpenTerm();
+    const payload = basic({ termId });
+    const [a, b] = await Promise.all([
+      submitNewStudentForm({ ...payload, firstName: "A" }, now),
+      submitNewStudentForm({ ...payload, firstName: "B", middleName: "X" }, now),
+    ]);
+    const oks = [a, b].filter((r) => r.ok);
+    const fails = [a, b].filter((r) => !r.ok);
+    expect(oks).toHaveLength(1);
+    expect(fails).toHaveLength(1);
+    expect(fails[0]).toMatchObject({ ok: false, code: "DUPLICATE" });
+    expect(await db.student.count()).toBe(1);
+  });
+});

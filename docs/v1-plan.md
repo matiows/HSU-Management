@@ -54,13 +54,15 @@ on `127.0.0.1` / `localhost`.
 - **Parked:** Slice 3, CSV import, until after V1 (owner's decision, 17 Dec
   2026). Results and status are entered by hand in the student directory
   (Slice 4).
-- **Next:** Slice 4, student directory: new chat, grill the owner
-  (`docs/workflow.md`). Slices 4–11 stay in scope for January.
-- **Waiting on the owner:** check of the placeholder Amharic page titles
-  (together with the form wording); exact form fields and wording (before
-  Slices 5, 6, 8, 9); Populi CSV export sample (Slice 3). Bank accounts and
-  contacts are entered by an Admin on the live site (Terms and courses →
-  Payment / Contacts).
+- **Next:** Slice 4, student directory (build tickets). Slice 5 Track A is
+  grilled — owner should approve `docs/slices/slice-5/spec.md` and tickets
+  01–04, then build one ticket per chat. Track B still needs a separate grill
+  (`docs/slices/slice-5/build-split.md`). Slices 4–11 stay in scope for January.
+- **Waiting on the owner:** approve Slice 5 Track A spec/tickets; Track B grill
+  for New-form payment / scholarship / storage; Existing / late / scholarship
+  wording as those slices start; Populi CSV export sample (Slice 3). Bank
+  accounts and contacts are entered by an Admin on the live site (Terms and
+  courses → Payment / Contacts). Owner may tweak New-form i18n in testing.
 
 ## Site layout
 
@@ -92,16 +94,24 @@ on `127.0.0.1` / `localhost`.
   summary (new vs update), last course / term / result / status / scholarship.
 - [ ] **4. Student directory (staff):** search, history, pass/fail and status
   (Teacher+), recorded in audit history.
-- [ ] **5. New student form:** basic info, course (Bible Study default), review,
-  submit; Amharic and English.
+- [ ] **5. New student form:** Amharic and English. **Split (17 Dec 2026):**
+  - **Track A (grilled — spec + tickets ready):** basic info → course/term →
+    submit → thank-you (token edit/cancel). Starter = first active catalog
+    course. No receipt, no scholarship step. See `docs/slices/slice-5/spec.md`.
+  - **Track B (separate grill / build):** payment + scholarship on the same
+    form + private Storage; plugs into Track A. Details:
+    `docs/slices/slice-5/build-split.md`. Staff review queues still in 7–8.
 - [ ] **6. Existing student form:** search and pick self, optional feedback,
   course choice rules, "I have sponsorship" flag.
 - [ ] **7. Payments:** bank choice, private receipt upload with agreed file names,
   prefilled links, re-upload history; staff queue (Approve, Approve & next,
-  Decline with message, Decline & next); no double approval.
+  Decline with message, Decline & next); no double approval. (New-form student
+  payment path may be grilled under Slice 5 Track B so Storage and upload are
+  ready before or alongside this queue.)
 - [ ] **8. Scholarships:** opt-in step with confirm popup, standalone form, Admin
   review, per-course % grants, fee breakdown, carry-over to next course (never a
-  retake), remainder payment link.
+  retake), remainder payment link. (New-form scholarship step may be grilled
+  under Slice 5 Track B; Admin review and grants stay here.)
 - [ ] **9. Late submissions:** find self, course + week 1–8 + type, why late,
   PDF/images; Telegram username for audio/video; staff list.
 - [ ] **10. Student Telegram bot:** connect link, payment and scholarship

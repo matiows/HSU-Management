@@ -1,7 +1,37 @@
-import { FormPlaceholder } from "@/components/form-placeholder";
+import { SupportContacts } from "@/components/support-contacts";
 import { getLangAndMessages } from "@/i18n/server";
+import { getNewFormEligibility } from "@/lib/new-student";
+import { getSettings } from "@/lib/settings";
+import { NewFormWizard } from "./new-form-wizard";
 
 export default async function NewStudentRegistrationPage() {
-  const { t } = await getLangAndMessages();
-  return <FormPlaceholder title={t.pages.registerNew.title} note={t.forms.notOpenYet} />;
+  const { lang, t } = await getLangAndMessages();
+  const settings = await getSettings();
+  const contacts = {
+    supportEmail: settings.supportEmail,
+    supportPhone: settings.supportPhone,
+    supportTelegram: settings.supportTelegram,
+  };
+
+  const { starter, eligibleTerms } = await getNewFormEligibility();
+
+  if (!starter || eligibleTerms.length === 0) {
+    return (
+      <section className="space-y-4" data-testid="new-form-closed">
+        <h1 className="text-2xl font-semibold text-brand">{t.pages.registerNew.title}</h1>
+        <p className="text-muted">{t.newForm.closed.body}</p>
+        <SupportContacts contacts={contacts} t={t.support} />
+      </section>
+    );
+  }
+
+  return (
+    <NewFormWizard
+      lang={lang}
+      t={t}
+      course={{ id: starter.id, nameAm: starter.nameAm, nameEn: starter.nameEn }}
+      terms={eligibleTerms.map((term) => ({ id: term.id, label: term.label, fee: term.fee }))}
+      contacts={contacts}
+    />
+  );
 }

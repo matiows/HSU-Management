@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest";
+import {
+  emailForStore,
+  feeSnapshot,
+  findStarterCourse,
+  isDuplicatePrimaryContact,
+  isEditTokenActive,
+  isValidEmailShape,
+  isValidNewStudentPhone,
+  listEligibleTerms,
+  normalizePhoneDigits,
+} from "@/lib/new-student-rules";
+import { windowState } from "@/lib/catalog-rules";
+
+const now = new Date("2026-11-15T12:00:00.000Z");
+
+describe("findStarterCourse", () => {
+  it("picks the first active catalog course by Admin position", () => {
+    const starter = findStarterCourse([
+      { id: "c2", sequence: 2, active: true },
+      { id: "c1", sequence: 1, active: true },
+      { id: "c3", sequence: 3, active: true },
+    ]);
+    expect(starter?.id).toBe("c1");
+  });
+
+  it("skips retired courses", () => {
+    const starter = findStarterCourse([
+      { id: "retired", sequence: 1, active: false },
+      { id: "bible", sequence: 2, active: true },
+      { id: "science", sequence: 3, active: true },
+    ]);
+    expect(starter?.id).toBe("bible");
+  });
+
+  it("returns null when every course is retired", () => {
+    expect(findStarterCourse([{ id: "x", sequence: 1, active: false }])).toBeNull();
+  });
+});
+
+describe("listEligibleTerms", () => {
+  const starterId = "bible";
+
+  it("keeps currently open terms that include the starter course", () => {
+    const eligible = listEligibleTerms(
+      [
+        {
+          id: "t-open-with",
+          opensAt: new Date("2026-11-01T00:00:00.000Z"),
+          closesAt: new Date("2026-12-01T00:00:00.000Z"),
+          courseIds: [starterId, "science"],
+        },
+        {
+          id: "t-open-without",
+          opensAt: new Date("2026-11-01T00:00:00.000Z"),
+          closesAt: null,
+          courseIds: ["science"],
+        },
+        {
+          id: "t-closed",
+          opensAt: new Date("2026-10-01T00:00:00.000Z"),
+          closesAt: new Date("2026-11-01T00:00:00.000Z"),
+          courseIds: [starterId],
+        },
+        {
+          id: "t-scheduled",
+          opensAt: new Date("2026-12-01T00:00:00.000Z"),
+          closesAt: null,
+          courseIds: [starterId],
+        },
+      ],
+      starterId,
+      now,
+    );
+    expect(eligible.map((t) => t.id)).toEqual(["t-open-with"]);
+  });
+
+  it("returns several open terms that all have the starter", () => {
+    const eligible = listEligibleTerms(
+      [
+        {
+          id: "fall",
+          opensAt: new Date("2026-11-01T00:00:00.000Z"),
+          closesAt: null,
+          courseIds: [starterId],
+        },
+        {
+          id: "spring",
+          opensAt: new Date("2026-11-01T00:00:00.000Z"),
+          closesAt: new Date("2027-01-01T00:00:00.000Z"),
+          courseIds: [starterId, "apologetics"],
+        },
+      ],
+      starterId,
+      now,
+    );
+    expect(eligible.map((t) => t.id).sort()).toEqual(["fall", "spring"]);
+  });
+
+  it("returns an empty list when no open term has the starter (registration unavailable)", () => {
+    const eligible = listEligibleTerms(
+      [
+        {
+          id: "open-other",
+          opensAt: new Date("2026-11-01T00:00:00.000Z"),
+          closesAt: null,
+          courseIds: ["science"],
+        },
+      ],
+      starterId,
+      now,
+    );
+    expect(eligible).toEqual([]);
+  });
+
+  it("agrees with windowState for open vs closed", () => {
+    const open = { opensAt: new Date("2026-11-01T00:00:00.000Z"), closesAt: null as Date | null };
+    const closed = { opensAt: new Date("2026-10-01T00:00:00.000Z"), closesAt: new Date("2026-11-01T00:00:00.000Z") };
+    expect(windowState(open, now).state).toBe("open");
+    expect(windowState(closed, now).state).toBe("closed");
+  });
+});
+
+describe("phone", () => {
+  it("normalises by stripping spaces, dashes and a leading + to digits only", () => {
+    expect(normalizePhoneDigits("+251 911-234-567")).toBe("251911234567");
+    expect(normalizePhoneDigits("09 11 22 33 44")).toBe("0911223344");
+  });
+
+  it("requires at least 9 digits after normalisation", () => {
+    expect(isValidNewStudentPhone("+251 911-234-567")).toBe(true);
+    expect(isValidNewStudentPhone("091122334")).toBe(true);
+    expect(isValidNewStudentPhone("0911-2233")).toBe(false);
+    expect(isValidNewStudentPhone("")).toBe(false);
+    expect(isValidNewStudentPhone("++--  ")).toBe(false);
+  });
+});
+
+describe("email", () => {
+  it("checks a basic email shape", () => {
+    expect(isValidEmailShape("mulu@example.com")).toBe(true);
+    expect(isValidEmailShape("  Abel@Example.COM  ")).toBe(true);
+    expect(isValidEmailShape("nope")).toBe(false);
+    expect(isValidEmailShape("a@b")).toBe(false);
+    expect(isValidEmailShape("")).toBe(false);
+  });
+
+  it("stores email lowercased and trimmed", () => {
+    expect(emailForStore("  Abel@Example.COM  ")).toBe("abel@example.com");
+  });
+});
+
+describe("isDuplicatePrimaryContact", () => {
+  const others = [
+    {
+      id: "s1",
+      phone: "+251 911-234-567",
+      email: "Abel@Example.com",
+      secondaryPhone: "0999888777",
+      secondaryEmail: "other@example.com",
+    },
+    {
+      id: "s2",
+      phone: null,
+      email: null,
+      secondaryPhone: "0911223344",
+      secondaryEmail: "sara@example.com",
+    },
+  ];
+
+  it("matches primary phone by digits only", () => {
+    expect(isDuplicatePrimaryContact({ phone: "251911234567", email: "fresh@example.com" }, others)).toBe(true);
+    expect(isDuplicatePrimaryContact({ phone: "+251-911-234-567", email: "fresh@example.com" }, others)).toBe(true);
+  });
+
+  it("matches primary email case-insensitively", () => {
+    expect(isDuplicatePrimaryContact({ phone: "0911000000", email: "abel@example.COM" }, others)).toBe(true);
+  });
+
+  it("ignores secondary contacts on other students", () => {
+    expect(isDuplicatePrimaryContact({ phone: "0999888777", email: "fresh@example.com" }, others)).toBe(false);
+    expect(isDuplicatePrimaryContact({ phone: "0911000000", email: "other@example.com" }, others)).toBe(false);
+    expect(isDuplicatePrimaryContact({ phone: "0911223344", email: "sara@example.com" }, others)).toBe(false);
+  });
+
+  it("returns false when nothing matches", () => {
+    expect(isDuplicatePrimaryContact({ phone: "0911000000", email: "fresh@example.com" }, others)).toBe(false);
+  });
+});
+
+describe("feeSnapshot", () => {
+  it("sets feeAmount and amountDue to the term fee (no scholarship % in Track A)", () => {
+    expect(feeSnapshot(1600)).toEqual({ feeAmount: 1600, amountDue: 1600 });
+    expect(feeSnapshot(2000)).toEqual({ feeAmount: 2000, amountDue: 2000 });
+  });
+});
+
+describe("isEditTokenActive", () => {
+  const token = "secret";
+  const future = new Date("2026-11-17T12:00:00.000Z");
+
+  it("is active before expiry when payment is not approved", () => {
+    expect(
+      isEditTokenActive(
+        { editToken: token, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED" },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it("is inactive when expired, missing, or payment approved", () => {
+    expect(
+      isEditTokenActive(
+        { editToken: token, editTokenExpiresAt: new Date("2026-11-14T12:00:00.000Z"), paymentStatus: "NOT_SUBMITTED" },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isEditTokenActive({ editToken: null, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED" }, now),
+    ).toBe(false);
+    expect(
+      isEditTokenActive({ editToken: token, editTokenExpiresAt: future, paymentStatus: "APPROVED" }, now),
+    ).toBe(false);
+  });
+});

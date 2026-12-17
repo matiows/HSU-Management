@@ -1,0 +1,42 @@
+import { getLangAndMessages } from "@/i18n/server";
+import { getThankYouByToken } from "@/lib/new-student";
+import { ThanksPanel } from "../thanks-panel";
+
+export default async function NewFormThanksPage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token: raw } = await params;
+  const token = decodeURIComponent(raw);
+  const { lang, t } = await getLangAndMessages();
+  const view = await getThankYouByToken(token);
+
+  if (view.status === "editable" || view.status === "readonly") {
+    return (
+      <ThanksPanel
+        lang={lang}
+        t={t}
+        token={view.editToken}
+        mode={view.status}
+        summary={view.summary}
+        contacts={view.contacts}
+        eligibleTerms={view.eligibleTerms}
+        currentTermId={view.currentTermId}
+      />
+    );
+  }
+
+  return (
+    <ThanksPanel
+      lang={lang}
+      t={t}
+      token={token}
+      mode={view.status}
+      summary={null}
+      contacts={view.contacts}
+      eligibleTerms={[]}
+      currentTermId=""
+    />
+  );
+}
