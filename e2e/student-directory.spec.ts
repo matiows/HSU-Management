@@ -245,3 +245,57 @@ test.describe("staff home directory link", () => {
     await expect(page).toHaveURL("/students");
   });
 });
+
+test.describe("student status and result", () => {
+  test("Teacher can change status and result with confirm", async ({ page }) => {
+    test.setTimeout(60_000);
+    const course = await createTestCourse(`${tag}R`, `Result Bible ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}r`), [course.id]);
+    const student = await createDirectoryStudent({
+      firstName: "Grade",
+      lastName: `Me${tag}`,
+      status: "PROSPECTIVE",
+    });
+    await registerStudent(student.id, term.id, course.id, "UNSET");
+
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+    await page.goto(`/students/${student.id}`);
+
+    const statusForm = page.getByTestId("status-form");
+    await expect(statusForm).toBeVisible();
+    await statusForm.locator('select[name="status"]').selectOption("ACTIVE");
+    await statusForm.getByRole("button", { name: "Save status" }).click();
+    await page.getByRole("dialog", { name: "Change status?" }).getByRole("button", { name: "Save status" }).click();
+    await expect(statusForm.locator('select[name="status"]')).toHaveValue("ACTIVE");
+    await expect(page.getByTestId("student-page").getByText("Active").first()).toBeVisible();
+
+    const resultForm = page.getByTestId("result-form");
+    await resultForm.locator('select[name="result"]').selectOption("PASSED");
+    await resultForm.getByRole("button", { name: "Save result" }).click();
+    await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
+    await expect(page.getByTestId("result-form")).not.toContainText("was not found");
+    await expect(page.getByTestId("result-form").locator('select[name="result"]')).toHaveValue("PASSED");
+
+    expect((await db.student.findUniqueOrThrow({ where: { id: student.id } })).status).toBe("ACTIVE");
+    await expect
+      .poll(async () => (await db.registration.findFirstOrThrow({ where: { studentId: student.id } })).result)
+      .toBe("PASSED");
+  });
+
+  test("Assistant cannot see status or result edit controls", async ({ page }) => {
+    const course = await createTestCourse(`${tag}A`, `Assist Bible ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}a`), [course.id]);
+    const student = await createDirectoryStudent({
+      firstName: "View",
+      lastName: `OnlyEdit${tag}`,
+      status: "ACTIVE",
+    });
+    await registerStudent(student.id, term.id, course.id, "PASSED");
+
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students/${student.id}`);
+    await expect(page.getByTestId("status-form")).toHaveCount(0);
+    await expect(page.getByTestId("result-form")).toHaveCount(0);
+    await expect(page.getByTestId("history-row")).toContainText("Passed");
+  });
+});

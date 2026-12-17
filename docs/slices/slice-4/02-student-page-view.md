@@ -1,5 +1,5 @@
 # 02: Student page (view)
-Status: todo
+Status: done (3d225aa; PR for Slice 4 tickets 02–07)
 Blocked by: 01
 Type: AFK
 
@@ -10,16 +10,16 @@ can open it. Edit controls are not wired yet (later tickets).
 
 ## Acceptance
 
-- [ ] `/students/[id]` (or chosen path) shows the student or a clear not-found.
-- [ ] Profile shows imported fields: name parts, phones, emails, gender, date
+- [x] `/students/[id]` (or chosen path) shows the student or a clear not-found.
+- [x] Profile shows imported fields: name parts, phones, emails, gender, date
       of birth, address, education, church role/parish, program, application
       term / id, status, source. Telegram fields are hidden. Source and
       application id are visibly read-only.
-- [ ] Course history: newest first; each row shows term, course, result, and
+- [x] Course history: newest first; each row shows term, course, result, and
       choice label. Empty history shows a plain empty state.
-- [ ] Assistant can open the page and sees no edit controls (or controls are
+- [x] Assistant can open the page and sees no edit controls (or controls are
       absent until later tickets add them for other roles only).
-- [ ] Database + browser tests: open a seeded student with and without
+- [x] Database + browser tests: open a seeded student with and without
       registrations; Assistant can view.
 
 ## Notes

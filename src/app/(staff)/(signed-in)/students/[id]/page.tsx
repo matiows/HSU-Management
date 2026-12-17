@@ -3,6 +3,7 @@ import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-head
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
 import { getStudentPage } from "@/lib/students";
+import { ResultForm, StatusForm } from "../student-forms";
 
 function display(value: string | null | undefined): string {
   const trimmed = value?.trim();
@@ -38,6 +39,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const staff = await requireStaff();
   if (!canAccess(staff.role, "studentDirectory")) return <NoAccess />;
 
+  const canEditResults = canAccess(staff.role, "resultsStatus");
   const { id } = await params;
   const student = await getStudentPage(id);
 
@@ -50,6 +52,9 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   }
 
   const { profile, history } = student;
+  const historyColumns = canEditResults
+    ? "md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,11rem)_minmax(0,1fr)]"
+    : "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1fr)]";
 
   return (
     <div className="space-y-5" data-testid="student-page">
@@ -84,6 +89,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         </dl>
       </SettingsSection>
 
+      {canEditResults ? (
+        <SettingsSection title="Status" description="Teacher+ can change the student's status. Confirm before saving.">
+          <StatusForm key={profile.status} studentId={student.id} currentStatus={profile.status} />
+        </SettingsSection>
+      ) : null}
+
       <SettingsSection title="Course history" description="Newest activity first. Payment and scholarship details come later.">
         {history.length === 0 ? (
           <p className="text-muted" data-testid="history-empty">
@@ -93,7 +104,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <div className="overflow-hidden rounded-lg border border-line" data-testid="course-history">
             <div
               aria-hidden
-              className="hidden gap-3 border-b border-line bg-canvas px-3 py-2 text-12 font-medium text-muted md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1fr)]"
+              className={`hidden gap-3 border-b border-line bg-canvas px-3 py-2 text-12 font-medium text-muted md:grid ${historyColumns}`}
             >
               <span>Term</span>
               <span>Course</span>
@@ -105,7 +116,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                 <li
                   key={row.id}
                   data-testid="history-row"
-                  className="grid gap-1 border-b border-line px-3 py-3 last:border-b-0 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1fr)] md:items-center md:gap-3"
+                  className={`grid gap-1 border-b border-line px-3 py-3 last:border-b-0 md:items-start md:gap-3 ${historyColumns} md:grid`}
                 >
                   <div className="min-w-0">
                     <p className="text-12 text-muted md:hidden">Term</p>
@@ -116,9 +127,22 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                     <p className="break-words text-brand">{row.courseNameEn}</p>
                     <p className="text-12 text-faint">{row.courseCode}</p>
                   </div>
-                  <div>
-                    <p className="text-12 text-muted md:hidden">Result</p>
-                    <StatusBadge tone={resultTone(row.result)}>{row.resultLabel}</StatusBadge>
+                  <div className="min-w-0">
+                    {canEditResults ? (
+                      <ResultForm
+                        key={`${row.id}-${row.result}`}
+                        studentId={student.id}
+                        registrationId={row.id}
+                        currentResult={row.result}
+                        courseName={row.courseNameEn}
+                        termLabel={row.termLabel}
+                      />
+                    ) : (
+                      <>
+                        <p className="text-12 text-muted md:hidden">Result</p>
+                        <StatusBadge tone={resultTone(row.result)}>{row.resultLabel}</StatusBadge>
+                      </>
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="text-12 text-muted md:hidden">Choice</p>

@@ -1,6 +1,10 @@
 import type { CourseResult, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
+import { resultsStatusActor } from "@/lib/admin-actor";
+import { auditedChange } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { fail, ok, type Result } from "@/lib/result";
 import {
+  COURSE_RESULT_OPTIONS,
   DIRECTORY_PAGE_SIZE,
   formatCourseResult,
   formatDateOfBirth,
@@ -13,9 +17,15 @@ import {
   matchesDirectoryFilters,
   matchesDirectorySearch,
   registrationActivityAt,
+  STUDENT_STATUS_OPTIONS,
   studentActivityAt,
   type DirectoryParams,
 } from "@/lib/student-directory-rules";
+
+const STUDENT_NOT_FOUND = "That student is not in the directory.";
+const REGISTRATION_NOT_FOUND = "That course history row was not found.";
+const BAD_STATUS = "Choose a valid student status.";
+const BAD_RESULT = "Choose Not set, Passed or Failed.";
 
 export type StudentDirectoryRow = {
   id: string;
@@ -181,6 +191,77 @@ export type StudentPage = {
   profile: StudentPageProfile;
   history: StudentHistoryRow[];
 };
+
+function isStudentStatus(value: string): value is StudentStatus {
+  return STUDENT_STATUS_OPTIONS.some((option) => option.value === value);
+}
+
+function isCourseResult(value: string): value is CourseResult {
+  return COURSE_RESULT_OPTIONS.some((option) => option.value === value);
+}
+
+/** Teacher+ set the student's status (one at a time). */
+export async function setStudentStatus(
+  actorId: string,
+  studentId: string,
+  status: StudentStatus | string,
+): Promise<Result<{ studentId: string }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+  if (!isStudentStatus(status)) return fail(BAD_STATUS);
+
+  const student = await db.student.findUnique({ where: { id: studentId } });
+  if (!student) return fail(STUDENT_NOT_FOUND);
+  if (student.status === status) return ok({ studentId });
+
+  await auditedChange(
+    { staffUserId: actor.value.id, action: "student.setStatus", entityType: "Student", entityId: studentId },
+    async (tx) => {
+      const updated = await tx.student.update({ where: { id: studentId }, data: { status } });
+      return {
+        before: { status: student.status },
+        after: { status: updated.status },
+        result: { studentId },
+      };
+    },
+  );
+  return ok({ studentId });
+}
+
+/** Teacher+ set pass/fail on one registration. Conflict flags land in ticket 04. */
+export async function setRegistrationResult(
+  actorId: string,
+  registrationId: string,
+  result: CourseResult | string,
+): Promise<Result<{ registrationId: string; studentId: string }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+  if (!isCourseResult(result)) return fail(BAD_RESULT);
+
+  const registration = await db.registration.findUnique({ where: { id: registrationId } });
+  if (!registration) return fail(REGISTRATION_NOT_FOUND);
+  if (registration.result === result) {
+    return ok({ registrationId, studentId: registration.studentId });
+  }
+
+  await auditedChange(
+    {
+      staffUserId: actor.value.id,
+      action: "registration.setResult",
+      entityType: "Registration",
+      entityId: registrationId,
+    },
+    async (tx) => {
+      const updated = await tx.registration.update({ where: { id: registrationId }, data: { result } });
+      return {
+        before: { result: registration.result },
+        after: { result: updated.result },
+        result: { registrationId, studentId: registration.studentId },
+      };
+    },
+  );
+  return ok({ registrationId, studentId: registration.studentId });
+}
 
 /** Read-only student page: profile (no Telegram) and course history newest first. */
 export async function getStudentPage(id: string): Promise<StudentPage | null> {
