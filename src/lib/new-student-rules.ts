@@ -1,0 +1,100 @@
+import { windowState } from "@/lib/catalog-rules";
+import { digitsOnly } from "@/lib/student-directory-rules";
+
+/** Same basic shape as staff profile email checks. */
+const EMAIL_SHAPE = /^\S+@\S+\.\S+$/;
+
+export type CatalogCourseRef = {
+  id: string;
+  sequence: number;
+  active: boolean;
+};
+
+export type TermEligibilityRef = {
+  id: string;
+  opensAt: Date | null;
+  closesAt: Date | null;
+  /** Course ids attached to this term. */
+  courseIds: string[];
+};
+
+export type PrimaryContactCandidate = {
+  phone: string;
+  email: string;
+};
+
+export type OtherPrimaryContacts = {
+  id: string;
+  phone: string | null;
+  email: string | null;
+  secondaryPhone?: string | null;
+  secondaryEmail?: string | null;
+};
+
+export type FeeSnapshot = {
+  feeAmount: number;
+  amountDue: number;
+};
+
+/** First active catalog course by Admin position (`sequence`); retired courses skipped. */
+export function findStarterCourse<T extends CatalogCourseRef>(courses: T[]): T | null {
+  const active = courses.filter((c) => c.active).sort((a, b) => a.sequence - b.sequence);
+  return active[0] ?? null;
+}
+
+/**
+ * Currently open terms that include the starter course.
+ * An empty list means New-form registration is unavailable.
+ */
+export function listEligibleTerms<T extends TermEligibilityRef>(
+  terms: T[],
+  starterCourseId: string,
+  now: Date,
+): T[] {
+  return terms.filter((term) => {
+    if (windowState(term, now).state !== "open") return false;
+    return term.courseIds.includes(starterCourseId);
+  });
+}
+
+/** Digits only — spaces, dashes, leading `+`, and other punctuation removed. */
+export function normalizePhoneDigits(value: string): string {
+  return digitsOnly(value);
+}
+
+/** At least 9 digits after stripping spaces, dashes, and a leading `+`. */
+export function isValidNewStudentPhone(value: string): boolean {
+  return normalizePhoneDigits(value).length >= 9;
+}
+
+export function isValidEmailShape(value: string): boolean {
+  const trimmed = value.trim();
+  return Boolean(trimmed) && EMAIL_SHAPE.test(trimmed);
+}
+
+/** Primary email as stored: trimmed and lowercased. */
+export function emailForStore(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+/**
+ * True when another student's primary phone digits or primary email (lowercased)
+ * equals the candidate. Secondary contacts are ignored.
+ */
+export function isDuplicatePrimaryContact(
+  candidate: PrimaryContactCandidate,
+  others: OtherPrimaryContacts[],
+): boolean {
+  const phoneDigits = normalizePhoneDigits(candidate.phone);
+  const emailKey = emailForStore(candidate.email);
+  return others.some((other) => {
+    if (phoneDigits && other.phone && normalizePhoneDigits(other.phone) === phoneDigits) return true;
+    if (emailKey && other.email && emailForStore(other.email) === emailKey) return true;
+    return false;
+  });
+}
+
+/** Track A fee snapshot: no scholarship %, so amount due equals the term fee. */
+export function feeSnapshot(termFee: number): FeeSnapshot {
+  return { feeAmount: termFee, amountDue: termFee };
+}

@@ -77,20 +77,88 @@ ask, don't assume. When a new decision is made, add it here.
 
 ## Student forms
 
-- Two forms: New and Existing. Exact field lists and wording: owner sends them.
-- New form has 4 sections. Flow for both:
-  1. Basic info (Existing: search, click your name, optional feedback first)
+- Two forms: New and Existing. New-form Track A fields and working i18n copy
+  are decided (see Track A below); Existing / scholarship / late wording still
+  comes with those slices. No separate pre-submit review step on the New form
+  (owner, 17 Dec 2026): thank-you shows a short summary instead. Existing
+  form review behaviour is decided in Slice 6.
+- New form student journey (final shape):
+  1. Basic info
   2. Course & payment: choose course; pay and/or tick "consider me for
-     scholarship" (soft confirm popup)
+     scholarship" (soft confirm popup) — payment / scholarship UI is Track B
   3. Scholarship questions, only if ticked (required then; receipt optional)
-  4. Final review and submit (jump here from step 2 if not ticked)
+  — then submit (no review step). Thank-you page shows a short summary.
+- Existing form flow (unchanged until Slice 6): search / pick self, optional
+  feedback, course & payment, optional scholarship questions, submit.
+
+### New student form — build split (owner, 17 Dec 2026)
+
+Build is split so registration can ship before Storage / payment upload /
+scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
+
+- **Track A (Slice 5 core):** basic info → course/term → submit → thank-you.
+  Creates Student + Registration. No bank, receipt, or scholarship UI.
+- **Track B:** extends the same form with payment + scholarship student path
+  and private Storage. Staff queues / grants stay in Slices 7–8 unless a
+  Track B decision must land earlier.
+- **Status after pay (Track B / Slice 7 — do not drop):** New-form submit
+  leaves the student `prospective`. When staff **Approve** a receipt for that
+  student, set status to `active` (Teacher+ can still change status later).
+
+### New student form — Track A (owner, 17 Dec 2026)
+
+- **Steps:** (1) basic info (2) course/term confirm (3) submit. No review
+  step. Back between steps is allowed.
+- **Fields:** first name, middle name, last name, primary phone, primary
+  email only. Required: first name, phone, email, and at least one of middle
+  or last (both empty blocked). Working Amharic/English copy lives in i18n;
+  owner may correct wording during testing.
+- **Validation:** email must look like an email; phone must have at least 9
+  digits after stripping spaces, dashes, and a leading `+` (same digit rules
+  as directory match). Store primary email **lowercased**.
+- **Duplicates:** match on **primary phone** or **primary email** only
+  (email case-insensitive). Check when the student leaves the phone or email
+  field, and again on submit. On match: block submit, clear message, link to
+  Existing student form, show support contacts. No second profile; no
+  soft-merge.
+- **Starter course:** new students always get the **first active catalog
+  course** by Admin order (today Bible Study). Not hardcoded to a code. Only
+  open terms that include that course are offered. If none: same closed-style
+  message + support contacts as when registration is closed. When several
+  such terms are open, the course step asks which term; course itself is
+  fixed to the starter.
+- **On submit:** `source = NEW_FORM`, status `prospective`, registration
+  `choice = NEW_STUDENT`, fee snapshot from the chosen term (`feeAmount` and
+  `amountDue` = term fee), `paymentStatus = NOT_SUBMITTED`, no scholarship
+  flags. One DB transaction. Disable Submit after first click; if a race
+  creates a duplicate contact match, return the same Existing-form error.
+- **Thank-you:** short summary (name, phone, email, term, course) + support
+  contacts + **Edit response** link. No pay CTA in Track A.
+- **Edit token:** thank-you URL carries a secret token (stored on the
+  registration). Edit allowed until **48 hours** after submit or until a
+  receipt is **Approved** (Track B / Slice 7), whichever first. Then
+  read-only summary + contacts.
+- **Edit scope:** basic info; term (only among terms that are still open and
+  have the starter course — course stays the starter on that term); cancel.
+  Changing term re-snapshots fee/`amountDue` from the new term. Duplicate
+  checks run if phone/email change. If the token is valid but their current
+  term has closed: basic-info edit and cancel still allowed; term change
+  only into still-eligible open terms (if none, info or cancel only).
+- **Cancel:** confirm first; then delete the registration; if the student has
+  no other registrations and `source = NEW_FORM`, delete the student too.
+  Token stops; short cancelled message + contacts.
+- **Audit:** token edits and cancel are written to audit history and show on
+  the student page change history, with a clear non-staff actor (not a staff
+  user). Initial New-form create is a student submission (not an audit row),
+  same as other student submissions.
 - Existing students: search by name / email / phone, click name, continue. No
   extra confirm; wrong person means search again. No student login (OTP only
   later, if wrong-person picks become a problem). If not found: show support
   contacts (email, phone, Telegram).
-- Course choice rules: new → Bible Study; passed → next course; failed on the
-  site → two choices with descriptions (retake, or continue to next); pass/fail
-  not set yet → hide that branch, allow previous and/or next.
+- Course choice rules: new → first active catalog course (by Admin order);
+  passed → next course; failed on the site → two choices with descriptions
+  (retake, or continue to next); pass/fail not set yet → hide that branch,
+  allow previous and/or next.
 - Existing students have an "I have sponsorship" checkbox (New students don't
   see it). Ticking it with no active grant on file still submits and raises a
   staff flag.
