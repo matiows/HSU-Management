@@ -155,7 +155,7 @@ export const en: Messages = {
     picked: {
       registeringAs: "Registering as {name} · {email}",
       searchAgain: "Not you? Search again",
-      contactToChange: "To change your details, use the contacts below.",
+      contactToChange: "To change your details, use the details below to contact us.",
     },
     blocks: {
       finished: "You've finished all courses in the program.",

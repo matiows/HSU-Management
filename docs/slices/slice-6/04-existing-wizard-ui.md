@@ -66,6 +66,8 @@ Tickets 01–03 are done on `slice-6-existing-form`. Where things stand:
   `tests/db/new-student-*.test.ts` after.
 - Rules to use: `parseExistingPayment`, `parseFeedback`,
   `FEEDBACK_COMMENT_MAX`, `scholarshipCounterVisible` (counter near 1000).
+- Show `existingForm.picked.contactToChange` (owner-approved) under the
+  "Registering as" header, with the support contacts.
 - Text: add to `existingForm` in `src/i18n/am.ts` / `en.ts` (working copy in
   `docs/decisions.md`: tick, warning, popup, cards, feedback); use
   `fillText` from `@/i18n` for `{course}`.

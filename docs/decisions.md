@@ -425,6 +425,24 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Thank-you tick line: "We'll check your scholarship." · ስኮላርሺፕዎን
   እናረጋግጣለን።
 
+**Settled while building (owner, 18 Dec 2026)**
+
+- Next course already failed earlier and never passed: offered as "Take this
+  course again" and recorded as `RETAKE` (so a grant won't auto-apply in
+  Slice 8; staff review).
+- No open term, and "none of their courses is running", share one message:
+  "Registration is not open right now. If you need help, use the contacts
+  below." · "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን
+  መገኛዎች ይጠቀሙ።" + contacts.
+- Search-step copy approved as written in `existingForm` (`src/i18n/am.ts`,
+  `en.ts`): box label, hint, too-short hint, "Click your name to continue.",
+  refine (more than 10), New-form link, Amharic not-found and too-many
+  lines, "Registering as {name} · {email}" (የሚመዘገቡት፦ …), "Not you? Search
+  again" (እርስዎ አይደሉም? እንደገና ይፈልጉ).
+- Under "Registering as": "To change your details, use the details below to
+  contact us." · "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።"
+  (shown from ticket 04).
+
 ## Payment
 
 - Fee 1600 (Admin-editable, set per term; see Terms) plus a short "why we

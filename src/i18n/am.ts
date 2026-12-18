@@ -154,7 +154,7 @@ export const am = {
     picked: {
       registeringAs: "የሚመዘገቡት፦ {name} · {email}",
       searchAgain: "እርስዎ አይደሉም? እንደገና ይፈልጉ",
-      contactToChange: "መረጃዎን ለመቀየር ከታች ያሉትን መገኛዎች ይጠቀሙ።",
+      contactToChange: "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።",
     },
     blocks: {
       finished: "በፕሮግራሙ ያሉትን ኮርሶች በሙሉ አጠናቀዋል።",
