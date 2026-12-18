@@ -1,5 +1,5 @@
 # 03: Language switch keeps answers
-Status: todo
+Status: done (cb5b8ca)
 Blocked by: none (run after 02: same wizard files)
 Type: AFK
 Findings: D1
