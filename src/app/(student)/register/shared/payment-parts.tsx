@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Check, Copy } from "lucide-react";
+import { useRef, useState } from "react";
 import { Dialog, Field } from "@/components/form-parts";
 import { studentButtonClass, studentCheckboxClass, studentInputClass, studentTextareaClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
@@ -134,6 +135,64 @@ export function useReceiptUpload(errors: Messages["newForm"]["errors"], saved?: 
   };
 }
 
+/** One block per bank: name, holder, and the number with its Copy button. */
+function BankBlocks({ copy, banks }: { copy: Messages["newForm"]["courseStep"]; banks: WizardBank[] }) {
+  // Only the number copied last says "Copied", since that is the one on the clipboard.
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  async function copyNumber(bank: WizardBank) {
+    try {
+      await navigator.clipboard.writeText(bank.accountNumber);
+      setCopiedId(bank.id);
+    } catch {
+      // Some in-app browsers block the clipboard: never claim "Copied"; the number can still be selected.
+      setCopiedId(null);
+    }
+  }
+
+  return (
+    <ul className="space-y-2" data-testid="banks-list">
+      {banks.map((bank) => {
+        const copied = copiedId === bank.id;
+        const nameId = `bank-name-${bank.id}`;
+        return (
+          <li key={bank.id} className="rounded-md border border-line bg-white p-3" data-testid={`bank-${bank.id}`}>
+            <p id={nameId} className="break-words text-15 font-medium text-foreground" data-testid="bank-name">
+              {bank.bankName}
+            </p>
+            <p className="break-words text-14 text-muted" data-testid="bank-holder">
+              {bank.accountName}
+            </p>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              {/* Never breaks: an unusually long number scrolls inside its own line. */}
+              <p
+                className="tabular max-w-full overflow-x-auto whitespace-nowrap text-20 font-semibold text-brand"
+                data-testid="bank-number"
+              >
+                {bank.accountNumber}
+              </p>
+              <button
+                type="button"
+                className={studentButtonClass("secondary")}
+                aria-describedby={nameId}
+                onClick={() => void copyNumber(bank)}
+                data-testid="bank-copy"
+              >
+                {copied ? (
+                  <Check aria-hidden className="size-4 text-success" />
+                ) : (
+                  <Copy aria-hidden className="size-4" />
+                )}
+                {copied ? copy.bankCopied : copy.bankCopy}
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Fee → why-we-charge note → banks → receipt upload (order decided for the New form). */
 export function PaymentBlock({
   copy,
@@ -155,6 +214,9 @@ export function PaymentBlock({
   /** Shown under the receipt field after a submit that still needs one. */
   receiptMissing?: string | null;
 }) {
+  const receiptInput = useRef<HTMLInputElement>(null);
+  const uploaded = receipt.ready && !receipt.uploading;
+
   return (
     <>
       {feeText && (
@@ -179,17 +241,7 @@ export function PaymentBlock({
         ) : (
           <>
             <p className="text-14 text-muted">{copy.banksHint}</p>
-            <ul className="space-y-2" data-testid="banks-list">
-              {banks.map((bank) => (
-                <li key={bank.id} className="text-14 text-foreground" data-testid={`bank-${bank.id}`}>
-                  <span className="font-medium">{bank.bankName}</span>
-                  {" · "}
-                  {bank.accountName}
-                  {" · "}
-                  {bank.accountNumber}
-                </li>
-              ))}
-            </ul>
+            <BankBlocks copy={copy} banks={banks} />
             <Field size="student" label={copy.bankOptional}>
               <select
                 className={studentInputClass}
@@ -214,14 +266,16 @@ export function PaymentBlock({
         <Field
           size="student"
           label={copy.receiptLabel}
-          hint={copy.receiptHint}
+          hint={uploaded ? undefined : copy.receiptHint}
           error={receipt.receiptError ?? receiptMissing}
           errorTestId="receipt-error"
         >
           {(field) => (
             <input
               {...field}
-              className={`${studentInputClass} py-2 sm:py-1.5`}
+              ref={receiptInput}
+              // Stays on the page while hidden: Replace opens its file chooser.
+              className={`${studentInputClass} py-2 sm:py-1.5 ${uploaded ? "hidden" : ""}`}
               type="file"
               accept="image/jpeg,image/png,image/webp,application/pdf,image/heic,image/heif,.heic,.heif"
               disabled={receipt.uploading}
@@ -239,7 +293,7 @@ export function PaymentBlock({
             {copy.receiptUploading}
           </p>
         )}
-        {receipt.ready && !receipt.uploading && (
+        {uploaded && (
           <div className="flex flex-wrap items-center gap-2" data-testid="receipt-ready">
             <p className="text-14 text-foreground">
               {copy.receiptReady}
@@ -248,7 +302,7 @@ export function PaymentBlock({
             <button
               type="button"
               className={studentButtonClass("secondary")}
-              onClick={() => document.querySelector<HTMLInputElement>('[data-testid="receipt-input"]')?.click()}
+              onClick={() => receiptInput.current?.click()}
               data-testid="receipt-replace"
             >
               {copy.receiptReplace}

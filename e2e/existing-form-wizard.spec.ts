@@ -16,6 +16,7 @@ import {
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
+  expectReceiptReplaceAndRemove,
   removeTestData,
   scrollToEnd,
   testTag,
@@ -376,6 +377,24 @@ test.describe("existing form: wizard", () => {
       await expectNoFieldError(receipt);
       await submit.click();
       await expect(page).toHaveURL(THANKS_URL, { timeout: 15_000 });
+    });
+  }
+
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`bank blocks, and the file control hides once the receipt is uploaded (${lang})`, async ({ page }) => {
+      const setup = await studentWithHistory(tag, "PASSED");
+      await openTerm(tag, [setup.courseB.id]);
+      const bank = await db.bankAccount.create({
+        data: { bankName: `E2E-${tag} Bank`, accountName: "St. Philip College", accountNumber: "1000123456789" },
+      });
+
+      await page.goto(`/register/existing?lang=${lang}`);
+      await findAndPick(page, `existing${tag}`);
+      await page.getByTestId("feedback-skip").click();
+      const block = page.getByTestId(`bank-${bank.id}`);
+      await expect(block.getByTestId("bank-number")).toHaveText(bank.accountNumber);
+      await expect(block.getByRole("button")).toHaveText(copy.newForm.courseStep.bankCopy);
+      await expectReceiptReplaceAndRemove(page, copy.newForm.courseStep);
     });
   }
 

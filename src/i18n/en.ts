@@ -53,6 +53,8 @@ export const en: Messages = {
       banksHeading: "Bank accounts",
       banksHint: "You can pay into one of the accounts below. Choosing a bank is optional.",
       banksEmpty: "No bank accounts are listed on the site right now. Payment details may be shared another way.",
+      bankCopy: "Copy",
+      bankCopied: "Copied",
       bankOptional: "Bank (optional)",
       bankNone: "No bank selected",
       receiptLabel: "Screenshot of payment receipt",

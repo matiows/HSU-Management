@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { PrismaClient, type StaffRole } from "@prisma/client";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import type { Messages } from "../src/i18n";
 import { assertLocalDatabase } from "../src/lib/local-only";
 
 if (!process.env.DATABASE_URL && existsSync(".env")) process.loadEnvFile(".env");
@@ -209,4 +211,44 @@ export async function scrollToEnd(page: Page) {
 
 export async function expectAtTop(page: Page) {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+}
+
+/**
+ * On a payment step with no receipt yet: upload one, replace it, remove it.
+ * The browser's file control shows only while there is no uploaded receipt.
+ */
+export async function expectReceiptReplaceAndRemove(page: Page, copy: Messages["newForm"]["courseStep"]) {
+  const sample = join(__dirname, "../tests/fixtures/sample.jpg");
+  const control = page.getByTestId("receipt-input");
+  const ready = page.getByTestId("receipt-ready");
+  const replace = page.getByTestId("receipt-replace");
+  await expect(control).toBeVisible();
+  await expect(page.getByText(copy.receiptHint)).toBeVisible();
+  await expect(ready).toHaveCount(0);
+
+  await control.setInputFiles(sample);
+  await expect(ready.locator("p")).toHaveText(`${copy.receiptReady} (sample.jpg)`, { timeout: 15_000 });
+  await expect(control).toBeHidden();
+  await expect(page.getByText(copy.receiptHint)).toBeHidden();
+  await expect(replace).toHaveText(copy.receiptReplace);
+  await expectNoSidewaysScroll(page);
+
+  // A replacement that isn't allowed says why and keeps the first receipt.
+  let chooser = page.waitForEvent("filechooser");
+  await replace.click();
+  await (await chooser).setFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("notes") });
+  await expect(page.getByTestId("receipt-error")).toBeVisible();
+  await expect(ready).toContainText("(sample.jpg)");
+  await expect(control).toBeHidden();
+
+  chooser = page.waitForEvent("filechooser");
+  await replace.click();
+  await (await chooser).setFiles({ name: "second.jpg", mimeType: "image/jpeg", buffer: readFileSync(sample) });
+  await expect(ready).toContainText("(second.jpg)", { timeout: 15_000 });
+  await expect(page.getByTestId("receipt-error")).toHaveCount(0);
+  await expect(control).toBeHidden();
+
+  await page.getByTestId("receipt-remove").click();
+  await expect(ready).toHaveCount(0);
+  await expect(control).toBeVisible();
 }

@@ -52,6 +52,8 @@ export const am = {
       banksHeading: "የባንክ ሂሳቦች",
       banksHint: "ወደ ከታች ከሚታዩት ሂሳቦች አንዱ መክፈል ይችላሉ። መምረጥ አይገደድም።",
       banksEmpty: "በአሁኑ ሰዓት በድረ-ገጹ ላይ የባንክ ሂሳብ የለም። የክፍያ ዝርዝር በሌላ መንገድ ሊጋራ ይችላል።",
+      bankCopy: "ቅዳ",
+      bankCopied: "ተቀድቷል",
       bankOptional: "ባንክ (አማራጭ)",
       bankNone: "ባንክ አልመረጥኩም",
       receiptLabel: "የክፍያ ደረሰኝ screenshot",
