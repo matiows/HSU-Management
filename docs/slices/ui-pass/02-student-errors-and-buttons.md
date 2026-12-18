@@ -1,5 +1,5 @@
 # 02: Student errors and buttons
-Status: todo
+Status: done (4c8e771)
 Blocked by: 01
 Type: AFK
 Findings: O2, O3, O4, O6, O7
