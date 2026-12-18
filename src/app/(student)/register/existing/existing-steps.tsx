@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition } from "react";
+import { useId, useImperativeHandle, useRef, useState, useTransition, type Ref } from "react";
 import { Field } from "@/components/form-parts";
 import { studentButtonClass, studentInputClass, studentTextareaClass } from "@/components/styles";
 import { fillText, type Lang, type Messages } from "@/i18n";
@@ -29,14 +29,31 @@ import {
   ScholarshipQuestions,
   TickBox,
   TickConfirmDialog,
+  receiptToSave,
   useReceiptUpload,
+  type SavedReceipt,
   type WizardBank,
 } from "../shared/payment-parts";
+import { clearSavedForm } from "../shared/saved-form";
 import { pickExistingAction, submitExistingFormAction } from "./actions";
 import { CourseCards } from "./course-cards";
 
 type OkState = Extract<ExistingPickState, { kind: "ok" }>;
 type Step = "feedback" | "course" | "scholarship";
+
+/** What a language switch keeps of the steps. */
+export type SavedSteps = {
+  step: Step;
+  rating: number | null;
+  comment: string;
+  termId: string;
+  courseId: string | null;
+  bankAccountId: string;
+  considerMe: boolean;
+  hasScholarship: boolean;
+  answers: ScholarshipAnswersDraft;
+  receipt: SavedReceipt;
+};
 
 const RATINGS = [1, 2, 3, 4, 5] as const;
 
@@ -52,6 +69,8 @@ export function ExistingSteps({
   banks,
   paymentNoteAm,
   paymentNoteEn,
+  saved,
+  snapshotRef,
   onRefreshed,
 }: {
   lang: Lang;
@@ -60,6 +79,9 @@ export function ExistingSteps({
   banks: WizardBank[];
   paymentNoteAm: string | null;
   paymentNoteEn: string | null;
+  saved: SavedSteps | null;
+  /** Gives the wizard the current answers, to save on a language switch (null while sending). */
+  snapshotRef: Ref<() => SavedSteps | null>;
   /** After a failed submit, the student's fresh state (blocked, new cards, or gone). */
   onRefreshed: (state: ExistingPickState) => void;
 }) {
@@ -71,23 +93,25 @@ export function ExistingSteps({
   const questionId = useId();
 
   const { terms, previous } = state;
-  const [step, setStep] = useState<Step>(previous ? "feedback" : "course");
-  const [rating, setRating] = useState<number | null>(null);
-  const [comment, setComment] = useState("");
-  const [termId, setTermId] = useState(terms.length === 1 ? terms[0].id : "");
+  const [step, setStep] = useState<Step>(saved?.step ?? (previous ? "feedback" : "course"));
+  const [rating, setRating] = useState<number | null>(saved?.rating ?? null);
+  const [comment, setComment] = useState(saved?.comment ?? "");
+  const [termId, setTermId] = useState(saved?.termId ?? (terms.length === 1 ? terms[0].id : ""));
   const [courseId, setCourseId] = useState<string | null>(
-    terms.length === 1 ? selectedCardAfterTermChange(terms[0].cards, null) : null,
+    saved ? saved.courseId : terms.length === 1 ? selectedCardAfterTermChange(terms[0].cards, null) : null,
   );
-  const [bankAccountId, setBankAccountId] = useState("");
-  const [considerMe, setConsiderMe] = useState(false);
-  const [hasScholarship, setHasScholarship] = useState(false);
-  const [answers, setAnswers] = useState<ScholarshipAnswersDraft>(EMPTY_SCHOLARSHIP_ANSWERS);
+  const [bankAccountId, setBankAccountId] = useState(
+    banks.find((bank) => bank.id === saved?.bankAccountId)?.id ?? "",
+  );
+  const [considerMe, setConsiderMe] = useState(saved?.considerMe ?? false);
+  const [hasScholarship, setHasScholarship] = useState(saved?.hasScholarship ?? false);
+  const [answers, setAnswers] = useState<ScholarshipAnswersDraft>(saved?.answers ?? EMPTY_SCHOLARSHIP_ANSWERS);
   /** Submit was clicked on this step with something missing: show each field's message until it is fixed. */
   const [attempted, setAttempted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [pending, startTransition] = useTransition();
-  const receipt = useReceiptUpload(newCopy.errors);
+  const receipt = useReceiptUpload(newCopy.errors, saved?.receipt);
   const { scope, focusFirstError } = useFocusFirstError<HTMLDivElement>();
   useTopOnChange(step);
 
@@ -98,6 +122,22 @@ export function ExistingSteps({
   const feeText = term ? formatFeeAmount(term.fee, lang) : null;
   const paymentNote = lang === "am" ? paymentNoteAm : paymentNoteEn;
   const busy = pending || submitted;
+  useImperativeHandle(snapshotRef, () => () =>
+    busy
+      ? null
+      : {
+          step,
+          rating,
+          comment,
+          termId,
+          courseId,
+          bankAccountId,
+          considerMe,
+          hasScholarship,
+          answers,
+          receipt: receiptToSave(receipt),
+        },
+  );
   const paymentOk = considerMe || hasScholarship || receipt.ready;
   const stepLabel =
     step === "feedback" ? copy.steps.feedback : step === "course" ? newCopy.steps.course : newCopy.steps.scholarship;
@@ -159,6 +199,7 @@ export function ExistingSteps({
           scholarshipAnswers,
         });
         if (result.ok) {
+          clearSavedForm("existing");
           router.push(result.thankYouPath);
           return;
         }

@@ -33,9 +33,12 @@ import {
   ScholarshipQuestions,
   TickBox,
   TickConfirmDialog,
+  receiptToSave,
   useReceiptUpload,
+  type SavedReceipt,
   type WizardBank,
 } from "../shared/payment-parts";
+import { clearSavedForm, useSavedForm, useSaveOnLanguageSwitch } from "../shared/saved-form";
 import { checkNewFormDuplicateAction, submitNewFormAction } from "./actions";
 
 export type WizardTerm = { id: string; label: string; fee: number };
@@ -68,16 +71,7 @@ const EMPTY: BasicFields = {
   email: "",
 };
 
-export function NewFormWizard({
-  lang,
-  t,
-  course,
-  terms,
-  contacts,
-  banks,
-  paymentNoteAm,
-  paymentNoteEn,
-}: {
+type WizardProps = {
   lang: Lang;
   t: Messages;
   course: WizardCourse;
@@ -86,15 +80,49 @@ export function NewFormWizard({
   banks: WizardBank[];
   paymentNoteAm: string | null;
   paymentNoteEn: string | null;
-}) {
+};
+
+/** What a language switch keeps. */
+type SavedNewForm = {
+  step: Step;
+  fields: BasicFields;
+  termId: string;
+  bankAccountId: string;
+  wantsScholarship: boolean;
+  scholarshipAnswers: ScholarshipAnswersDraft;
+  receipt: SavedReceipt;
+};
+
+export function NewFormWizard(props: WizardProps) {
+  const saved = useSavedForm<SavedNewForm>("new");
+  return <WizardSteps key={saved ? "restored" : "empty"} {...props} saved={saved} />;
+}
+
+function WizardSteps({
+  lang,
+  t,
+  course,
+  terms,
+  contacts,
+  banks,
+  paymentNoteAm,
+  paymentNoteEn,
+  saved,
+}: WizardProps & { saved: SavedNewForm | null }) {
   const router = useRouter();
   const scholarshipDialog = useRef<HTMLDialogElement>(null);
-  const [step, setStep] = useState<Step>(1);
-  const [fields, setFields] = useState<BasicFields>(EMPTY);
-  const [termId, setTermId] = useState(terms.length === 1 ? terms[0].id : "");
-  const [bankAccountId, setBankAccountId] = useState("");
-  const [wantsScholarship, setWantsScholarship] = useState(false);
-  const [scholarshipAnswers, setScholarshipAnswers] = useState<ScholarshipAnswersDraft>(EMPTY_SCHOLARSHIP_ANSWERS);
+  const [step, setStep] = useState<Step>(saved?.step ?? 1);
+  const [fields, setFields] = useState<BasicFields>(saved?.fields ?? EMPTY);
+  const [termId, setTermId] = useState(
+    terms.length === 1 ? terms[0].id : (terms.find((term) => term.id === saved?.termId)?.id ?? ""),
+  );
+  const [bankAccountId, setBankAccountId] = useState(
+    banks.find((bank) => bank.id === saved?.bankAccountId)?.id ?? "",
+  );
+  const [wantsScholarship, setWantsScholarship] = useState(saved?.wantsScholarship ?? false);
+  const [scholarshipAnswers, setScholarshipAnswers] = useState<ScholarshipAnswersDraft>(
+    saved?.scholarshipAnswers ?? EMPTY_SCHOLARSHIP_ANSWERS,
+  );
   const [fieldErrors, setFieldErrors] = useState<BasicInfoField[]>([]);
   /** Submit was clicked on step 2 or 3 with something missing: show each field's message until it is fixed. */
   const [attempted, setAttempted] = useState(false);
@@ -107,12 +135,17 @@ export function NewFormWizard({
 
   const courseName = lang === "am" ? course.nameAm : course.nameEn;
   const copy = t.newForm;
-  const receipt = useReceiptUpload(copy.errors);
+  const receipt = useReceiptUpload(copy.errors, saved?.receipt);
   const { tempPath, receiptName, receiptMimeType, uploading } = receipt;
   const selectedTerm = terms.find((term) => term.id === termId) ?? (terms.length === 1 ? terms[0] : null);
   const paymentNote = lang === "am" ? paymentNoteAm : paymentNoteEn;
   const paymentOk = wantsScholarship || receipt.ready;
   const busy = pending || submitted;
+  useSaveOnLanguageSwitch<SavedNewForm>("new", () =>
+    busy
+      ? null
+      : { step, fields, termId, bankAccountId, wantsScholarship, scholarshipAnswers, receipt: receiptToSave(receipt) },
+  );
   const { scope, focusFirstError } = useFocusFirstError<HTMLElement>();
   useTopOnChange(step);
   const duplicateNotice = useShowOnAppear<HTMLDivElement>(duplicate);
@@ -250,6 +283,7 @@ export function NewFormWizard({
           scholarshipAnswers: answers,
         });
         if (result.ok) {
+          clearSavedForm("new");
           router.push(result.thankYouPath);
           return;
         }

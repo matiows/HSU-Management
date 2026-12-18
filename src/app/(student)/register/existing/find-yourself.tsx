@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useImperativeHandle, useState, useTransition, type Ref } from "react";
 import { Field } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { studentButtonClass, studentInputClass, studentLinkClass } from "@/components/styles";
@@ -10,22 +10,31 @@ import type { ExistingPickState, ExistingSearchOutcome } from "@/lib/existing-st
 import { parseSearchQuery } from "@/lib/existing-student-rules";
 import { pickExistingAction, searchExistingAction } from "./actions";
 
+/** What a language switch keeps of the search. */
+export type SavedSearch = { query: string; outcome: ExistingSearchOutcome | null };
+
 /** Step 1: search by name / email / phone, then click your name. */
 export function FindYourself({
   t,
   contacts,
+  saved,
+  snapshotRef,
   onPicked,
 }: {
   t: Messages;
   contacts: SupportContactValues;
+  saved: SavedSearch | null;
+  /** Gives the wizard the current search, to save on a language switch. */
+  snapshotRef: Ref<() => SavedSearch>;
   onPicked: (state: Exclude<ExistingPickState, { kind: "missing" }>) => void;
 }) {
   const copy = t.existingForm.search;
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(saved?.query ?? "");
   const [hint, setHint] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<ExistingSearchOutcome | null>(null);
+  const [outcome, setOutcome] = useState<ExistingSearchOutcome | null>(saved?.outcome ?? null);
   const [error, setError] = useState(false);
   const [pending, startTransition] = useTransition();
+  useImperativeHandle(snapshotRef, () => () => ({ query, outcome }));
 
   function runSearch(event: React.FormEvent) {
     event.preventDefault();

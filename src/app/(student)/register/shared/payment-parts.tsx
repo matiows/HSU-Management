@@ -38,11 +38,22 @@ function mimeFromFile(file: File): string {
 
 export type ReceiptUpload = ReturnType<typeof useReceiptUpload>;
 
+/** An uploaded receipt, as kept through a language switch. */
+export type SavedReceipt = {
+  tempPath: string | null;
+  receiptName: string | null;
+  receiptMimeType: string | null;
+};
+
+export function receiptToSave({ tempPath, receiptName, receiptMimeType }: ReceiptUpload): SavedReceipt {
+  return { tempPath, receiptName, receiptMimeType };
+}
+
 /** One receipt in private Storage `tmp/`: upload, replace, remove. */
-export function useReceiptUpload(errors: Messages["newForm"]["errors"]) {
-  const [tempPath, setTempPath] = useState<string | null>(null);
-  const [receiptName, setReceiptName] = useState<string | null>(null);
-  const [receiptMimeType, setReceiptMimeType] = useState<string | null>(null);
+export function useReceiptUpload(errors: Messages["newForm"]["errors"], saved?: SavedReceipt) {
+  const [tempPath, setTempPath] = useState<string | null>(saved?.tempPath ?? null);
+  const [receiptName, setReceiptName] = useState<string | null>(saved?.receiptName ?? null);
+  const [receiptMimeType, setReceiptMimeType] = useState<string | null>(saved?.receiptMimeType ?? null);
   const [uploading, setUploading] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
 

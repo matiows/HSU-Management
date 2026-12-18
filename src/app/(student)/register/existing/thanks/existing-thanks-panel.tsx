@@ -17,6 +17,7 @@ import {
   useReceiptUpload,
   type WizardBank,
 } from "../../shared/payment-parts";
+import { clearSavedForm } from "../../shared/saved-form";
 import { CourseCards } from "../course-cards";
 import { cancelExistingThanksAction, editExistingThanksAction } from "./actions";
 
@@ -209,6 +210,7 @@ function EditableBlock({
         router.refresh();
         return;
       }
+      clearSavedForm("existing");
       onCancelled();
     });
   }

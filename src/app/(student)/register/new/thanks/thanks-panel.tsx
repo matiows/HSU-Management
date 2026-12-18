@@ -10,6 +10,7 @@ import { newFormErrorText } from "@/lib/new-form-messages";
 import { basicInfoErrors, type BasicInfoField } from "@/lib/new-student-rules";
 import { formatStudentName } from "@/lib/student-directory-rules";
 import { FormErrorLine, useFocusFirstError } from "../../shared/form-errors";
+import { clearSavedForm } from "../../shared/saved-form";
 import { cancelThanksAction, editThanksAction } from "./actions";
 
 export type ThanksSummary = {
@@ -204,6 +205,7 @@ function EditableBlock({
         router.refresh();
         return;
       }
+      clearSavedForm("new");
       onCancelled();
     });
   }
