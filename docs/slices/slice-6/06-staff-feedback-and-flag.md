@@ -1,5 +1,5 @@
 # 06: Staff side: feedback on history, scholarship flag
-Status: todo
+Status: done (branch slice-6-existing-form)
 Blocked by: 03
 Type: AFK
 
@@ -11,23 +11,40 @@ and resolvable by Admin + Super Admin.
 
 ## Acceptance
 
-- [ ] Course-history row shows feedback about it (rating x/5 + comment, and
+- [x] Course-history row shows feedback about it (rating x/5 + comment, and
       the registration it came with), visible to every directory role.
-- [ ] `SPONSORSHIP_CLAIM_MISMATCH` flag shows on the student page and on the
+- [x] `SPONSORSHIP_CLAIM_MISMATCH` flag shows on the student page and on the
       registration's history row, labelled "Claims a scholarship: none on
       file".
-- [ ] Admin and Super Admin can resolve it (optional short note, audited);
+- [x] Admin and Super Admin can resolve it (optional short note, audited);
       Teacher and Assistant see it without the Resolve control; a direct
       attempt by them is refused on the server.
-- [ ] Database tests: resolve by Admin, refusal for Teacher / Assistant,
+- [x] Database tests: resolve by Admin, refusal for Teacher / Assistant,
       audit row; browser test: Admin resolves a flag.
 
 ## Notes
 
 - Pattern: `resolveResultConflict` in `src/lib/students.ts` and the flag UI
   on the student page. Add a permission helper in `src/lib/permissions.ts`.
+- Built: rules `src/lib/student-page-rules.ts` (`readStoredFeedback`,
+  `feedbackByAboutRegistration`, `formatFeedbackRating`,
+  `SCHOLARSHIP_CLAIM_LABEL`, `noteAfterResolve`); `canResolveScholarshipClaim`
+  (`permissions.ts`) and `scholarshipClaimActor` (`admin-actor.ts`);
+  `resolveScholarshipClaim` in `students.ts` (shares a private `resolveFlag`
+  with `resolveResultConflict`; audit action
+  `staffFlag.resolveScholarshipClaim`, label "Resolved a scholarship claim");
+  `getStudentPage` adds `history[].feedback`, `history[].scholarshipClaimCount`
+  and `scholarshipClaims`. Student page: "Scholarship claims" section (Resolve
+  form Admin+ only, `ResolveScholarshipClaimForm`), header badge, row line,
+  feedback box under the row it is about.
+- Tests: `tests/rules/student-page-rules.test.ts`, permission rule in
+  `tests/rules/permissions.test.ts`, `tests/db/existing-student-staff.test.ts`,
+  `e2e/existing-form-staff.spec.ts` (Admin resolves; Teacher / Assistant see
+  it without Resolve; desktop + 360px).
+- The change-history panel keeps the entries it opened with (Slice 4
+  behaviour); a new entry shows after a reload.
 
-## Next: ticket 06, starting at tests first (handoff, 18 Dec 2026)
+## Handoff notes used to build 06 (18 Dec 2026)
 
 Tickets 01–05 are done on `slice-6-existing-form` (05 = commit ce301c7).
 Where things stand for 06:

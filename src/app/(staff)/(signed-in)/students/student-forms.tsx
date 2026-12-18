@@ -22,6 +22,7 @@ import {
   addHistoryAction,
   deleteHistoryAction,
   resolveConflictAction,
+  resolveScholarshipClaimAction,
   setResultAction,
   setStatusAction,
   updateProfileAction,
@@ -146,6 +147,40 @@ export function ResolveConflictForm({
         />
       </Field>
       <ConfirmSubmit title="Resolve this conflict?" body={displayNote} confirmText="Resolve">
+        Resolve
+      </ConfirmSubmit>
+    </form>
+  );
+}
+
+/** Admin+ resolve an "I already have a scholarship" flag (optional note, audited). */
+export function ResolveScholarshipClaimForm({
+  studentId,
+  flagId,
+  label,
+  detail,
+}: {
+  studentId: string;
+  flagId: string;
+  label: string;
+  detail: string;
+}) {
+  const [state, action] = useActionState(resolveScholarshipClaimAction.bind(null, studentId), undefined as FormState);
+
+  return (
+    <form action={action} className="space-y-2" data-testid="resolve-scholarship-claim-form">
+      <input type="hidden" name="flagId" value={flagId} />
+      <FormError message={state?.error} />
+      <FormSuccess message={state?.message} />
+      <Field label="Resolve note (optional)" hint="Short note for the audit trail.">
+        <textarea
+          name="resolveNote"
+          rows={2}
+          className={textareaClass}
+          defaultValue={state?.values?.resolveNote ?? ""}
+        />
+      </Field>
+      <ConfirmSubmit title="Resolve this scholarship claim?" body={`${label} (${detail}).`} confirmText="Resolve">
         Resolve
       </ConfirmSubmit>
     </form>

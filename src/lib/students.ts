@@ -1,5 +1,5 @@
 import type { CourseResult, Prisma, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
-import { isUniqueViolation, profileEditActor, resultsStatusActor } from "@/lib/admin-actor";
+import { isUniqueViolation, profileEditActor, resultsStatusActor, scholarshipClaimActor } from "@/lib/admin-actor";
 import { auditedChange, auditedChangeIn } from "@/lib/audit";
 import { windowState } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
@@ -34,6 +34,12 @@ import {
   type DirectoryParams,
 } from "@/lib/student-directory-rules";
 import {
+  feedbackByAboutRegistration,
+  noteAfterResolve,
+  SCHOLARSHIP_CLAIM_LABEL,
+  type HistoryFeedback,
+} from "@/lib/student-page-rules";
+import {
   changedProfileFields,
   findDuplicateContacts,
   parseProfileInput,
@@ -44,6 +50,7 @@ import {
 const STUDENT_NOT_FOUND = "That student is not in the directory.";
 const REGISTRATION_NOT_FOUND = "That course history row was not found.";
 const FLAG_NOT_FOUND = "That conflict flag was not found.";
+const CLAIM_NOT_FOUND = "That scholarship claim flag was not found.";
 const BAD_STATUS = "Choose a valid student status.";
 const BAD_RESULT = "Choose Not set, Passed or Failed.";
 const TERM_NOT_FOUND = "That term was not found.";
@@ -215,6 +222,19 @@ export type StudentHistoryRow = {
   choice: RegistrationChoice;
   choiceLabel: string;
   unresolvedConflictCount: number;
+  /** Unresolved "I already have a scholarship" flags on this registration. */
+  scholarshipClaimCount: number;
+  /** Existing-form feedback about this course, from later registrations. */
+  feedback: HistoryFeedback[];
+};
+
+/** An unresolved SPONSORSHIP_CLAIM_MISMATCH flag ("I already have a scholarship"). */
+export type StudentScholarshipClaim = {
+  id: string;
+  registrationId: string;
+  label: string;
+  termLabel: string;
+  courseNameEn: string;
 };
 
 export type StudentPage = {
@@ -223,6 +243,7 @@ export type StudentPage = {
   profile: StudentPageProfile;
   history: StudentHistoryRow[];
   conflicts: StudentConflictFlag[];
+  scholarshipClaims: StudentScholarshipClaim[];
 };
 
 function isStudentStatus(value: string): value is StudentStatus {
@@ -388,57 +409,73 @@ export async function batchSetRegistrationResults(
   return ok({ updated, skipped });
 }
 
+type ResolvedFlag = { flagId: string; studentId: string };
+
+/** Resolves one unresolved flag of the given type (audited); an already resolved flag is a no-op. */
+async function resolveFlag(
+  actorId: string,
+  flagId: string,
+  type: "RESULT_CONFLICT" | "SPONSORSHIP_CLAIM_MISMATCH",
+  action: string,
+  notFound: string,
+  resolveNote?: string,
+): Promise<Result<ResolvedFlag>> {
+  const flag = await db.staffFlag.findUnique({
+    where: { id: flagId },
+    include: { registration: { select: { studentId: true } } },
+  });
+  if (!flag || flag.type !== type) return fail(notFound);
+  const resolved = { flagId, studentId: flag.registration.studentId };
+  if (flag.resolved) return ok(resolved);
+
+  const nextNote = noteAfterResolve(flag.note, resolveNote);
+  await auditedChange(
+    { staffUserId: actorId, action, entityType: "StaffFlag", entityId: flagId },
+    async (tx) => {
+      const updated = await tx.staffFlag.update({
+        where: { id: flagId },
+        data: { resolved: true, resolvedById: actorId, resolvedAt: new Date(), note: nextNote },
+      });
+      return {
+        before: { resolved: false, note: flag.note },
+        after: { resolved: true, note: updated.note, resolvedById: updated.resolvedById },
+        result: resolved,
+      };
+    },
+  );
+  return ok(resolved);
+}
+
 /** Teacher+ resolve an unresolved RESULT_CONFLICT flag. */
 export async function resolveResultConflict(
   actorId: string,
   flagId: string,
   resolveNote?: string,
-): Promise<Result<{ flagId: string; studentId: string }>> {
+): Promise<Result<ResolvedFlag>> {
   const actor = await resultsStatusActor(actorId);
   if (!actor.ok) return actor;
-
-  const flag = await db.staffFlag.findUnique({
-    where: { id: flagId },
-    include: { registration: { select: { studentId: true } } },
-  });
-  if (!flag || flag.type !== "RESULT_CONFLICT") return fail(FLAG_NOT_FOUND);
-  if (flag.resolved) {
-    return ok({ flagId, studentId: flag.registration.studentId });
-  }
-
-  const trimmed = resolveNote?.trim() || "";
-  const nextNote = trimmed
-    ? `${flag.note ?? ""}\nResolved: ${trimmed}`.trim()
-    : flag.note;
-
-  await auditedChange(
-    {
-      staffUserId: actor.value.id,
-      action: "staffFlag.resolve",
-      entityType: "StaffFlag",
-      entityId: flagId,
-    },
-    async (tx) => {
-      const updated = await tx.staffFlag.update({
-        where: { id: flagId },
-        data: {
-          resolved: true,
-          resolvedById: actor.value.id,
-          resolvedAt: new Date(),
-          note: nextNote,
-        },
-      });
-      return {
-        before: { resolved: false, note: flag.note },
-        after: { resolved: true, note: updated.note, resolvedById: updated.resolvedById },
-        result: { flagId, studentId: flag.registration.studentId },
-      };
-    },
-  );
-  return ok({ flagId, studentId: flag.registration.studentId });
+  return resolveFlag(actor.value.id, flagId, "RESULT_CONFLICT", "staffFlag.resolve", FLAG_NOT_FOUND, resolveNote);
 }
 
-/** Student page: profile (no Telegram), course history, unresolved conflict flags. */
+/** Admin+ resolve an "I already have a scholarship" (SPONSORSHIP_CLAIM_MISMATCH) flag. */
+export async function resolveScholarshipClaim(
+  actorId: string,
+  flagId: string,
+  resolveNote?: string,
+): Promise<Result<ResolvedFlag>> {
+  const actor = await scholarshipClaimActor(actorId);
+  if (!actor.ok) return actor;
+  return resolveFlag(
+    actor.value.id,
+    flagId,
+    "SPONSORSHIP_CLAIM_MISMATCH",
+    "staffFlag.resolveScholarshipClaim",
+    CLAIM_NOT_FOUND,
+    resolveNote,
+  );
+}
+
+/** Student page: profile (no Telegram), course history with feedback, unresolved flags. */
 export async function getStudentPage(id: string): Promise<StudentPage | null> {
   const student = await db.student.findUnique({
     where: { id },
@@ -448,8 +485,9 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
           term: { select: { label: true } },
           termCourse: { include: { course: { select: { nameEn: true, code: true } } } },
           flags: {
-            where: { type: "RESULT_CONFLICT", resolved: false },
-            select: { id: true, note: true, registrationId: true },
+            where: { type: { in: ["RESULT_CONFLICT", "SPONSORSHIP_CLAIM_MISMATCH"] }, resolved: false },
+            select: { id: true, type: true, note: true, registrationId: true },
+            orderBy: { createdAt: "asc" },
           },
         },
       },
@@ -458,11 +496,21 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
   if (!student) return null;
 
   const conflicts: StudentConflictFlag[] = student.registrations.flatMap((reg) =>
-    reg.flags.map((flag) => ({
-      id: flag.id,
-      registrationId: flag.registrationId,
-      note: flag.note ?? "",
-      displayNote: conflictNoteDisplay(flag.note),
+    reg.flags
+      .filter((flag) => flag.type === "RESULT_CONFLICT")
+      .map((flag) => ({
+        id: flag.id,
+        registrationId: flag.registrationId,
+        note: flag.note ?? "",
+        displayNote: conflictNoteDisplay(flag.note),
+      })),
+  );
+  const feedback = feedbackByAboutRegistration(
+    student.registrations.map((reg) => ({
+      id: reg.id,
+      termLabel: reg.term.label,
+      courseNameEn: reg.termCourse.course.nameEn,
+      feedbackAnswers: reg.feedbackAnswers,
     })),
   );
 
@@ -477,8 +525,22 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
       resultLabel: formatCourseResult(reg.result),
       choice: reg.choice,
       choiceLabel: formatRegistrationChoice(reg.choice),
-      unresolvedConflictCount: reg.flags.length,
+      unresolvedConflictCount: reg.flags.filter((flag) => flag.type === "RESULT_CONFLICT").length,
+      scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
+      feedback: feedback.get(reg.id) ?? [],
     }));
+  const scholarshipClaims: StudentScholarshipClaim[] = history.flatMap((row) =>
+    student.registrations
+      .find((reg) => reg.id === row.id)!
+      .flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH")
+      .map((flag) => ({
+        id: flag.id,
+        registrationId: row.id,
+        label: SCHOLARSHIP_CLAIM_LABEL,
+        termLabel: row.termLabel,
+        courseNameEn: row.courseNameEn,
+      })),
+  );
 
   return {
     id: student.id,
@@ -509,6 +571,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
     },
     history,
     conflicts,
+    scholarshipClaims,
   };
 }
 

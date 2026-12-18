@@ -86,6 +86,11 @@ export function canEditStudentProfile(role: StaffRole): boolean {
   return role === "SUPER_ADMIN";
 }
 
+/** Only Admins and Super Admins resolve "I already have a scholarship" (SPONSORSHIP_CLAIM_MISMATCH) flags. */
+export function canResolveScholarshipClaim(role: StaffRole): boolean {
+  return role === "ADMIN" || role === "SUPER_ADMIN";
+}
+
 export function sectionsFor(role: StaffRole): SectionLink[] {
   return SECTION_LINKS.filter((link) => canAccess(role, link.section));
 }

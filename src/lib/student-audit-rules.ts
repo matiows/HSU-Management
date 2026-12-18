@@ -15,6 +15,7 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.existingForm.edit": "Edited Existing-form registration",
   "registration.existingForm.cancel": "Cancelled Existing-form registration",
   "staffFlag.resolve": "Resolved a result conflict",
+  "staffFlag.resolveScholarshipClaim": "Resolved a scholarship claim",
 };
 
 /** Plain-English label for a student-related audit action. */
