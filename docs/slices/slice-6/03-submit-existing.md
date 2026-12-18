@@ -1,5 +1,5 @@
 # 03: Submit creates the registration (all paths)
-Status: in progress
+Status: done (branch slice-6-existing-form, commit 83e16cb)
 Blocked by: 01
 Type: AFK
 
