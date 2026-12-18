@@ -71,7 +71,6 @@ scholarship."). New lines drafted by the agent, in `existingForm`:
 | errors.course | Choose a course. | ኮርስ ይምረጡ። |
 | errors.receiptRequired | Upload a receipt, or tick one of the scholarship options. | ደረሰኝ ይጫኑ፣ ወይም ከስኮላርሺፕ ምርጫዎቹ አንዱን ይምረጡ። |
 | errors.choiceChanged | That choice is no longer available. Please choose again. | ይህ ምርጫ አሁን አይገኝም። እባክዎ እንደገና ይምረጡ። |
-| thanks.termLabel | Term | የትምህርት ጊዜ |
 | thanks.untickNeedsReceipt | To untick this, upload your payment receipt below. | ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን ከታች ይጫኑ። |
 | thanks.expired | This response can no longer be edited. | ይህ ምላሽ ከአሁን በኋላ አይስተካከልም። |
 

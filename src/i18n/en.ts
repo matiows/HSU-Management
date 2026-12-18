@@ -186,7 +186,6 @@ export const en: Messages = {
     },
     thanks: {
       statusClaim: "We'll check your scholarship.",
-      termLabel: "Term",
       untickNeedsReceipt: "To untick this, upload your payment receipt below.",
       expired: "This response can no longer be edited.",
     },

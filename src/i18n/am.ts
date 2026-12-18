@@ -185,7 +185,6 @@ export const am = {
     },
     thanks: {
       statusClaim: "ስኮላርሺፕዎን እናረጋግጣለን።",
-      termLabel: "የትምህርት ጊዜ",
       untickNeedsReceipt: "ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን ከታች ይጫኑ።",
       expired: "ይህ ምላሽ ከአሁን በኋላ አይስተካከልም።",
     },
