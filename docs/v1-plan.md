@@ -54,16 +54,28 @@ on `127.0.0.1` / `localhost`.
 - **Parked:** Slice 3, CSV import, until after V1 (owner's decision, 17 Dec
   2026). Results and status are entered by hand in the student directory
   (Slice 4).
-- **Next:** Slice 4, student directory (build tickets). Slice 5 Track A and
-  Track B are both grilled — approve specs/tickets then build (Track A 01–04,
-  then Track B 05–08 in order). See `docs/slices/slice-5/`. Slices 4–11 stay
-  in scope for January.
-- **Waiting on the owner:** approve Slice 6 spec + tickets
-  (`docs/slices/slice-6/`); approve Slice 5 Track A + Track B specs/tickets;
-  Existing / late wording as those slices start; Populi CSV export sample
-  (Slice 3). Bank accounts and contacts are entered by an Admin on the live
-  site (Terms and courses → Payment / Contacts). Owner may tweak New-form /
-  scholarship i18n in testing.
+- **Done:** Slice 4, student directory, merged in
+  [PR #8](https://github.com/matiows/HSU-Management/pull/8) and
+  [PR #9](https://github.com/matiows/HSU-Management/pull/9).
+- **Done:** Slice 5, New student form: Track A (register, thank-you, edit /
+  cancel) in [PR #10](https://github.com/matiows/HSU-Management/pull/10),
+  Track B (payment, scholarship step, private Storage) in
+  [PR #11](https://github.com/matiows/HSU-Management/pull/11). Production has
+  migrations `registration_edit_token`, `audit_actor_label` and
+  `track_b_storage_foundations`, the private Storage bucket and the cron
+  secret (owner, 18 Dec 2026).
+- **Next:** Slice 6, Existing student form. Grilled on 18 Dec 2026; spec and
+  tickets 01–06 in `docs/slices/slice-6/` (plan in
+  [PR #12](https://github.com/matiows/HSU-Management/pull/12)). Build in
+  order 01 → 02 and 03 → 04 → 05, with 06 any time after 03, on branch
+  `slice-6-existing-form`. Ticket 02's migration (search limit table) needs
+  the owner's yes before production. Slices 6–11 stay in scope for January.
+- **Waiting on the owner:** approve the Slice 6 spec and tickets; late
+  submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
+  after V1). Bank accounts and contacts are entered by an Admin on the live
+  site (Terms and courses → Payment / Contacts). The owner may tweak the
+  New-form, Existing-form and scholarship wording during testing (working
+  copy is in `docs/decisions.md`).
 
 ## Site layout
 
@@ -93,28 +105,28 @@ on `127.0.0.1` / `localhost`.
   "why we charge" note, contacts.
 - [ ] **3. CSV import (Admin+): PARKED until after V1.** Template, upload, review
   summary (new vs update), last course / term / result / status / scholarship.
-- [ ] **4. Student directory (staff):** search, history, pass/fail and status
+- [x] **4. Student directory (staff):** search, history, pass/fail and status
   (Teacher+), recorded in audit history.
-- [ ] **5. New student form:** Amharic and English. **Split (17 Dec 2026):**
-  - **Track A (grilled — spec + tickets ready):** basic info → course/term →
-    submit → thank-you (token edit/cancel). Starter = first active catalog
-    course. No receipt, no scholarship step. See `docs/slices/slice-5/spec.md`.
-  - **Track B (grilled — spec + tickets 05–08):** payment + scholarship on the
-    same form + private Storage. Spec:
-    `docs/slices/slice-5/track-b-spec.md`. Staff review queues still in 7–8.
-- [ ] **6. Existing student form:** search and pick self, optional feedback,
-  course cards from history, payment, "I already have a scholarship" flag.
-  **Grilled (18 Dec 2026): spec + tickets 01–06 in `docs/slices/slice-6/`,
-  waiting for the owner's approval.**
-- [ ] **7. Payments:** bank choice, private receipt upload with agreed file names,
-  prefilled links, re-upload history; staff queue (Approve, Approve & next,
-  Decline with message, Decline & next); no double approval. (New-form student
-  payment path may be grilled under Slice 5 Track B so Storage and upload are
-  ready before or alongside this queue.)
-- [ ] **8. Scholarships:** opt-in step with confirm popup, standalone form, Admin
-  review, per-course % grants, fee breakdown, carry-over to next course (never a
-  retake), remainder payment link. (New-form scholarship step may be grilled
-  under Slice 5 Track B; Admin review and grants stay here.)
+- [x] **5. New student form:** Amharic and English, built in two tracks
+  (`docs/slices/slice-5/`): Track A basic info → course/term → submit →
+  thank-you (token edit / cancel); Track B payment + scholarship step on the
+  same form + private Storage.
+- [ ] **6. Existing student form:** find yourself (name / email / full
+  phone), optional feedback on the previous course, term + course cards from
+  history, payment as on the New form, "I already have a scholarship" tick
+  with a staff flag (Admin+ resolve), thank-you with edit / cancel. Full fee
+  always (grants applied in Slice 8). Spec: `docs/slices/slice-6/spec.md`.
+- [ ] **7. Payments:** staff queue (Approve, Approve & next, Decline with
+  message, Decline & next); no double approval; re-upload after a decline
+  with history kept; prefilled payment links ("Send payment form"). Approve
+  sets the student to Active (New form: always; Existing form: unless
+  Graduated) and ends the edit window. Student receipt upload, banks (pick
+  optional) and file names already exist from Slice 5.
+- [ ] **8. Scholarships:** Admin review of applications (New and Existing
+  form, plus the standalone `/scholarship` form), full grants only in V1
+  (partial % after V1), grant applied on the Existing form, carry-over to the
+  next course as a new grant (including "continue after fail"; never a
+  retake, which raises a staff flag).
 - [ ] **9. Late submissions:** find self, course + week 1–8 + type, why late,
   PDF/images; Telegram username for audio/video; staff list.
 - [ ] **10. Student Telegram bot:** connect link, payment and scholarship

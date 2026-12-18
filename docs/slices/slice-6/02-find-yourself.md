@@ -36,7 +36,9 @@ page. Includes the search rate limit (new table + migration).
 ## Notes
 
 - Network address on Vercel: first value of `x-forwarded-for`; hash with a
-  server secret. Pattern: `src/lib/sign-in-limit.ts`.
+  new server secret `SEARCH_LIMIT_SECRET` (add to `.env.example`, local
+  `.env`, and GitHub Actions if tests need it; the owner adds it to Vercel
+  before the slice merges). Pattern: `src/lib/sign-in-limit.ts`.
 - Text in `src/i18n/am.ts` / `en.ts` only (working copy in decisions).
 - The wizard steps after picking come in 04; here an OK pick may show a
   placeholder "continue" state.
