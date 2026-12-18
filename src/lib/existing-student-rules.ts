@@ -1,0 +1,290 @@
+import { windowState } from "@/lib/catalog-rules";
+import { findStarterCourse, type CatalogCourseRef } from "@/lib/new-student-rules";
+import { fail, ok, type Result } from "@/lib/result";
+import { digitsOnly } from "@/lib/student-directory-rules";
+
+/** Existing-form rules (Slice 6). Pure: safe in client components. */
+
+export const EXISTING_SEARCH_MIN_CHARS = 3;
+export const EXISTING_PHONE_MIN_DIGITS = 9;
+/** Phones match when their last 9 digits are equal (`09…` and `+2519…`). */
+export const PHONE_MATCH_DIGITS = 9;
+export const EXISTING_SEARCH_LIMIT = 10;
+export const FEEDBACK_COMMENT_MAX = 1000;
+
+/** Actor label stored on audit rows for Existing-form token edits and cancel. */
+export const EXISTING_FORM_ACTOR_LABEL = "Existing student form";
+
+// ---------- Search ----------
+
+export type SearchQuery =
+  | { kind: "too_short"; phone?: true }
+  | { kind: "phone"; digits: string }
+  | { kind: "text"; text: string };
+
+const PHONE_SHAPE = /^[\d\s\-()+.]+$/;
+
+export function parseSearchQuery(raw: string): SearchQuery {
+  const trimmed = raw.trim().replace(/\s+/g, " ");
+  if (trimmed.length < EXISTING_SEARCH_MIN_CHARS) return { kind: "too_short" };
+  if (PHONE_SHAPE.test(trimmed) && /\d/.test(trimmed)) {
+    const digits = digitsOnly(trimmed);
+    if (digits.length < EXISTING_PHONE_MIN_DIGITS) return { kind: "too_short", phone: true };
+    return { kind: "phone", digits };
+  }
+  return { kind: "text", text: trimmed.toLowerCase() };
+}
+
+export type ExistingSearchFields = {
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  email: string | null;
+  secondaryEmail: string | null;
+  phone: string | null;
+  secondaryPhone: string | null;
+};
+
+function lastPhoneDigits(value: string | null | undefined): string | null {
+  const digits = digitsOnly(value ?? "");
+  if (digits.length < PHONE_MATCH_DIGITS) return null;
+  return digits.slice(-PHONE_MATCH_DIGITS);
+}
+
+export function fullStudentName(student: {
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+}): string {
+  return [student.firstName, student.middleName, student.lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function matchesExistingSearch(student: ExistingSearchFields, query: SearchQuery): boolean {
+  if (query.kind === "too_short") return false;
+  if (query.kind === "phone") {
+    const wanted = lastPhoneDigits(query.digits);
+    if (!wanted) return false;
+    return lastPhoneDigits(student.phone) === wanted || lastPhoneDigits(student.secondaryPhone) === wanted;
+  }
+  const haystacks = [
+    student.firstName,
+    student.middleName,
+    student.lastName,
+    fullStudentName(student),
+    student.email,
+    student.secondaryEmail,
+  ];
+  return haystacks.some((value) => Boolean(value) && value!.toLowerCase().includes(query.text));
+}
+
+export function capSearchResults<T>(rows: T[]): { results: T[]; more: boolean } {
+  return { results: rows.slice(0, EXISTING_SEARCH_LIMIT), more: rows.length > EXISTING_SEARCH_LIMIT };
+}
+
+// ---------- Latest registration ----------
+
+export type TermOrderRef = {
+  startsOn: Date | null;
+  academicYear: string;
+  seasonNumber: number;
+  createdAt: Date;
+};
+
+/** Positive when `a` is newer than `b`. */
+export function compareTermsNewer(a: TermOrderRef, b: TermOrderRef): number {
+  if (a.startsOn && b.startsOn) {
+    const diff = a.startsOn.getTime() - b.startsOn.getTime();
+    if (diff !== 0) return diff;
+  }
+  if (a.academicYear !== b.academicYear) return a.academicYear < b.academicYear ? -1 : 1;
+  if (a.seasonNumber !== b.seasonNumber) return a.seasonNumber - b.seasonNumber;
+  return a.createdAt.getTime() - b.createdAt.getTime();
+}
+
+export function latestRegistration<T extends { term: TermOrderRef }>(registrations: T[]): T | null {
+  let latest: T | null = null;
+  for (const registration of registrations) {
+    if (!latest || compareTermsNewer(registration.term, latest.term) > 0) latest = registration;
+  }
+  return latest;
+}
+
+// ---------- Course cards ----------
+
+export type CourseResultValue = "UNSET" | "PASSED" | "FAILED";
+export type ExistingChoice = "NEW_STUDENT" | "NEXT_COURSE" | "CONTINUE_AFTER_FAIL" | "RETAKE";
+/** Neutral card wording: never states a result. */
+export type CourseCardKind = "starter" | "next" | "again";
+
+export type CardRegistration = {
+  id: string;
+  courseId: string;
+  result: CourseResultValue;
+  termId: string;
+  term: TermOrderRef;
+};
+
+export type CourseCard = {
+  courseId: string;
+  kind: CourseCardKind;
+  choice: ExistingChoice;
+};
+
+type CardsInput = {
+  catalog: CatalogCourseRef[];
+  registrations: CardRegistration[];
+};
+
+/** Cards before the term filter: only active courses, never passed, no duplicates. */
+function candidateCards({ catalog, registrations }: CardsInput): CourseCard[] {
+  if (registrations.length === 0) {
+    const starter = findStarterCourse(catalog);
+    return starter ? [{ courseId: starter.id, kind: "starter", choice: "NEW_STUDENT" }] : [];
+  }
+
+  const latest = latestRegistration(registrations)!;
+  const passed = new Set(registrations.filter((r) => r.result === "PASSED").map((r) => r.courseId));
+  const failed = new Set(registrations.filter((r) => r.result === "FAILED").map((r) => r.courseId));
+  const bySequence = [...catalog].sort((a, b) => a.sequence - b.sequence);
+  const latestCourse = catalog.find((c) => c.id === latest.courseId);
+
+  const cards: CourseCard[] = [];
+  const add = (card: CourseCard) => {
+    if (passed.has(card.courseId)) return;
+    if (cards.some((c) => c.courseId === card.courseId)) return;
+    cards.push(card);
+  };
+
+  const next = latestCourse ? bySequence.find((c) => c.sequence > latestCourse.sequence) : undefined;
+  if (next) {
+    // Taking a course failed before is a retake, even when it is the next one.
+    if (failed.has(next.id)) add({ courseId: next.id, kind: "again", choice: "RETAKE" });
+    else
+      add({
+        courseId: next.id,
+        kind: "next",
+        choice: latest.result === "FAILED" ? "CONTINUE_AFTER_FAIL" : "NEXT_COURSE",
+      });
+  }
+  if (latest.result !== "PASSED") add({ courseId: latest.courseId, kind: "again", choice: "RETAKE" });
+  for (const course of bySequence) {
+    if (failed.has(course.id)) add({ courseId: course.id, kind: "again", choice: "RETAKE" });
+  }
+
+  const active = new Set(catalog.filter((c) => c.active).map((c) => c.id));
+  return cards.filter((card) => active.has(card.courseId));
+}
+
+export function courseCardsForTerm(input: CardsInput & { termCourseIds: string[] }): CourseCard[] {
+  const inTerm = new Set(input.termCourseIds);
+  return candidateCards(input).filter((card) => inTerm.has(card.courseId));
+}
+
+// ---------- Block state after picking ----------
+
+export type ExistingTermRef = {
+  id: string;
+  opensAt: Date | null;
+  closesAt: Date | null;
+  courseIds: string[];
+};
+
+export type ExistingBlock =
+  | { state: "FINISHED" }
+  | { state: "NO_OPEN_TERM" }
+  | { state: "ALREADY_REGISTERED"; registered: Array<{ termId: string; courseId: string }> }
+  | { state: "NOTHING_RUNNING" }
+  | { state: "OK"; termIds: string[] };
+
+export function isFinishedProgram(input: CardsInput): boolean {
+  const latest = latestRegistration(input.registrations);
+  if (!latest || latest.result !== "PASSED") return false;
+  const last = [...input.catalog].sort((a, b) => b.sequence - a.sequence)[0];
+  if (!last || last.id !== latest.courseId) return false;
+  // Nothing left to retake in the catalog (a retired course can't be retaken).
+  return candidateCards(input).length === 0;
+}
+
+/** What the student sees right after picking themselves. Terms keep their input order. */
+export function existingRegistrationBlock(
+  input: CardsInput & { terms: ExistingTermRef[]; now: Date },
+): ExistingBlock {
+  if (isFinishedProgram(input)) return { state: "FINISHED" };
+
+  const open = input.terms.filter(
+    (t) => t.courseIds.length > 0 && windowState(t, input.now).state === "open",
+  );
+  if (open.length === 0) return { state: "NO_OPEN_TERM" };
+
+  const registeredByTerm = new Map(input.registrations.map((r) => [r.termId, r.courseId]));
+  const remaining = open.filter((t) => !registeredByTerm.has(t.id));
+  if (remaining.length === 0) {
+    return {
+      state: "ALREADY_REGISTERED",
+      registered: open.map((t) => ({ termId: t.id, courseId: registeredByTerm.get(t.id)! })),
+    };
+  }
+
+  const withCards = remaining.filter(
+    (t) => courseCardsForTerm({ ...input, termCourseIds: t.courseIds }).length > 0,
+  );
+  if (withCards.length === 0) return { state: "NOTHING_RUNNING" };
+  return { state: "OK", termIds: withCards.map((t) => t.id) };
+}
+
+// ---------- Payment step ----------
+
+export type ExistingPaymentInput = {
+  considerMe: boolean;
+  /** "I already have a scholarship from St. Philip College". */
+  hasScholarship: boolean;
+  hasReceipt: boolean;
+};
+
+export type ExistingPaymentOutcome = {
+  paymentStatus: "PENDING_REVIEW" | "AWAITING_SCHOLARSHIP";
+  wantsScholarship: boolean;
+  claimsSponsorship: boolean;
+  /** Slice 6: no grants exist yet, so a claim always raises the staff flag. */
+  raisesSponsorshipFlag: boolean;
+};
+
+export function parseExistingPayment(
+  input: ExistingPaymentInput,
+): Result<ExistingPaymentOutcome> {
+  if (input.considerMe && input.hasScholarship) return fail("BOTH_TICKED");
+  if (!input.considerMe && !input.hasScholarship && !input.hasReceipt) return fail("RECEIPT_REQUIRED");
+  return ok({
+    paymentStatus: input.hasReceipt ? "PENDING_REVIEW" : "AWAITING_SCHOLARSHIP",
+    wantsScholarship: input.considerMe,
+    claimsSponsorship: input.hasScholarship,
+    raisesSponsorshipFlag: input.hasScholarship,
+  });
+}
+
+// ---------- Feedback on the previous course ----------
+
+export type FeedbackInput = {
+  rating: string | number | null | undefined;
+  comment: string | null | undefined;
+};
+
+export type Feedback = { rating: number | null; comment: string | null };
+
+/** Both empty → `null` (no feedback stored). */
+export function parseFeedback(input: FeedbackInput): Result<Feedback | null> {
+  const rawRating = input.rating === null || input.rating === undefined ? "" : String(input.rating).trim();
+  const comment = (input.comment ?? "").trim();
+
+  let rating: number | null = null;
+  if (rawRating) {
+    if (!/^[1-5]$/.test(rawRating)) return fail("RATING");
+    rating = Number(rawRating);
+  }
+  if (comment.length > FEEDBACK_COMMENT_MAX) return fail("COMMENT_LONG");
+  if (rating === null && !comment) return ok(null);
+  return ok({ rating, comment: comment || null });
+}
