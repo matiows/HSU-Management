@@ -14,7 +14,7 @@ Next.js dev server (npm run dev)              Vercel (region fra1)
 local Supabase in Docker  ◄─ all dev & tests   Supabase "HSU's Project" (eu-central-1)
 (test data, wiped freely)                      = PRODUCTION, real students
         ▲                                            ▲
-        └── prisma/migrations/*.sql ── applied here first, then pushed with consent
+        └── prisma/migrations/*.sql ── applied here first, then to production when the ticket passes
 ```
 
 - There is **one** cloud Supabase project and it is production.
@@ -121,17 +121,20 @@ the local keys.
    - Security rules (RLS, grants) are written as SQL inside migration files.
      Use `--create-only`, edit the SQL, then run `npm run db:migrate` again.
 3. Update the code, typecheck (`npx tsc --noEmit`), build, test locally.
-4. **Production push needs the owner's yes.** Show the owner which migration
-   files are pending and what they do, take a backup first if the change is
-   risky, then:
+4. **Every migration goes to production too** (owner, 18 Dec 2026): as soon
+   as its ticket passes its gate and the migration is committed, without
+   asking each time. Additive migrations only; one that drops or renames
+   anything needs the owner's yes first (and a backup). Check, apply, check:
    ```bash
-   # list what would be applied
+   # list what would be applied (should be only this ticket's migration)
    npx dotenv -e .env.prod-admin.local -o -- npx prisma migrate status
-   # apply (only after the owner agrees)
+   # apply
    npx dotenv -e .env.prod-admin.local -o -- npx prisma migrate deploy
    ```
-5. Apply the migration **before** deploying code that needs it. The same goes
-   for new Vercel environment variables.
+   Tell the owner what was applied and note it in the ticket and the Status
+   in `docs/v1-plan.md`.
+5. So the migration is always live **before** the code that needs it is
+   merged. New Vercel environment variables likewise go in before the merge.
 6. Never edit a migration that has reached production. Fix forward with a new one.
 
 Never change tables, policies or grants by hand in the Supabase dashboard.

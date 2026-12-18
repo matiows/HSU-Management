@@ -18,8 +18,9 @@ step; never one long chat for a whole slice.
 3. **Build, one ticket per chat.** Tests first, then code, until green.
 4. **Close.** A few screenshots, Status updated below.
 5. **Ship.** Each slice is a branch and pull request. GitHub runs the tests; the
-   owner merges, which deploys to production. Database changes are applied to
-   production only after the owner's yes, before the code that needs them.
+   owner merges, which deploys to production. Each migration is applied to
+   local and production as soon as its ticket passes, before the code that
+   needs it is merged (owner, 18 Dec 2026).
 
 ### Tests
 

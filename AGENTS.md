@@ -30,9 +30,14 @@ Start here (every new chat):
 - **Do not assume product behaviour.** If something isn't decided, ask the
   owner, including small things.
 - Develop and test against the **local** Supabase copy only. Production is
-  HSU's Project on Supabase; nothing writes to it without the owner's yes.
-- Database changes are Prisma migration files only. Production pushes need the
-  owner's consent.
+  HSU's Project on Supabase; nothing writes to it without the owner's yes,
+  except migrations (next rule).
+- Database changes are Prisma migration files only. **Every migration goes to
+  both databases:** local first, then production as soon as its ticket passes
+  its gate and the migration is committed, without asking each time (owner,
+  18 Dec 2026). Migrations must be additive so the live code keeps working;
+  one that drops or renames anything needs the owner's yes first. Report
+  what was applied.
 - Browsers never talk to the database; the Next.js server does, and checks roles.
 - Secrets live in gitignored `.env*` files and Vercel settings only.
 - `/.research/` holds real student data and HSU page captures. It is
@@ -49,8 +54,8 @@ Vitest + Playwright, run by GitHub Actions.
 V1 is built slice by slice (`docs/v1-plan.md`), following `docs/workflow.md`:
 grill the owner → spec and tickets the owner approves → one fresh chat per
 ticket, tests first → pull request; the owner merges. Keep chats short: one
-feature or ticket per chat. Production database changes only with the
-owner's yes.
+feature or ticket per chat. Migrations reach production when their ticket
+passes; any other production change only with the owner's yes.
 
 Every staff change goes through `auditedChange()` (`src/lib/audit.ts`).
 Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
