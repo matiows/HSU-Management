@@ -104,6 +104,7 @@ export const am = {
       receiptType: "የፋይል አይነቱ አይደገፍም። JPEG፣ PNG፣ WebP፣ PDF ወይም HEIC ይጠቀሙ።",
       receiptTooLarge: "ፋይሉ ከ10 ሜባ በላይ ነው። ትንሽ ፋይል ይምረጡ።",
       receiptUploadFailed: "ደረሰኙ አልተጫነም። እንደገና ይሞክሩ።",
+      answerQuestion: "ይህን ጥያቄ ይመልሱ።",
       scholarshipIncomplete: "ሁሉንም የስኮላርሺፕ ጥያቄዎች ይመልሱ።",
       scholarshipTooLong: "መልሱ ከ1,000 ቁምፊ በላይ መሆን አይችልም።",
       generic: "አልተሳካም። እንደገና ይሞክሩ።",

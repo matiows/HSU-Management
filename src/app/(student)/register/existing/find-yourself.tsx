@@ -66,25 +66,23 @@ export function FindYourself({
   return (
     <div className="space-y-4" data-testid="find-yourself">
       <form className="space-y-3" onSubmit={runSearch}>
-        <Field size="student" label={copy.label} hint={copy.hint}>
-          <input
-            className={studentInputClass}
-            type="search"
-            name="query"
-            autoComplete="off"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setHint(null);
-            }}
-            data-testid="existing-search-input"
-          />
+        <Field size="student" label={copy.label} hint={copy.hint} error={hint} errorTestId="search-hint">
+          {(field) => (
+            <input
+              {...field}
+              className={studentInputClass}
+              type="search"
+              name="query"
+              autoComplete="off"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setHint(null);
+              }}
+              data-testid="existing-search-input"
+            />
+          )}
         </Field>
-        {hint && (
-          <p role="alert" className="text-14 text-danger" data-testid="search-hint">
-            {hint}
-          </p>
-        )}
         <button type="submit" className={studentButtonClass("primary")} disabled={pending} data-testid="existing-search-button">
           {pending ? copy.searching : copy.button}
         </button>

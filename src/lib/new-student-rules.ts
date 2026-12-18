@@ -147,6 +147,18 @@ export function parseNewStudentBasicInfo(input: NewStudentBasicInput): Result<Ne
   });
 }
 
+export type BasicInfoField = "firstName" | "middleOrLast" | "phone" | "email";
+
+/** Every basic-info field with a problem, in form order (same rules as `parseNewStudentBasicInfo`). */
+export function basicInfoErrors(input: NewStudentBasicInput): BasicInfoField[] {
+  const errors: BasicInfoField[] = [];
+  if (!input.firstName.trim()) errors.push("firstName");
+  if (!input.middleName.trim() && !input.lastName.trim()) errors.push("middleOrLast");
+  if (!isValidNewStudentPhone(input.phone)) errors.push("phone");
+  if (!isValidEmailShape(input.email)) errors.push("email");
+  return errors;
+}
+
 export function editTokenExpiry(from: Date): Date {
   return new Date(from.getTime() + EDIT_TOKEN_HOURS * 60 * 60 * 1000);
 }

@@ -4,11 +4,15 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   createTestCourse,
   createTestTerm,
+  expectFieldError,
+  expectNoFieldError,
   expectNoSidewaysScroll,
   removeTestData,
   testTag,
   testTermLabel,
 } from "./helpers";
+import { am } from "../src/i18n/am";
+import { en } from "../src/i18n/en";
 
 const db = new PrismaClient();
 const SAMPLE_JPG = join(__dirname, "../tests/fixtures/sample.jpg");
@@ -83,7 +87,7 @@ async function goToPaymentStep(page: Page, termId: string, termLabel: string) {
 }
 
 test.describe("new form payment step", () => {
-  test("shows fee, note, banks; upload enables submit; oversize rejected", async ({ page }, testInfo) => {
+  test("shows fee, note, banks; oversize rejected; submit waits only while uploading", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "payment upload checked once on desktop");
 
     const tag = testTag();
@@ -99,7 +103,7 @@ test.describe("new form payment step", () => {
       await expect(page.getByTestId("payment-note")).toContainText(`Why EN ${tag}`);
       await expect(page.getByTestId("banks-list")).toContainText(bank.bankName);
       await expect(page.getByTestId("bank-picker")).toBeVisible();
-      await expect(page.getByTestId("submit-new-form")).toBeDisabled();
+      await expect(page.getByTestId("submit-new-form")).toBeEnabled();
 
       const oversize = Buffer.alloc(10 * 1024 * 1024 + 1, 1);
       await page.getByTestId("receipt-input").setInputFiles({
@@ -108,9 +112,23 @@ test.describe("new form payment step", () => {
         buffer: oversize,
       });
       await expect(page.getByTestId("receipt-error")).toContainText("10 MB");
-      await expect(page.getByTestId("submit-new-form")).toBeDisabled();
+      await page.getByTestId("submit-new-form").click();
+      await expectFieldError(
+        page.getByTestId("receipt-input"),
+        "That file is over 10 MB. Choose a smaller file.",
+      );
+      await expect(page.getByTestId("course-confirm")).toBeVisible();
 
+      let finishUpload = () => {};
+      const held = new Promise<void>((resolve) => (finishUpload = resolve));
+      await page.route("**/storage/v1/object/upload/sign/**", async (route) => {
+        await held;
+        await route.continue();
+      });
       await page.getByTestId("receipt-input").setInputFiles(SAMPLE_JPG);
+      await expect(page.getByTestId("receipt-uploading")).toBeVisible();
+      await expect(page.getByTestId("submit-new-form")).toBeDisabled();
+      finishUpload();
       await expect(page.getByTestId("receipt-ready")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId("submit-new-form")).toBeEnabled();
       await expect(page.getByTestId("receipt-replace")).toBeVisible();
@@ -119,7 +137,8 @@ test.describe("new form payment step", () => {
 
       await page.getByTestId("receipt-remove").click();
       await expect(page.getByTestId("receipt-ready")).toHaveCount(0);
-      await expect(page.getByTestId("submit-new-form")).toBeDisabled();
+      await page.getByTestId("submit-new-form").click();
+      await expectFieldError(page.getByTestId("receipt-input"), en.newForm.errors.receiptRequired);
     } finally {
       await db.bankAccount.deleteMany({ where: { id: bank.id } });
       await removeTestData(tag);
@@ -139,7 +158,6 @@ test.describe("new form payment step", () => {
       await page.goto("/register/new?lang=en");
       ({ email } = await fillBasic(page, tag));
       await goToPaymentStep(page, term.id, term.label);
-      await expect(page.getByTestId("submit-new-form")).toBeDisabled();
       await page.getByTestId("scholarship-checkbox").click();
       await page.getByTestId("scholarship-confirm-cancel").click();
       await expect(page.getByTestId("scholarship-checkbox")).not.toBeChecked();
@@ -180,4 +198,43 @@ test.describe("new form payment step", () => {
       await removeTestData(tag);
     }
   });
+
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`Submit says what is missing instead of greying out (${lang})`, async ({ page }) => {
+      const tag = testTag();
+      const { term } = await openEligibleTerm(tag);
+      await openEligibleTerm(tag); // a second open term, so the term must be picked
+
+      try {
+        await page.goto(`/register/new?lang=${lang}`);
+        await fillBasic(page, tag);
+        await page.getByTestId("continue-basic").click();
+        const submit = page.getByTestId("submit-new-form");
+        const receipt = page.getByTestId("receipt-input");
+        const termPicker = page.getByTestId("term-picker");
+        await expect(submit).toBeEnabled();
+        await submit.click();
+        await expectFieldError(termPicker, copy.newForm.errors.term);
+        await expectFieldError(receipt, copy.newForm.errors.receiptRequired);
+        await expect(termPicker).toBeFocused();
+
+        await termPicker.selectOption(term.id);
+        await expectNoFieldError(termPicker);
+        await submit.click();
+        await expectFieldError(receipt, copy.newForm.errors.receiptRequired);
+        await expect(receipt).toBeFocused();
+        await expect(receipt).toBeInViewport({ ratio: 1 });
+        await expectNoSidewaysScroll(page);
+
+        // Ticking "consider me" is the other way out.
+        await page.getByTestId("scholarship-checkbox").click();
+        await page.getByTestId("scholarship-confirm-yes").click();
+        await expectNoFieldError(receipt);
+        await page.getByTestId("continue-to-scholarship").click();
+        await expect(page.getByTestId("scholarship-step")).toBeVisible();
+      } finally {
+        await removeTestData(tag);
+      }
+    });
+  }
 });

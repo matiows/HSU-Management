@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+import { fieldErrorProps } from "@/components/form-parts";
 import type { Lang, Messages } from "@/i18n";
 import type { ExistingCardOption } from "@/lib/existing-student";
 
@@ -10,13 +12,17 @@ export function CourseCards({
   cards,
   selectedCourseId,
   onSelect,
+  error,
 }: {
   lang: Lang;
   copy: Messages["existingForm"]["courseStep"];
   cards: ExistingCardOption[];
   selectedCourseId: string | null;
   onSelect: (courseId: string) => void;
+  error?: string | null;
 }) {
+  const errorId = useId();
+
   function cardText(option: ExistingCardOption) {
     if (option.kind === "next") return copy.cardNext;
     if (option.kind === "again") return copy.cardAgain;
@@ -26,7 +32,12 @@ export function CourseCards({
   return (
     <div className="space-y-2">
       <p className="text-14 font-medium text-brand">{copy.pickCourse}</p>
-      <div role="radiogroup" aria-label={copy.pickCourse} className="space-y-2">
+      <div
+        role="radiogroup"
+        aria-label={copy.pickCourse}
+        className="space-y-2"
+        {...fieldErrorProps(error, errorId)}
+      >
         {cards.map((option) => {
           const selected = option.courseId === selectedCourseId;
           return (
@@ -36,7 +47,9 @@ export function CourseCards({
               role="radio"
               aria-checked={selected}
               className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
-                selected ? "border-brand bg-canvas ring-2 ring-gold/60" : "border-field bg-white hover:border-brand"
+                selected
+                  ? "border-brand bg-canvas ring-2 ring-gold/60"
+                  : `${error ? "border-danger" : "border-field"} bg-white hover:border-brand`
               }`}
               onClick={() => onSelect(option.courseId)}
               data-testid="course-card"
@@ -50,6 +63,11 @@ export function CourseCards({
           );
         })}
       </div>
+      {error && (
+        <p id={errorId} role="alert" className="text-14 text-danger" data-testid="field-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

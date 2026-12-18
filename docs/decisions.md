@@ -823,6 +823,8 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
 - **D19 Staff date fields:** day / month / year dropdowns (month by name,
   e.g. "Jan") instead of the browser date picker, everywhere staff enter a
   date (term start / end, opening and closing dates, date of birth).
+- **Unanswered scholarship question** (ticket 02, 19 Dec 2026): each one shows
+  EN "Answer this question." · AM "ይህን ጥያቄ ይመልሱ።" under it.
 - **D20 Student form layout:** the owner found the Existing form unclear ("a
   bunch of text in the middle of the page"). Two agent mockups were rejected.
   The owner will redesign the student forms in a separate chat; that work is

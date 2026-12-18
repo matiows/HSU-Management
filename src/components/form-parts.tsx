@@ -8,24 +8,50 @@ import { buttonClass, type ButtonSize as Size, type ButtonVariant as Variant } f
 // Server components import these from "@/components/styles" directly.
 export { buttonClass, checkboxClass, inputClass, inputClassFor, textareaClass } from "@/components/styles";
 
+/** Marks a control as wrong and links it to its message; spread it on the input. */
+export type FieldErrorProps = { "aria-invalid"?: true; "aria-describedby"?: string };
+
+export function fieldErrorProps(error: string | null | undefined, errorId: string): FieldErrorProps {
+  return error ? { "aria-invalid": true, "aria-describedby": errorId } : {};
+}
+
+/**
+ * A label, its control and a hint. To show an error under the control, pass
+ * `error` and give the control as a function: `{(field) => <input {...field} />}`.
+ */
 export function Field({
   label,
   hint,
   children,
   size = "staff",
+  error,
+  errorTestId = "field-error",
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  children: React.ReactNode | ((field: FieldErrorProps) => React.ReactNode);
   size?: "staff" | "student";
+  error?: string | null;
+  errorTestId?: string;
 }) {
   const student = size === "student";
+  const errorId = useId();
   return (
     <div className="space-y-1">
       <label className="block space-y-1">
         <span className={`block font-medium text-brand ${student ? "text-14" : "text-12"}`}>{label}</span>
-        {children}
+        {typeof children === "function" ? children(fieldErrorProps(error, errorId)) : children}
       </label>
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className={`${student ? "text-14" : "text-12"} text-danger`}
+          data-testid={errorTestId}
+        >
+          {error}
+        </p>
+      )}
       {hint && <p className={student ? "text-13 text-muted" : "text-12 text-faint"}>{hint}</p>}
     </div>
   );

@@ -12,6 +12,7 @@ import {
   scholarshipCounterVisible,
   type ScholarshipAnswersDraft,
 } from "@/lib/scholarship-rules";
+import type { ScholarshipErrorTexts } from "./form-errors";
 import { createReceiptTempUploadAction, removeReceiptTempAction } from "./receipt-actions";
 
 // Payment block, confirm popups and scholarship questions shared by the New
@@ -131,6 +132,7 @@ export function PaymentBlock({
   bankAccountId,
   onBankChange,
   receipt,
+  receiptMissing,
 }: {
   copy: Messages["newForm"]["courseStep"];
   feeText: string | null;
@@ -139,6 +141,8 @@ export function PaymentBlock({
   bankAccountId: string;
   onBankChange: (id: string) => void;
   receipt: ReceiptUpload;
+  /** Shown under the receipt field after a submit that still needs one. */
+  receiptMissing?: string | null;
 }) {
   return (
     <>
@@ -196,19 +200,28 @@ export function PaymentBlock({
       </div>
 
       <div className="space-y-2" data-testid="receipt-block">
-        <Field size="student" label={copy.receiptLabel} hint={copy.receiptHint}>
-          <input
-            className={`${studentInputClass} py-2 sm:py-1.5`}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf,image/heic,image/heif,.heic,.heif"
-            disabled={receipt.uploading}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) void receipt.upload(file);
-            }}
-            data-testid="receipt-input"
-          />
+        <Field
+          size="student"
+          label={copy.receiptLabel}
+          hint={copy.receiptHint}
+          error={receipt.receiptError ?? receiptMissing}
+          errorTestId="receipt-error"
+        >
+          {(field) => (
+            <input
+              {...field}
+              className={`${studentInputClass} py-2 sm:py-1.5`}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf,image/heic,image/heif,.heic,.heif"
+              disabled={receipt.uploading}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void receipt.upload(file);
+              }}
+              data-testid="receipt-input"
+            />
+          )}
         </Field>
         {receipt.uploading && (
           <p className="text-14 text-muted" data-testid="receipt-uploading">
@@ -238,11 +251,6 @@ export function PaymentBlock({
               {copy.receiptRemove}
             </button>
           </div>
-        )}
-        {receipt.receiptError && (
-          <p role="alert" className="text-14 text-danger" data-testid="receipt-error">
-            {receipt.receiptError}
-          </p>
         )}
       </div>
     </>
@@ -348,27 +356,34 @@ export function ScholarshipQuestions({
   copy,
   answers,
   onChange,
+  errors = {},
 }: {
   copy: Messages["newForm"]["scholarshipStep"];
   answers: ScholarshipAnswersDraft;
   onChange: <K extends keyof ScholarshipAnswersDraft>(key: K, value: ScholarshipAnswersDraft[K]) => void;
+  errors?: ScholarshipErrorTexts;
 }) {
   function paragraphField(key: "needReason" | "courseHelp" | "other", label: string, testId: string) {
     const value = answers[key];
     return (
-      <Field size="student" label={label}>
-        <textarea
-          className={studentTextareaClass}
-          rows={4}
-          maxLength={SCHOLARSHIP_PARAGRAPH_MAX}
-          value={value}
-          onChange={(e) => onChange(key, e.target.value)}
-          data-testid={testId}
-        />
-        {scholarshipCounterVisible(value.length) && (
-          <p className="text-13 text-muted" data-testid={`${testId}-counter`}>
-            {SCHOLARSHIP_PARAGRAPH_MAX - value.length} {copy.charsLeft}
-          </p>
+      <Field size="student" label={label} error={errors[key]}>
+        {(field) => (
+          <>
+            <textarea
+              {...field}
+              className={studentTextareaClass}
+              rows={4}
+              maxLength={SCHOLARSHIP_PARAGRAPH_MAX}
+              value={value}
+              onChange={(e) => onChange(key, e.target.value)}
+              data-testid={testId}
+            />
+            {scholarshipCounterVisible(value.length) && (
+              <p className="text-13 text-muted" data-testid={`${testId}-counter`}>
+                {SCHOLARSHIP_PARAGRAPH_MAX - value.length} {copy.charsLeft}
+              </p>
+            )}
+          </>
         )}
       </Field>
     );
@@ -380,36 +395,42 @@ export function ScholarshipQuestions({
         {copy.intro}
       </p>
 
-      <Field size="student" label={copy.situation}>
-        <select
-          className={studentInputClass}
-          value={answers.situation}
-          onChange={(e) => onChange("situation", e.target.value as ScholarshipAnswersDraft["situation"])}
-          data-testid="scholarship-situation"
-        >
-          <option value="">—</option>
-          {SITUATION_VALUES.map((value) => (
-            <option key={value} value={value}>
-              {copy.situationOptions[value]}
-            </option>
-          ))}
-        </select>
+      <Field size="student" label={copy.situation} error={errors.situation}>
+        {(field) => (
+          <select
+            {...field}
+            className={studentInputClass}
+            value={answers.situation}
+            onChange={(e) => onChange("situation", e.target.value as ScholarshipAnswersDraft["situation"])}
+            data-testid="scholarship-situation"
+          >
+            <option value="">—</option>
+            {SITUATION_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {copy.situationOptions[value]}
+              </option>
+            ))}
+          </select>
+        )}
       </Field>
 
-      <Field size="student" label={copy.canPay}>
-        <select
-          className={studentInputClass}
-          value={answers.canPay}
-          onChange={(e) => onChange("canPay", e.target.value as ScholarshipAnswersDraft["canPay"])}
-          data-testid="scholarship-can-pay"
-        >
-          <option value="">—</option>
-          {CAN_PAY_VALUES.map((value) => (
-            <option key={value} value={value}>
-              {copy.canPayOptions[value]}
-            </option>
-          ))}
-        </select>
+      <Field size="student" label={copy.canPay} error={errors.canPay}>
+        {(field) => (
+          <select
+            {...field}
+            className={studentInputClass}
+            value={answers.canPay}
+            onChange={(e) => onChange("canPay", e.target.value as ScholarshipAnswersDraft["canPay"])}
+            data-testid="scholarship-can-pay"
+          >
+            <option value="">—</option>
+            {CAN_PAY_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {copy.canPayOptions[value]}
+              </option>
+            ))}
+          </select>
+        )}
       </Field>
 
       {paragraphField("needReason", copy.needReason, "scholarship-need-reason")}

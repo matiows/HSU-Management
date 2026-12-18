@@ -6,6 +6,7 @@ import { SupportContacts, type SupportContactValues } from "@/components/support
 import { fillText, type Lang, type Messages } from "@/i18n";
 import type { ExistingPickState } from "@/lib/existing-student";
 import type { WizardBank } from "../shared/payment-parts";
+import { useTopOnChange } from "../shared/form-errors";
 import { ExistingSteps } from "./existing-steps";
 import { FindYourself } from "./find-yourself";
 
@@ -28,6 +29,7 @@ export function ExistingFormWizard({
 }) {
   const [picked, setPicked] = useState<Picked | null>(null);
   const copy = t.existingForm;
+  useTopOnChange(picked ? `${picked.student.id}:${picked.kind}` : null);
 
   return (
     <section className="space-y-5" data-testid="existing-form-wizard">

@@ -105,6 +105,7 @@ export const en: Messages = {
       receiptType: "That file type is not allowed. Use JPEG, PNG, WebP, PDF or HEIC.",
       receiptTooLarge: "That file is over 10 MB. Choose a smaller file.",
       receiptUploadFailed: "The receipt could not be uploaded. Please try again.",
+      answerQuestion: "Answer this question.",
       scholarshipIncomplete: "Please answer all scholarship questions.",
       scholarshipTooLong: "Keep each answer under 1,000 characters.",
       generic: "Something went wrong. Please try again.",

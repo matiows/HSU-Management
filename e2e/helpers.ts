@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { PrismaClient, type StaffRole } from "@prisma/client";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { assertLocalDatabase } from "../src/lib/local-only";
 
@@ -182,4 +182,31 @@ export async function openSidebar(page: Page) {
   const nav = page.getByRole("navigation", { name: "Sections" }).filter({ visible: true });
   await expect(nav).toBeVisible();
   return nav;
+}
+
+/** The field is marked as wrong (red border) and linked to its own message, which shows below it. */
+export async function expectFieldError(field: Locator, message: string) {
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  const id = await field.getAttribute("aria-describedby");
+  expect(id, "aria-describedby").toBeTruthy();
+  const error = field.page().locator(`[id="${id}"]`);
+  await expect(error).toBeVisible();
+  await expect(error).toHaveText(message);
+  const group = (await field.getAttribute("role")) === "radiogroup";
+  await expect(group ? field.getByRole("radio").first() : field).toHaveCSS("border-top-color", "rgb(180, 35, 24)");
+  expect((await error.boundingBox())!.y).toBeGreaterThanOrEqual((await field.boundingBox())!.y);
+}
+
+export async function expectNoFieldError(field: Locator) {
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await expect(field).not.toHaveAttribute("aria-describedby", /.+/);
+}
+
+/** Scrolls to the end of the page (where the buttons are), so a later check for the top means something. */
+export async function scrollToEnd(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+}
+
+export async function expectAtTop(page: Page) {
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 }

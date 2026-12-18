@@ -9,7 +9,20 @@ import {
   findAndPick,
   useOwnNetwork,
 } from "./existing-helpers";
-import { createTestCourses, createTestTerm, expectNoSidewaysScroll, removeTestData, testTag, testTermLabel } from "./helpers";
+import {
+  createTestCourses,
+  createTestTerm,
+  expectAtTop,
+  expectFieldError,
+  expectNoFieldError,
+  expectNoSidewaysScroll,
+  removeTestData,
+  scrollToEnd,
+  testTag,
+  testTermLabel,
+} from "./helpers";
+import { am } from "../src/i18n/am";
+import { en } from "../src/i18n/en";
 
 /** Slice 6 ticket 04: feedback → term + cards + payment → scholarship → submit. */
 
@@ -116,7 +129,7 @@ test.describe("existing form: wizard", () => {
     if (settings?.paymentNoteEn) await expect(step.getByTestId("payment-note")).toBeVisible();
     await expect(step.getByTestId("banks-block")).toBeVisible();
     await expect(step.getByTestId("receipt-block")).toBeVisible();
-    await expect(step.getByTestId("submit-existing-form")).toBeDisabled();
+    await expect(step.getByTestId("submit-existing-form")).toBeEnabled();
     await uploadReceipt(page);
     await expect(step.getByTestId("submit-existing-form")).toBeEnabled();
     await expectNoSidewaysScroll(page);
@@ -236,7 +249,8 @@ test.describe("existing form: wizard", () => {
     );
     await dialog.getByTestId("has-scholarship-confirm-cancel").click();
     await expect(has).not.toBeChecked();
-    await expect(step.getByTestId("submit-existing-form")).toBeDisabled();
+    await step.getByTestId("submit-existing-form").click();
+    await expectFieldError(step.getByTestId("receipt-input"), "Upload a screenshot of a receipt.");
 
     // Exclusive: consider me greys out "I already have", and back.
     await considerMe.click();
@@ -296,7 +310,8 @@ test.describe("existing form: wizard", () => {
 
     // All questions are required.
     await questions.getByTestId("submit-existing-form").click();
-    await expect(questions.getByTestId("submit-error")).toBeVisible();
+    await expectFieldError(questions.getByTestId("scholarship-other"), am.newForm.errors.answerQuestion);
+    await expect(questions.getByTestId("scholarship-other")).toBeFocused();
     await questions.getByTestId("scholarship-other").fill("የለም።");
     await questions.getByTestId("submit-existing-form").click();
     await expect(page).toHaveURL(THANKS_URL, { timeout: 15_000 });
@@ -326,5 +341,73 @@ test.describe("existing form: wizard", () => {
     await expect(cards.first()).toHaveAttribute("aria-checked", "true");
     await expect(cards.first()).toContainText("The first course in the program");
     await expect(cards.first()).toContainText(starter.nameEn);
+  });
+
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`Submit says what is missing: course, then receipt (${lang})`, async ({ page }) => {
+      const setup = await studentWithHistory(tag, "FAILED");
+      await openTerm(tag, [setup.courseA.id, setup.courseB.id]);
+
+      await page.goto(`/register/existing?lang=${lang}`);
+      await findAndPick(page, `existing${tag}`);
+      await page.getByTestId("feedback-skip").click();
+
+      const step = page.getByTestId("course-step");
+      const cards = step.getByTestId("course-card");
+      const group = step.getByRole("radiogroup");
+      const receipt = step.getByTestId("receipt-input");
+      const submit = step.getByTestId("submit-existing-form");
+      await expect(cards).toHaveCount(2);
+      await expect(submit).toBeEnabled();
+      await submit.click();
+      await expectFieldError(group, copy.existingForm.errors.course);
+      await expectFieldError(receipt, copy.existingForm.errors.receiptRequired);
+      await expect(cards.first()).toBeFocused();
+      await expect(cards.first()).toBeInViewport({ ratio: 1 });
+
+      await cards.first().click();
+      await expectNoFieldError(group);
+      await submit.click();
+      await expectFieldError(receipt, copy.existingForm.errors.receiptRequired);
+      await expect(receipt).toBeFocused();
+      await expectNoSidewaysScroll(page);
+
+      await uploadReceipt(page);
+      await expectNoFieldError(receipt);
+      await submit.click();
+      await expect(page).toHaveURL(THANKS_URL, { timeout: 15_000 });
+    });
+  }
+
+  test("each step opens at the top, forward and Back", async ({ page }) => {
+    const setup = await studentWithHistory(tag, "PASSED");
+    await openTerm(tag, [setup.courseB.id]);
+
+    await page.goto("/register/existing");
+    await findAndPick(page, `existing${tag}`);
+    await expect(page.getByTestId("feedback-step")).toBeVisible();
+    await expectAtTop(page);
+
+    await scrollToEnd(page);
+    await page.getByTestId("feedback-next").click();
+    await expect(page.getByTestId("course-step")).toBeVisible();
+    await expectAtTop(page);
+
+    await page.getByTestId("scholarship-checkbox").click();
+    await page.getByTestId("scholarship-confirm-yes").click();
+    await scrollToEnd(page);
+    await page.getByTestId("continue-to-scholarship").click();
+    await expect(page.getByTestId("scholarship-step")).toBeVisible();
+    await expectAtTop(page);
+
+    await scrollToEnd(page);
+    await page.getByTestId("back-to-payment").click();
+    await expect(page.getByTestId("course-step")).toBeVisible();
+    await expectAtTop(page);
+
+    await scrollToEnd(page);
+    await page.getByTestId("back-to-feedback").click();
+    await expect(page.getByTestId("feedback-step")).toBeVisible();
+    await expectAtTop(page);
   });
 });

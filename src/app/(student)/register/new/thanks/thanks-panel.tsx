@@ -6,7 +6,10 @@ import { Dialog, Field } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { studentButtonClass, studentInputClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
+import { newFormErrorText } from "@/lib/new-form-messages";
+import { basicInfoErrors, type BasicInfoField } from "@/lib/new-student-rules";
 import { formatStudentName } from "@/lib/student-directory-rules";
+import { FormErrorLine, useFocusFirstError } from "../../shared/form-errors";
 import { cancelThanksAction, editThanksAction } from "./actions";
 
 export type ThanksSummary = {
@@ -144,13 +147,33 @@ function EditableBlock({
   const [phone, setPhone] = useState(summary.phone);
   const [email, setEmail] = useState(summary.email);
   const [termId, setTermId] = useState(currentTermId);
+  const [fieldErrors, setFieldErrors] = useState<BasicInfoField[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const cancelDialog = useRef<HTMLDialogElement>(null);
+  const { scope, focusFirstError } = useFocusFirstError<HTMLDivElement>();
 
   const termStillListed = eligibleTerms.some((term) => term.id === currentTermId);
 
+  function errorFor(field: BasicInfoField) {
+    return fieldErrors.includes(field) ? t.newForm.errors[field] : null;
+  }
+
+  function change(set: (value: string) => void, field: BasicInfoField, value: string) {
+    set(value);
+    setFieldErrors((prev) => prev.filter((x) => x !== field));
+    setError(null);
+  }
+
   function save() {
+    setError(null);
+    const problems = basicInfoErrors({ firstName, middleName, lastName, phone, email });
+    setFieldErrors(problems);
+    if (problems.length > 0) {
+      focusFirstError();
+      return;
+    }
     startTransition(async () => {
       const result = await editThanksAction({
         token,
@@ -162,21 +185,23 @@ function EditableBlock({
         termId: eligibleTerms.some((term) => term.id === termId) ? termId : currentTermId,
       });
       if (!result.ok) {
-        setError(result.error);
+        setError(newFormErrorText(result, t));
+        if (result.code === "EXPIRED") router.refresh();
         return;
       }
-      setError(null);
       setEditing(false);
       router.refresh();
     });
   }
 
   function confirmCancel() {
+    setCancelError(null);
     startTransition(async () => {
       const result = await cancelThanksAction(token);
       cancelDialog.current?.close();
       if (!result.ok) {
-        setError(result.error);
+        setCancelError(newFormErrorText(result, t));
+        router.refresh();
         return;
       }
       onCancelled();
@@ -195,22 +220,59 @@ function EditableBlock({
           {copy.editResponse}
         </button>
       ) : (
-        <div className="space-y-3 rounded-md border border-line p-3" data-testid="edit-form">
+        <div ref={scope} className="space-y-3 rounded-md border border-line p-3" data-testid="edit-form">
           {!termStillListed && <p className="text-14 text-muted">{copy.termClosedHint}</p>}
-          <Field size="student" label={fields.firstName}>
-            <input className={studentInputClass} value={firstName} onChange={(e) => setFirstName(e.target.value)} data-testid="edit-first-name" />
+          <Field size="student" label={fields.firstName} error={errorFor("firstName")}>
+            {(field) => (
+              <input
+                {...field}
+                className={studentInputClass}
+                value={firstName}
+                onChange={(e) => change(setFirstName, "firstName", e.target.value)}
+                data-testid="edit-first-name"
+              />
+            )}
           </Field>
-          <Field size="student" label={fields.middleName}>
-            <input className={studentInputClass} value={middleName} onChange={(e) => setMiddleName(e.target.value)} data-testid="edit-middle-name" />
+          <Field size="student" label={fields.middleName} error={errorFor("middleOrLast")}>
+            {(field) => (
+              <input
+                {...field}
+                className={studentInputClass}
+                value={middleName}
+                onChange={(e) => change(setMiddleName, "middleOrLast", e.target.value)}
+                data-testid="edit-middle-name"
+              />
+            )}
           </Field>
           <Field size="student" label={fields.lastName}>
-            <input className={studentInputClass} value={lastName} onChange={(e) => setLastName(e.target.value)} data-testid="edit-last-name" />
+            <input
+              className={studentInputClass}
+              value={lastName}
+              onChange={(e) => change(setLastName, "middleOrLast", e.target.value)}
+              data-testid="edit-last-name"
+            />
           </Field>
-          <Field size="student" label={fields.phone}>
-            <input className={studentInputClass} value={phone} onChange={(e) => setPhone(e.target.value)} data-testid="edit-phone" />
+          <Field size="student" label={fields.phone} error={errorFor("phone")}>
+            {(field) => (
+              <input
+                {...field}
+                className={studentInputClass}
+                value={phone}
+                onChange={(e) => change(setPhone, "phone", e.target.value)}
+                data-testid="edit-phone"
+              />
+            )}
           </Field>
-          <Field size="student" label={fields.email}>
-            <input className={studentInputClass} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="edit-email" />
+          <Field size="student" label={fields.email} error={errorFor("email")}>
+            {(field) => (
+              <input
+                {...field}
+                className={studentInputClass}
+                value={email}
+                onChange={(e) => change(setEmail, "email", e.target.value)}
+                data-testid="edit-email"
+              />
+            )}
           </Field>
           {eligibleTerms.length > 0 && (
             <Field size="student" label={copy.termStillOpen}>
@@ -229,11 +291,7 @@ function EditableBlock({
               </select>
             </Field>
           )}
-          {error && (
-            <p role="alert" className="text-14 text-danger" data-testid="edit-error">
-              {error}
-            </p>
-          )}
+          <FormErrorLine message={error} testId="edit-error" />
           <button type="button" className={studentButtonClass("primary")} disabled={pending} onClick={save} data-testid="save-edit">
             {pending ? copy.saving : copy.save}
           </button>
@@ -249,6 +307,7 @@ function EditableBlock({
       >
         {copy.cancel}
       </button>
+      <FormErrorLine message={cancelError} testId="cancel-error" />
 
       <Dialog size="student" dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
         <p className="text-muted">{copy.cancelConfirmBody}</p>

@@ -31,7 +31,7 @@ export function studentButtonClass(variant: Variant, extra = "") {
 const FIELD_BASE =
   "w-full rounded-md border bg-white text-foreground placeholder:text-faint focus:border-brand focus:outline-offset-0 disabled:bg-canvas disabled:text-faint";
 const STAFF_FIELD = `${FIELD_BASE} border-line px-2.5 text-13 hover:border-border`;
-const STUDENT_FIELD = `${FIELD_BASE} border-field px-3 text-base hover:border-muted`;
+const STUDENT_FIELD = `${FIELD_BASE} border-field px-3 text-base hover:border-muted aria-[invalid=true]:border-danger`;
 
 export function inputClassFor(size: "md" | "lg" | "student") {
   if (size === "student") return `min-h-11 sm:min-h-10 ${STUDENT_FIELD}`;

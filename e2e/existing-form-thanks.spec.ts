@@ -8,7 +8,18 @@ import {
   findAndPick,
   useOwnNetwork,
 } from "./existing-helpers";
-import { createTestCourses, createTestTerm, expectNoSidewaysScroll, removeTestData, testTag, testTermLabel } from "./helpers";
+import {
+  createTestCourses,
+  createTestTerm,
+  expectFieldError,
+  expectNoFieldError,
+  expectNoSidewaysScroll,
+  removeTestData,
+  testTag,
+  testTermLabel,
+} from "./helpers";
+import { am } from "../src/i18n/am";
+import { en } from "../src/i18n/en";
 
 /** Slice 6 ticket 05: thank-you page, edit link and cancel for the Existing form. */
 
@@ -92,7 +103,6 @@ test.describe("existing form: thank-you, edit, cancel", () => {
     await expect(form.getByTestId("has-scholarship-checkbox")).not.toBeChecked();
     await expect(form.getByTestId("receipt-block")).toBeVisible();
     await expect(form.getByTestId("fee-display")).toContainText("2,000 Birr");
-    await expect(form.getByTestId("save-edit")).toBeDisabled();
     await form.getByTestId("receipt-input").setInputFiles(SAMPLE_JPG);
     await expect(form.getByTestId("receipt-ready")).toBeVisible({ timeout: 15_000 });
     await expectNoSidewaysScroll(page);
@@ -165,4 +175,27 @@ test.describe("existing form: thank-you, edit, cancel", () => {
     await page.goto(url);
     await expect(page.getByTestId("thanks-status")).toHaveText("ይህ አገናኝ አያገለግልም ወይም ምዝገባው ተሰርዟል።");
   });
+
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`Save after unticking without a receipt says what is missing (${lang})`, async ({ page }) => {
+      const { student, past, first } = await setup(tag);
+      await registerWithTick(page, tag, first.id, `?lang=${lang}`);
+      await page.getByTestId("edit-response").click();
+      const form = page.getByTestId("edit-form");
+      await form.getByTestId("has-scholarship-checkbox").click();
+
+      const receipt = form.getByTestId("receipt-input");
+      await expectNoFieldError(receipt);
+      await expect(form.getByTestId("save-edit")).toBeEnabled();
+      await form.getByTestId("save-edit").click();
+      await expectFieldError(receipt, copy.existingForm.thanks.untickNeedsReceipt);
+      await expect(receipt).toBeFocused();
+      await expectNoSidewaysScroll(page);
+      expect(await registrationOf(student.id, past.id)).toMatchObject({ claimsSponsorship: true });
+
+      await receipt.setInputFiles(SAMPLE_JPG);
+      await expect(form.getByTestId("receipt-ready")).toBeVisible({ timeout: 15_000 });
+      await expectNoFieldError(receipt);
+    });
+  }
 });

@@ -3,6 +3,7 @@ import {
   EMPTY_SCHOLARSHIP_ANSWERS,
   SCHOLARSHIP_PARAGRAPH_MAX,
   parseScholarshipAnswers,
+  scholarshipAnswerErrors,
   scholarshipCounterVisible,
 } from "@/lib/scholarship-rules";
 
@@ -49,5 +50,25 @@ describe("scholarshipCounterVisible", () => {
     expect(scholarshipCounterVisible(899)).toBe(false);
     expect(scholarshipCounterVisible(900)).toBe(true);
     expect(scholarshipCounterVisible(1000)).toBe(true);
+  });
+});
+
+describe("scholarshipAnswerErrors", () => {
+  it("names every unanswered question", () => {
+    expect(scholarshipAnswerErrors(EMPTY_SCHOLARSHIP_ANSWERS)).toEqual({
+      situation: "missing",
+      canPay: "missing",
+      needReason: "missing",
+      courseHelp: "missing",
+      other: "missing",
+    });
+    expect(scholarshipAnswerErrors({ ...valid, canPay: "", other: "  " })).toEqual({ canPay: "missing", other: "missing" });
+  });
+
+  it("names an answer over the limit, and nothing for complete answers", () => {
+    expect(scholarshipAnswerErrors({ ...valid, needReason: "x".repeat(SCHOLARSHIP_PARAGRAPH_MAX + 1) })).toEqual({
+      needReason: "too_long",
+    });
+    expect(scholarshipAnswerErrors(valid)).toEqual({});
   });
 });

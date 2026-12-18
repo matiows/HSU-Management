@@ -9,6 +9,7 @@ import type { Lang, Messages } from "@/i18n";
 import type { ExistingEditChoices, ExistingThankYouView } from "@/lib/existing-student-edit";
 import { selectedCardAfterTermChange, type ExistingThanksLine } from "@/lib/existing-student-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
+import { FormErrorLine, useFocusFirstError } from "../../shared/form-errors";
 import {
   PaymentBlock,
   TickBox,
@@ -147,9 +148,12 @@ function EditableBlock({
   const [courseId, setCourseId] = useState<string | null>(edit.courseId);
   const [hasScholarship, setHasScholarship] = useState(edit.hasScholarship);
   const [bankAccountId, setBankAccountId] = useState("");
+  /** Save was clicked with something missing: show each field's message until it is fixed. */
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const receipt = useReceiptUpload(t.newForm.errors);
+  const { scope, focusFirstError } = useFocusFirstError<HTMLDivElement>();
   const cancelDialog = useRef<HTMLDialogElement>(null);
   const tickDialog = useRef<HTMLDialogElement>(null);
 
@@ -158,8 +162,8 @@ function EditableBlock({
   const cards = term?.cards ?? [];
   const needsReceipt = !hasScholarship && !edit.hasApplication && !edit.hasReceipt;
   const fee = term?.fee ?? edit.fee;
-  const canSave =
-    !pending && !receipt.uploading && (!term || cards.some((c) => c.courseId === courseId)) && (!needsReceipt || receipt.ready);
+  const courseMissing = Boolean(term) && !cards.some((c) => c.courseId === courseId);
+  const receiptMissing = needsReceipt && !receipt.ready;
 
   function chooseTerm(id: string) {
     setTermId(id);
@@ -168,9 +172,11 @@ function EditableBlock({
   }
 
   function save() {
-    if (!canSave) {
-      if (needsReceipt && !receipt.ready) setError(existing.thanks.untickNeedsReceipt);
-      else if (!courseId) setError(existing.errors.course);
+    if (pending || receipt.uploading) return;
+    setError(null);
+    if (courseMissing || receiptMissing) {
+      setAttempted(true);
+      focusFirstError();
       return;
     }
     startTransition(async () => {
@@ -214,7 +220,7 @@ function EditableBlock({
           {copy.editResponse}
         </button>
       ) : (
-        <div className="space-y-4 rounded-md border border-line p-3" data-testid="edit-form">
+        <div ref={scope} className="space-y-4 rounded-md border border-line p-3" data-testid="edit-form">
           {edit.terms.length > 1 && term ? (
             <Field size="student" label={copy.termStillOpen}>
               <select
@@ -242,6 +248,7 @@ function EditableBlock({
                 setCourseId(id);
                 setError(null);
               }}
+              error={attempted && courseMissing ? existing.errors.course : null}
             />
           )}
 
@@ -270,16 +277,13 @@ function EditableBlock({
                 bankAccountId={bankAccountId}
                 onBankChange={setBankAccountId}
                 receipt={receipt}
+                receiptMissing={attempted && receiptMissing ? existing.thanks.untickNeedsReceipt : null}
               />
             </div>
           )}
 
-          {error && (
-            <p role="alert" className="text-14 text-danger" data-testid="edit-error">
-              {error}
-            </p>
-          )}
-          <button type="button" className={studentButtonClass("primary")} disabled={!canSave} onClick={save} data-testid="save-edit">
+          <FormErrorLine message={error} testId="edit-error" />
+          <button type="button" className={studentButtonClass("primary")} disabled={pending || receipt.uploading} onClick={save} data-testid="save-edit">
             {pending ? copy.saving : copy.save}
           </button>
         </div>

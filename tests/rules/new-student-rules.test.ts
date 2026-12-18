@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  basicInfoErrors,
   emailForStore,
   feeSnapshot,
   findStarterCourse,
@@ -9,6 +10,7 @@ import {
   isValidNewStudentPhone,
   listEligibleTerms,
   normalizePhoneDigits,
+  parseNewStudentBasicInfo,
 } from "@/lib/new-student-rules";
 import { windowState } from "@/lib/catalog-rules";
 
@@ -221,5 +223,29 @@ describe("isEditTokenActive", () => {
     expect(
       isEditTokenActive({ editToken: token, editTokenExpiresAt: future, paymentStatus: "APPROVED" }, now),
     ).toBe(false);
+  });
+});
+
+describe("basicInfoErrors", () => {
+  const empty = { firstName: "", middleName: "", lastName: "", phone: "", email: "" };
+  const valid = { firstName: "Sara", middleName: "", lastName: "Hailu", phone: "0911 222 333", email: "sara@example.com" };
+
+  it("lists every field with a problem, in form order", () => {
+    expect(basicInfoErrors(empty)).toEqual(["firstName", "middleOrLast", "phone", "email"]);
+    expect(basicInfoErrors({ ...valid, firstName: "  ", email: "sara@" })).toEqual(["firstName", "email"]);
+    expect(basicInfoErrors({ ...valid, phone: "12345" })).toEqual(["phone"]);
+  });
+
+  it("is empty exactly when the server accepts the same input", () => {
+    for (const input of [
+      valid,
+      { ...valid, lastName: "", middleName: "Bekele" },
+      { ...valid, lastName: "" },
+      { ...valid, phone: "1" },
+      { ...valid, email: "x" },
+      empty,
+    ]) {
+      expect(basicInfoErrors(input).length === 0).toBe(parseNewStudentBasicInfo(input).ok);
+    }
   });
 });

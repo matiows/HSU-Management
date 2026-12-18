@@ -19,6 +19,12 @@ import {
   type ScholarshipAnswersDraft,
 } from "@/lib/scholarship-rules";
 import {
+  FormErrorLine,
+  scholarshipErrorTexts,
+  useFocusFirstError,
+  useTopOnChange,
+} from "../shared/form-errors";
+import {
   PaymentBlock,
   ScholarshipQuestions,
   TickBox,
@@ -76,10 +82,14 @@ export function ExistingSteps({
   const [considerMe, setConsiderMe] = useState(false);
   const [hasScholarship, setHasScholarship] = useState(false);
   const [answers, setAnswers] = useState<ScholarshipAnswersDraft>(EMPTY_SCHOLARSHIP_ANSWERS);
+  /** Submit was clicked on this step with something missing: show each field's message until it is fixed. */
+  const [attempted, setAttempted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [pending, startTransition] = useTransition();
   const receipt = useReceiptUpload(newCopy.errors);
+  const { scope, focusFirstError } = useFocusFirstError<HTMLDivElement>();
+  useTopOnChange(step);
 
   // Derived, so a refreshed state (after a failed submit) never leaves a stale choice.
   const term = terms.find((x) => x.id === termId) ?? (terms.length === 1 ? terms[0] : null);
@@ -89,9 +99,14 @@ export function ExistingSteps({
   const paymentNote = lang === "am" ? paymentNoteAm : paymentNoteEn;
   const busy = pending || submitted;
   const paymentOk = considerMe || hasScholarship || receipt.ready;
-  const canLeaveCourse = Boolean(term && card) && !receipt.uploading && paymentOk && !busy;
   const stepLabel =
     step === "feedback" ? copy.steps.feedback : step === "course" ? newCopy.steps.course : newCopy.steps.scholarship;
+
+  function goTo(next: Step) {
+    setStep(next);
+    setAttempted(false);
+    setSubmitError(null);
+  }
 
   function chooseTerm(id: string) {
     setTermId(id);
@@ -99,22 +114,19 @@ export function ExistingSteps({
     setCourseId(selectedCardAfterTermChange(terms.find((x) => x.id === id)?.cards ?? [], card?.courseId ?? null));
   }
 
-  function courseStepError(): string | null {
-    if (!term) return newCopy.errors.term;
-    if (!card) return copy.errors.course;
-    if (!paymentOk) return copy.errors.receiptRequired;
-    return null;
+  function showFieldErrors() {
+    setAttempted(true);
+    setSubmitError(null);
+    focusFirstError();
   }
 
   function leaveCourseStep() {
     if (busy || receipt.uploading) return;
-    const error = courseStepError();
-    if (error) {
-      setSubmitError(error);
+    if (!term || !card || !paymentOk) {
+      showFieldErrors();
       return;
     }
-    setSubmitError(null);
-    if (considerMe) setStep("scholarship");
+    if (considerMe) goTo("scholarship");
     else runSubmit(null);
   }
 
@@ -122,15 +134,14 @@ export function ExistingSteps({
     if (busy) return;
     const parsed = parseScholarshipAnswers(answers);
     if (!parsed.ok) {
-      setSubmitError(
-        parsed.error.endsWith("_LONG") ? newCopy.errors.scholarshipTooLong : newCopy.errors.scholarshipIncomplete,
-      );
+      showFieldErrors();
       return;
     }
     runSubmit(parsed.value);
   }
 
   function runSubmit(scholarshipAnswers: ScholarshipAnswers | null) {
+    setSubmitError(null);
     setSubmitted(true);
     startTransition(async () => {
       try {
@@ -159,7 +170,7 @@ export function ExistingSteps({
         // Something changed since the student picked themselves: show the fresh state.
         const fresh = await pickExistingAction(state.student.id);
         onRefreshed(fresh);
-        setStep("course");
+        goTo("course");
         setSubmitError(copy.errors.choiceChanged);
       } catch {
         setSubmitted(false);
@@ -173,14 +184,10 @@ export function ExistingSteps({
     setSubmitError(null);
   }
 
-  const errorLine = submitError && (
-    <p role="alert" className="text-14 text-danger" data-testid="submit-error">
-      {submitError}
-    </p>
-  );
+  const errorLine = <FormErrorLine message={submitError} testId="submit-error" />;
 
   return (
-    <div className="space-y-4">
+    <div ref={scope} className="space-y-4">
       <p className="text-14 text-muted" data-testid="existing-step-label">
         {stepLabel}
       </p>
@@ -238,7 +245,7 @@ export function ExistingSteps({
               onClick={() => {
                 setRating(null);
                 setComment("");
-                setStep("course");
+                goTo("course");
               }}
               data-testid="feedback-skip"
             >
@@ -247,7 +254,7 @@ export function ExistingSteps({
             <button
               type="button"
               className={studentButtonClass("primary")}
-              onClick={() => setStep("course")}
+              onClick={() => goTo("course")}
               data-testid="feedback-next"
             >
               {newCopy.actions.continue}
@@ -265,21 +272,28 @@ export function ExistingSteps({
               <p className="text-14 text-muted">{newCopy.courseStep.termConfirm}</p>
             </div>
           ) : (
-            <Field size="student" label={newCopy.courseStep.pickTerm}>
-              <select
-                className={studentInputClass}
-                name="termId"
-                value={termId}
-                onChange={(e) => chooseTerm(e.target.value)}
-                data-testid="term-picker"
-              >
-                <option value="">—</option>
-                {terms.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
+            <Field
+              size="student"
+              label={newCopy.courseStep.pickTerm}
+              error={attempted && !term ? newCopy.errors.term : null}
+            >
+              {(field) => (
+                <select
+                  {...field}
+                  className={studentInputClass}
+                  name="termId"
+                  value={termId}
+                  onChange={(e) => chooseTerm(e.target.value)}
+                  data-testid="term-picker"
+                >
+                  <option value="">—</option>
+                  {terms.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+              )}
             </Field>
           )}
 
@@ -293,6 +307,7 @@ export function ExistingSteps({
                 setCourseId(id);
                 setSubmitError(null);
               }}
+              error={attempted && !card ? copy.errors.course : null}
             />
           )}
 
@@ -304,6 +319,7 @@ export function ExistingSteps({
             bankAccountId={bankAccountId}
             onBankChange={setBankAccountId}
             receipt={receipt}
+            receiptMissing={attempted && !paymentOk ? copy.errors.receiptRequired : null}
           />
 
           <TickBox
@@ -339,10 +355,7 @@ export function ExistingSteps({
               <button
                 type="button"
                 className={studentButtonClass("secondary")}
-                onClick={() => {
-                  setStep("feedback");
-                  setSubmitError(null);
-                }}
+                onClick={() => goTo("feedback")}
                 data-testid="back-to-feedback"
               >
                 {newCopy.actions.back}
@@ -352,7 +365,7 @@ export function ExistingSteps({
               type="button"
               className={studentButtonClass("primary")}
               onClick={leaveCourseStep}
-              disabled={!canLeaveCourse}
+              disabled={busy || receipt.uploading}
               data-testid={considerMe ? "continue-to-scholarship" : "submit-existing-form"}
             >
               {considerMe ? newCopy.actions.continue : busy ? newCopy.actions.submitting : newCopy.actions.submit}
@@ -363,16 +376,18 @@ export function ExistingSteps({
 
       {step === "scholarship" && (
         <div className="space-y-4" data-testid="scholarship-step">
-          <ScholarshipQuestions copy={newCopy.scholarshipStep} answers={answers} onChange={setAnswer} />
+          <ScholarshipQuestions
+            copy={newCopy.scholarshipStep}
+            answers={answers}
+            onChange={setAnswer}
+            errors={attempted ? scholarshipErrorTexts(answers, newCopy.errors) : undefined}
+          />
           {errorLine}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className={studentButtonClass("secondary")}
-              onClick={() => {
-                setStep("course");
-                setSubmitError(null);
-              }}
+              onClick={() => goTo("course")}
               data-testid="back-to-payment"
             >
               {newCopy.actions.back}

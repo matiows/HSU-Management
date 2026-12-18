@@ -4,13 +4,20 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   createTestCourse,
   createTestTerm,
+  expectAtTop,
+  expectFieldError,
+  expectNoFieldError,
   expectNoSidewaysScroll,
   removeTestData,
+  scrollToEnd,
   testTag,
   testTermLabel,
 } from "./helpers";
+import { am } from "../src/i18n/am";
+import { en } from "../src/i18n/en";
 
 const db = new PrismaClient();
+const COPY = { am, en };
 
 // Keep New-form browser checks ordered so closed/happy path don't fight over open terms
 // within the same project. Desktop and phone still both run the flows.
@@ -158,7 +165,11 @@ test.describe("new student form", () => {
       await page.getByTestId("field-phone").blur();
       await expect(page.getByTestId("duplicate-block")).toBeVisible();
       await expect(page.getByTestId("existing-form-link")).toHaveAttribute("href", "/register/existing");
-      await expect(page.getByTestId("continue-basic")).toBeDisabled();
+      // Continue isn't greyed out; it just doesn't leave the step while the notice shows.
+      await expect(page.getByTestId("continue-basic")).toBeEnabled();
+      await page.getByTestId("continue-basic").click();
+      await expect(page.getByTestId("duplicate-block")).toBeVisible();
+      await expect(page.getByTestId("course-confirm")).toHaveCount(0);
       await expectNoSidewaysScroll(page);
     } finally {
       await db.student.deleteMany({ where: { OR: [{ phone }, { email }] } });
@@ -231,6 +242,172 @@ test.describe("new student form", () => {
     } finally {
       await removeTestData(tag);
       await db.student.deleteMany({ where: { email: email.toLowerCase() } });
+    }
+  });
+
+  for (const lang of ["am", "en"] as const) {
+    const errors = COPY[lang].newForm.errors;
+
+    test(`step 1: every missing field gets its own message (${lang})`, async ({ page }) => {
+      const tag = testTag();
+      await openEligibleTerm(tag);
+
+      try {
+        await page.goto(`/register/new?lang=${lang}`);
+        await scrollToEnd(page);
+        await page.getByTestId("continue-basic").click();
+
+        await expectFieldError(page.getByTestId("field-first-name"), errors.firstName);
+        await expectFieldError(page.getByTestId("field-middle-name"), errors.middleOrLast);
+        await expectFieldError(page.getByTestId("field-phone"), errors.phone);
+        await expectFieldError(page.getByTestId("field-email"), errors.email);
+        await expect(page.getByTestId("field-first-name")).toBeFocused();
+        await expect(page.getByTestId("field-first-name")).toBeInViewport({ ratio: 1 });
+        await expectNoSidewaysScroll(page);
+
+        // Typing clears that field's message only; a last name is enough for the name pair.
+        await page.getByTestId("field-first-name").fill("Sara");
+        await expectNoFieldError(page.getByTestId("field-first-name"));
+        await page.getByTestId("field-last-name").fill("Hailu");
+        await expectNoFieldError(page.getByTestId("field-middle-name"));
+        await expectFieldError(page.getByTestId("field-email"), errors.email);
+
+        // Continue straight from a half-typed phone: both remaining fields marked, first one focused.
+        await page.getByTestId("field-phone").fill("12345");
+        await page.getByTestId("continue-basic").click();
+        await expectFieldError(page.getByTestId("field-phone"), errors.phone);
+        await expectFieldError(page.getByTestId("field-email"), errors.email);
+        await expect(page.getByTestId("field-phone")).toBeFocused();
+        await expect(page.getByTestId("course-confirm")).toHaveCount(0);
+      } finally {
+        await removeTestData(tag);
+      }
+    });
+
+    test(`duplicate notice shows just above Continue (${lang})`, async ({ page }) => {
+      const tag = testTag();
+      await openEligibleTerm(tag);
+      await setSupportContacts(tag);
+      const email = `dup-${tag.toLowerCase()}@example.com`;
+      await db.student.create({
+        data: { firstName: "Existing", lastName: "Student", email, source: "CSV_IMPORT", status: "ACTIVE" },
+      });
+
+      try {
+        await page.goto(`/register/new?lang=${lang}`);
+        await page.getByTestId("field-email").fill(email);
+        await page.getByTestId("field-email").blur();
+        const notice = page.getByTestId("duplicate-block");
+        await expect(notice).toContainText(COPY[lang].newForm.duplicate.message);
+        await expect(notice).toBeInViewport({ ratio: 1 });
+
+        const noticeBox = (await notice.boundingBox())!;
+        const emailBox = (await page.getByTestId("field-email").boundingBox())!;
+        const buttonBox = (await page.getByTestId("continue-basic").boundingBox())!;
+        expect(noticeBox.y).toBeGreaterThan(emailBox.y + emailBox.height);
+        const gap = buttonBox.y - (noticeBox.y + noticeBox.height);
+        expect(gap).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThanOrEqual(24);
+      } finally {
+        await db.student.deleteMany({ where: { email } });
+        await removeTestData(tag);
+      }
+    });
+  }
+
+  test("each step opens at the top, forward and Back", async ({ page }) => {
+    const tag = testTag();
+    const { term } = await openEligibleTerm(tag);
+
+    try {
+      await page.goto("/register/new");
+      await fillBasic(page, {
+        firstName: "Top",
+        middleName: "",
+        lastName: "Scroll",
+        phone: `0977${`${Date.now()}`.slice(-6)}`,
+        email: `top-${tag.toLowerCase()}@example.com`,
+      });
+      await scrollToEnd(page);
+      await page.getByTestId("continue-basic").click();
+      await chooseTermIfNeeded(page, term.id, term.label);
+      await expectAtTop(page);
+
+      await page.getByTestId("scholarship-checkbox").click();
+      await page.getByTestId("scholarship-confirm-yes").click();
+      await scrollToEnd(page);
+      await page.getByTestId("continue-to-scholarship").click();
+      await expect(page.getByTestId("scholarship-step")).toBeVisible();
+      await expectAtTop(page);
+
+      await scrollToEnd(page);
+      await page.getByTestId("back-to-payment").click();
+      await expect(page.getByTestId("course-confirm")).toBeVisible();
+      await expectAtTop(page);
+
+      await scrollToEnd(page);
+      await page.getByTestId("back-to-basic").click();
+      await expect(page.getByTestId("field-first-name")).toBeVisible();
+      await expectAtTop(page);
+    } finally {
+      await removeTestData(tag);
+    }
+  });
+
+  test("thank-you errors are in Amharic: empty first name, duplicate, expired cancel", async ({ page }) => {
+    const tag = testTag();
+    const { starter, term } = await openEligibleTerm(tag);
+    const termCourse = await db.termCourse.findFirstOrThrow({ where: { termId: term.id, courseId: starter.id } });
+    const taken = `taken-${tag.toLowerCase()}@example.com`;
+    const token = `e2e-${randomUUID()}`;
+    await db.student.create({
+      data: { firstName: "Other", lastName: "Student", email: taken, source: "CSV_IMPORT", status: "ACTIVE" },
+    });
+    const student = await db.student.create({
+      data: {
+        firstName: "ሳራ",
+        lastName: "ኃይሉ",
+        phone: `0988${`${Date.now()}`.slice(-6)}`,
+        email: `edit-${tag.toLowerCase()}@example.com`,
+        source: "NEW_FORM",
+        status: "PROSPECTIVE",
+      },
+    });
+    const registration = await db.registration.create({
+      data: {
+        studentId: student.id,
+        termId: term.id,
+        termCourseId: termCourse.id,
+        choice: "NEW_STUDENT",
+        feeAmount: 1600,
+        amountDue: 1600,
+        editToken: token,
+        editTokenExpiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+
+    try {
+      await page.goto(`/register/new/thanks/${token}`);
+      await page.getByTestId("edit-response").click();
+      await page.getByTestId("edit-first-name").fill("");
+      await page.getByTestId("save-edit").click();
+      await expectFieldError(page.getByTestId("edit-first-name"), "ስምዎን ያስገቡ።");
+      await expect(page.getByTestId("edit-first-name")).toBeFocused();
+
+      await page.getByTestId("edit-first-name").fill("ሳራ");
+      await page.getByTestId("edit-email").fill(taken);
+      await page.getByTestId("save-edit").click();
+      await expect(page.getByTestId("edit-error")).toHaveText(am.newForm.duplicate.message);
+
+      // The link runs out while the page is open: the page says so, in Amharic.
+      await db.registration.update({ where: { id: registration.id }, data: { editTokenExpiresAt: new Date(0) } });
+      await page.getByTestId("cancel-registration").click();
+      await page.getByTestId("confirm-cancel").click();
+      await expect(page.getByTestId("thanks-status")).toHaveText(am.newForm.thanks.readonly);
+      await expect(page.getByTestId("new-form-thanks")).not.toContainText("This response");
+    } finally {
+      await removeTestData(tag);
+      await db.student.deleteMany({ where: { email: taken } });
     }
   });
 });

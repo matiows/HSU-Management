@@ -11,7 +11,7 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
 | Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, latest registration, course cards + `choice`, block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
-| Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock`, `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/receipt-actions.ts` (temp receipt upload / remove) |
+| Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock`, `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/form-errors.tsx` (`useFocusFirstError`, `useTopOnChange`, `FormErrorLine`), `register/shared/receipt-actions.ts` (temp receipt upload / remove) |
 | Student text | `src/i18n/am.ts`, `src/i18n/en.ts` (only place for student-facing words) |
 | Staff sign-in, first password, sign-out | `src/app/(staff)/` |
 | Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page) |
@@ -52,6 +52,12 @@ a slice may change them with a new migration.
   after every action, so fields use `defaultValue={state?.values?.x ?? initial}`.
   Controlled forms remount with a `key` after each result (see `WindowPanel`
   in `terms-courses/term-forms.tsx`).
+- **Student form errors**: `<Field error={…}>{(field) => <input {...field} />}</Field>`
+  shows the message under the control and links it (`aria-invalid`,
+  `aria-describedby`, red border). Buttons stay enabled except while sending
+  or uploading; a click with something missing marks every field and calls
+  `focusFirstError()`. Server errors go through `newFormErrorText`
+  (`src/lib/new-form-messages.ts`) by `code`, never their English `error`.
 - **Pages** check access: `requireStaff()` then `canAccess(...)`, else
   `<NoAccess />`.
 - Server components can't call functions exported from a `"use client"`
@@ -76,6 +82,9 @@ a slice may change them with a new migration.
   catalog course) live in `e2e/*.global.spec.ts`; the `global-state`
   Playwright project runs them alone after desktop + phone. Listing one of
   them on the command line pulls in every file.
+- On the phone size, `next dev`'s floating tools button covers bottom-left
+  buttons and blocks clicks; use the production build below for phone runs
+  (not while `npm run dev` is running: both write `.next`).
 - Full browser run like GitHub: `npm test` first, then
   `npx dotenv -e .env -o -- env CI=1 npx playwright test` (production build;
   `next dev` times out under full parallel load).
