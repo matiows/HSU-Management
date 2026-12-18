@@ -1,5 +1,5 @@
 # 02: Find yourself: search, rate limit, block screens
-Status: in progress
+Status: done (branch slice-6-existing-form, commit 3004530)
 Blocked by: 01
 Type: AFK
 
