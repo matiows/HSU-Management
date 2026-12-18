@@ -70,5 +70,7 @@ grants).
 | 06 | Staff side: feedback on history, scholarship flag | 03 | AFK |
 
 Build order: 01 → 02 and 03 (parallel) → 04 → 05; 06 any time after 03.
-Branch: `slice-6-existing-form`. Production migration (search limit table)
-needs the owner's yes before merge.
+Branch: `slice-6-existing-form`. Production migration
+`existing_form_search_limit` (search limit table) is applied at slice close,
+after the PR is ready and with the owner's yes, before merge; the owner adds
+`SEARCH_LIMIT_SECRET` in Vercel at the same time (owner, 18 Dec 2026).
