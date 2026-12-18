@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { auditedLabeledChangeIn } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -15,16 +14,21 @@ import {
   parseNewStudentBasicInfo,
   type NewStudentBasicInput,
 } from "@/lib/new-student-rules";
+import {
+  activeBankExists,
+  createReceiptRows,
+  createScholarshipRows,
+  deleteRegistrationRows,
+  newEditToken,
+  receiptUploadError,
+  removeStoredObjects,
+  supportContacts,
+  type SupportContacts,
+} from "@/lib/registration-submit";
 import { parseScholarshipAnswers, type ScholarshipAnswers } from "@/lib/scholarship-rules";
-import { getSettings } from "@/lib/settings";
-import { promoteTempReceipt, storageBucket, type StoredFileMetadata } from "@/lib/storage";
-import { createAdminClient } from "@/lib/supabase";
+import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
 
-export type SupportContacts = {
-  supportEmail: string | null;
-  supportPhone: string | null;
-  supportTelegram: string | null;
-};
+export type { SupportContacts };
 
 export type ThankYouPathKind = "receipt" | "scholarship" | "both";
 
@@ -69,21 +73,8 @@ const UNAVAILABLE_MESSAGE =
   "Registration is not open for new students right now. Please contact support if you need help.";
 const INELIGIBLE_MESSAGE = "That term is not open for new student registration.";
 
-function newEditToken(): string {
-  return randomBytes(32).toString("base64url");
-}
-
 export function thankYouPathForToken(token: string): string {
   return `/register/new/thanks/${encodeURIComponent(token)}`;
-}
-
-async function supportContacts(): Promise<SupportContacts> {
-  const settings = await getSettings();
-  return {
-    supportEmail: settings.supportEmail,
-    supportPhone: settings.supportPhone,
-    supportTelegram: settings.supportTelegram,
-  };
 }
 
 function failSubmit(
@@ -205,14 +196,8 @@ export async function submitNewStudentForm(
     scholarshipAnswers = answers.value;
   }
 
-  if (hasReceipt) {
-    if (!tempReceiptPath?.startsWith("tmp/")) {
-      return failSubmit("VALIDATION", "The receipt upload is missing. Please upload again.", contacts);
-    }
-    if (!input.originalReceiptName?.trim() || !input.receiptMimeType?.trim()) {
-      return failSubmit("VALIDATION", "The receipt upload is missing. Please upload again.", contacts);
-    }
-  }
+  const receiptError = receiptUploadError(input);
+  if (receiptError) return failSubmit("VALIDATION", receiptError, contacts);
 
   const { starter, eligibleTerms } = await getNewFormEligibility(now);
   if (!starter || eligibleTerms.length === 0) {
@@ -222,12 +207,8 @@ export async function submitNewStudentForm(
   const chosen = eligibleTerms.find((term) => term.id === input.termId);
   if (!chosen) return failSubmit("INELIGIBLE_TERM", INELIGIBLE_MESSAGE, contacts);
 
-  if (input.bankAccountId) {
-    const bank = await db.bankAccount.findFirst({
-      where: { id: input.bankAccountId, active: true },
-      select: { id: true },
-    });
-    if (!bank) return failSubmit("VALIDATION", "That bank account is not available.", contacts);
+  if (input.bankAccountId && !(await activeBankExists(input.bankAccountId))) {
+    return failSubmit("VALIDATION", "That bank account is not available.", contacts);
   }
 
   const phoneDigits = normalizePhoneDigits(parsed.value.phone);
@@ -305,41 +286,21 @@ export async function submitNewStudentForm(
       });
 
       if (promotedFile) {
-        const file = await tx.storedFile.create({
-          data: {
-            kind: promotedFile.kind,
-            provider: promotedFile.provider,
-            bucket: promotedFile.bucket,
-            path: promotedFile.path,
-            fileName: promotedFile.fileName,
-            originalName: promotedFile.originalName,
-            mimeType: promotedFile.mimeType,
-            sizeBytes: promotedFile.sizeBytes,
-            studentId: student.id,
-          },
-        });
-        await tx.paymentSubmission.create({
-          data: {
-            registrationId: registration.id,
-            bankAccountId: input.bankAccountId || null,
-            receiptFileId: file.id,
-            amountExpected: fees.amountDue,
-            status: "PENDING",
-          },
+        await createReceiptRows(tx, {
+          file: promotedFile,
+          studentId: student.id,
+          registrationId: registration.id,
+          bankAccountId: input.bankAccountId || null,
+          amountExpected: fees.amountDue,
         });
       }
 
       if (wantsScholarship && scholarshipAnswers) {
-        const application = await tx.scholarshipApplication.create({
-          data: {
-            studentId: student.id,
-            registrationId: registration.id,
-            answers: scholarshipAnswers,
-            status: "PENDING",
-          },
-        });
-        await tx.scholarshipApplicationCourse.create({
-          data: { applicationId: application.id, courseId: starter.id },
+        await createScholarshipRows(tx, {
+          studentId: student.id,
+          registrationId: registration.id,
+          courseId: starter.id,
+          answers: scholarshipAnswers,
         });
       }
 
@@ -347,9 +308,7 @@ export async function submitNewStudentForm(
     });
 
     if (created.duplicate) {
-      if (promotedPath) {
-        await createAdminClient().storage.from(storageBucket()).remove([promotedPath]);
-      }
+      if (promotedPath) await removeStoredObjects([promotedPath]);
       return failSubmit("DUPLICATE", DUPLICATE_MESSAGE, contacts);
     }
 
@@ -375,9 +334,7 @@ export async function submitNewStudentForm(
       },
     };
   } catch (error) {
-    if (promotedPath) {
-      await createAdminClient().storage.from(storageBucket()).remove([promotedPath]);
-    }
+    if (promotedPath) await removeStoredObjects([promotedPath]);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return failSubmit("DUPLICATE", DUPLICATE_MESSAGE, contacts);
     }
@@ -644,18 +601,7 @@ export async function cancelNewFormByToken(
         entityId: registration.id,
       },
       async (inner) => {
-        if (paymentIds.length) {
-          await inner.paymentSubmission.deleteMany({ where: { id: { in: paymentIds } } });
-        }
-        if (fileIds.length) {
-          await inner.storedFile.deleteMany({ where: { id: { in: fileIds } } });
-        }
-        if (scholarshipIds.length) {
-          await inner.scholarshipApplicationCourse.deleteMany({
-            where: { applicationId: { in: scholarshipIds } },
-          });
-          await inner.scholarshipApplication.deleteMany({ where: { id: { in: scholarshipIds } } });
-        }
+        await deleteRegistrationRows(inner, { paymentIds, fileIds, scholarshipIds });
         await inner.registration.delete({ where: { id: registration.id } });
         return {
           before: {
@@ -693,9 +639,7 @@ export async function cancelNewFormByToken(
     }
   });
 
-  if (storagePaths.length) {
-    await createAdminClient().storage.from(storageBucket()).remove(storagePaths);
-  }
+  await removeStoredObjects(storagePaths);
 
   return { ok: true, deletedStudent: deleteStudent };
 }

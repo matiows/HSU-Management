@@ -1,6 +1,12 @@
 import type { StaffRole } from "@prisma/client";
 import { describe, expect, it } from "vitest";
-import { canAccess, canEditStudentProfile, sectionsFor, type Section } from "@/lib/permissions";
+import {
+  canAccess,
+  canEditStudentProfile,
+  canResolveScholarshipClaim,
+  sectionsFor,
+  type Section,
+} from "@/lib/permissions";
 
 // Exactly the role table in docs/decisions.md (sidebar / home links only).
 const EXPECTED: Record<string, Section[]> = {
@@ -58,5 +64,12 @@ describe("role permissions", () => {
     for (const role of ["TEACHER", "ASSISTANT", "ADMIN"] as const) {
       expect(canEditStudentProfile(role)).toBe(false);
     }
+  });
+
+  it("only Admins and Super Admins resolve \"I already have a scholarship\" flags", () => {
+    expect(canResolveScholarshipClaim("ADMIN")).toBe(true);
+    expect(canResolveScholarshipClaim("SUPER_ADMIN")).toBe(true);
+    expect(canResolveScholarshipClaim("TEACHER")).toBe(false);
+    expect(canResolveScholarshipClaim("ASSISTANT")).toBe(false);
   });
 });

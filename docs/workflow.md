@@ -22,8 +22,9 @@ features or tickets**. Everything a new chat needs lives in the repo.
    a PR (or pushes to the slice branch). GitHub runs the full suite. Tickets
    with no blockers can be built in parallel by different models.
 4. **Close the slice (one short chat).** Full local check if needed, a few
-   screenshots for the owner, update the Status in `docs/v1-plan.md`, ask the
-   owner's yes for any production migration, owner merges.
+   screenshots for the owner, update the Status in `docs/v1-plan.md`, check
+   production has every migration of the slice (they go there as each ticket
+   passes), owner merges.
 
 If a chat gets long (roughly 100K tokens, or it starts making odd mistakes),
 stop, write what's left into the ticket file, and start a new chat.
@@ -54,7 +55,7 @@ stop, write what's left into the ticket file, and start a new chat.
 
 > Close Slice N per `docs/workflow.md`: check all its tickets are done, run the
 > checks, take at most 3 screenshots, update the Status in `docs/v1-plan.md`,
-> and tell me if a production migration needs my yes.
+> and confirm production has all of the slice's migrations.
 
 ## Build rules (for ticket chats)
 
@@ -68,8 +69,11 @@ stop, write what's left into the ticket file, and start a new chat.
   `npx playwright test e2e/terms-courses.spec.ts`. Before pushing:
   `npm run typecheck`, `npm run lint`, and the ticket's tests. Let GitHub run
   the full suite.
-- Local database only. New database changes are a new Prisma migration
-  (see `docs/setup.md`); never touch production without the owner's yes.
+- Develop and test on the local database. New database changes are a new
+  Prisma migration (see `docs/setup.md`); once the ticket's gate passes and
+  the migration is committed, apply it to production as well (no need to
+  ask; additive only). Nothing else touches production without the owner's
+  yes.
 - Don't decide product behaviour. If the ticket or `docs/decisions.md` doesn't
   answer it, ask the owner (multiple-choice tool, recommendation first).
 - Screenshots only when the ticket says so, at most 2–3.

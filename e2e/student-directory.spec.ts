@@ -170,7 +170,8 @@ test.describe("student directory", () => {
     await page.getByLabel("Status").selectOption("ACTIVE");
     await page.getByLabel("Course").selectOption({ label: `Bible ${tag}` });
     await page.getByLabel("Term").selectOption({ label: term.label });
-    await page.getByLabel("Result").selectOption("PASSED");
+    // By name: the Course filter's options may hold a course called "Result …" from a parallel test.
+    await page.locator('select[name="result"]').selectOption("PASSED");
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(`Dn. Mulu Kassa Ayele${tag}`);

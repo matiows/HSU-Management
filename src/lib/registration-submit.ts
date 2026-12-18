@@ -1,0 +1,127 @@
+import { randomBytes } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { getSettings } from "@/lib/settings";
+import { storageBucket, type StoredFileMetadata } from "@/lib/storage";
+import { createAdminClient } from "@/lib/supabase";
+import type { ScholarshipAnswers } from "@/lib/scholarship-rules";
+
+/** Shared by the New and Existing student forms: receipt, scholarship and token pieces. */
+
+export type SupportContacts = {
+  supportEmail: string | null;
+  supportPhone: string | null;
+  supportTelegram: string | null;
+};
+
+export async function supportContacts(): Promise<SupportContacts> {
+  const settings = await getSettings();
+  return {
+    supportEmail: settings.supportEmail,
+    supportPhone: settings.supportPhone,
+    supportTelegram: settings.supportTelegram,
+  };
+}
+
+export function newEditToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export type ReceiptUploadInput = {
+  tempReceiptPath?: string | null;
+  originalReceiptName?: string | null;
+  receiptMimeType?: string | null;
+};
+
+export const RECEIPT_MISSING_MESSAGE = "The receipt upload is missing. Please upload again.";
+
+/** A temp receipt is present and complete; returns an error message when it is malformed. */
+export function receiptUploadError(input: ReceiptUploadInput): string | null {
+  const tempReceiptPath = input.tempReceiptPath?.trim();
+  if (!tempReceiptPath) return null;
+  if (!tempReceiptPath.startsWith("tmp/")) return RECEIPT_MISSING_MESSAGE;
+  if (!input.originalReceiptName?.trim() || !input.receiptMimeType?.trim()) return RECEIPT_MISSING_MESSAGE;
+  return null;
+}
+
+export async function activeBankExists(bankAccountId: string): Promise<boolean> {
+  const bank = await db.bankAccount.findFirst({ where: { id: bankAccountId, active: true }, select: { id: true } });
+  return Boolean(bank);
+}
+
+/** Best-effort delete of promoted / final Storage objects (after a failed write or a cancel). */
+export async function removeStoredObjects(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  await createAdminClient().storage.from(storageBucket()).remove(paths);
+}
+
+/** StoredFile + pending PaymentSubmission for a promoted receipt. */
+export async function createReceiptRows(
+  tx: Prisma.TransactionClient,
+  input: {
+    file: StoredFileMetadata;
+    studentId: string;
+    registrationId: string;
+    bankAccountId: string | null;
+    amountExpected: number;
+  },
+) {
+  const file = await tx.storedFile.create({
+    data: {
+      kind: input.file.kind,
+      provider: input.file.provider,
+      bucket: input.file.bucket,
+      path: input.file.path,
+      fileName: input.file.fileName,
+      originalName: input.file.originalName,
+      mimeType: input.file.mimeType,
+      sizeBytes: input.file.sizeBytes,
+      studentId: input.studentId,
+    },
+  });
+  return tx.paymentSubmission.create({
+    data: {
+      registrationId: input.registrationId,
+      bankAccountId: input.bankAccountId,
+      receiptFileId: file.id,
+      amountExpected: input.amountExpected,
+      status: "PENDING",
+    },
+  });
+}
+
+/** Pending ScholarshipApplication for the registration's course. */
+export async function createScholarshipRows(
+  tx: Prisma.TransactionClient,
+  input: { studentId: string; registrationId: string; courseId: string; answers: ScholarshipAnswers },
+) {
+  const application = await tx.scholarshipApplication.create({
+    data: {
+      studentId: input.studentId,
+      registrationId: input.registrationId,
+      answers: input.answers,
+      status: "PENDING",
+    },
+  });
+  await tx.scholarshipApplicationCourse.create({
+    data: { applicationId: application.id, courseId: input.courseId },
+  });
+  return application;
+}
+
+/** Deletes a registration's pending payment, file and scholarship rows (cancel). */
+export async function deleteRegistrationRows(
+  tx: Prisma.TransactionClient,
+  input: { paymentIds: string[]; fileIds: string[]; scholarshipIds: string[] },
+) {
+  if (input.paymentIds.length) {
+    await tx.paymentSubmission.deleteMany({ where: { id: { in: input.paymentIds } } });
+  }
+  if (input.fileIds.length) {
+    await tx.storedFile.deleteMany({ where: { id: { in: input.fileIds } } });
+  }
+  if (input.scholarshipIds.length) {
+    await tx.scholarshipApplicationCourse.deleteMany({ where: { applicationId: { in: input.scholarshipIds } } });
+    await tx.scholarshipApplication.deleteMany({ where: { id: { in: input.scholarshipIds } } });
+  }
+}

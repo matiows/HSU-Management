@@ -28,6 +28,17 @@ model SignInLimit {
   updatedAt   DateTime  @updatedAt
 }
 
+/// Existing-form search counter per device / network (Slice 6).
+/// Keyed by an HMAC of the client network address; the raw IP is never stored.
+model SearchLimit {
+  keyHash     String   @id
+  searches    Int      @default(0)
+  windowStart DateTime
+  updatedAt   DateTime @updatedAt
+
+  @@index([windowStart])
+}
+
 model StaffUser {
   id                 String    @id @default(cuid())
   email              String    @unique
@@ -271,7 +282,7 @@ model PaymentSubmission {
   registration   Registration        @relation(fields: [registrationId], references: [id])
   /// Optional: students may pay using details shared outside the site.
   bankAccountId  String?
-  bankAccount    BankAccount?        @relation(fields: [bankAccountId], references: [id])
+  bankAccount    BankAccount?        @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
   receiptFileId  String              @unique
   receiptFile    StoredFile          @relation(fields: [receiptFileId], references: [id])
   amountExpected Int

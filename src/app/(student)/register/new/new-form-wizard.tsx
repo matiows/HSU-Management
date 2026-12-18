@@ -3,40 +3,33 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Dialog, Field } from "@/components/form-parts";
+import { Field } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
-import { buttonClass, checkboxClass, inputClass, textareaClass } from "@/components/styles";
+import { buttonClass, inputClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import {
   isValidEmailShape,
   isValidNewStudentPhone,
   parseNewStudentBasicInfo,
 } from "@/lib/new-student-rules";
-import { formatFeeAmount, validateReceiptFile } from "@/lib/payment-display-rules";
+import { formatFeeAmount } from "@/lib/payment-display-rules";
 import {
-  CAN_PAY_VALUES,
   EMPTY_SCHOLARSHIP_ANSWERS,
-  SCHOLARSHIP_PARAGRAPH_MAX,
-  SITUATION_VALUES,
   parseScholarshipAnswers,
-  scholarshipCounterVisible,
   type ScholarshipAnswersDraft,
 } from "@/lib/scholarship-rules";
 import {
-  checkNewFormDuplicateAction,
-  createReceiptTempUploadAction,
-  removeReceiptTempAction,
-  submitNewFormAction,
-} from "./actions";
+  PaymentBlock,
+  ScholarshipQuestions,
+  TickBox,
+  TickConfirmDialog,
+  useReceiptUpload,
+  type WizardBank,
+} from "../shared/payment-parts";
+import { checkNewFormDuplicateAction, submitNewFormAction } from "./actions";
 
 export type WizardTerm = { id: string; label: string; fee: number };
 export type WizardCourse = { id: string; nameAm: string; nameEn: string };
-export type WizardBank = {
-  id: string;
-  bankName: string;
-  accountName: string;
-  accountNumber: string;
-};
 
 type BasicFields = {
   firstName: string;
@@ -53,17 +46,6 @@ const EMPTY: BasicFields = {
   phone: "",
   email: "",
 };
-
-function mimeFromFile(file: File): string {
-  if (file.type) return file.type;
-  const lower = file.name.toLowerCase();
-  if (lower.endsWith(".heic") || lower.endsWith(".heif")) return "image/heic";
-  if (lower.endsWith(".png")) return "image/png";
-  if (lower.endsWith(".webp")) return "image/webp";
-  if (lower.endsWith(".pdf")) return "application/pdf";
-  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-  return "";
-}
 
 export function NewFormWizard({
   lang,
@@ -92,11 +74,6 @@ export function NewFormWizard({
   const [bankAccountId, setBankAccountId] = useState("");
   const [wantsScholarship, setWantsScholarship] = useState(false);
   const [scholarshipAnswers, setScholarshipAnswers] = useState<ScholarshipAnswersDraft>(EMPTY_SCHOLARSHIP_ANSWERS);
-  const [tempPath, setTempPath] = useState<string | null>(null);
-  const [receiptName, setReceiptName] = useState<string | null>(null);
-  const [receiptMimeType, setReceiptMimeType] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [receiptError, setReceiptError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const [shownContacts, setShownContacts] = useState(contacts);
@@ -106,10 +83,11 @@ export function NewFormWizard({
 
   const courseName = lang === "am" ? course.nameAm : course.nameEn;
   const copy = t.newForm;
-  const scholarshipCopy = copy.scholarshipStep;
+  const receipt = useReceiptUpload(copy.errors);
+  const { tempPath, receiptName, receiptMimeType, uploading } = receipt;
   const selectedTerm = terms.find((term) => term.id === termId) ?? (terms.length === 1 ? terms[0] : null);
   const paymentNote = lang === "am" ? paymentNoteAm : paymentNoteEn;
-  const receiptReady = Boolean(tempPath);
+  const receiptReady = receipt.ready;
   const canLeaveStep2 =
     Boolean(termId) && !uploading && (wantsScholarship || receiptReady) && !pending && !submitted;
   const stepLabel =
@@ -177,73 +155,6 @@ export function NewFormWizard({
     setStep(2);
   }
 
-  async function clearReceipt() {
-    const previous = tempPath;
-    setTempPath(null);
-    setReceiptName(null);
-    setReceiptMimeType(null);
-    setReceiptError(null);
-    if (previous) {
-      void removeReceiptTempAction(previous);
-    }
-  }
-
-  async function uploadReceipt(file: File) {
-    setReceiptError(null);
-    const mimeType = mimeFromFile(file);
-    const validated = validateReceiptFile({ mimeType, sizeBytes: file.size });
-    if (!validated.ok) {
-      setReceiptError(
-        validated.error === "FILE_TOO_LARGE" ? copy.errors.receiptTooLarge : copy.errors.receiptType,
-      );
-      return;
-    }
-
-    setUploading(true);
-    try {
-      if (tempPath) {
-        void removeReceiptTempAction(tempPath);
-        setTempPath(null);
-        setReceiptName(null);
-        setReceiptMimeType(null);
-      }
-
-      const signed = await createReceiptTempUploadAction({
-        fileName: file.name,
-        mimeType: validated.value.mimeType,
-        sizeBytes: validated.value.sizeBytes,
-      });
-      if (!signed.ok) {
-        setReceiptError(
-          signed.error === "FILE_TOO_LARGE"
-            ? copy.errors.receiptTooLarge
-            : signed.error === "FILE_TYPE"
-              ? copy.errors.receiptType
-              : copy.errors.receiptUploadFailed,
-        );
-        return;
-      }
-
-      const put = await fetch(signed.value.signedUrl, {
-        method: "PUT",
-        headers: { "Content-Type": validated.value.mimeType },
-        body: file,
-      });
-      if (!put.ok) {
-        setReceiptError(copy.errors.receiptUploadFailed);
-        return;
-      }
-
-      setTempPath(signed.value.path);
-      setReceiptName(file.name);
-      setReceiptMimeType(validated.value.mimeType);
-    } catch {
-      setReceiptError(copy.errors.receiptUploadFailed);
-    } finally {
-      setUploading(false);
-    }
-  }
-
   function onScholarshipCheckboxChange(checked: boolean) {
     setSubmitError(null);
     if (checked) {
@@ -252,16 +163,6 @@ export function NewFormWizard({
     }
     setWantsScholarship(false);
     if (step === 3) setStep(2);
-  }
-
-  function confirmScholarship() {
-    setWantsScholarship(true);
-    scholarshipDialog.current?.close();
-  }
-
-  function cancelScholarshipConfirm() {
-    setWantsScholarship(false);
-    scholarshipDialog.current?.close();
   }
 
   function goToScholarshipStep() {
@@ -336,32 +237,6 @@ export function NewFormWizard({
   function setAnswer<K extends keyof ScholarshipAnswersDraft>(key: K, value: ScholarshipAnswersDraft[K]) {
     setScholarshipAnswers((prev) => ({ ...prev, [key]: value }));
     setSubmitError(null);
-  }
-
-  function paragraphField(
-    key: "needReason" | "courseHelp" | "other",
-    label: string,
-    testId: string,
-  ) {
-    const value = scholarshipAnswers[key];
-    const remaining = SCHOLARSHIP_PARAGRAPH_MAX - value.length;
-    return (
-      <Field label={label}>
-        <textarea
-          className={textareaClass}
-          rows={4}
-          maxLength={SCHOLARSHIP_PARAGRAPH_MAX}
-          value={value}
-          onChange={(e) => setAnswer(key, e.target.value)}
-          data-testid={testId}
-        />
-        {scholarshipCounterVisible(value.length) && (
-          <p className="text-12 text-muted" data-testid={`${testId}-counter`}>
-            {remaining} {scholarshipCopy.charsLeft}
-          </p>
-        )}
-      </Field>
-    );
   }
 
   return (
@@ -496,123 +371,23 @@ export function NewFormWizard({
           )}
 
           {/* Order: fee → note → banks → receipt → scholarship */}
-          {feeText && (
-            <div className="space-y-1" data-testid="fee-display">
-              <p className="text-12 font-medium text-brand">{copy.courseStep.feeLabel}</p>
-              <p className="text-15 text-foreground">{feeText}</p>
-            </div>
-          )}
+          <PaymentBlock
+            copy={copy.courseStep}
+            feeText={feeText}
+            paymentNote={paymentNote}
+            banks={banks}
+            bankAccountId={bankAccountId}
+            onBankChange={setBankAccountId}
+            receipt={receipt}
+          />
 
-          {paymentNote && (
-            <p className="text-13 text-muted" data-testid="payment-note">
-              {paymentNote}
-            </p>
-          )}
-
-          <div className="space-y-2" data-testid="banks-block">
-            <p className="text-12 font-medium text-brand">{copy.courseStep.banksHeading}</p>
-            {banks.length === 0 ? (
-              <p className="text-13 text-muted" data-testid="banks-empty">
-                {copy.courseStep.banksEmpty}
-              </p>
-            ) : (
-              <>
-                <p className="text-13 text-muted">{copy.courseStep.banksHint}</p>
-                <ul className="space-y-2" data-testid="banks-list">
-                  {banks.map((bank) => (
-                    <li key={bank.id} className="text-13 text-foreground" data-testid={`bank-${bank.id}`}>
-                      <span className="font-medium">{bank.bankName}</span>
-                      {" · "}
-                      {bank.accountName}
-                      {" · "}
-                      {bank.accountNumber}
-                    </li>
-                  ))}
-                </ul>
-                <Field label={copy.courseStep.bankOptional}>
-                  <select
-                    className={inputClass}
-                    name="bankAccountId"
-                    value={bankAccountId}
-                    onChange={(e) => setBankAccountId(e.target.value)}
-                    data-testid="bank-picker"
-                  >
-                    <option value="">{copy.courseStep.bankNone}</option>
-                    {banks.map((bank) => (
-                      <option key={bank.id} value={bank.id}>
-                        {bank.bankName}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </>
-            )}
-          </div>
-
-          <div className="space-y-2" data-testid="receipt-block">
-            <Field label={copy.courseStep.receiptLabel} hint={copy.courseStep.receiptHint}>
-              <input
-                className={inputClass}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,application/pdf,image/heic,image/heif,.heic,.heif"
-                disabled={uploading}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) void uploadReceipt(file);
-                }}
-                data-testid="receipt-input"
-              />
-            </Field>
-            {uploading && (
-              <p className="text-13 text-muted" data-testid="receipt-uploading">
-                {copy.courseStep.receiptUploading}
-              </p>
-            )}
-            {receiptReady && !uploading && (
-              <div className="flex flex-wrap items-center gap-2" data-testid="receipt-ready">
-                <p className="text-13 text-foreground">
-                  {copy.courseStep.receiptReady}
-                  {receiptName ? ` (${receiptName})` : ""}
-                </p>
-                <button
-                  type="button"
-                  className={buttonClass("secondary")}
-                  onClick={() => document.querySelector<HTMLInputElement>('[data-testid="receipt-input"]')?.click()}
-                  data-testid="receipt-replace"
-                >
-                  {copy.courseStep.receiptReplace}
-                </button>
-                <button
-                  type="button"
-                  className={buttonClass("secondary")}
-                  onClick={() => void clearReceipt()}
-                  data-testid="receipt-remove"
-                >
-                  {copy.courseStep.receiptRemove}
-                </button>
-              </div>
-            )}
-            {receiptError && (
-              <p role="alert" className="text-13 text-danger" data-testid="receipt-error">
-                {receiptError}
-              </p>
-            )}
-          </div>
-
-          <label className="flex items-start gap-2 text-13 text-foreground" data-testid="scholarship-tick">
-            <input
-              type="checkbox"
-              className={checkboxClass}
-              checked={wantsScholarship}
-              onChange={(e) => onScholarshipCheckboxChange(e.target.checked)}
-              data-testid="scholarship-checkbox"
-            />
-            <span>
-              <span className="font-medium">{copy.courseStep.scholarshipLabel}</span>
-              <span className="mt-0.5 block text-12 text-muted">{copy.courseStep.scholarshipHint}</span>
-            </span>
-          </label>
+          <TickBox
+            label={copy.courseStep.scholarshipLabel}
+            hint={copy.courseStep.scholarshipHint}
+            checked={wantsScholarship}
+            onChange={onScholarshipCheckboxChange}
+            testId="scholarship-checkbox"
+          />
 
           {submitError && (
             <p role="alert" className="text-13 text-danger" data-testid="submit-error">
@@ -651,45 +426,7 @@ export function NewFormWizard({
 
       {step === 3 && (
         <div className="space-y-4" data-testid="scholarship-step">
-          <p className="text-13 text-muted" data-testid="scholarship-intro">
-            {scholarshipCopy.intro}
-          </p>
-
-          <Field label={scholarshipCopy.situation}>
-            <select
-              className={inputClass}
-              value={scholarshipAnswers.situation}
-              onChange={(e) => setAnswer("situation", e.target.value as ScholarshipAnswersDraft["situation"])}
-              data-testid="scholarship-situation"
-            >
-              <option value="">—</option>
-              {SITUATION_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {scholarshipCopy.situationOptions[value]}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          <Field label={scholarshipCopy.canPay}>
-            <select
-              className={inputClass}
-              value={scholarshipAnswers.canPay}
-              onChange={(e) => setAnswer("canPay", e.target.value as ScholarshipAnswersDraft["canPay"])}
-              data-testid="scholarship-can-pay"
-            >
-              <option value="">—</option>
-              {CAN_PAY_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {scholarshipCopy.canPayOptions[value]}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          {paragraphField("needReason", scholarshipCopy.needReason, "scholarship-need-reason")}
-          {paragraphField("courseHelp", scholarshipCopy.courseHelp, "scholarship-course-help")}
-          {paragraphField("other", scholarshipCopy.other, "scholarship-other")}
+          <ScholarshipQuestions copy={copy.scholarshipStep} answers={scholarshipAnswers} onChange={setAnswer} />
 
           {submitError && (
             <p role="alert" className="text-13 text-danger" data-testid="submit-error">
@@ -722,35 +459,16 @@ export function NewFormWizard({
         </div>
       )}
 
-      <Dialog
+      <TickConfirmDialog
         dialogRef={scholarshipDialog}
         title={copy.courseStep.scholarshipConfirmTitle}
-        onClose={() => {
-          if (!wantsScholarship) setWantsScholarship(false);
-        }}
-      >
-        <p className="text-muted" data-testid="scholarship-confirm-body">
-          {copy.courseStep.scholarshipConfirmBody}
-        </p>
-        <div className="flex justify-end gap-2 pt-1">
-          <button
-            type="button"
-            className={buttonClass("secondary")}
-            onClick={cancelScholarshipConfirm}
-            data-testid="scholarship-confirm-cancel"
-          >
-            {copy.courseStep.scholarshipConfirmCancel}
-          </button>
-          <button
-            type="button"
-            className={buttonClass("primary")}
-            onClick={confirmScholarship}
-            data-testid="scholarship-confirm-yes"
-          >
-            {copy.courseStep.scholarshipConfirm}
-          </button>
-        </div>
-      </Dialog>
+        body={copy.courseStep.scholarshipConfirmBody}
+        confirmLabel={copy.courseStep.scholarshipConfirm}
+        cancelLabel={copy.courseStep.scholarshipConfirmCancel}
+        onConfirm={() => setWantsScholarship(true)}
+        onCancel={() => setWantsScholarship(false)}
+        testIdPrefix="scholarship-confirm"
+      />
     </section>
   );
 }

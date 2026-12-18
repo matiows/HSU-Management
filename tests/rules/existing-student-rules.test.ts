@@ -1,0 +1,455 @@
+import { describe, expect, it } from "vitest";
+import {
+  EXISTING_SEARCH_LIMIT,
+  FEEDBACK_COMMENT_MAX,
+  capSearchResults,
+  courseCardsForTerm,
+  existingRegistrationBlock,
+  existingThanksStatus,
+  feedbackCounterVisible,
+  latestRegistration,
+  matchesExistingSearch,
+  parseExistingEdit,
+  parseExistingPayment,
+  parseFeedback,
+  parseSearchQuery,
+  selectedCardAfterTermChange,
+  type CardRegistration,
+  type ExistingTermRef,
+  type TermOrderRef,
+} from "@/lib/existing-student-rules";
+
+const now = new Date("2026-11-15T12:00:00.000Z");
+const opened = new Date("2026-11-01T00:00:00.000Z");
+
+const catalog = [
+  { id: "c1", sequence: 1, active: true },
+  { id: "c2", sequence: 2, active: true },
+  { id: "c3", sequence: 3, active: true },
+];
+const allCourseIds = ["c1", "c2", "c3"];
+
+function term(over: Partial<TermOrderRef> & { id?: string } = {}): TermOrderRef {
+  return {
+    startsOn: null,
+    academicYear: "2025-2026",
+    seasonNumber: 1,
+    createdAt: new Date("2025-01-01T00:00:00.000Z"),
+    ...over,
+  };
+}
+
+let regSeq = 0;
+function reg(
+  courseId: string,
+  result: CardRegistration["result"],
+  startsOn: string,
+  termId = `t-${startsOn}`,
+): CardRegistration {
+  regSeq += 1;
+  return {
+    id: `r${regSeq}`,
+    courseId,
+    result,
+    termId,
+    term: term({ startsOn: new Date(startsOn) }),
+  };
+}
+
+describe("parseSearchQuery", () => {
+  it("treats a trimmed query under 3 characters as too short", () => {
+    expect(parseSearchQuery("  ab ")).toEqual({ kind: "too_short" });
+    expect(parseSearchQuery("")).toEqual({ kind: "too_short" });
+  });
+
+  it("treats digits and phone punctuation as a phone search needing 9 digits", () => {
+    expect(parseSearchQuery("+251 911-223 344")).toEqual({ kind: "phone", digits: "251911223344" });
+    expect(parseSearchQuery("(0911) 223344")).toEqual({ kind: "phone", digits: "0911223344" });
+    expect(parseSearchQuery("0911 22")).toEqual({ kind: "too_short", phone: true });
+  });
+
+  it("treats everything else as a text search", () => {
+    expect(parseSearchQuery("  Abe  ")).toEqual({ kind: "text", text: "abe" });
+    expect(parseSearchQuery("abebe@example.com")).toEqual({ kind: "text", text: "abebe@example.com" });
+    expect(parseSearchQuery("Abebe   Kebede")).toEqual({ kind: "text", text: "abebe kebede" });
+    expect(parseSearchQuery("ab1")).toEqual({ kind: "text", text: "ab1" });
+  });
+});
+
+describe("matchesExistingSearch", () => {
+  const student = {
+    firstName: "Abebe",
+    middleName: "Kebede",
+    lastName: "Tesfaye",
+    email: "Abebe.K@Example.com",
+    secondaryEmail: "work@church.org",
+    phone: "+251 911 223 344",
+    secondaryPhone: "0922 334 455",
+  };
+
+  it("matches phone on the last 9 digits of primary or secondary", () => {
+    expect(matchesExistingSearch(student, parseSearchQuery("0911223344"))).toBe(true);
+    expect(matchesExistingSearch(student, parseSearchQuery("+251911223344"))).toBe(true);
+    expect(matchesExistingSearch(student, parseSearchQuery("+251 922 334 455"))).toBe(true);
+    expect(matchesExistingSearch(student, parseSearchQuery("0911223345"))).toBe(false);
+  });
+
+  it("does not match a partial phone number", () => {
+    expect(matchesExistingSearch(student, parseSearchQuery("911223344"))).toBe(true);
+    expect(matchesExistingSearch(student, parseSearchQuery("0911 22"))).toBe(false);
+  });
+
+  it("matches text partially and case-insensitively on names and emails", () => {
+    for (const q of ["abe", "KEBED", "tesf", "example.com", "WORK@", "abebe kebede", "Kebede Tesfaye"]) {
+      expect(matchesExistingSearch(student, parseSearchQuery(q)), q).toBe(true);
+    }
+    expect(matchesExistingSearch(student, parseSearchQuery("almaz"))).toBe(false);
+  });
+
+  it("never matches text against phone digits", () => {
+    expect(matchesExistingSearch(student, parseSearchQuery("911a"))).toBe(false);
+  });
+
+  it("never matches a too-short query", () => {
+    expect(matchesExistingSearch(student, parseSearchQuery("ab"))).toBe(false);
+  });
+
+  it("handles missing optional fields", () => {
+    const bare = { firstName: "Sara", middleName: null, lastName: "", email: null, secondaryEmail: null, phone: null, secondaryPhone: null };
+    expect(matchesExistingSearch(bare, parseSearchQuery("sara"))).toBe(true);
+    expect(matchesExistingSearch(bare, parseSearchQuery("0911223344"))).toBe(false);
+  });
+});
+
+describe("capSearchResults", () => {
+  it("keeps at most 10 and flags more", () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => i);
+    expect(EXISTING_SEARCH_LIMIT).toBe(10);
+    expect(capSearchResults(eleven)).toEqual({ results: eleven.slice(0, 10), more: true });
+    expect(capSearchResults(eleven.slice(0, 10))).toEqual({ results: eleven.slice(0, 10), more: false });
+  });
+});
+
+describe("latestRegistration", () => {
+  it("picks the newest term by start date", () => {
+    const a = reg("c1", "PASSED", "2026-01-05");
+    const b = reg("c2", "UNSET", "2026-09-01");
+    const c = reg("c1", "FAILED", "2025-09-01");
+    expect(latestRegistration([a, b, c])?.id).toBe(b.id);
+  });
+
+  it("orders terms without a start date by academic year, season number, then created", () => {
+    const base = { courseId: "c1", result: "UNSET" as const };
+    const r1 = { ...base, id: "y1", termId: "t1", term: term({ academicYear: "2025-2026", seasonNumber: 3 }) };
+    const r2 = { ...base, id: "y2", termId: "t2", term: term({ academicYear: "2026-2027", seasonNumber: 1 }) };
+    const r3 = { ...base, id: "y3", termId: "t3", term: term({ academicYear: "2026-2027", seasonNumber: 2 }) };
+    expect(latestRegistration([r1, r3, r2])?.id).toBe("y3");
+
+    const early = { ...base, id: "e", termId: "t4", term: term({ academicYear: "2026-2027", seasonNumber: 2, createdAt: new Date("2026-01-01") }) };
+    const late = { ...base, id: "l", termId: "t5", term: term({ academicYear: "2026-2027", seasonNumber: 2, createdAt: new Date("2026-02-01") }) };
+    expect(latestRegistration([late, early])?.id).toBe("l");
+  });
+
+  it("returns null with no registrations", () => {
+    expect(latestRegistration([])).toBeNull();
+  });
+});
+
+describe("courseCardsForTerm", () => {
+  const cards = (registrations: CardRegistration[], termCourseIds = allCourseIds, cat = catalog) =>
+    courseCardsForTerm({ catalog: cat, registrations, termCourseIds }).map((c) => [c.courseId, c.kind, c.choice]);
+
+  it("gives a student with no history only the starter course", () => {
+    expect(cards([])).toEqual([["c1", "starter", "NEW_STUDENT"]]);
+  });
+
+  it("skips a retired first course for the starter card", () => {
+    const cat = [{ id: "c1", sequence: 1, active: false }, ...catalog.slice(1)];
+    expect(cards([], allCourseIds, cat)).toEqual([["c2", "starter", "NEW_STUDENT"]]);
+  });
+
+  it("drops the starter when it is not in the term", () => {
+    expect(cards([], ["c2", "c3"])).toEqual([]);
+  });
+
+  it("offers only the next course after a pass", () => {
+    expect(cards([reg("c1", "PASSED", "2026-01-01")])).toEqual([["c2", "next", "NEXT_COURSE"]]);
+  });
+
+  it("offers next (NEXT_COURSE) and same again (RETAKE) when the result is not set", () => {
+    expect(cards([reg("c1", "UNSET", "2026-01-01")])).toEqual([
+      ["c2", "next", "NEXT_COURSE"],
+      ["c1", "again", "RETAKE"],
+    ]);
+  });
+
+  it("offers next (CONTINUE_AFTER_FAIL) and same again (RETAKE) after a fail", () => {
+    expect(cards([reg("c2", "FAILED", "2026-01-01"), reg("c1", "PASSED", "2025-06-01")])).toEqual([
+      ["c3", "next", "CONTINUE_AFTER_FAIL"],
+      ["c2", "again", "RETAKE"],
+    ]);
+  });
+
+  it("has no next card when the latest is the last course", () => {
+    expect(cards([reg("c3", "FAILED", "2026-01-01")])).toEqual([["c3", "again", "RETAKE"]]);
+    expect(cards([reg("c3", "PASSED", "2026-01-01")])).toEqual([]);
+  });
+
+  it("offers earlier fails never passed as RETAKE", () => {
+    const history = [
+      reg("c1", "FAILED", "2025-01-01"),
+      reg("c2", "PASSED", "2026-01-01"),
+    ];
+    expect(cards(history)).toEqual([
+      ["c3", "next", "NEXT_COURSE"],
+      ["c1", "again", "RETAKE"],
+    ]);
+  });
+
+  it("drops an earlier fail that was passed later", () => {
+    const history = [
+      reg("c1", "FAILED", "2025-01-01"),
+      reg("c1", "PASSED", "2025-06-01"),
+      reg("c2", "PASSED", "2026-01-01"),
+    ];
+    expect(cards(history)).toEqual([["c3", "next", "NEXT_COURSE"]]);
+  });
+
+  it("never offers a passed course and never duplicates", () => {
+    const history = [
+      reg("c2", "FAILED", "2024-01-01"),
+      reg("c2", "PASSED", "2024-06-01"),
+      reg("c1", "FAILED", "2025-01-01"),
+      reg("c1", "FAILED", "2025-06-01"),
+    ];
+    // Latest is c1 failed: next is c2 (passed → dropped), c1 again once.
+    expect(cards(history)).toEqual([["c1", "again", "RETAKE"]]);
+  });
+
+  it("records a next course that was failed before as a retake", () => {
+    const history = [reg("c2", "FAILED", "2025-01-01"), reg("c1", "PASSED", "2026-01-01")];
+    expect(cards(history)).toEqual([["c2", "again", "RETAKE"]]);
+  });
+
+  it("drops retired or not-in-term courses", () => {
+    const cat = [catalog[0], { id: "c2", sequence: 2, active: false }, catalog[2]];
+    expect(cards([reg("c1", "UNSET", "2026-01-01")], allCourseIds, cat)).toEqual([["c1", "again", "RETAKE"]]);
+    expect(cards([reg("c1", "UNSET", "2026-01-01")], ["c2"])).toEqual([["c2", "next", "NEXT_COURSE"]]);
+  });
+});
+
+describe("existingRegistrationBlock", () => {
+  const openTerm = (id: string, courseIds = allCourseIds): ExistingTermRef => ({ id, opensAt: opened, closesAt: null, courseIds });
+  const closedTerm = (id: string): ExistingTermRef => ({ id, opensAt: opened, closesAt: new Date("2026-11-10T00:00:00.000Z"), courseIds: allCourseIds });
+  const block = (registrations: CardRegistration[], terms: ExistingTermRef[], cat = catalog) =>
+    existingRegistrationBlock({ catalog: cat, registrations, terms, now });
+
+  it("is FINISHED when the last course is passed and nothing is left to retake", () => {
+    expect(block([reg("c3", "PASSED", "2026-01-01")], [openTerm("open")])).toEqual({ state: "FINISHED" });
+    expect(block([reg("c3", "PASSED", "2026-01-01")], [])).toEqual({ state: "FINISHED" });
+  });
+
+  it("is not finished when an earlier fail is still open", () => {
+    const history = [reg("c1", "FAILED", "2025-01-01"), reg("c3", "PASSED", "2026-01-01")];
+    expect(block(history, [openTerm("open")])).toEqual({ state: "OK", termIds: ["open"] });
+  });
+
+  it("is NO_OPEN_TERM when no term is open", () => {
+    expect(block([reg("c1", "PASSED", "2026-01-01")], [closedTerm("closed")])).toEqual({ state: "NO_OPEN_TERM" });
+    expect(block([], [openTerm("empty", [])])).toEqual({ state: "NO_OPEN_TERM" });
+  });
+
+  it("is ALREADY_REGISTERED when every open term already has a registration", () => {
+    const history = [reg("c1", "PASSED", "2026-01-01"), reg("c2", "UNSET", "2026-11-01", "open")];
+    expect(block(history, [openTerm("open")])).toEqual({
+      state: "ALREADY_REGISTERED",
+      registered: [{ termId: "open", courseId: "c2" }],
+    });
+  });
+
+  it("hides only the terms already registered when several are open", () => {
+    const history = [reg("c1", "PASSED", "2026-01-01"), reg("c2", "UNSET", "2026-11-01", "a")];
+    expect(block(history, [openTerm("a"), openTerm("b")])).toEqual({ state: "OK", termIds: ["b"] });
+  });
+
+  it("is NOTHING_RUNNING when no remaining open term has a card", () => {
+    expect(block([reg("c1", "PASSED", "2026-01-01")], [openTerm("open", ["c1", "c3"])])).toEqual({
+      state: "NOTHING_RUNNING",
+    });
+  });
+
+  it("lists only open terms that have a card", () => {
+    expect(
+      block([reg("c1", "PASSED", "2026-01-01")], [openTerm("x", ["c1"]), openTerm("y", ["c2"]), closedTerm("z")]),
+    ).toEqual({ state: "OK", termIds: ["y"] });
+  });
+
+  it("gives a student with no history the starter course terms", () => {
+    expect(block([], [openTerm("x", ["c2"]), openTerm("y", ["c1"])])).toEqual({ state: "OK", termIds: ["y"] });
+  });
+});
+
+describe("parseExistingPayment", () => {
+  it("rejects both scholarship ticks together", () => {
+    const r = parseExistingPayment({ considerMe: true, hasScholarship: true, hasReceipt: true });
+    expect(r).toEqual({ ok: false, error: "BOTH_TICKED" });
+  });
+
+  it("requires a receipt unless a scholarship tick is on", () => {
+    expect(parseExistingPayment({ considerMe: false, hasScholarship: false, hasReceipt: false })).toEqual({
+      ok: false,
+      error: "RECEIPT_REQUIRED",
+    });
+  });
+
+  it.each([
+    ["pay only", { considerMe: false, hasScholarship: false, hasReceipt: true }, "PENDING_REVIEW", false, false],
+    ["consider me", { considerMe: true, hasScholarship: false, hasReceipt: false }, "AWAITING_SCHOLARSHIP", true, false],
+    ["consider me + receipt", { considerMe: true, hasScholarship: false, hasReceipt: true }, "PENDING_REVIEW", true, false],
+    ["already have one", { considerMe: false, hasScholarship: true, hasReceipt: false }, "AWAITING_SCHOLARSHIP", false, true],
+    ["already have one + receipt", { considerMe: false, hasScholarship: true, hasReceipt: true }, "PENDING_REVIEW", false, true],
+  ])("%s", (_name, input, paymentStatus, wantsScholarship, claimsSponsorship) => {
+    expect(parseExistingPayment(input)).toEqual({
+      ok: true,
+      value: { paymentStatus, wantsScholarship, claimsSponsorship, raisesSponsorshipFlag: claimsSponsorship },
+    });
+  });
+});
+
+describe("parseFeedback", () => {
+  it("accepts a rating of 1–5 and an optional comment", () => {
+    expect(parseFeedback({ rating: "4", comment: "  Good  " })).toEqual({
+      ok: true,
+      value: { rating: 4, comment: "Good" },
+    });
+    expect(parseFeedback({ rating: 1, comment: "" })).toEqual({ ok: true, value: { rating: 1, comment: null } });
+    expect(parseFeedback({ rating: "", comment: "Only words" })).toEqual({
+      ok: true,
+      value: { rating: null, comment: "Only words" },
+    });
+  });
+
+  it("treats both empty as no feedback", () => {
+    expect(parseFeedback({ rating: "", comment: "   " })).toEqual({ ok: true, value: null });
+    expect(parseFeedback({ rating: null, comment: null })).toEqual({ ok: true, value: null });
+  });
+
+  it("rejects ratings outside 1–5", () => {
+    for (const rating of ["0", "6", "3.5", "x", 7]) {
+      expect(parseFeedback({ rating, comment: "" }), String(rating)).toEqual({ ok: false, error: "RATING" });
+    }
+  });
+
+  it("rejects a comment over 1000 characters", () => {
+    expect(FEEDBACK_COMMENT_MAX).toBe(1000);
+    expect(parseFeedback({ rating: "", comment: "a".repeat(1000) }).ok).toBe(true);
+    expect(parseFeedback({ rating: "", comment: "a".repeat(1001) })).toEqual({ ok: false, error: "COMMENT_LONG" });
+  });
+});
+
+describe("selectedCardAfterTermChange", () => {
+  const a = { courseId: "a" };
+  const b = { courseId: "b" };
+
+  it("preselects a single card", () => {
+    expect(selectedCardAfterTermChange([b], null)).toBe("b");
+    expect(selectedCardAfterTermChange([b], "a")).toBe("b");
+  });
+
+  it("keeps the course the student tapped when the new term still offers it", () => {
+    expect(selectedCardAfterTermChange([a, b], "b")).toBe("b");
+  });
+
+  it("selects nothing among several cards when the tapped course isn't offered", () => {
+    expect(selectedCardAfterTermChange([a, b], null)).toBeNull();
+    expect(selectedCardAfterTermChange([a, b], "c")).toBeNull();
+  });
+
+  it("selects nothing without cards", () => {
+    expect(selectedCardAfterTermChange([], "a")).toBeNull();
+  });
+});
+
+describe("feedback comment counter", () => {
+  it("shows only near the 1000-character limit", () => {
+    expect(feedbackCounterVisible(899)).toBe(false);
+    expect(feedbackCounterVisible(900)).toBe(true);
+    expect(feedbackCounterVisible(1000)).toBe(true);
+  });
+});
+
+describe("existingThanksStatus", () => {
+  it("names the status lines for each path", () => {
+    const status = (wantsScholarship: boolean, claimsSponsorship: boolean, hasReceipt: boolean) =>
+      existingThanksStatus({ wantsScholarship, claimsSponsorship, hasReceipt });
+    expect(status(false, false, true)).toEqual(["receipt"]);
+    expect(status(true, false, false)).toEqual(["scholarship"]);
+    expect(status(true, false, true)).toEqual(["both"]);
+    expect(status(false, true, false)).toEqual(["claim"]);
+    // Owner, 18 Dec 2026: the tick with a receipt shows both lines.
+    expect(status(false, true, true)).toEqual(["receipt", "claim"]);
+  });
+});
+
+describe("parseExistingEdit (the scholarship tick on the edit link)", () => {
+  const current = { wantsScholarship: false, claimsSponsorship: false, hasReceipt: true };
+
+  it("leaves payment alone when the tick doesn't change", () => {
+    expect(parseExistingEdit({ current, hasScholarship: false, newReceipt: false })).toEqual({
+      ok: true,
+      value: { claimsSponsorship: false, paymentStatus: null, flag: "none" },
+    });
+  });
+
+  it("ticking raises the flag; status follows the receipt", () => {
+    expect(parseExistingEdit({ current, hasScholarship: true, newReceipt: false })).toEqual({
+      ok: true,
+      value: { claimsSponsorship: true, paymentStatus: "PENDING_REVIEW", flag: "raise" },
+    });
+    const noReceipt = { ...current, hasReceipt: false, wantsScholarship: false };
+    // (A pay-only registration always has a receipt; this is the tick → untick → tick case.)
+    expect(parseExistingEdit({ current: { ...noReceipt, claimsSponsorship: false }, hasScholarship: true, newReceipt: false }))
+      .toEqual({ ok: true, value: { claimsSponsorship: true, paymentStatus: "AWAITING_SCHOLARSHIP", flag: "raise" } });
+  });
+
+  it("unticking with no receipt needs a new receipt, then resolves the flag", () => {
+    const ticked = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: false };
+    expect(parseExistingEdit({ current: ticked, hasScholarship: false, newReceipt: false })).toEqual({
+      ok: false,
+      error: "RECEIPT_REQUIRED",
+    });
+    expect(parseExistingEdit({ current: ticked, hasScholarship: false, newReceipt: true })).toEqual({
+      ok: true,
+      value: { claimsSponsorship: false, paymentStatus: "PENDING_REVIEW", flag: "resolve" },
+    });
+  });
+
+  it("unticking with a receipt on file just resolves the flag", () => {
+    const ticked = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: true };
+    expect(parseExistingEdit({ current: ticked, hasScholarship: false, newReceipt: false })).toEqual({
+      ok: true,
+      value: { claimsSponsorship: false, paymentStatus: "PENDING_REVIEW", flag: "resolve" },
+    });
+  });
+
+  it("is exclusive with a scholarship application", () => {
+    const applied = { wantsScholarship: true, claimsSponsorship: false, hasReceipt: false };
+    expect(parseExistingEdit({ current: applied, hasScholarship: true, newReceipt: false })).toEqual({
+      ok: false,
+      error: "BOTH_TICKED",
+    });
+    expect(parseExistingEdit({ current: applied, hasScholarship: false, newReceipt: false }).ok).toBe(true);
+  });
+
+  it("never replaces or adds a receipt except to untick", () => {
+    expect(parseExistingEdit({ current, hasScholarship: false, newReceipt: true })).toEqual({
+      ok: false,
+      error: "RECEIPT_NOT_ALLOWED",
+    });
+    const ticked = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: false };
+    expect(parseExistingEdit({ current: ticked, hasScholarship: true, newReceipt: true })).toEqual({
+      ok: false,
+      error: "RECEIPT_NOT_ALLOWED",
+    });
+  });
+});

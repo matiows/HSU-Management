@@ -1,7 +1,8 @@
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
-import { canAccess, canEditStudentProfile } from "@/lib/permissions";
+import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
+import { SCHOLARSHIP_CLAIM_LABEL } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { directoryFilterOptions, getStudentPage, listStudentChangeHistory } from "@/lib/students";
 import { ChangeHistoryPanel } from "../change-history";
@@ -10,6 +11,7 @@ import {
   DeleteHistoryForm,
   ProfileEditForm,
   ResolveConflictForm,
+  ResolveScholarshipClaimForm,
   ResultForm,
   StatusForm,
 } from "../student-forms";
@@ -50,6 +52,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
 
   const canEditResults = canAccess(staff.role, "resultsStatus");
   const canEditProfile = canEditStudentProfile(staff.role);
+  const canResolveClaims = canResolveScholarshipClaim(staff.role);
   const { id } = await params;
   const [student, changeHistory] = await Promise.all([getStudentPage(id), listStudentChangeHistory(id, 1)]);
 
@@ -61,7 +64,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     );
   }
 
-  const { profile, history, conflicts } = student;
+  const { profile, history, conflicts, scholarshipClaims } = student;
   const historyOptions = canEditResults ? await directoryFilterOptions() : null;
   const profileInitial = Object.fromEntries(
     PROFILE_FIELDS.map((field) => [
@@ -84,6 +87,11 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               {conflicts.length} result conflict{conflicts.length === 1 ? "" : "s"}
             </StatusBadge>
           ) : null}
+          {scholarshipClaims.length > 0 ? (
+            <StatusBadge tone="warning">
+              {scholarshipClaims.length} scholarship claim{scholarshipClaims.length === 1 ? "" : "s"}
+            </StatusBadge>
+          ) : null}
         </div>
       </PageHeader>
 
@@ -104,6 +112,38 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                 ) : (
                   <p className="text-brand">{flag.displayNote}</p>
                 )}
+              </li>
+            ))}
+          </ul>
+        </SettingsSection>
+      ) : null}
+
+      {scholarshipClaims.length > 0 ? (
+        <SettingsSection
+          title="Scholarship claims"
+          description={
+            canResolveClaims
+              ? "The student ticked “I already have a scholarship” on the Existing student form. Check the scholarship, then resolve."
+              : "The student ticked “I already have a scholarship” on the Existing student form. An Admin checks and resolves it."
+          }
+        >
+          <ul className="space-y-4" data-testid="scholarship-claim-list">
+            {scholarshipClaims.map((claim) => (
+              <li key={claim.id} className="space-y-2 rounded-md border border-line p-3" data-testid="scholarship-claim-flag">
+                <div>
+                  <p className="font-medium text-brand">{claim.label}</p>
+                  <p className="break-words text-12 text-muted">
+                    {claim.courseNameEn} · {claim.termLabel}
+                  </p>
+                </div>
+                {canResolveClaims ? (
+                  <ResolveScholarshipClaimForm
+                    studentId={student.id}
+                    flagId={claim.id}
+                    label={claim.label}
+                    detail={`${claim.courseNameEn} · ${claim.termLabel}`}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -222,6 +262,11 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                           : `${row.unresolvedConflictCount} result conflicts`}
                       </p>
                     ) : null}
+                    {row.scholarshipClaimCount > 0 ? (
+                      <p className="pt-1 text-12 text-danger" data-testid="history-scholarship-claim">
+                        {SCHOLARSHIP_CLAIM_LABEL}
+                      </p>
+                    ) : null}
                     {canEditResults && row.choice === "STAFF_SELECTED" ? (
                       <div className="pt-2">
                         <DeleteHistoryForm
@@ -233,6 +278,21 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                       </div>
                     ) : null}
                   </div>
+                  {row.feedback.map((item) => (
+                    <div
+                      key={item.fromRegistrationId}
+                      className="min-w-0 rounded-md bg-canvas px-3 py-2 md:col-span-4"
+                      data-testid="history-feedback"
+                    >
+                      <p className="break-words text-12 text-muted">
+                        Student feedback, given with {item.fromCourseNameEn} · {item.fromTermLabel}
+                      </p>
+                      <p className="break-words text-brand">
+                        <span className="font-medium">{item.ratingLabel}</span>
+                        {item.comment ? <span className="whitespace-pre-line"> · {item.comment}</span> : null}
+                      </p>
+                    </div>
+                  ))}
                 </li>
               ))}
             </ul>

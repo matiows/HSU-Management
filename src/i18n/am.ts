@@ -54,7 +54,7 @@ export const am = {
       banksEmpty: "በአሁኑ ሰዓት በድረ-ገጹ ላይ የባንክ ሂሳብ የለም። የክፍያ ዝርዝር በሌላ መንገድ ሊጋራ ይችላል።",
       bankOptional: "ባንክ (አማራጭ)",
       bankNone: "ባንክ አልመረጥኩም",
-      receiptLabel: "የክፍያ ደረሰኝ",
+      receiptLabel: "የክፍያ ደረሰኝ screenshot",
       receiptHint: "JPEG፣ PNG፣ WebP፣ PDF ወይም HEIC፣ ከፍተኛው 10 ሜባ። አንድ ፋይል።",
       receiptReplace: "ቀይር",
       receiptRemove: "አስወግድ",
@@ -100,7 +100,7 @@ export const am = {
       phone: "ቢያንስ 9 አሃዝ ያለው ስልክ ቁጥር ያስገቡ።",
       email: "ትክክለኛ ኢሜይል ያስገቡ።",
       term: "የትምህርት ጊዜ ይምረጡ።",
-      receiptRequired: "ደረሰኝ ይጫኑ፣ ወይም ለስኮላርሺፕ እንድታስቡልኝ ይምረጡ።",
+      receiptRequired: "የደረሰኝ screenshot ይጫኑ፣ ወይም ለስኮላርሺፕ እንድታስቡልኝ ይምረጡ።",
       receiptType: "የፋይል አይነቱ አይደገፍም። JPEG፣ PNG፣ WebP፣ PDF ወይም HEIC ይጠቀሙ።",
       receiptTooLarge: "ፋይሉ ከ10 ሜባ በላይ ነው። ትንሽ ፋይል ይምረጡ።",
       receiptUploadFailed: "ደረሰኙ አልተጫነም። እንደገና ይሞክሩ።",
@@ -134,6 +134,64 @@ export const am = {
       cancelAbort: "አቁም",
       termStillOpen: "ክፍት የትምህርት ጊዜዎች",
       termClosedHint: "የመረጡት ጊዜ አሁን ክፍት አይደለም። መረጃ ማስተካከል ወይም መሰረዝ ይችላሉ።",
+    },
+  },
+  existingForm: {
+    search: {
+      label: "ስምዎ፣ ኢሜይልዎ ወይም ስልክ ቁጥርዎ",
+      hint: "የስምዎን ወይም የኢሜይልዎን ቢያንስ 3 ፊደላት፣ ወይም ሙሉ ስልክ ቁጥርዎን ይጻፉ።",
+      button: "ፈልግ",
+      searching: "በመፈለግ ላይ…",
+      tooShort: "ቢያንስ 3 ፊደላት፣ ወይም ሙሉ ስልክ ቁጥርዎን ይጻፉ።",
+      resultsHeading: "ለመቀጠል ስምዎን ይጫኑ።",
+      refine: "ከ10 በላይ ተማሪዎች ተገኝተዋል። ፍለጋዎን ያስተካክሉ፤ ለምሳሌ ሙሉ ስምዎን ወይም ኢሜይልዎን ይጻፉ።",
+      notFound:
+        "እርስዎን ማግኘት አልቻልንም። ሌላ አጻጻፍ፣ ኢሜይልዎን ወይም ስልክዎን ይሞክሩ። አዲስ ተማሪ ነዎት? የአዲስ ተማሪ ቅጹን ይጠቀሙ።",
+      newFormLink: "ወደ የአዲስ ተማሪ ቅጽ ይሂዱ",
+      tooMany: "በጣም ብዙ ፍለጋዎች ተደርገዋል፤ ከጥቂት ደቂቃዎች በኋላ እንደገና ይሞክሩ።",
+      error: "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
+    },
+    picked: {
+      registeringAs: "የሚመዘገቡት፦ {name} · {email}",
+      searchAgain: "እርስዎ አይደሉም? እንደገና ይፈልጉ",
+      contactToChange: "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።",
+    },
+    steps: {
+      feedback: "ስለ ወሰዱት ኮርስ አስተያየት",
+    },
+    feedback: {
+      question: "{course} እንዴት ነበር?",
+      scale: "1 = ደካማ · 5 = በጣም ጥሩ",
+      comment: "ልናሻሽለው የምንችለው ነገር አለ?",
+      skip: "ዝለል",
+    },
+    courseStep: {
+      pickCourse: "ኮርስ ይምረጡ",
+      cardNext: "በፕሮግራሙ ውስጥ ቀጣዩ ኮርስ",
+      cardAgain: "ይህን ኮርስ እንደገና ይውሰዱ",
+      cardStarter: "በፕሮግራሙ ውስጥ የመጀመሪያው ኮርስ",
+      hasScholarshipLabel: "ከቅዱስ ፊልጶስ ኮሌጅ ስኮላርሺፕ አለኝ",
+      hasScholarshipWarning:
+        "ስኮላርሺፕዎ የጸደቀ ከሆነ ብቻ ይህን ይምረጡ። በመዝገባችን ላይ ስኮላርሺፕ ካልተገኘ፣ እስኪከፍሉ ድረስ ምዝገባዎ ይቆያል።",
+      hasScholarshipConfirmTitle: "እርግጠኛ ነዎት ስኮላርሺፕ አለዎት?",
+      hasScholarshipConfirmBody:
+        "ቅዱስ ፊልጶስ ኮሌጅ ስኮላርሺፕ ያጸደቀልዎ ከሆነ ብቻ ያረጋግጡ። በመዝገባችን ላይ ስኮላርሺፕ ካልተገኘ፣ እስኪከፍሉ ድረስ ምዝገባዎ ይቆያል።",
+      hasScholarshipConfirm: "አዎ፣ እርግጠኛ ነኝ",
+    },
+    errors: {
+      course: "ኮርስ ይምረጡ።",
+      receiptRequired: "የደረሰኝ screenshot ይጫኑ።",
+      choiceChanged: "ይህ ምርጫ አሁን አይገኝም። እባክዎ እንደገና ይምረጡ።",
+    },
+    thanks: {
+      statusClaim: "ስኮላርሺፕዎን እናረጋግጣለን።",
+      untickNeedsReceipt: "ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን screenshot ከታች ይጫኑ።",
+      expired: "ይህ ምላሽ ከአሁን በኋላ አይስተካከልም።",
+    },
+    blocks: {
+      finished: "በፕሮግራሙ ያሉትን ኮርሶች በሙሉ አጠናቀዋል።",
+      alreadyRegistered: "ለዚህ ተርም አስቀድመው ተመዝግበዋል ({course})።",
+      closed: "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን መገኛዎች ይጠቀሙ።",
     },
   },
 };

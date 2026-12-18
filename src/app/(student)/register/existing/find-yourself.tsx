@@ -1,0 +1,150 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { Field } from "@/components/form-parts";
+import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
+import { buttonClass, inputClass } from "@/components/styles";
+import type { Messages } from "@/i18n";
+import type { ExistingPickState, ExistingSearchOutcome } from "@/lib/existing-student";
+import { parseSearchQuery } from "@/lib/existing-student-rules";
+import { pickExistingAction, searchExistingAction } from "./actions";
+
+/** Step 1: search by name / email / phone, then click your name. */
+export function FindYourself({
+  t,
+  contacts,
+  onPicked,
+}: {
+  t: Messages;
+  contacts: SupportContactValues;
+  onPicked: (state: Exclude<ExistingPickState, { kind: "missing" }>) => void;
+}) {
+  const copy = t.existingForm.search;
+  const [query, setQuery] = useState("");
+  const [hint, setHint] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<ExistingSearchOutcome | null>(null);
+  const [error, setError] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  function runSearch(event: React.FormEvent) {
+    event.preventDefault();
+    setError(false);
+    if (parseSearchQuery(query).kind === "too_short") {
+      setHint(copy.tooShort);
+      setOutcome(null);
+      return;
+    }
+    setHint(null);
+    startTransition(async () => {
+      try {
+        setOutcome(await searchExistingAction(query));
+      } catch {
+        setError(true);
+      }
+    });
+  }
+
+  function pick(studentId: string) {
+    setError(false);
+    startTransition(async () => {
+      try {
+        const state = await pickExistingAction(studentId);
+        if (state.kind === "missing") {
+          setOutcome({ kind: "results", results: [], more: false });
+          return;
+        }
+        onPicked(state);
+      } catch {
+        setError(true);
+      }
+    });
+  }
+
+  const notFound = outcome?.kind === "results" && outcome.results.length === 0;
+
+  return (
+    <div className="space-y-4" data-testid="find-yourself">
+      <form className="space-y-3" onSubmit={runSearch}>
+        <Field label={copy.label} hint={copy.hint}>
+          <input
+            className={inputClass}
+            type="search"
+            name="query"
+            autoComplete="off"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setHint(null);
+            }}
+            data-testid="existing-search-input"
+          />
+        </Field>
+        {hint && (
+          <p role="alert" className="text-13 text-danger" data-testid="search-hint">
+            {hint}
+          </p>
+        )}
+        <button type="submit" className={buttonClass("primary")} disabled={pending} data-testid="existing-search-button">
+          {pending ? copy.searching : copy.button}
+        </button>
+      </form>
+
+      {error && (
+        <p role="alert" className="text-13 text-danger" data-testid="search-error">
+          {copy.error}
+        </p>
+      )}
+
+      {outcome?.kind === "limited" && (
+        <div className="space-y-3" data-testid="search-limited">
+          <p role="alert" className="text-13 text-danger">
+            {copy.tooMany}
+          </p>
+          <SupportContacts contacts={contacts} t={t.support} />
+        </div>
+      )}
+
+      {notFound && (
+        <div className="space-y-3" data-testid="search-not-found">
+          <p className="text-13 text-foreground">{copy.notFound}</p>
+          <Link
+            href="/register/new"
+            className="inline-block text-13 font-medium text-brand underline-offset-2 hover:underline"
+            data-testid="new-form-link"
+          >
+            {copy.newFormLink}
+          </Link>
+          <SupportContacts contacts={contacts} t={t.support} />
+        </div>
+      )}
+
+      {outcome?.kind === "results" && outcome.results.length > 0 && (
+        <div className="space-y-2" data-testid="search-results">
+          <p className="text-13 text-muted">{copy.resultsHeading}</p>
+          <ul className="space-y-2">
+            {outcome.results.map((hit) => (
+              <li key={hit.id}>
+                <button
+                  type="button"
+                  className="w-full rounded-md border border-line bg-white px-3 py-2 text-left hover:border-brand disabled:opacity-60"
+                  onClick={() => pick(hit.id)}
+                  disabled={pending}
+                  data-testid="search-result"
+                >
+                  <span className="block text-15 font-medium text-foreground">{hit.fullName}</span>
+                  {hit.email && <span className="block break-all text-12 text-muted">{hit.email}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {outcome.more && (
+            <p className="text-13 text-muted" data-testid="search-refine">
+              {copy.refine}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

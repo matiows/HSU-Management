@@ -80,16 +80,18 @@ ask, don't assume. When a new decision is made, add it here.
 - Two forms: New and Existing. New-form Track A fields and working i18n copy
   are decided (see Track A below); Existing / scholarship / late wording still
   comes with those slices. No separate pre-submit review step on the New form
-  (owner, 17 Dec 2026): thank-you shows a short summary instead. Existing
-  form review behaviour is decided in Slice 6.
+  (owner, 17 Dec 2026): thank-you shows a short summary instead. The Existing
+  form has no review step either (Slice 6).
 - New form student journey (final shape):
   1. Basic info
   2. Course & payment: choose course; pay and/or tick "consider me for
      scholarship" (soft confirm popup) — payment / scholarship UI is Track B
   3. Scholarship questions, only if ticked (required then; receipt optional)
   — then submit (no review step). Thank-you page shows a short summary.
-- Existing form flow (unchanged until Slice 6): search / pick self, optional
-  feedback, course & payment, optional scholarship questions, submit.
+- Existing form flow (Slice 6, final shape): find yourself → optional
+  feedback → term (if several) + course cards + payment → scholarship
+  questions (only if ticked) → submit → thank-you. Details under **Existing
+  student form (Slice 6)**.
 
 ### New student form — build split (owner, 17 Dec 2026)
 
@@ -105,6 +107,9 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
 - **Status after pay (Track B / Slice 7 — do not drop):** New-form submit
   leaves the student `prospective`. When staff **Approve** a receipt for that
   student, set status to `active` (Teacher+ can still change status later).
+- **Status after pay, Existing form (Slice 6 grill, for Slice 7):** when staff
+  Approve an Existing student's receipt, set status to `active` unless the
+  student is `graduated` (left alone). The form itself never changes status.
 - Track A is build-only; no live students register on Track A alone. No
   backfill or pay-nudge for Track A-only rows when Track B lands.
 
@@ -156,15 +161,17 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   same as other student submissions.
 - Existing students: search by name / email / phone, click name, continue. No
   extra confirm; wrong person means search again. No student login (OTP only
-  later, if wrong-person picks become a problem). If not found: show support
-  contacts (email, phone, Telegram).
-- Course choice rules: new → first active catalog course (by Admin order);
-  passed → next course; failed on the site → two choices with descriptions
-  (retake, or continue to next); pass/fail not set yet → hide that branch,
-  allow previous and/or next.
-- Existing students have an "I have sponsorship" checkbox (New students don't
-  see it). Ticking it with no active grant on file still submits and raises a
-  staff flag.
+  later, if wrong-person picks become a problem). If not found: support
+  contacts plus a New-form link (Slice 6). Search details under **Existing
+  student form (Slice 6)**.
+- Course choice rules: new (or no history) → first active catalog course (by
+  Admin order); passed → next course; failed → retake or continue to next;
+  result not set → same course again or next. Earlier failed courses never
+  passed since can also be retaken. Shown as course cards (Slice 6).
+- Existing students have an "I already have a scholarship from St. Philip
+  College" checkbox (New students don't see it; originally "I have
+  sponsorship": the college itself is the sponsor). Ticking it with no active
+  grant on file still submits and raises a staff flag (Slice 6 details).
 - Late pass/fail entered after registration never changes the registration
   automatically; it raises a staff conflict flag when the new result
   contradicts the **later** registration's course choice (see Student
@@ -289,6 +296,176 @@ after Track A (`docs/slices/slice-5/track-b-spec.md`).
   scholarship step → submit wiring. Do not show payment upload UI before
   Storage works.
 
+### Existing student form (Slice 6, owner, 18 Dec 2026)
+
+Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
+
+**Who can use it**
+
+- Every student status may register (no status gate). The form never changes
+  status.
+- Students with no course history get the starter course (first active
+  catalog course), recorded as `NEW_STUDENT`, with no feedback step.
+- Already registered in the open term → "You're already registered for this
+  term ({course})" + support contacts. No edit link (whoever searched may not
+  be the student). With several open terms, only the terms they're already in
+  are hidden; the message shows when no open term is left.
+- Passed the last catalog course with nothing left to retake → "You've
+  finished all courses in the program" + contacts. No registration.
+- Blocks show right after the student picks themselves, before feedback.
+
+**Find yourself (search)**
+
+- One box. Name or email: at least **3 characters**, partial match on first /
+  middle / last name (and full name), primary and secondary email. Phone:
+  only the **full number** (primary or secondary; digits compared, last 9
+  digits equal, so `09…` and `+2519…` match). Phone is never shown.
+- At most **10 results**; more → "refine your search". Each result shows the
+  full name and the **full primary email** (owner accepted the leak risk).
+- Not found → "We couldn't find you. Try another spelling, your email or your
+  phone. New here? Use the New student form." + support contacts.
+- Rate limit: **30 searches per 10 minutes** per device/network; past it,
+  "Too many searches, try again in a few minutes" + contacts.
+- Student details are read-only on this form ("Registering as {name} ·
+  {email}"); to change them, contact support (Super Admin edits the profile).
+  Nothing is asked of students with no phone.
+
+**Feedback (optional step 2)**
+
+- Shown whenever the student has a previous registration, whatever its
+  result. "How was {course}?" 1–5 rating + "Anything we could improve?" (max
+  1000 characters). Both optional; Skip moves on.
+- Staff read it on the student page, on the course-history row it is about.
+  Stored with the new registration; cancelling the registration deletes it.
+  A staff feedback list / report is after V1.
+
+**Course step: term + course cards**
+
+- Term first (only when more than one eligible open term), then course cards
+  for that term. Payment sits below the cards on the same step, same layout
+  as the New form.
+- "Latest" registration = newest term by start date (terms without one: by
+  academic year, then season number, then when the term was added).
+- Cards (a single card is preselected; with several the student taps one):
+  - The next course after the latest one (catalog order), whatever the
+    latest result.
+  - The latest course again, when its result is Failed or Not set.
+  - Any earlier course the student Failed and never Passed since.
+  - Only courses in the chosen open term appear; a retired or not-running
+    course simply doesn't appear. No cards → closed-style message +
+    contacts. ("Skip a retired course" stays parked.)
+- Card text is neutral and never states a result (anyone can open a
+  student's form): "The next course in the program" / "Take this course
+  again" / "The first course in the program".
+- Recorded choice: next after Passed → `NEXT_COURSE`; next after Not set →
+  `NEXT_COURSE`; next after Failed → `CONTINUE_AFTER_FAIL`; same or earlier
+  course again → `RETAKE`; no history → `NEW_STUDENT`. Existing
+  result-conflict flags handle later contradictions.
+- Repeating a passed course is not allowed in V1 (after V1: "retake any
+  course").
+
+**Payment and the scholarship tick**
+
+- Same as the New form (fee, why-note, banks, receipt required for pay-only,
+  "consider me" + questions), with the fee always in full (grants: Slice 8).
+- "I already have a scholarship from St. Philip College" sits just above
+  "consider me". The two are exclusive: ticking one unticks and greys out
+  the other.
+- Always-visible text under the tick; ticking opens a confirm popup asking
+  whether they're sure and stating the consequence. The tick stays only
+  after Confirm.
+- Ticked: receipt optional. No receipt → `paymentStatus =
+  AWAITING_SCHOLARSHIP`; receipt → `PENDING_REVIEW`. `claimsSponsorship =
+  true`, `wantsScholarship = false`. Raises a `SPONSORSHIP_CLAIM_MISMATCH`
+  flag (in Slice 6 always, since no grants exist yet). Nothing else asked.
+- The flag shows on the student page; **Admin + Super Admin** resolve it
+  (optional note, audited). Teachers and Assistants see it.
+
+**Submit, thank-you, edit**
+
+- No review step; thank-you shows name, email, term, course and a status
+  line (receipt pending / scholarship received / both / "we'll check your
+  scholarship").
+- Same edit link rules as the New form: valid 48 hours or until the receipt
+  is approved. Allowed: change term, change course (cards recomputed),
+  tick / untick the scholarship tick (same rules: unticking with no receipt
+  requires a receipt upload; the flag auto-resolves), cancel. Not editable:
+  feedback, scholarship answers, an uploaded receipt.
+- Course change: choice recalculated; a pending scholarship application moves
+  to the new course; receipt stays (file not renamed). Term change
+  re-snapshots the fee and `amountExpected` (as New form).
+- Cancel (confirm first): deletes the registration with its feedback,
+  pending payment / file / scholarship rows, the flag and the Storage object.
+  Never deletes the student.
+- Edits and cancel are audited with actor "Existing student form".
+
+**Working copy (owner may edit in testing)**
+
+- Tick: EN "I already have a scholarship from St. Philip College" · AM
+  "ከቅዱስ ፊልጶስ ኮሌጅ ስኮላርሺፕ አለኝ".
+- Under the tick: EN "Only tick this if your scholarship was approved. If we
+  find no scholarship on file, your registration stays on hold until you
+  pay." · AM "ስኮላርሺፕዎ የጸደቀ ከሆነ ብቻ ይህን ይምረጡ። በመዝገባችን ላይ
+  ስኮላርሺፕ ካልተገኘ፣ እስኪከፍሉ ድረስ ምዝገባዎ ይቆያል።"
+- Popup: EN title "Are you sure you have a scholarship?" body "Only confirm
+  if St. Philip College approved a scholarship for you. If we find no
+  scholarship on file, your registration stays on hold until you pay." · AM
+  title "እርግጠኛ ነዎት ስኮላርሺፕ አለዎት?" body "ቅዱስ ፊልጶስ ኮሌጅ
+  ስኮላርሺፕ ያጸደቀልዎ ከሆነ ብቻ ያረጋግጡ። በመዝገባችን ላይ ስኮላርሺፕ
+  ካልተገኘ፣ እስኪከፍሉ ድረስ ምዝገባዎ ይቆያል።"
+- Cards: "The next course in the program" · በፕሮግራሙ ውስጥ ቀጣዩ ኮርስ;
+  "Take this course again" · ይህን ኮርስ እንደገና ይውሰዱ; "The first course
+  in the program" · በፕሮግራሙ ውስጥ የመጀመሪያው ኮርስ.
+- Feedback: "How was {course}?" · {course} እንዴት ነበር?; "Anything we could
+  improve?" · ልናሻሽለው የምንችለው ነገር አለ?; "Skip" · ዝለል.
+- Finished: "You've finished all courses in the program." · በፕሮግራሙ ያሉትን
+  ኮርሶች በሙሉ አጠናቀዋል።
+- Already registered: "You're already registered for this term ({course})."
+  · ለዚህ ተርም አስቀድመው ተመዝግበዋል ({course})።
+- Thank-you tick line: "We'll check your scholarship." · ስኮላርሺፕዎን
+  እናረጋግጣለን።
+
+**Settled while building (owner, 18 Dec 2026)**
+
+- Next course already failed earlier and never passed: offered as "Take this
+  course again" and recorded as `RETAKE` (so a grant won't auto-apply in
+  Slice 8; staff review).
+- No open term, and "none of their courses is running", share one message:
+  "Registration is not open right now. If you need help, use the contacts
+  below." · "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን
+  መገኛዎች ይጠቀሙ።" + contacts.
+- Search-step copy approved as written in `existingForm` (`src/i18n/am.ts`,
+  `en.ts`): box label, hint, too-short hint, "Click your name to continue.",
+  refine (more than 10), New-form link, Amharic not-found and too-many
+  lines, "Registering as {name} · {email}" (የሚመዘገቡት፦ …), "Not you? Search
+  again" (እርስዎ አይደሉም? እንደገና ይፈልጉ).
+- Under "Registering as": "To change your details, use the details below to
+  contact us." · "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።"
+  (shown from ticket 04).
+- Feedback step: Skip discards anything typed (no feedback saved); Next keeps
+  it. Under the 1–5 buttons a scale line: "1 = poor · 5 = excellent" ·
+  "1 = ደካማ · 5 = በጣም ጥሩ" (owner, 18 Dec 2026).
+- Thank-you with the tick and a receipt shows both lines: "Your receipt is
+  pending review." and "We'll check your scholarship." (owner, 18 Dec 2026).
+- Edit link once the registration's term has closed (within the 48 hours):
+  read-only, no edits and no cancel; summary + contacts only (owner,
+  18 Dec 2026).
+- Existing-form "no receipt" message mentions only the receipt, not the
+  ticks: "Upload a receipt." · "ደረሰኝ ይጫኑ።" The rest of the agent-drafted
+  Slice 6 wording (listed in ticket 06) is approved (owner, 18 Dec 2026).
+- Upload instructions say "screenshot of a receipt"; in Amharic the word
+  "screenshot" stays in English (owner, 18 Dec 2026). Both forms: field
+  label "Screenshot of payment receipt" · "የክፍያ ደረሰኝ screenshot"; "Upload
+  a screenshot of a receipt." · "የደረሰኝ screenshot ይጫኑ።"; New form "Upload
+  a screenshot of a receipt, or tick “consider me for a scholarship”." ·
+  "የደረሰኝ screenshot ይጫኑ፣ ወይም ለስኮላርሺፕ እንድታስቡልኝ ይምረጡ።"; untick
+  line "To untick this, upload a screenshot of your payment receipt below."
+  · "ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን screenshot ከታች ይጫኑ።". Status lines
+  afterwards ("Your receipt is pending review.", "Receipt uploaded.") keep
+  "receipt".
+- Feedback step name in Amharic: "ስለ ወሰዱት ኮርስ አስተያየት" (not "ስለ ባለፈው
+  ኮርስ"); English stays "Feedback on your last course" (owner, 18 Dec 2026).
+
 ## Payment
 
 - Fee 1600 (Admin-editable, set per term; see Terms) plus a short "why we
@@ -312,16 +489,24 @@ after Track A (`docs/slices/slice-5/track-b-spec.md`).
   scholarship covers the full amount due.
 - A student waiting on a scholarship decision can submit without a receipt.
 - Bad receipt → same payment form, new upload; history kept.
-- Partial scholarship → remainder payment link sent automatically (site +
-  Telegram).
-- Fee breakdown (full / % / due) shown only to students who have a scholarship.
+- Partial scholarship → remainder payment link: **after V1** (owner,
+  18 Dec 2026: V1 grants are full only).
+- Fee breakdown (full / % / due): after V1, with partial grants. In V1 a
+  grant covers the whole fee.
 - Staff actions: Approve, Approve & next, Decline (with message), Decline &
   next, Send payment form, Grant sponsorship / send scholarship form.
 ## Scholarships
 
-- A grant = student + course + %; active until revoked.
+- A grant = student + course; active until revoked. **V1: full (100%) only**
+  (owner, 18 Dec 2026). Partial % and remainder links are after V1; keep
+  `percent` in the schema at 100 for now.
 - Active grant auto-applies when moving to the **next** course. Never on a
   retake / repeat of a failed course: staff must review (flag).
+- (Slice 8, decided in the Slice 6 grill) "Continue after fail" counts as the
+  next course, so the grant auto-applies. Carry-over creates a **new active
+  grant for the next course** (same coverage), linked to the old one, so it
+  keeps carrying forward and Admins can revoke it per course. Applying grants
+  on the Existing form is built in Slice 8; Slice 6 always shows the full fee.
 - Form: 2 short structured questions + 3 short paragraphs. New-form working
   wording and keys are under **Track B** (owner may edit in testing).
 - Inside registration it's the conditional step 3 above. A standalone
@@ -390,6 +575,7 @@ after Track A (`docs/slices/slice-5/track-b-spec.md`).
   - Terms and courses: Admin, Super Admin
   - Payment review: Assistant, Admin, Super Admin
   - Scholarship review: Admin, Super Admin
+  - Resolve "I already have a scholarship" flags: Admin, Super Admin
   - CSV import: Admin, Super Admin
 - Staff site is English only. Main address (`/`) is the staff sign-in page.
 - Every staff change is recorded in the audit history (who, when, what, before,
@@ -557,3 +743,9 @@ after Track A (`docs/slices/slice-5/track-b-spec.md`).
 - Graduation form (program feedback, future interest, how they can help).
 - Google Drive sync, saving half-finished forms, automatic receipt reading,
   staff Telegram alerts.
+- Retake any course, including one already passed (owner, 18 Dec 2026; V1
+  allows only courses not yet passed).
+- Staff feedback list / report: all course feedback per course and term with
+  average rating (V1 shows feedback on the student page only).
+- Partial scholarship grants (%), fee breakdown and remainder payment links
+  (V1 grants are full only).

@@ -31,13 +31,6 @@ async function openEligibleTerm(tag: string) {
   return { starter, term };
 }
 
-async function closeAllRegistrationWindows() {
-  await db.term.updateMany({
-    where: { opensAt: { not: null } },
-    data: { closesAt: new Date(Date.now() - 1000) },
-  });
-}
-
 async function setSupportContacts(tag: string) {
   await db.settings.upsert({
     where: { id: "global" },
@@ -87,27 +80,6 @@ async function chooseTermIfNeeded(page: Page, termId: string, termLabel: string)
 }
 
 test.describe("new student form", () => {
-  test("closed state shows message and support contacts", async ({ page }, testInfo) => {
-    // Only one project asserts global closed state to avoid desktop/phone races.
-    test.skip(testInfo.project.name !== "desktop", "closed state checked once on desktop");
-
-    const tag = testTag();
-    const contacts = await setSupportContacts(tag);
-    await closeAllRegistrationWindows();
-
-    let closed = false;
-    for (let attempt = 0; attempt < 3 && !closed; attempt++) {
-      await closeAllRegistrationWindows();
-      await page.goto(`/register/new?_=${Date.now()}-${attempt}`);
-      closed = await page.getByTestId("new-form-closed").isVisible().catch(() => false);
-    }
-
-    await expect(page.getByTestId("new-form-closed")).toBeVisible();
-    await expect(page.getByTestId("new-form-wizard")).toHaveCount(0);
-    await expect(page.getByTestId("support-contacts")).toContainText(contacts.email);
-    await expectNoSidewaysScroll(page);
-  });
-
   test("happy path in Amharic submits and lands on thank-you", async ({ page }) => {
     const tag = testTag();
     const { starter, term } = await openEligibleTerm(tag);

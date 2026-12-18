@@ -55,7 +55,7 @@ export const en: Messages = {
       banksEmpty: "No bank accounts are listed on the site right now. Payment details may be shared another way.",
       bankOptional: "Bank (optional)",
       bankNone: "No bank selected",
-      receiptLabel: "Payment receipt",
+      receiptLabel: "Screenshot of payment receipt",
       receiptHint: "JPEG, PNG, WebP, PDF or HEIC, max 10 MB. One file.",
       receiptReplace: "Replace",
       receiptRemove: "Remove",
@@ -101,7 +101,7 @@ export const en: Messages = {
       phone: "Enter a phone number with at least 9 digits.",
       email: "Enter a valid email address.",
       term: "Choose a term.",
-      receiptRequired: "Upload a receipt, or tick “consider me for a scholarship”.",
+      receiptRequired: "Upload a screenshot of a receipt, or tick “consider me for a scholarship”.",
       receiptType: "That file type is not allowed. Use JPEG, PNG, WebP, PDF or HEIC.",
       receiptTooLarge: "That file is over 10 MB. Choose a smaller file.",
       receiptUploadFailed: "The receipt could not be uploaded. Please try again.",
@@ -135,6 +135,64 @@ export const en: Messages = {
       cancelAbort: "Keep it",
       termStillOpen: "Open terms",
       termClosedHint: "Your chosen term is no longer open. You can still update your details or cancel.",
+    },
+  },
+  existingForm: {
+    search: {
+      label: "Your name, email or phone number",
+      hint: "Type at least 3 letters of your name or email, or your full phone number.",
+      button: "Search",
+      searching: "Searching…",
+      tooShort: "Type at least 3 letters, or your full phone number.",
+      resultsHeading: "Click your name to continue.",
+      refine: "More than 10 students match. Refine your search, for example with your full name or email.",
+      notFound:
+        "We couldn't find you. Try another spelling, your email or your phone. New here? Use the New student form.",
+      newFormLink: "Go to the New student form",
+      tooMany: "Too many searches, try again in a few minutes.",
+      error: "Something went wrong. Please try again.",
+    },
+    picked: {
+      registeringAs: "Registering as {name} · {email}",
+      searchAgain: "Not you? Search again",
+      contactToChange: "To change your details, use the details below to contact us.",
+    },
+    steps: {
+      feedback: "Feedback on your last course",
+    },
+    feedback: {
+      question: "How was {course}?",
+      scale: "1 = poor · 5 = excellent",
+      comment: "Anything we could improve?",
+      skip: "Skip",
+    },
+    courseStep: {
+      pickCourse: "Choose your course",
+      cardNext: "The next course in the program",
+      cardAgain: "Take this course again",
+      cardStarter: "The first course in the program",
+      hasScholarshipLabel: "I already have a scholarship from St. Philip College",
+      hasScholarshipWarning:
+        "Only tick this if your scholarship was approved. If we find no scholarship on file, your registration stays on hold until you pay.",
+      hasScholarshipConfirmTitle: "Are you sure you have a scholarship?",
+      hasScholarshipConfirmBody:
+        "Only confirm if St. Philip College approved a scholarship for you. If we find no scholarship on file, your registration stays on hold until you pay.",
+      hasScholarshipConfirm: "Yes, I'm sure",
+    },
+    errors: {
+      course: "Choose a course.",
+      receiptRequired: "Upload a screenshot of a receipt.",
+      choiceChanged: "That choice is no longer available. Please choose again.",
+    },
+    thanks: {
+      statusClaim: "We'll check your scholarship.",
+      untickNeedsReceipt: "To untick this, upload a screenshot of your payment receipt below.",
+      expired: "This response can no longer be edited.",
+    },
+    blocks: {
+      finished: "You've finished all courses in the program.",
+      alreadyRegistered: "You're already registered for this term ({course}).",
+      closed: "Registration is not open right now. If you need help, use the contacts below.",
     },
   },
 };

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { NO_ACCESS } from "@/lib/auth-messages";
-import { canAccess, canEditStudentProfile } from "@/lib/permissions";
+import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
 import {
   addPastHistory,
@@ -10,6 +10,7 @@ import {
   deleteStaffHistory,
   listStudentChangeHistory,
   resolveResultConflict,
+  resolveScholarshipClaim,
   setRegistrationResult,
   setStudentStatus,
   updateStudentProfile,
@@ -74,6 +75,21 @@ export async function resolveConflictAction(studentId: string, _state: FormState
   if (!result.ok) return { error: result.error, values: { resolveNote: note } };
   refreshStudent(studentId);
   return { message: "Conflict resolved." };
+}
+
+export async function resolveScholarshipClaimAction(
+  studentId: string,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const staff = await requireStaff();
+  if (!canResolveScholarshipClaim(staff.role)) return { error: NO_ACCESS };
+  const flagId = text(formData, "flagId");
+  const note = text(formData, "resolveNote");
+  const result = await resolveScholarshipClaim(staff.id, flagId, note);
+  if (!result.ok) return { error: result.error, values: { resolveNote: note } };
+  refreshStudent(studentId);
+  return { message: "Scholarship claim resolved." };
 }
 
 export async function batchSetResultsAction(_state: FormState, formData: FormData): Promise<FormState> {
