@@ -82,13 +82,13 @@ scholarship."). New lines drafted by the agent, in `existingForm`:
 
 | Key | English | Amharic |
 |---|---|---|
-| steps.feedback | Feedback on your last course | ስለ ባለፈው ኮርስ አስተያየት |
+| steps.feedback | Feedback on your last course | ስለ ወሰዱት ኮርስ አስተያየት (owner, 18 Dec 2026) |
 | courseStep.pickCourse | Choose your course | ኮርስ ይምረጡ |
 | courseStep.hasScholarshipConfirm (popup button) | Yes, I'm sure | አዎ፣ እርግጠኛ ነኝ |
 | errors.course | Choose a course. | ኮርስ ይምረጡ። |
-| errors.receiptRequired | Upload a receipt. (owner, 18 Dec 2026: no mention of the ticks) | ደረሰኝ ይጫኑ። |
+| errors.receiptRequired | Upload a screenshot of a receipt. (owner, 18 Dec 2026: no mention of the ticks; "screenshot of a receipt") | የደረሰኝ screenshot ይጫኑ። |
 | errors.choiceChanged | That choice is no longer available. Please choose again. | ይህ ምርጫ አሁን አይገኝም። እባክዎ እንደገና ይምረጡ። |
-| thanks.untickNeedsReceipt | To untick this, upload your payment receipt below. | ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን ከታች ይጫኑ። |
+| thanks.untickNeedsReceipt | To untick this, upload a screenshot of your payment receipt below. | ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን screenshot ከታች ይጫኑ። |
 | thanks.expired | This response can no longer be edited. | ይህ ምላሽ ከአሁን በኋላ አይስተካከልም። |
 
 Everything else on these pages reuses New-form copy (`newForm.*`).

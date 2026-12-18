@@ -453,6 +453,18 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Existing-form "no receipt" message mentions only the receipt, not the
   ticks: "Upload a receipt." · "ደረሰኝ ይጫኑ።" The rest of the agent-drafted
   Slice 6 wording (listed in ticket 06) is approved (owner, 18 Dec 2026).
+- Upload instructions say "screenshot of a receipt"; in Amharic the word
+  "screenshot" stays in English (owner, 18 Dec 2026). Both forms: field
+  label "Screenshot of payment receipt" · "የክፍያ ደረሰኝ screenshot"; "Upload
+  a screenshot of a receipt." · "የደረሰኝ screenshot ይጫኑ።"; New form "Upload
+  a screenshot of a receipt, or tick “consider me for a scholarship”." ·
+  "የደረሰኝ screenshot ይጫኑ፣ ወይም ለስኮላርሺፕ እንድታስቡልኝ ይምረጡ።"; untick
+  line "To untick this, upload a screenshot of your payment receipt below."
+  · "ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን screenshot ከታች ይጫኑ።". Status lines
+  afterwards ("Your receipt is pending review.", "Receipt uploaded.") keep
+  "receipt".
+- Feedback step name in Amharic: "ስለ ወሰዱት ኮርስ አስተያየት" (not "ስለ ባለፈው
+  ኮርስ"); English stays "Feedback on your last course" (owner, 18 Dec 2026).
 
 ## Payment
 

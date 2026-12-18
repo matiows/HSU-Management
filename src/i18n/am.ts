@@ -54,7 +54,7 @@ export const am = {
       banksEmpty: "በአሁኑ ሰዓት በድረ-ገጹ ላይ የባንክ ሂሳብ የለም። የክፍያ ዝርዝር በሌላ መንገድ ሊጋራ ይችላል።",
       bankOptional: "ባንክ (አማራጭ)",
       bankNone: "ባንክ አልመረጥኩም",
-      receiptLabel: "የክፍያ ደረሰኝ",
+      receiptLabel: "የክፍያ ደረሰኝ screenshot",
       receiptHint: "JPEG፣ PNG፣ WebP፣ PDF ወይም HEIC፣ ከፍተኛው 10 ሜባ። አንድ ፋይል።",
       receiptReplace: "ቀይር",
       receiptRemove: "አስወግድ",
@@ -100,7 +100,7 @@ export const am = {
       phone: "ቢያንስ 9 አሃዝ ያለው ስልክ ቁጥር ያስገቡ።",
       email: "ትክክለኛ ኢሜይል ያስገቡ።",
       term: "የትምህርት ጊዜ ይምረጡ።",
-      receiptRequired: "ደረሰኝ ይጫኑ፣ ወይም ለስኮላርሺፕ እንድታስቡልኝ ይምረጡ።",
+      receiptRequired: "የደረሰኝ screenshot ይጫኑ፣ ወይም ለስኮላርሺፕ እንድታስቡልኝ ይምረጡ።",
       receiptType: "የፋይል አይነቱ አይደገፍም። JPEG፣ PNG፣ WebP፣ PDF ወይም HEIC ይጠቀሙ።",
       receiptTooLarge: "ፋይሉ ከ10 ሜባ በላይ ነው። ትንሽ ፋይል ይምረጡ።",
       receiptUploadFailed: "ደረሰኙ አልተጫነም። እንደገና ይሞክሩ።",
@@ -157,7 +157,7 @@ export const am = {
       contactToChange: "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።",
     },
     steps: {
-      feedback: "ስለ ባለፈው ኮርስ አስተያየት",
+      feedback: "ስለ ወሰዱት ኮርስ አስተያየት",
     },
     feedback: {
       question: "{course} እንዴት ነበር?",
@@ -180,12 +180,12 @@ export const am = {
     },
     errors: {
       course: "ኮርስ ይምረጡ።",
-      receiptRequired: "ደረሰኝ ይጫኑ።",
+      receiptRequired: "የደረሰኝ screenshot ይጫኑ።",
       choiceChanged: "ይህ ምርጫ አሁን አይገኝም። እባክዎ እንደገና ይምረጡ።",
     },
     thanks: {
       statusClaim: "ስኮላርሺፕዎን እናረጋግጣለን።",
-      untickNeedsReceipt: "ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን ከታች ይጫኑ።",
+      untickNeedsReceipt: "ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን screenshot ከታች ይጫኑ።",
       expired: "ይህ ምላሽ ከአሁን በኋላ አይስተካከልም።",
     },
     blocks: {

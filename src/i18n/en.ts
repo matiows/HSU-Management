@@ -55,7 +55,7 @@ export const en: Messages = {
       banksEmpty: "No bank accounts are listed on the site right now. Payment details may be shared another way.",
       bankOptional: "Bank (optional)",
       bankNone: "No bank selected",
-      receiptLabel: "Payment receipt",
+      receiptLabel: "Screenshot of payment receipt",
       receiptHint: "JPEG, PNG, WebP, PDF or HEIC, max 10 MB. One file.",
       receiptReplace: "Replace",
       receiptRemove: "Remove",
@@ -101,7 +101,7 @@ export const en: Messages = {
       phone: "Enter a phone number with at least 9 digits.",
       email: "Enter a valid email address.",
       term: "Choose a term.",
-      receiptRequired: "Upload a receipt, or tick “consider me for a scholarship”.",
+      receiptRequired: "Upload a screenshot of a receipt, or tick “consider me for a scholarship”.",
       receiptType: "That file type is not allowed. Use JPEG, PNG, WebP, PDF or HEIC.",
       receiptTooLarge: "That file is over 10 MB. Choose a smaller file.",
       receiptUploadFailed: "The receipt could not be uploaded. Please try again.",
@@ -181,12 +181,12 @@ export const en: Messages = {
     },
     errors: {
       course: "Choose a course.",
-      receiptRequired: "Upload a receipt.",
+      receiptRequired: "Upload a screenshot of a receipt.",
       choiceChanged: "That choice is no longer available. Please choose again.",
     },
     thanks: {
       statusClaim: "We'll check your scholarship.",
-      untickNeedsReceipt: "To untick this, upload your payment receipt below.",
+      untickNeedsReceipt: "To untick this, upload a screenshot of your payment receipt below.",
       expired: "This response can no longer be edited.",
     },
     blocks: {
