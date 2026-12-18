@@ -1,7 +1,14 @@
-import { FormPlaceholder } from "@/components/form-placeholder";
 import { getLangAndMessages } from "@/i18n/server";
+import { getSettings } from "@/lib/settings";
+import { ExistingFormWizard } from "./existing-form-wizard";
 
 export default async function ExistingStudentRegistrationPage() {
-  const { t } = await getLangAndMessages();
-  return <FormPlaceholder title={t.pages.registerExisting.title} note={t.forms.notOpenYet} />;
+  const { lang, t } = await getLangAndMessages();
+  const settings = await getSettings();
+  const contacts = {
+    supportEmail: settings.supportEmail,
+    supportPhone: settings.supportPhone,
+    supportTelegram: settings.supportTelegram,
+  };
+  return <ExistingFormWizard lang={lang} t={t} contacts={contacts} />;
 }

@@ -20,3 +20,8 @@ export function getMessages(lang: Lang): Messages {
 }
 
 export type { Messages };
+
+/** Fills `{name}` placeholders in a message, e.g. "How was {course}?". */
+export function fillText(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
+}

@@ -19,6 +19,8 @@ jobs:
       DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       SUPABASE_STORAGE_BUCKET: hsu-files
+      # Test-only value; production's lives in Vercel.
+      SEARCH_LIMIT_SECRET: ci-only-search-limit-secret
     steps:
       - uses: actions/checkout@v5
 

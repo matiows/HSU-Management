@@ -137,4 +137,30 @@ export const en: Messages = {
       termClosedHint: "Your chosen term is no longer open. You can still update your details or cancel.",
     },
   },
+  existingForm: {
+    search: {
+      label: "Your name, email or phone number",
+      hint: "Type at least 3 letters of your name or email, or your full phone number.",
+      button: "Search",
+      searching: "Searching…",
+      tooShort: "Type at least 3 letters, or your full phone number.",
+      resultsHeading: "Click your name to continue.",
+      refine: "More than 10 students match. Refine your search, for example with your full name or email.",
+      notFound:
+        "We couldn't find you. Try another spelling, your email or your phone. New here? Use the New student form.",
+      newFormLink: "Go to the New student form",
+      tooMany: "Too many searches, try again in a few minutes.",
+      error: "Something went wrong. Please try again.",
+    },
+    picked: {
+      registeringAs: "Registering as {name} · {email}",
+      searchAgain: "Not you? Search again",
+      contactToChange: "To change your details, use the contacts below.",
+    },
+    blocks: {
+      finished: "You've finished all courses in the program.",
+      alreadyRegistered: "You're already registered for this term ({course}).",
+      closed: "Registration is not open right now. If you need help, use the contacts below.",
+    },
+  },
 };
