@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3210;
 const isCI = !!process.env.CI;
+const GLOBAL_STATE = /\.global\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",
@@ -14,15 +15,23 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", testIgnore: GLOBAL_STATE, use: { ...devices["Desktop Chrome"] } },
     {
       name: "phone",
+      testIgnore: GLOBAL_STATE,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 360, height: 740 },
         isMobile: true,
         hasTouch: true,
       },
+    },
+    // Tests that change shared data (e.g. close every term) run alone, last.
+    {
+      name: "global-state",
+      testMatch: GLOBAL_STATE,
+      dependencies: ["desktop", "phone"],
+      use: { ...devices["Desktop Chrome"] },
     },
   ],
   webServer: {
