@@ -64,13 +64,15 @@ on `127.0.0.1` / `localhost`.
   migrations `registration_edit_token`, `audit_actor_label` and
   `track_b_storage_foundations`, the private Storage bucket and the cron
   secret (owner, 18 Dec 2026).
-- **Next:** Slice 6, Existing student form. Grilled on 18 Dec 2026; spec and
-  tickets 01–06 in `docs/slices/slice-6/` (plan in
-  [PR #12](https://github.com/matiows/HSU-Management/pull/12)). Build in
-  order 01 → 02 and 03 → 04 → 05, with 06 any time after 03, on branch
-  `slice-6-existing-form`. Ticket 02's migration (search limit table) needs
-  the owner's yes before production. Slices 6–11 stay in scope for January.
-- **Waiting on the owner:** approve the Slice 6 spec and tickets; late
+- **Built, waiting to merge:** Slice 6, Existing student form, tickets 01–06
+  done on branch `slice-6-existing-form` (spec and tickets in
+  `docs/slices/slice-6/`). Before the owner merges: apply migration
+  `existing_form_search_limit` (table `SearchLimit`) to production with the
+  owner's yes, and add `SEARCH_LIMIT_SECRET` in Vercel (Production).
+- **Next:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
+  January.
+- **Waiting on the owner:** the Slice 6 production migration and
+  `SEARCH_LIMIT_SECRET`, then merging the Slice 6 PR; late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
   site (Terms and courses → Payment / Contacts). The owner may tweak the
@@ -111,7 +113,7 @@ on `127.0.0.1` / `localhost`.
   (`docs/slices/slice-5/`): Track A basic info → course/term → submit →
   thank-you (token edit / cancel); Track B payment + scholarship step on the
   same form + private Storage.
-- [ ] **6. Existing student form:** find yourself (name / email / full
+- [x] **6. Existing student form:** find yourself (name / email / full
   phone), optional feedback on the previous course, term + course cards from
   history, payment as on the New form, "I already have a scholarship" tick
   with a staff flag (Admin+ resolve), thank-you with edit / cancel. Full fee

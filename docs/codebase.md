@@ -8,13 +8,16 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 |------|------|
 | Database schema / migrations | `prisma/schema.prisma`, `prisma/migrations/` |
 | Local sample data | `prisma/seed-data.ts` (`npm run db:seed`) |
-| Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (placeholders until Slices 5–9) |
+| Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
+| New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
+| Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, latest registration, course cards + `choice`, block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
+| Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock`, `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/receipt-actions.ts` (temp receipt upload / remove) |
 | Student text | `src/i18n/am.ts`, `src/i18n/en.ts` (only place for student-facing words) |
 | Staff sign-in, first password, sign-out | `src/app/(staff)/` |
 | Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page) |
 | Staff layout, sidebar, breadcrumbs | `src/components/staff-shell.tsx` (`TRAILS` for breadcrumbs) |
-| Roles and sidebar sections | `src/lib/permissions.ts` (`canAccess(role, section)`; `studentDirectory` for all roles) |
-| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`), `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching) |
+| Roles and sidebar sections | `src/lib/permissions.ts` (`canAccess(role, section)`; `studentDirectory` for all roles; one-off helpers such as `canEditStudentProfile`, `canResolveScholarshipClaim`), server-side actor checks in `src/lib/admin-actor.ts` |
+| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`), `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; "Claims a scholarship: none on file" flag). Flags: `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+) share `resolveFlag` in `students.ts` |
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
@@ -27,10 +30,11 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 
 Built so far: Slice 0 (foundation), Slice 1 (staff accounts and roles),
 Slice 2 (terms, courses, fee per term, opening window, bank accounts, payment
-note, contacts), Slice 4 (student directory), Slice 5 Track A (New form
-register → thank-you / edit / cancel). Track B storage foundations add
-`AWAITING_SCHOLARSHIP`, nullable payment bank, and private Storage helpers
-before payment UI. The schema still has draft tables for later slices
+note, contacts), Slice 4 (student directory), Slice 5 (New form: register,
+payment, scholarship step, thank-you / edit / cancel, private Storage),
+Slice 6 (Existing form: find yourself, feedback, course cards, payment and
+the "I already have a scholarship" tick, thank-you / edit / cancel; staff see
+feedback and resolve the scholarship-claim flag). The schema still has draft tables for later slices
 (`PaymentSubmission`, `Scholarship*`, `LateSubmission`, `StoredFile`, …);
 a slice may change them with a new migration.
 
@@ -63,6 +67,15 @@ a slice may change them with a new migration.
 - `e2e/helpers.ts`: `createTestStaff`, `signInAndWait`, `testTag` and
   `removeTestData` (unique data per test so tests run in parallel),
   `createTestCourse(s)`, `createTestTerm`, `expectNoSidewaysScroll`.
+- `tests/db/existing-helpers.ts`: Existing-form fixtures (catalog, terms,
+  history, temp receipts in local Storage). `e2e/existing-helpers.ts`:
+  `useOwnNetwork` (own `x-forwarded-for`, so the search limit never trips
+  across tests), `createExistingStudent`, `addPastRegistration`,
+  `findAndPick`.
+- Browser tests that change shared data (close every term, need the last
+  catalog course) live in `e2e/*.global.spec.ts`; the `global-state`
+  Playwright project runs them alone after desktop + phone. Listing one of
+  them on the command line pulls in every file.
 - Full browser run like GitHub: `npm test` first, then
   `npx dotenv -e .env -o -- env CI=1 npx playwright test` (production build;
   `next dev` times out under full parallel load).

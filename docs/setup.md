@@ -153,7 +153,9 @@ reach real student data.
 Production env vars on Vercel: `DATABASE_URL`, `DIRECT_URL`,
 `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`,
 `SUPABASE_STORAGE_BUCKET` (usually `hsu-files`), `CRON_SECRET` (protects
-`/api/cron/*`; Vercel Cron sends `Authorization: Bearer $CRON_SECRET`).
+`/api/cron/*`; Vercel Cron sends `Authorization: Bearer $CRON_SECRET`),
+`SEARCH_LIMIT_SECRET` (long random string; hashes network addresses for the
+Existing-form search limit; search fails without it).
 
 ### Private file storage (receipts)
 
