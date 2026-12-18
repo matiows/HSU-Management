@@ -288,3 +288,23 @@ export function parseFeedback(input: FeedbackInput): Result<Feedback | null> {
   if (rating === null && !comment) return ok(null);
   return ok({ rating, comment: comment || null });
 }
+
+/** Counter under the comment only near the limit (last 100 characters), as on the scholarship paragraphs. */
+export function feedbackCounterVisible(length: number): boolean {
+  return length >= FEEDBACK_COMMENT_MAX - 100;
+}
+
+// ---------- Course step ----------
+
+/**
+ * The card selected after the term's cards appear: the only card; else the
+ * course the student already tapped, if this term offers it; else none.
+ */
+export function selectedCardAfterTermChange(
+  cards: { courseId: string }[],
+  currentCourseId: string | null,
+): string | null {
+  if (cards.length === 1) return cards[0].courseId;
+  if (currentCourseId && cards.some((c) => c.courseId === currentCourseId)) return currentCourseId;
+  return null;
+}

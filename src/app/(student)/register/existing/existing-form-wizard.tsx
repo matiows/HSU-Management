@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
-import { buttonClass } from "@/components/styles";
 import { fillText, type Lang, type Messages } from "@/i18n";
 import type { ExistingPickState } from "@/lib/existing-student";
+import type { WizardBank } from "../shared/payment-parts";
+import { ExistingSteps } from "./existing-steps";
 import { FindYourself } from "./find-yourself";
 
 type Picked = Exclude<ExistingPickState, { kind: "missing" }>;
@@ -13,10 +14,16 @@ export function ExistingFormWizard({
   lang,
   t,
   contacts,
+  banks,
+  paymentNoteAm,
+  paymentNoteEn,
 }: {
   lang: Lang;
   t: Messages;
   contacts: SupportContactValues;
+  banks: WizardBank[];
+  paymentNoteAm: string | null;
+  paymentNoteEn: string | null;
 }) {
   const [picked, setPicked] = useState<Picked | null>(null);
   const copy = t.existingForm;
@@ -46,6 +53,10 @@ export function ExistingFormWizard({
             >
               {copy.picked.searchAgain}
             </button>
+            <p className="text-12 text-muted" data-testid="contact-to-change">
+              {copy.picked.contactToChange}
+            </p>
+            {picked.kind === "ok" && <SupportContacts contacts={contacts} t={t.support} />}
           </div>
 
           {picked.kind === "blocked" ? (
@@ -56,11 +67,16 @@ export function ExistingFormWizard({
               <SupportContacts contacts={contacts} t={t.support} />
             </div>
           ) : (
-            <div className="space-y-3" data-testid="existing-ok">
-              <button type="button" className={buttonClass("primary")} data-testid="continue-picked">
-                {t.newForm.actions.continue}
-              </button>
-            </div>
+            <ExistingSteps
+              key={picked.student.id}
+              lang={lang}
+              t={t}
+              state={picked}
+              banks={banks}
+              paymentNoteAm={paymentNoteAm}
+              paymentNoteEn={paymentNoteEn}
+              onRefreshed={(fresh) => setPicked(fresh.kind === "missing" ? null : fresh)}
+            />
           )}
         </div>
       )}

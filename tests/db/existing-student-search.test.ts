@@ -178,6 +178,16 @@ describe("getExistingPickState", () => {
     expect(state.terms[0].cards[0].termCourseId).toBe(tc.id);
   });
 
+  it("hides an open term they're already registered in and offers the other", async () => {
+    const student = await createStudent();
+    await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");
+    const registered = await createTermWith([courses.science.id], { open: true });
+    const other = await createTermWith([courses.science.id], { open: true });
+    await registerIn(student.id, registered, courses.science.id);
+    const state = await getExistingPickState(student.id, NOW);
+    expect(state.kind === "ok" && state.terms.map((t) => t.id)).toEqual([other.id]);
+  });
+
   it("gives a student with no history the starter course and no previous course", async () => {
     const student = await createStudent();
     await createTermWith([courses.bible.id], { open: true });

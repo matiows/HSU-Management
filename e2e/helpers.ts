@@ -153,6 +153,7 @@ export async function removeTestData(tag: string) {
   await db.storedFile.deleteMany({ where: { id: { in: payments.map((p) => p.receiptFileId) } } });
   await db.scholarshipApplicationCourse.deleteMany({ where: { applicationId: { in: scholarshipIds } } });
   await db.scholarshipApplication.deleteMany({ where: { id: { in: scholarshipIds } } });
+  await db.staffFlag.deleteMany({ where: { registrationId: { in: registrationIds } } });
   await db.registration.deleteMany({ where: { id: { in: registrationIds } } });
   await db.student.deleteMany({ where: { id: { in: studentIds } } });
   await db.termCourse.deleteMany({ where: { OR: [{ termId: { in: termIds } }, { courseId: { in: courseIds } }] } });

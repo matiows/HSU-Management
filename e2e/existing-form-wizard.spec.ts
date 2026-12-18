@@ -1,0 +1,330 @@
+import { join } from "node:path";
+import type { CourseResult } from "@prisma/client";
+import { expect, test, type Page } from "@playwright/test";
+import {
+  addPastRegistration,
+  createExistingStudent,
+  ensureSupportContacts,
+  existingDb as db,
+  findAndPick,
+  useOwnNetwork,
+} from "./existing-helpers";
+import { createTestCourses, createTestTerm, expectNoSidewaysScroll, removeTestData, testTag, testTermLabel } from "./helpers";
+
+/** Slice 6 ticket 04: feedback → term + cards + payment → scholarship → submit. */
+
+const SAMPLE_JPG = join(__dirname, "../tests/fixtures/sample.jpg");
+const THANKS_URL = /\/register\/existing\/thanks\/[^/]+$/;
+
+type Setup = {
+  student: { id: string };
+  courseA: { id: string; nameEn: string; nameAm: string };
+  courseB: { id: string; nameEn: string; nameAm: string };
+  pastRegistrationId: string;
+};
+
+/** Two consecutive test courses A → B, a student whose latest course is A, with the given result. */
+async function studentWithHistory(tag: string, result: CourseResult): Promise<Setup> {
+  const [courseA, courseB] = await createTestCourses([
+    { tag: `${tag}A`, nameEn: `Course A ${tag}` },
+    { tag: `${tag}B`, nameEn: `Course B ${tag}` },
+  ]);
+  const student = await createExistingStudent(tag);
+  const past = await addPastRegistration(tag, student.id, courseA.id, result);
+  return { student, courseA, courseB, pastRegistrationId: past.id };
+}
+
+async function openTerm(tag: string, courseIds: string[], fee = 1600) {
+  return createTestTerm(testTermLabel(tag), courseIds, { opensAt: new Date(Date.now() - 60_000), fee });
+}
+
+async function uploadReceipt(page: Page) {
+  await page.getByTestId("receipt-input").setInputFiles(SAMPLE_JPG);
+  await expect(page.getByTestId("receipt-ready")).toBeVisible({ timeout: 15_000 });
+}
+
+/** Holds the submit call for a moment, so the disabled Submit button can be seen. */
+async function slowServerActions(page: Page) {
+  await page.route("**/register/existing**", async (route) => {
+    if (route.request().method() === "POST" && route.request().headers()["next-action"]) {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+    await route.continue();
+  });
+}
+
+async function newRegistration(studentId: string, pastRegistrationId?: string) {
+  return db.registration.findFirstOrThrow({
+    where: { studentId, id: { not: pastRegistrationId } },
+    include: { termCourse: true, payments: true, flags: true, scholarshipApplications: { include: { courses: true } } },
+  });
+}
+
+test.describe("existing form: wizard", () => {
+  let tag: string;
+
+  test.beforeEach(async ({ page }) => {
+    tag = testTag();
+    await useOwnNetwork(page, tag);
+    await ensureSupportContacts();
+  });
+
+  test.afterEach(async () => {
+    await removeTestData(tag);
+    await db.student.deleteMany({ where: { firstName: `Existing${tag}` } });
+  });
+
+  test("next course, pay with a receipt; feedback kept on Back (English)", async ({ page }) => {
+    const setup = await studentWithHistory(tag, "PASSED");
+    const term = await openTerm(tag, [setup.courseB.id]);
+
+    await page.goto("/register/existing?lang=en");
+    await findAndPick(page, `existing${tag}`);
+    await expect(page.getByTestId("registering-as")).toContainText(
+      "To change your details, use the details below to contact us.",
+    );
+    await expect(page.getByTestId("registering-as").getByTestId("support-contacts")).toBeVisible();
+
+    // Feedback about the previous course.
+    const feedback = page.getByTestId("feedback-step");
+    await expect(feedback.getByTestId("feedback-question")).toHaveText(`How was ${setup.courseA.nameEn}?`);
+    await expect(feedback.getByTestId("feedback-scale")).toHaveText("1 = poor · 5 = excellent");
+    await expect(feedback).toContainText("Anything we could improve?");
+    await feedback.getByTestId("feedback-rating-4").click();
+    await expect(feedback.getByTestId("feedback-rating-4")).toHaveAttribute("aria-checked", "true");
+    await expect(feedback.getByTestId("feedback-comment-counter")).toHaveCount(0);
+    await feedback.getByTestId("feedback-comment").fill("x".repeat(950));
+    await expect(feedback.getByTestId("feedback-comment-counter")).toHaveText("50 characters left");
+    await feedback.getByTestId("feedback-comment").fill("Very helpful.");
+    await expectNoSidewaysScroll(page);
+    await feedback.getByTestId("feedback-next").click();
+
+    // Course step: one term (no picker), one card preselected.
+    const step = page.getByTestId("course-step");
+    await expect(step.getByTestId("term-picker")).toHaveCount(0);
+    await expect(step.getByTestId("term-confirm")).toContainText(term.label);
+    const cards = step.getByTestId("course-card");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute("aria-checked", "true");
+    await expect(cards.first()).toContainText(setup.courseB.nameEn);
+    await expect(cards.first()).toContainText("The next course in the program");
+    await expect(cards.first()).not.toContainText(/pass|fail/i);
+
+    // Payment block as on the New form.
+    await expect(step.getByTestId("fee-display")).toContainText("1,600 Birr");
+    const settings = await db.settings.findUnique({ where: { id: "global" } });
+    if (settings?.paymentNoteEn) await expect(step.getByTestId("payment-note")).toBeVisible();
+    await expect(step.getByTestId("banks-block")).toBeVisible();
+    await expect(step.getByTestId("receipt-block")).toBeVisible();
+    await expect(step.getByTestId("submit-existing-form")).toBeDisabled();
+    await uploadReceipt(page);
+    await expect(step.getByTestId("submit-existing-form")).toBeEnabled();
+    await expectNoSidewaysScroll(page);
+
+    // Back keeps the feedback; forward again keeps the receipt.
+    await step.getByTestId("back-to-feedback").click();
+    await expect(feedback.getByTestId("feedback-rating-4")).toHaveAttribute("aria-checked", "true");
+    await expect(feedback.getByTestId("feedback-comment")).toHaveValue("Very helpful.");
+    await feedback.getByTestId("feedback-next").click();
+    await expect(page.getByTestId("receipt-ready")).toBeVisible();
+
+    await slowServerActions(page);
+    await page.getByTestId("submit-existing-form").click();
+    await expect(page.getByTestId("submit-existing-form")).toBeDisabled();
+    await expect(page).toHaveURL(THANKS_URL, { timeout: 15_000 });
+
+    const registration = await newRegistration(setup.student.id, setup.pastRegistrationId);
+    expect(registration.termId).toBe(term.id);
+    expect(registration.termCourse.courseId).toBe(setup.courseB.id);
+    expect(registration.choice).toBe("NEXT_COURSE");
+    expect(registration.paymentStatus).toBe("PENDING_REVIEW");
+    expect(registration.payments).toHaveLength(1);
+    expect(registration.feedbackAnswers).toEqual({
+      aboutRegistrationId: setup.pastRegistrationId,
+      rating: 4,
+      comment: "Very helpful.",
+    });
+  });
+
+  test("failed student picks the course again; term change recomputes cards; Skip discards feedback (Amharic)", async ({
+    page,
+  }) => {
+    const setup = await studentWithHistory(tag, "FAILED");
+    const both = await openTerm(tag, [setup.courseA.id, setup.courseB.id]);
+    const onlyNext = await openTerm(tag, [setup.courseB.id], 2000);
+
+    await page.goto("/register/existing");
+    await findAndPick(page, `existing${tag}`);
+
+    const feedback = page.getByTestId("feedback-step");
+    await expect(feedback.getByTestId("feedback-question")).toHaveText(`${setup.courseA.nameAm} እንዴት ነበር?`);
+    await expect(feedback.getByTestId("feedback-scale")).toHaveText("1 = ደካማ · 5 = በጣም ጥሩ");
+    await feedback.getByTestId("feedback-rating-2").click();
+    await feedback.getByTestId("feedback-comment").fill("ignored");
+    await feedback.getByTestId("feedback-skip").click();
+
+    const step = page.getByTestId("course-step");
+    const picker = step.getByTestId("term-picker");
+    await expect(picker).toBeVisible();
+    await expect(picker.locator("option", { hasText: both.label })).toHaveCount(1);
+    await expect(picker.locator("option", { hasText: onlyNext.label })).toHaveCount(1);
+
+    await picker.selectOption(onlyNext.id);
+    const cards = step.getByTestId("course-card");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute("aria-checked", "true");
+    await expect(cards.first()).toContainText("በፕሮግራሙ ውስጥ ቀጣዩ ኮርስ");
+    await expect(step.getByTestId("fee-display")).toContainText("2,000 ብር");
+
+    await picker.selectOption(both.id);
+    await expect(cards).toHaveCount(2);
+    await expect(step.getByTestId("fee-display")).toContainText("1,600 ብር");
+    const again = cards.filter({ hasText: "ይህን ኮርስ እንደገና ይውሰዱ" });
+    await expect(again).toContainText(setup.courseA.nameAm);
+    await again.click();
+    await expect(again).toHaveAttribute("aria-checked", "true");
+    await expect(cards.filter({ hasText: setup.courseB.nameAm })).toHaveAttribute("aria-checked", "false");
+    await expectNoSidewaysScroll(page);
+
+    // Back shows the skipped (empty) feedback.
+    await step.getByTestId("back-to-feedback").click();
+    await expect(feedback.getByTestId("feedback-comment")).toHaveValue("");
+    await expect(feedback.getByTestId("feedback-rating-2")).toHaveAttribute("aria-checked", "false");
+    await feedback.getByTestId("feedback-skip").click();
+    await expect(step.getByTestId("term-picker")).toHaveValue(both.id);
+    await expect(again).toHaveAttribute("aria-checked", "true");
+
+    await uploadReceipt(page);
+    await page.getByTestId("submit-existing-form").click();
+    await expect(page).toHaveURL(THANKS_URL, { timeout: 15_000 });
+
+    const registration = await newRegistration(setup.student.id, setup.pastRegistrationId);
+    expect(registration.termId).toBe(both.id);
+    expect(registration.termCourse.courseId).toBe(setup.courseA.id);
+    expect(registration.choice).toBe("RETAKE");
+    expect(registration.feedbackAnswers).toBeNull();
+  });
+
+  test("I already have a scholarship: warning, popup, no receipt, flag (English)", async ({ page }) => {
+    const setup = await studentWithHistory(tag, "UNSET");
+    await openTerm(tag, [setup.courseB.id]);
+
+    await page.goto("/register/existing?lang=en");
+    await findAndPick(page, `existing${tag}`);
+    await page.getByTestId("feedback-skip").click();
+
+    const step = page.getByTestId("course-step");
+    const has = step.getByTestId("has-scholarship-checkbox");
+    const considerMe = step.getByTestId("scholarship-checkbox");
+    await expect(step.getByTestId("has-scholarship-tick")).toContainText(
+      "I already have a scholarship from St. Philip College",
+    );
+    await expect(step.getByTestId("has-scholarship-warning")).toHaveText(
+      "Only tick this if your scholarship was approved. If we find no scholarship on file, your registration stays on hold until you pay.",
+    );
+    // "I already have" sits just above "consider me".
+    const hasBox = await step.getByTestId("has-scholarship-tick").boundingBox();
+    const considerBox = await step.getByTestId("scholarship-tick").boundingBox();
+    expect(hasBox!.y).toBeLessThan(considerBox!.y);
+
+    // Popup: Cancel leaves it unticked; Confirm ticks it.
+    await has.click();
+    const dialog = page.getByRole("dialog", { name: "Are you sure you have a scholarship?" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("has-scholarship-confirm-body")).toHaveText(
+      "Only confirm if St. Philip College approved a scholarship for you. If we find no scholarship on file, your registration stays on hold until you pay.",
+    );
+    await dialog.getByTestId("has-scholarship-confirm-cancel").click();
+    await expect(has).not.toBeChecked();
+    await expect(step.getByTestId("submit-existing-form")).toBeDisabled();
+
+    // Exclusive: consider me greys out "I already have", and back.
+    await considerMe.click();
+    await page.getByTestId("scholarship-confirm-yes").click();
+    await expect(considerMe).toBeChecked();
+    await expect(has).toBeDisabled();
+    await considerMe.click();
+    await expect(considerMe).not.toBeChecked();
+    await expect(has).toBeEnabled();
+
+    await has.click();
+    await dialog.getByTestId("has-scholarship-confirm-yes").click();
+    await expect(has).toBeChecked();
+    await expect(considerMe).toBeDisabled();
+    await expect(considerMe).not.toBeChecked();
+    await expect(step.getByTestId("submit-existing-form")).toBeEnabled();
+    await expectNoSidewaysScroll(page);
+
+    await page.getByTestId("submit-existing-form").click();
+    await expect(page).toHaveURL(THANKS_URL, { timeout: 15_000 });
+
+    const registration = await newRegistration(setup.student.id, setup.pastRegistrationId);
+    expect(registration.choice).toBe("NEXT_COURSE");
+    expect(registration.claimsSponsorship).toBe(true);
+    expect(registration.wantsScholarship).toBe(false);
+    expect(registration.paymentStatus).toBe("AWAITING_SCHOLARSHIP");
+    expect(registration.payments).toHaveLength(0);
+    expect(registration.flags.map((f) => [f.type, f.resolved])).toEqual([["SPONSORSHIP_CLAIM_MISMATCH", false]]);
+  });
+
+  test("consider me: questions step, Back keeps answers, submit (Amharic)", async ({ page }) => {
+    const setup = await studentWithHistory(tag, "PASSED");
+    await openTerm(tag, [setup.courseB.id]);
+
+    await page.goto("/register/existing");
+    await findAndPick(page, `existing${tag}`);
+    await page.getByTestId("feedback-next").click();
+
+    const step = page.getByTestId("course-step");
+    await step.getByTestId("scholarship-checkbox").click();
+    await page.getByTestId("scholarship-confirm-yes").click();
+    await expect(step.getByTestId("has-scholarship-checkbox")).toBeDisabled();
+    await page.getByTestId("continue-to-scholarship").click();
+
+    const questions = page.getByTestId("scholarship-step");
+    await expect(questions.getByTestId("scholarship-intro")).toContainText("ስኮላርሺፑን በፍትሃዊ መንገድ");
+    await questions.getByTestId("scholarship-situation").selectOption("not_employed");
+    await questions.getByTestId("scholarship-can-pay").selectOption("no");
+    await questions.getByTestId("scholarship-need-reason").fill("No income now.");
+    await questions.getByTestId("scholarship-course-help").fill("To serve my church.");
+    await expectNoSidewaysScroll(page);
+
+    await questions.getByTestId("back-to-payment").click();
+    await expect(step.getByTestId("scholarship-checkbox")).toBeChecked();
+    await page.getByTestId("continue-to-scholarship").click();
+    await expect(questions.getByTestId("scholarship-need-reason")).toHaveValue("No income now.");
+
+    // All questions are required.
+    await questions.getByTestId("submit-existing-form").click();
+    await expect(questions.getByTestId("submit-error")).toBeVisible();
+    await questions.getByTestId("scholarship-other").fill("የለም።");
+    await questions.getByTestId("submit-existing-form").click();
+    await expect(page).toHaveURL(THANKS_URL, { timeout: 15_000 });
+
+    const registration = await newRegistration(setup.student.id, setup.pastRegistrationId);
+    expect(registration.wantsScholarship).toBe(true);
+    expect(registration.paymentStatus).toBe("AWAITING_SCHOLARSHIP");
+    expect(registration.feedbackAnswers).toBeNull();
+    expect(registration.scholarshipApplications).toHaveLength(1);
+    expect(registration.scholarshipApplications[0].courses.map((c) => c.courseId)).toEqual([setup.courseB.id]);
+  });
+
+  test("a student with no history skips feedback and gets the starter course (English)", async ({ page }) => {
+    const starter = await db.course.findFirstOrThrow({ where: { active: true }, orderBy: { sequence: "asc" } });
+    const term = await openTerm(tag, [starter.id]);
+    await createExistingStudent(tag);
+
+    await page.goto("/register/existing?lang=en");
+    await findAndPick(page, `existing${tag}`);
+    await expect(page.getByTestId("feedback-step")).toHaveCount(0);
+
+    const step = page.getByTestId("course-step");
+    const picker = step.getByTestId("term-picker");
+    if (await picker.isVisible()) await picker.selectOption(term.id);
+    const cards = step.getByTestId("course-card");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute("aria-checked", "true");
+    await expect(cards.first()).toContainText("The first course in the program");
+    await expect(cards.first()).toContainText(starter.nameEn);
+  });
+});

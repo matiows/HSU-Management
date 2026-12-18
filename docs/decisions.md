@@ -442,6 +442,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Under "Registering as": "To change your details, use the details below to
   contact us." · "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።"
   (shown from ticket 04).
+- Feedback step: Skip discards anything typed (no feedback saved); Next keeps
+  it. Under the 1–5 buttons a scale line: "1 = poor · 5 = excellent" ·
+  "1 = ደካማ · 5 = በጣም ጥሩ" (owner, 18 Dec 2026).
 
 ## Payment
 

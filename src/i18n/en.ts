@@ -157,6 +157,33 @@ export const en: Messages = {
       searchAgain: "Not you? Search again",
       contactToChange: "To change your details, use the details below to contact us.",
     },
+    steps: {
+      feedback: "Feedback on your last course",
+    },
+    feedback: {
+      question: "How was {course}?",
+      scale: "1 = poor · 5 = excellent",
+      comment: "Anything we could improve?",
+      skip: "Skip",
+    },
+    courseStep: {
+      pickCourse: "Choose your course",
+      cardNext: "The next course in the program",
+      cardAgain: "Take this course again",
+      cardStarter: "The first course in the program",
+      hasScholarshipLabel: "I already have a scholarship from St. Philip College",
+      hasScholarshipWarning:
+        "Only tick this if your scholarship was approved. If we find no scholarship on file, your registration stays on hold until you pay.",
+      hasScholarshipConfirmTitle: "Are you sure you have a scholarship?",
+      hasScholarshipConfirmBody:
+        "Only confirm if St. Philip College approved a scholarship for you. If we find no scholarship on file, your registration stays on hold until you pay.",
+      hasScholarshipConfirm: "Yes, I'm sure",
+    },
+    errors: {
+      course: "Choose a course.",
+      receiptRequired: "Upload a receipt, or tick one of the scholarship options.",
+      choiceChanged: "That choice is no longer available. Please choose again.",
+    },
     blocks: {
       finished: "You've finished all courses in the program.",
       alreadyRegistered: "You're already registered for this term ({course}).",

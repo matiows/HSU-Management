@@ -156,6 +156,33 @@ export const am = {
       searchAgain: "እርስዎ አይደሉም? እንደገና ይፈልጉ",
       contactToChange: "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።",
     },
+    steps: {
+      feedback: "ስለ ባለፈው ኮርስ አስተያየት",
+    },
+    feedback: {
+      question: "{course} እንዴት ነበር?",
+      scale: "1 = ደካማ · 5 = በጣም ጥሩ",
+      comment: "ልናሻሽለው የምንችለው ነገር አለ?",
+      skip: "ዝለል",
+    },
+    courseStep: {
+      pickCourse: "ኮርስ ይምረጡ",
+      cardNext: "በፕሮግራሙ ውስጥ ቀጣዩ ኮርስ",
+      cardAgain: "ይህን ኮርስ እንደገና ይውሰዱ",
+      cardStarter: "በፕሮግራሙ ውስጥ የመጀመሪያው ኮርስ",
+      hasScholarshipLabel: "ከቅዱስ ፊልጶስ ኮሌጅ ስኮላርሺፕ አለኝ",
+      hasScholarshipWarning:
+        "ስኮላርሺፕዎ የጸደቀ ከሆነ ብቻ ይህን ይምረጡ። በመዝገባችን ላይ ስኮላርሺፕ ካልተገኘ፣ እስኪከፍሉ ድረስ ምዝገባዎ ይቆያል።",
+      hasScholarshipConfirmTitle: "እርግጠኛ ነዎት ስኮላርሺፕ አለዎት?",
+      hasScholarshipConfirmBody:
+        "ቅዱስ ፊልጶስ ኮሌጅ ስኮላርሺፕ ያጸደቀልዎ ከሆነ ብቻ ያረጋግጡ። በመዝገባችን ላይ ስኮላርሺፕ ካልተገኘ፣ እስኪከፍሉ ድረስ ምዝገባዎ ይቆያል።",
+      hasScholarshipConfirm: "አዎ፣ እርግጠኛ ነኝ",
+    },
+    errors: {
+      course: "ኮርስ ይምረጡ።",
+      receiptRequired: "ደረሰኝ ይጫኑ፣ ወይም ከስኮላርሺፕ ምርጫዎቹ አንዱን ይምረጡ።",
+      choiceChanged: "ይህ ምርጫ አሁን አይገኝም። እባክዎ እንደገና ይምረጡ።",
+    },
     blocks: {
       finished: "በፕሮግራሙ ያሉትን ኮርሶች በሙሉ አጠናቀዋል።",
       alreadyRegistered: "ለዚህ ተርም አስቀድመው ተመዝግበዋል ({course})።",

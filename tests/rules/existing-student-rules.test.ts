@@ -5,11 +5,13 @@ import {
   capSearchResults,
   courseCardsForTerm,
   existingRegistrationBlock,
+  feedbackCounterVisible,
   latestRegistration,
   matchesExistingSearch,
   parseExistingPayment,
   parseFeedback,
   parseSearchQuery,
+  selectedCardAfterTermChange,
   type CardRegistration,
   type ExistingTermRef,
   type TermOrderRef,
@@ -340,5 +342,36 @@ describe("parseFeedback", () => {
     expect(FEEDBACK_COMMENT_MAX).toBe(1000);
     expect(parseFeedback({ rating: "", comment: "a".repeat(1000) }).ok).toBe(true);
     expect(parseFeedback({ rating: "", comment: "a".repeat(1001) })).toEqual({ ok: false, error: "COMMENT_LONG" });
+  });
+});
+
+describe("selectedCardAfterTermChange", () => {
+  const a = { courseId: "a" };
+  const b = { courseId: "b" };
+
+  it("preselects a single card", () => {
+    expect(selectedCardAfterTermChange([b], null)).toBe("b");
+    expect(selectedCardAfterTermChange([b], "a")).toBe("b");
+  });
+
+  it("keeps the course the student tapped when the new term still offers it", () => {
+    expect(selectedCardAfterTermChange([a, b], "b")).toBe("b");
+  });
+
+  it("selects nothing among several cards when the tapped course isn't offered", () => {
+    expect(selectedCardAfterTermChange([a, b], null)).toBeNull();
+    expect(selectedCardAfterTermChange([a, b], "c")).toBeNull();
+  });
+
+  it("selects nothing without cards", () => {
+    expect(selectedCardAfterTermChange([], "a")).toBeNull();
+  });
+});
+
+describe("feedback comment counter", () => {
+  it("shows only near the 1000-character limit", () => {
+    expect(feedbackCounterVisible(899)).toBe(false);
+    expect(feedbackCounterVisible(900)).toBe(true);
+    expect(feedbackCounterVisible(1000)).toBe(true);
   });
 });
