@@ -1,5 +1,5 @@
 # 01: Existing-form rules (search, latest, cards, tick)
-Status: in progress
+Status: done (branch slice-6-existing-form, commit b570810)
 Blocked by: none
 Type: AFK
 
