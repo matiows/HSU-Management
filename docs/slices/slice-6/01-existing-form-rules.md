@@ -1,0 +1,55 @@
+# 01: Existing-form rules (search, latest, cards, tick)
+Status: todo
+Blocked by: none
+Type: AFK
+
+## What it delivers
+
+Pure rules in `src/lib/existing-student-rules.ts` (no database, safe in
+client components) that every later ticket uses, with rule tests in
+`tests/rules/existing-student-rules.test.ts`. This is the riskiest logic, so
+it goes first.
+
+## Acceptance
+
+- [ ] Search query parsing: trimmed query under 3 characters → "too short";
+      a query that looks like a phone (digits and phone punctuation only) is
+      a phone search and needs ≥ 9 digits; otherwise a text search.
+- [ ] Phone match: digits only, last 9 digits equal (`0911223344` matches
+      `+251 911 223 344`), on primary or secondary phone.
+- [ ] Text match: partial, case-insensitive, on first / middle / last name,
+      the joined full name, primary and secondary email.
+- [ ] Result cap: at most 10; a flag says "more than 10" when exceeded.
+- [ ] Latest registration: newest term by `startsOn`; terms without it
+      ordered by academic year, then season number, then term `createdAt`.
+- [ ] Course cards for a chosen term, given catalog (sequence, active), the
+      student's registrations (course, result, term) and the term's course
+      ids:
+  - [ ] No history → starter card only (first active course), choice
+        `NEW_STUDENT`.
+  - [ ] Next course (next by sequence after the latest course; none if
+        latest is the last) → `NEXT_COURSE` after Passed or Not set,
+        `CONTINUE_AFTER_FAIL` after Failed.
+  - [ ] Latest course again when Failed or Not set → `RETAKE`.
+  - [ ] Any earlier course with a Failed and no Passed registration →
+        `RETAKE`.
+  - [ ] Never a passed course; no duplicates; retired or not-in-term courses
+        dropped; card kind (next / again / starter) for the neutral wording.
+- [ ] Block state after picking: `FINISHED` (latest is the last course,
+      Passed, and no cards from any open fail), `ALREADY_REGISTERED` (every
+      open term with courses already has a registration for this student;
+      returns that course), `NOTHING_RUNNING` (no card in any remaining open
+      term), else OK with the list of eligible open terms.
+- [ ] Payment step rules: "consider me" and "I already have a scholarship"
+      are exclusive; receipt required unless one of them is ticked;
+      resulting `paymentStatus` / `wantsScholarship` / `claimsSponsorship`
+      for each path (pay, consider me, both, tick, tick + receipt).
+- [ ] Feedback parsing: rating 1–5 or empty, comment ≤ 1000 characters or
+      empty; both empty = no feedback.
+
+## Notes
+
+- Reuse `digitsOnly` (`student-directory-rules.ts`), `findStarterCourse` /
+  `listEligibleTerms` (`new-student-rules.ts`), `windowState`
+  (`catalog-rules.ts`), `SCHOLARSHIP_PARAGRAPH_MAX` and the counter rule.
+- Decisions: `docs/decisions.md` → Existing student form (Slice 6).

@@ -58,7 +58,8 @@ on `127.0.0.1` / `localhost`.
   Track B are both grilled — approve specs/tickets then build (Track A 01–04,
   then Track B 05–08 in order). See `docs/slices/slice-5/`. Slices 4–11 stay
   in scope for January.
-- **Waiting on the owner:** approve Slice 5 Track A + Track B specs/tickets;
+- **Waiting on the owner:** approve Slice 6 spec + tickets
+  (`docs/slices/slice-6/`); approve Slice 5 Track A + Track B specs/tickets;
   Existing / late wording as those slices start; Populi CSV export sample
   (Slice 3). Bank accounts and contacts are entered by an Admin on the live
   site (Terms and courses → Payment / Contacts). Owner may tweak New-form /
@@ -102,7 +103,9 @@ on `127.0.0.1` / `localhost`.
     same form + private Storage. Spec:
     `docs/slices/slice-5/track-b-spec.md`. Staff review queues still in 7–8.
 - [ ] **6. Existing student form:** search and pick self, optional feedback,
-  course choice rules, "I have sponsorship" flag.
+  course cards from history, payment, "I already have a scholarship" flag.
+  **Grilled (18 Dec 2026): spec + tickets 01–06 in `docs/slices/slice-6/`,
+  waiting for the owner's approval.**
 - [ ] **7. Payments:** bank choice, private receipt upload with agreed file names,
   prefilled links, re-upload history; staff queue (Approve, Approve & next,
   Decline with message, Decline & next); no double approval. (New-form student
@@ -122,4 +125,7 @@ on `127.0.0.1` / `localhost`.
 ## After V1 (agreed, parked)
 
 Staff Telegram alerts, finance view, graduation form, Google Drive sync,
-saving half-finished forms, automatic receipt reading.
+saving half-finished forms, automatic receipt reading, retaking any course
+(including a passed one), a staff feedback list / report, partial
+scholarship grants with fee breakdown and remainder links (V1 grants are
+full only).
