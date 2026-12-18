@@ -1,5 +1,5 @@
 # 04: Wizard UI: feedback, term + cards + payment, scholarship
-Status: done (branch slice-6-existing-form, commit SHA_PENDING)
+Status: done (branch slice-6-existing-form, commit a566a38)
 Blocked by: 02, 03
 Type: AFK
 
