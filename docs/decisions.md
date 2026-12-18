@@ -39,8 +39,10 @@ ask, don't assume. When a new decision is made, add it here.
 - The Admin pastes the label from Populi. The site checks only its shape
   (consecutive years, colon, any season word, a number, months in brackets),
   shows the year / season / number it read, and refuses a duplicate.
-- Optional start and end dates. List order: start date, newest first; terms
-  without a start date at the top, newest added first.
+- Optional start and end dates. List order (changed in the UI/UX pass,
+  19 Dec 2026): open and scheduled terms first; then newest first by start
+  date or, without one, by the academic year and season number read from the
+  label.
 - Editable and deletable until the first student registers. After that the
   label is locked and the term can't be deleted; dates, fee and adding courses
   stay editable, and a course with registrations can't be unticked.
@@ -242,7 +244,7 @@ after Track A (`docs/slices/slice-5/track-b-spec.md`).
   AM: ለዚህ ኮርስ ስኮላርሺፕ ለምን እንደሚያስፈልግዎ ይጻፉ።
 - Q4 paragraph EN: What inspired you to take this course, or what is your
   reason for wanting to study it? AM: ይህን ኮርስ ለመማር ያነሳሳዎት ወይም
-  ይፈለጉበት ምክንያት ምንድን ነው?
+  የፈለጉበት ምክንያት ምንድን ነው? (typo "ይፈለጉበት" fixed in the UI/UX pass)
 - Q5 paragraph EN: Is there additional information you would like to share
   with us? AM: ሊያጋሩን የሚፈልጉት ተጨማሪ መረጃ አለ?
 - All five required when step 3 is shown. Paragraphs: max ~1000 characters;
@@ -721,7 +723,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   line, as the parent university's mark. St. Philip College itself is text.
   The "Holy Sophia University" line stays in English on Amharic pages too.
 - Colours from the HSU logo: navy `#0D1D41` main, gold `#FFCF01` highlights
-  (buttons, dividers, focus), deeper gold `#D2B417`, white. One soft
+  (buttons, dividers), deeper gold `#D2B417`, white. Focus outline: navy on
+  light backgrounds, gold only on navy (changed in the UI/UX pass,
+  19 Dec 2026; gold focus was invisible on white and gold). One soft
   navy-to-darker-navy gradient, on the sign-in page panel only.
 - Placeholder Amharic page titles are corrected together with the form
   wording (before Slices 5, 6, 8, 9).
@@ -749,3 +753,78 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   average rating (V1 shows feedback on the student page only).
 - Partial scholarship grants (%), fee breakdown and remainder payment links
   (V1 grants are full only).
+- Email the thank-you / edit link to the student after they submit, so a
+  closed tab doesn't lose it (owner, 19 Dec 2026; needs email sending, a
+  later build). Until then the thank-you page says nothing extra.
+
+## UI/UX pass (owner, 18–19 Dec 2026)
+
+Review of every student and staff page (1280px and 360px, Amharic and
+English, all four roles). Findings and ids: `docs/slices/ui-pass/findings.md`;
+spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
+(O1–O21) and vetoed none. Answers to the discussion items:
+
+- **D1 Language switch** keeps everything typed (and an uploaded receipt)
+  when the student switches language mid-form, for that browser tab only.
+  Nothing is stored on the server; closing the tab loses it ("saving
+  half-finished forms" stays parked).
+- **D2 Keeping the edit link:** no change on the thank-you page now; emailing
+  the link is parked (see Parked).
+- **D3 Focus outline:** navy on light backgrounds, gold on navy (student and
+  staff sites). Replaces "gold for focus" under Language and look.
+- **D4 Batch mode** (directory with course + term filters, Teacher+): the
+  last column shows each student's result in the filtered course and term
+  (Not set / Passed / Failed) instead of their latest course. Normal list
+  unchanged.
+- **D5 Student page order:** Flags → Course history → Status → Add past
+  course history → Profile → Change history. The header under the name shows
+  status, phone and email, so basic contact details are visible without
+  scrolling.
+- **D6 Existing form contacts:** the "Registering as" box keeps the name,
+  email, "Not you? Search again" and the change-details line; the full
+  support contacts move to the bottom of the page.
+- **D7 Receipt upload:** keep the browser's own file control (its English
+  "Choose File" stays); hide it after a successful upload so "No file chosen"
+  never shows next to "Receipt uploaded". Replace / Remove as today.
+- **D8 Bank accounts on the student forms:** one block per bank with the
+  bank name, holder and account number on separate lines (number large), and
+  a Copy button: EN "Copy" → "Copied", AM "ቅዳ" → "ተቀድቷል". The optional
+  "Bank (optional)" dropdown stays below.
+- **D9 Thank-you edit form:** heading EN "Edit your registration" · AM
+  "ምዝገባዎን ያስተካክሉ"; a Close button (EN "Close" · AM "ዝጋ") next to Save
+  hides the form without saving; the term field label becomes "Term" ·
+  "ተርም" (was "Open terms").
+- **D10 Cancelled page:** the heading is the existing cancelled line ("Your
+  registration was cancelled." · "ምዝገባዎ ተሰርዟል።", no "Thank you"), then a
+  link back to the same form with the existing wording ("Go to the New
+  student form" / "Go to the Existing student form"), then contacts.
+- **D11 Cancel popup, Amharic:** the keep button says "አይ፣ ይቆይ" (was
+  "አቁም"). English stays "Keep it".
+- **D12 Step counter:** none; the step name stays as it is.
+- **D13 Directory filters:** dropdowns apply as soon as they change (search
+  still applies on Enter or Apply). On phones the filters fold behind a
+  "Filters" button showing how many are set, e.g. "Filters (2)"; desktop
+  unchanged.
+- **D14 Terms list order:** open and scheduled terms first, then newest first
+  by start date, or by year + season number from the label when there is no
+  start date. Replaces the order under Terms (Slice 2).
+- **D15 Staff wording:** "Teacher+" in staff descriptions becomes "Teachers,
+  Admins and Super Admins". The batch button reads "Set result for {n}
+  selected" and, with none ticked, is disabled with "Select students first".
+  The Payment tab's bank text stays as it is (owner's choice).
+- **D16 Amharic word for term:** "ተርም" everywhere on student pages (replaces
+  "የትምህርት ጊዜ"; exact strings in ticket 05).
+- **D17 Scholarship Q4 (Amharic):** "ይፈለጉበት" → "የፈለጉበት".
+- **D18 Wrong address (404):** one branded page in both languages at once:
+  college header, AM "ገጹ አልተገኘም።" + "የተሰጠዎትን አገናኝ ያረጋግጡ፣ ወይም
+  ከታች ያሉትን መገኛዎች ይጠቀሙ።", EN "Page not found." + "Check the link you
+  were given, or use the contacts below.", support contacts. Used for every
+  wrong address, staff included.
+- **D19 Staff date fields:** day / month / year dropdowns (month by name,
+  e.g. "Jan") instead of the browser date picker, everywhere staff enter a
+  date (term start / end, opening and closing dates, date of birth).
+- **D20 Student form layout:** the owner found the Existing form unclear ("a
+  bunch of text in the middle of the page"). Two agent mockups were rejected.
+  The owner will redesign the student forms in a separate chat; that work is
+  not part of this pass.
+
