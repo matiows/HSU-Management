@@ -180,7 +180,7 @@ export const am = {
     },
     errors: {
       course: "ኮርስ ይምረጡ።",
-      receiptRequired: "ደረሰኝ ይጫኑ፣ ወይም ከስኮላርሺፕ ምርጫዎቹ አንዱን ይምረጡ።",
+      receiptRequired: "ደረሰኝ ይጫኑ።",
       choiceChanged: "ይህ ምርጫ አሁን አይገኝም። እባክዎ እንደገና ይምረጡ።",
     },
     thanks: {

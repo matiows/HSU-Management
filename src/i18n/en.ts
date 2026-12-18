@@ -181,7 +181,7 @@ export const en: Messages = {
     },
     errors: {
       course: "Choose a course.",
-      receiptRequired: "Upload a receipt, or tick one of the scholarship options.",
+      receiptRequired: "Upload a receipt.",
       choiceChanged: "That choice is no longer available. Please choose again.",
     },
     thanks: {

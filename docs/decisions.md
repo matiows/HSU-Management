@@ -450,6 +450,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Edit link once the registration's term has closed (within the 48 hours):
   read-only, no edits and no cancel; summary + contacts only (owner,
   18 Dec 2026).
+- Existing-form "no receipt" message mentions only the receipt, not the
+  ticks: "Upload a receipt." · "ደረሰኝ ይጫኑ።" The rest of the agent-drafted
+  Slice 6 wording (listed in ticket 06) is approved (owner, 18 Dec 2026).
 
 ## Payment
 

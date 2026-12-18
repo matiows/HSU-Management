@@ -69,7 +69,7 @@ scholarship."). New lines drafted by the agent, in `existingForm`:
 | courseStep.pickCourse | Choose your course | ኮርስ ይምረጡ |
 | courseStep.hasScholarshipConfirm (popup button) | Yes, I'm sure | አዎ፣ እርግጠኛ ነኝ |
 | errors.course | Choose a course. | ኮርስ ይምረጡ። |
-| errors.receiptRequired | Upload a receipt, or tick one of the scholarship options. | ደረሰኝ ይጫኑ፣ ወይም ከስኮላርሺፕ ምርጫዎቹ አንዱን ይምረጡ። |
+| errors.receiptRequired | Upload a receipt. (owner, 18 Dec 2026: no mention of the ticks) | ደረሰኝ ይጫኑ። |
 | errors.choiceChanged | That choice is no longer available. Please choose again. | ይህ ምርጫ አሁን አይገኝም። እባክዎ እንደገና ይምረጡ። |
 | thanks.untickNeedsReceipt | To untick this, upload your payment receipt below. | ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን ከታች ይጫኑ። |
 | thanks.expired | This response can no longer be edited. | ይህ ምላሽ ከአሁን በኋላ አይስተካከልም። |
