@@ -308,3 +308,56 @@ export function selectedCardAfterTermChange(
   if (currentCourseId && cards.some((c) => c.courseId === currentCourseId)) return currentCourseId;
   return null;
 }
+
+// ---------- Thank-you and edit link ----------
+
+export type ExistingThanksLine = "receipt" | "scholarship" | "both" | "claim";
+
+/** Status lines on the thank-you page; the tick with a receipt shows both (owner, 18 Dec 2026). */
+export function existingThanksStatus(input: {
+  wantsScholarship: boolean;
+  claimsSponsorship: boolean;
+  hasReceipt: boolean;
+}): ExistingThanksLine[] {
+  if (input.wantsScholarship) return [input.hasReceipt ? "both" : "scholarship"];
+  if (input.claimsSponsorship) return input.hasReceipt ? ["receipt", "claim"] : ["claim"];
+  return ["receipt"];
+}
+
+export type ExistingEditPaymentInput = {
+  current: { wantsScholarship: boolean; claimsSponsorship: boolean; hasReceipt: boolean };
+  /** "I already have a scholarship" after the edit. */
+  hasScholarship: boolean;
+  /** A receipt uploaded with this edit. */
+  newReceipt: boolean;
+};
+
+export type ExistingEditPayment = {
+  claimsSponsorship: boolean;
+  /** `null` when the tick doesn't change (status left alone). */
+  paymentStatus: "PENDING_REVIEW" | "AWAITING_SCHOLARSHIP" | null;
+  flag: "raise" | "resolve" | "none";
+};
+
+/**
+ * The scholarship tick on the edit link. Exclusive with an application; a
+ * receipt can only be added to untick without one (uploaded receipts are
+ * never replaced).
+ */
+export function parseExistingEdit(input: ExistingEditPaymentInput): Result<ExistingEditPayment> {
+  const { current, hasScholarship, newReceipt } = input;
+  if (hasScholarship && current.wantsScholarship) return fail("BOTH_TICKED");
+  const needsReceipt = !hasScholarship && !current.wantsScholarship && !current.hasReceipt;
+  if (newReceipt && !needsReceipt) return fail("RECEIPT_NOT_ALLOWED");
+  if (needsReceipt && !newReceipt) return fail("RECEIPT_REQUIRED");
+
+  if (hasScholarship === current.claimsSponsorship) {
+    return ok({ claimsSponsorship: hasScholarship, paymentStatus: null, flag: "none" });
+  }
+  const hasReceipt = current.hasReceipt || newReceipt;
+  return ok({
+    claimsSponsorship: hasScholarship,
+    paymentStatus: hasReceipt ? "PENDING_REVIEW" : "AWAITING_SCHOLARSHIP",
+    flag: hasScholarship ? "raise" : "resolve",
+  });
+}

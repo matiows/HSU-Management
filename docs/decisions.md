@@ -445,6 +445,11 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Feedback step: Skip discards anything typed (no feedback saved); Next keeps
   it. Under the 1–5 buttons a scale line: "1 = poor · 5 = excellent" ·
   "1 = ደካማ · 5 = በጣም ጥሩ" (owner, 18 Dec 2026).
+- Thank-you with the tick and a receipt shows both lines: "Your receipt is
+  pending review." and "We'll check your scholarship." (owner, 18 Dec 2026).
+- Edit link once the registration's term has closed (within the 48 hours):
+  read-only, no edits and no cancel; summary + contacts only (owner,
+  18 Dec 2026).
 
 ## Payment
 

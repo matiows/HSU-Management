@@ -1,0 +1,409 @@
+import { Prisma } from "@prisma/client";
+import { auditedLabeledChangeIn } from "@/lib/audit";
+import { windowState } from "@/lib/catalog-rules";
+import { db } from "@/lib/db";
+import {
+  loadExistingContext,
+  pickStateFromContext,
+  type ExistingContext,
+  type ExistingTermOption,
+} from "@/lib/existing-student";
+import {
+  EXISTING_FORM_ACTOR_LABEL,
+  existingThanksStatus,
+  fullStudentName,
+  parseExistingEdit,
+  type ExistingThanksLine,
+} from "@/lib/existing-student-rules";
+import { feeSnapshot, isEditTokenActive } from "@/lib/new-student-rules";
+import {
+  activeBankExists,
+  createReceiptRows,
+  deleteRegistrationRows,
+  receiptUploadError,
+  removeStoredObjects,
+  supportContacts,
+  type SupportContacts,
+} from "@/lib/registration-submit";
+import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
+
+// Existing-form thank-you page, edit link and cancel (Slice 6 ticket 05).
+// Edits and cancel are audited with the actor "Existing student form".
+
+const AUTO_RESOLVE_NOTE = "Unticked by the student on the Existing student form.";
+
+async function loadByToken(token: string) {
+  if (!token) return null;
+  return db.registration.findUnique({
+    where: { editToken: token },
+    include: {
+      student: true,
+      term: true,
+      termCourse: { include: { course: true } },
+      payments: { include: { receiptFile: true } },
+      scholarshipApplications: { include: { courses: true } },
+      flags: true,
+    },
+  });
+}
+
+type TokenRegistration = NonNullable<Awaited<ReturnType<typeof loadByToken>>>;
+
+/** Editable: within 48 hours, receipt not approved, and the registration's term still open (owner, 18 Dec 2026). */
+function canEdit(registration: TokenRegistration, now: Date): boolean {
+  return isEditTokenActive(registration, now) && windowState(registration.term, now).state === "open";
+}
+
+/** The open terms and cards the student could choose, as if this registration didn't exist yet. */
+async function choicesWithout(registration: TokenRegistration, now: Date): Promise<ExistingTermOption[]> {
+  const context = await loadExistingContext(registration.studentId);
+  if (!context) return [];
+  const without: ExistingContext = {
+    ...context,
+    student: { ...context.student, registrations: context.student.registrations.filter((r) => r.id !== registration.id) },
+    history: context.history.filter((r) => r.id !== registration.id),
+  };
+  const state = pickStateFromContext(without, now);
+  return state.kind === "ok" ? state.terms : [];
+}
+
+// ---------- Thank-you ----------
+
+export type ExistingThanksSummary = {
+  fullName: string;
+  email: string;
+  termLabel: string;
+  courseNameAm: string;
+  courseNameEn: string;
+};
+
+export type ExistingEditChoices = {
+  terms: ExistingTermOption[];
+  termId: string;
+  courseId: string;
+  fee: number;
+  hasScholarship: boolean;
+  hasApplication: boolean;
+  hasReceipt: boolean;
+};
+
+export type ExistingThankYouView =
+  | {
+      status: "editable" | "readonly";
+      summary: ExistingThanksSummary;
+      statusLines: ExistingThanksLine[];
+      contacts: SupportContacts;
+      /** `null` when read-only. */
+      edit: ExistingEditChoices | null;
+    }
+  | { status: "missing"; contacts: SupportContacts };
+
+export async function getExistingThankYouByToken(token: string, now = new Date()): Promise<ExistingThankYouView> {
+  const contacts = await supportContacts();
+  const registration = await loadByToken(token);
+  if (!registration) return { status: "missing", contacts };
+
+  const hasReceipt = registration.payments.length > 0;
+  const summary: ExistingThanksSummary = {
+    fullName: fullStudentName(registration.student),
+    email: registration.student.email ?? "",
+    termLabel: registration.term.label,
+    courseNameAm: registration.termCourse.course.nameAm,
+    courseNameEn: registration.termCourse.course.nameEn,
+  };
+  const statusLines = existingThanksStatus({
+    wantsScholarship: registration.wantsScholarship,
+    claimsSponsorship: registration.claimsSponsorship,
+    hasReceipt,
+  });
+
+  if (!canEdit(registration, now)) return { status: "readonly", summary, statusLines, contacts, edit: null };
+
+  return {
+    status: "editable",
+    summary,
+    statusLines,
+    contacts,
+    edit: {
+      terms: await choicesWithout(registration, now),
+      termId: registration.termId,
+      courseId: registration.termCourse.courseId,
+      fee: registration.feeAmount,
+      hasScholarship: registration.claimsSponsorship,
+      hasApplication: registration.wantsScholarship,
+      hasReceipt,
+    },
+  };
+}
+
+// ---------- Edit ----------
+
+export type ExistingEditInput = {
+  termId: string;
+  courseId: string;
+  /** "I already have a scholarship" after the edit. */
+  hasScholarship: boolean;
+  bankAccountId?: string | null;
+  /** Only to untick without a receipt on file. */
+  tempReceiptPath?: string | null;
+  originalReceiptName?: string | null;
+  receiptMimeType?: string | null;
+};
+
+export type ExistingEditErrorCode = "EXPIRED" | "INELIGIBLE_TERM" | "INELIGIBLE_COURSE" | "VALIDATION";
+
+export type ExistingEditResult =
+  | { ok: true }
+  | { ok: false; code: ExistingEditErrorCode; error: string; contacts: SupportContacts };
+
+/**
+ * Change term, course or the scholarship tick. Feedback, scholarship answers
+ * and an uploaded receipt are not editable. Writes one audit row per saved
+ * change; an edit that changes nothing writes nothing.
+ */
+export async function editExistingFormByToken(
+  token: string,
+  input: ExistingEditInput,
+  now = new Date(),
+): Promise<ExistingEditResult> {
+  const contacts = await supportContacts();
+  const failEdit = (code: ExistingEditErrorCode, error: string): ExistingEditResult => ({ ok: false, code, error, contacts });
+
+  const registration = await loadByToken(token);
+  if (!registration || !canEdit(registration, now)) return failEdit("EXPIRED", "This response can no longer be edited.");
+
+  const tempReceiptPath = input.tempReceiptPath?.trim() || null;
+  const payment = parseExistingEdit({
+    current: {
+      wantsScholarship: registration.wantsScholarship,
+      claimsSponsorship: registration.claimsSponsorship,
+      hasReceipt: registration.payments.length > 0,
+    },
+    hasScholarship: Boolean(input.hasScholarship),
+    newReceipt: Boolean(tempReceiptPath),
+  });
+  if (!payment.ok) return failEdit("VALIDATION", payment.error);
+
+  const receiptError = receiptUploadError({ ...input, tempReceiptPath });
+  if (receiptError) return failEdit("VALIDATION", receiptError);
+  const bankAccountId = input.bankAccountId || null;
+  if (bankAccountId && !(await activeBankExists(bankAccountId))) {
+    return failEdit("VALIDATION", "That bank account is not available.");
+  }
+
+  const currentCourseId = registration.termCourse.courseId;
+  const termChanging = input.termId !== registration.termId;
+  const courseChanging = input.courseId !== currentCourseId;
+
+  let target = {
+    termId: registration.termId,
+    termLabel: registration.term.label,
+    termCourseId: registration.termCourseId,
+    courseId: currentCourseId,
+    courseCode: registration.termCourse.course.code,
+    choice: registration.choice,
+    fees: { feeAmount: registration.feeAmount, amountDue: registration.amountDue },
+  };
+  if (termChanging || courseChanging) {
+    const terms = await choicesWithout(registration, now);
+    const term = terms.find((t) => t.id === input.termId);
+    if (!term) return failEdit("INELIGIBLE_TERM", "That term is not open for this student.");
+    const card = term.cards.find((c) => c.courseId === input.courseId);
+    if (!card) return failEdit("INELIGIBLE_COURSE", "That course is not offered to this student.");
+    target = {
+      termId: term.id,
+      termLabel: term.label,
+      termCourseId: card.termCourseId,
+      courseId: card.courseId,
+      courseCode: card.code,
+      choice: card.choice,
+      fees: termChanging ? feeSnapshot(term.fee) : target.fees,
+    };
+  }
+
+  const nothingChanges = !termChanging && !courseChanging && payment.value.flag === "none" && !tempReceiptPath;
+  if (nothingChanges) return { ok: true };
+
+  let promoted: StoredFileMetadata | null = null;
+  if (tempReceiptPath) {
+    const result = await promoteTempReceipt({
+      tempPath: tempReceiptPath,
+      originalName: input.originalReceiptName!.trim(),
+      mimeType: input.receiptMimeType!.trim(),
+      studentId: registration.studentId,
+      firstName: registration.student.firstName,
+      middleName: registration.student.middleName,
+      lastName: registration.student.lastName,
+      termLabel: target.termLabel,
+      courseCode: target.courseCode,
+      at: now,
+    });
+    if (!result.ok) return failEdit("VALIDATION", result.error);
+    promoted = result.value;
+  }
+
+  const snapshot = (r: {
+    termId: string;
+    courseId: string;
+    choice: string;
+    feeAmount: number;
+    amountDue: number;
+    claimsSponsorship: boolean;
+    paymentStatus: string;
+    hasReceipt: boolean;
+  }) => ({ studentId: registration.studentId, ...r });
+
+  try {
+    await db.$transaction(async (tx) => {
+      await auditedLabeledChangeIn(
+        tx,
+        {
+          actorLabel: EXISTING_FORM_ACTOR_LABEL,
+          action: "registration.existingForm.edit",
+          entityType: "Registration",
+          entityId: registration.id,
+        },
+        async (inner) => {
+          const updated = await inner.registration.update({
+            where: { id: registration.id },
+            data: {
+              termId: target.termId,
+              termCourseId: target.termCourseId,
+              choice: target.choice,
+              feeAmount: target.fees.feeAmount,
+              amountDue: target.fees.amountDue,
+              claimsSponsorship: payment.value.claimsSponsorship,
+              ...(payment.value.paymentStatus ? { paymentStatus: payment.value.paymentStatus } : {}),
+            },
+          });
+          if (termChanging) {
+            // Pending receipts keep their Storage path and name; only the amount expected follows the fee.
+            await inner.paymentSubmission.updateMany({
+              where: { registrationId: registration.id, status: "PENDING" },
+              data: { amountExpected: target.fees.amountDue },
+            });
+          }
+          if (courseChanging) {
+            const pending = registration.scholarshipApplications.filter((a) => a.status === "PENDING").map((a) => a.id);
+            await inner.scholarshipApplicationCourse.updateMany({
+              where: { applicationId: { in: pending }, courseId: currentCourseId },
+              data: { courseId: target.courseId },
+            });
+          }
+          if (promoted) {
+            await createReceiptRows(inner, {
+              file: promoted,
+              studentId: registration.studentId,
+              registrationId: registration.id,
+              bankAccountId,
+              amountExpected: target.fees.amountDue,
+            });
+          }
+          if (payment.value.flag === "raise") {
+            const open = await inner.staffFlag.count({
+              where: { registrationId: registration.id, type: "SPONSORSHIP_CLAIM_MISMATCH", resolved: false },
+            });
+            if (open === 0) {
+              await inner.staffFlag.create({ data: { type: "SPONSORSHIP_CLAIM_MISMATCH", registrationId: registration.id } });
+            }
+          }
+          if (payment.value.flag === "resolve") {
+            await inner.staffFlag.updateMany({
+              where: { registrationId: registration.id, type: "SPONSORSHIP_CLAIM_MISMATCH", resolved: false },
+              data: { resolved: true, resolvedAt: now, note: AUTO_RESOLVE_NOTE },
+            });
+          }
+          const hadReceipt = registration.payments.length > 0;
+          return {
+            before: snapshot({
+              termId: registration.termId,
+              courseId: currentCourseId,
+              choice: registration.choice,
+              feeAmount: registration.feeAmount,
+              amountDue: registration.amountDue,
+              claimsSponsorship: registration.claimsSponsorship,
+              paymentStatus: registration.paymentStatus,
+              hasReceipt: hadReceipt,
+            }),
+            after: snapshot({
+              termId: updated.termId,
+              courseId: target.courseId,
+              choice: updated.choice,
+              feeAmount: updated.feeAmount,
+              amountDue: updated.amountDue,
+              claimsSponsorship: updated.claimsSponsorship,
+              paymentStatus: updated.paymentStatus,
+              hasReceipt: hadReceipt || Boolean(promoted),
+            }),
+            result: undefined,
+          };
+        },
+      );
+    });
+  } catch (error) {
+    if (promoted) await removeStoredObjects([promoted.path]);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return failEdit("INELIGIBLE_TERM", "Already registered for that term.");
+    }
+    throw error;
+  }
+  return { ok: true };
+}
+
+// ---------- Cancel ----------
+
+export type ExistingCancelResult =
+  | { ok: true }
+  | { ok: false; code: "EXPIRED" | "MISSING"; error: string; contacts: SupportContacts };
+
+/**
+ * Deletes the registration with its feedback, pending payment / file /
+ * scholarship rows, flags and the receipt in Storage. Never the student.
+ * The audit row keeps the student id so it stays in their change history.
+ */
+export async function cancelExistingFormByToken(token: string, now = new Date()): Promise<ExistingCancelResult> {
+  const contacts = await supportContacts();
+  const registration = await loadByToken(token);
+  if (!registration) return { ok: false, code: "MISSING", error: "This registration was already cancelled.", contacts };
+  if (!canEdit(registration, now)) {
+    return { ok: false, code: "EXPIRED", error: "This response can no longer be cancelled.", contacts };
+  }
+
+  const storagePaths = registration.payments.map((p) => p.receiptFile.path);
+  await db.$transaction(async (tx) => {
+    await auditedLabeledChangeIn(
+      tx,
+      {
+        actorLabel: EXISTING_FORM_ACTOR_LABEL,
+        action: "registration.existingForm.cancel",
+        entityType: "Registration",
+        entityId: registration.id,
+      },
+      async (inner) => {
+        await inner.staffFlag.deleteMany({ where: { registrationId: registration.id } });
+        await deleteRegistrationRows(inner, {
+          paymentIds: registration.payments.map((p) => p.id),
+          fileIds: registration.payments.map((p) => p.receiptFile.id),
+          scholarshipIds: registration.scholarshipApplications.map((a) => a.id),
+        });
+        await inner.registration.delete({ where: { id: registration.id } });
+        return {
+          before: {
+            studentId: registration.studentId,
+            termId: registration.termId,
+            courseId: registration.termCourse.courseId,
+            choice: registration.choice,
+            paymentStatus: registration.paymentStatus,
+            claimsSponsorship: registration.claimsSponsorship,
+            wantsScholarship: registration.wantsScholarship,
+            feedbackAnswers: registration.feedbackAnswers ?? null,
+          },
+          after: { cancelled: true },
+          result: undefined,
+        };
+      },
+    );
+  });
+  await removeStoredObjects(storagePaths);
+  return { ok: true };
+}

@@ -64,10 +64,6 @@ export async function addPastRegistration(
   });
 }
 
-export async function lastCatalogCourse() {
-  return db.course.findFirstOrThrow({ orderBy: { sequence: "desc" } });
-}
-
 /** Searches on the find-yourself step and clicks the only result. */
 export async function findAndPick(page: Page, query: string) {
   await page.getByTestId("existing-search-input").fill(query);

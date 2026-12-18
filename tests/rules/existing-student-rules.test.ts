@@ -5,9 +5,11 @@ import {
   capSearchResults,
   courseCardsForTerm,
   existingRegistrationBlock,
+  existingThanksStatus,
   feedbackCounterVisible,
   latestRegistration,
   matchesExistingSearch,
+  parseExistingEdit,
   parseExistingPayment,
   parseFeedback,
   parseSearchQuery,
@@ -373,5 +375,81 @@ describe("feedback comment counter", () => {
     expect(feedbackCounterVisible(899)).toBe(false);
     expect(feedbackCounterVisible(900)).toBe(true);
     expect(feedbackCounterVisible(1000)).toBe(true);
+  });
+});
+
+describe("existingThanksStatus", () => {
+  it("names the status lines for each path", () => {
+    const status = (wantsScholarship: boolean, claimsSponsorship: boolean, hasReceipt: boolean) =>
+      existingThanksStatus({ wantsScholarship, claimsSponsorship, hasReceipt });
+    expect(status(false, false, true)).toEqual(["receipt"]);
+    expect(status(true, false, false)).toEqual(["scholarship"]);
+    expect(status(true, false, true)).toEqual(["both"]);
+    expect(status(false, true, false)).toEqual(["claim"]);
+    // Owner, 18 Dec 2026: the tick with a receipt shows both lines.
+    expect(status(false, true, true)).toEqual(["receipt", "claim"]);
+  });
+});
+
+describe("parseExistingEdit (the scholarship tick on the edit link)", () => {
+  const current = { wantsScholarship: false, claimsSponsorship: false, hasReceipt: true };
+
+  it("leaves payment alone when the tick doesn't change", () => {
+    expect(parseExistingEdit({ current, hasScholarship: false, newReceipt: false })).toEqual({
+      ok: true,
+      value: { claimsSponsorship: false, paymentStatus: null, flag: "none" },
+    });
+  });
+
+  it("ticking raises the flag; status follows the receipt", () => {
+    expect(parseExistingEdit({ current, hasScholarship: true, newReceipt: false })).toEqual({
+      ok: true,
+      value: { claimsSponsorship: true, paymentStatus: "PENDING_REVIEW", flag: "raise" },
+    });
+    const noReceipt = { ...current, hasReceipt: false, wantsScholarship: false };
+    // (A pay-only registration always has a receipt; this is the tick → untick → tick case.)
+    expect(parseExistingEdit({ current: { ...noReceipt, claimsSponsorship: false }, hasScholarship: true, newReceipt: false }))
+      .toEqual({ ok: true, value: { claimsSponsorship: true, paymentStatus: "AWAITING_SCHOLARSHIP", flag: "raise" } });
+  });
+
+  it("unticking with no receipt needs a new receipt, then resolves the flag", () => {
+    const ticked = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: false };
+    expect(parseExistingEdit({ current: ticked, hasScholarship: false, newReceipt: false })).toEqual({
+      ok: false,
+      error: "RECEIPT_REQUIRED",
+    });
+    expect(parseExistingEdit({ current: ticked, hasScholarship: false, newReceipt: true })).toEqual({
+      ok: true,
+      value: { claimsSponsorship: false, paymentStatus: "PENDING_REVIEW", flag: "resolve" },
+    });
+  });
+
+  it("unticking with a receipt on file just resolves the flag", () => {
+    const ticked = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: true };
+    expect(parseExistingEdit({ current: ticked, hasScholarship: false, newReceipt: false })).toEqual({
+      ok: true,
+      value: { claimsSponsorship: false, paymentStatus: "PENDING_REVIEW", flag: "resolve" },
+    });
+  });
+
+  it("is exclusive with a scholarship application", () => {
+    const applied = { wantsScholarship: true, claimsSponsorship: false, hasReceipt: false };
+    expect(parseExistingEdit({ current: applied, hasScholarship: true, newReceipt: false })).toEqual({
+      ok: false,
+      error: "BOTH_TICKED",
+    });
+    expect(parseExistingEdit({ current: applied, hasScholarship: false, newReceipt: false }).ok).toBe(true);
+  });
+
+  it("never replaces or adds a receipt except to untick", () => {
+    expect(parseExistingEdit({ current, hasScholarship: false, newReceipt: true })).toEqual({
+      ok: false,
+      error: "RECEIPT_NOT_ALLOWED",
+    });
+    const ticked = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: false };
+    expect(parseExistingEdit({ current: ticked, hasScholarship: true, newReceipt: true })).toEqual({
+      ok: false,
+      error: "RECEIPT_NOT_ALLOWED",
+    });
   });
 });

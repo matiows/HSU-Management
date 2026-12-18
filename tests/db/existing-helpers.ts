@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import type { CourseResult, Prisma } from "@prisma/client";
+import { storageBucket } from "@/lib/storage";
+import { createAdminClient } from "@/lib/supabase";
 import { db } from "./helpers";
 
 /** Fixtures for the Existing-form database tests (Slice 6). */
@@ -83,3 +86,32 @@ export async function registerIn(studentId: string, term: { id: string; termCour
     },
   });
 }
+
+// ---------- Receipts in local Storage ----------
+
+export const JPEG_BYTES = Buffer.from(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGfAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Bf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Bf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEABj8Cf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8hf//Z",
+  "base64",
+);
+
+export async function putTemp() {
+  const path = `tmp/${randomUUID()}.jpg`;
+  const { error } = await createAdminClient().storage.from(storageBucket()).upload(path, JPEG_BYTES, {
+    contentType: "image/jpeg",
+    upsert: true,
+  });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export async function receipt() {
+  return { tempReceiptPath: await putTemp(), originalReceiptName: "slip.jpg", receiptMimeType: "image/jpeg" };
+}
+
+export async function objectExists(path: string) {
+  const folder = path.slice(0, path.lastIndexOf("/"));
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const { data } = await createAdminClient().storage.from(storageBucket()).list(folder, { search: name });
+  return (data ?? []).some((o) => o.name === name);
+}
+

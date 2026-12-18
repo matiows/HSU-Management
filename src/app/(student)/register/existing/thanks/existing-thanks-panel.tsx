@@ -1,0 +1,329 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { Dialog, Field } from "@/components/form-parts";
+import { SupportContacts } from "@/components/support-contacts";
+import { buttonClass, inputClass } from "@/components/styles";
+import type { Lang, Messages } from "@/i18n";
+import type { ExistingEditChoices, ExistingThankYouView } from "@/lib/existing-student-edit";
+import { selectedCardAfterTermChange, type ExistingThanksLine } from "@/lib/existing-student-rules";
+import { formatFeeAmount } from "@/lib/payment-display-rules";
+import {
+  PaymentBlock,
+  TickBox,
+  TickConfirmDialog,
+  useReceiptUpload,
+  type WizardBank,
+} from "../../shared/payment-parts";
+import { CourseCards } from "../course-cards";
+import { cancelExistingThanksAction, editExistingThanksAction } from "./actions";
+
+type Shown = Extract<ExistingThankYouView, { status: "editable" | "readonly" }>;
+
+export function ExistingThanksPanel({
+  lang,
+  t,
+  token,
+  view,
+  banks,
+  paymentNoteAm,
+  paymentNoteEn,
+}: {
+  lang: Lang;
+  t: Messages;
+  token: string;
+  view: ExistingThankYouView;
+  banks: WizardBank[];
+  paymentNoteAm: string | null;
+  paymentNoteEn: string | null;
+}) {
+  const copy = t.newForm.thanks;
+  const [justCancelled, setJustCancelled] = useState(false);
+
+  if (view.status === "missing" || justCancelled) {
+    return (
+      <section className="space-y-4" data-testid="existing-form-thanks">
+        <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
+        <p className="text-muted" data-testid={justCancelled ? "thanks-cancelled" : "thanks-status"}>
+          {justCancelled ? copy.cancelled : copy.missing}
+        </p>
+        <SupportContacts contacts={view.contacts} t={t.support} />
+      </section>
+    );
+  }
+
+  const { summary } = view;
+  return (
+    <section className="space-y-5" data-testid="existing-form-thanks">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
+        <p className="text-muted" data-testid="thanks-status">
+          {view.status === "editable" ? copy.received : copy.readonly}
+        </p>
+        {view.statusLines.map((line) => (
+          <p key={line} className="text-13 text-brand" data-testid="thanks-status-line">
+            {statusLine(line, t)}
+          </p>
+        ))}
+      </header>
+
+      <dl className="space-y-2 rounded-md border border-line p-3 text-13" data-testid="thanks-summary">
+        <SummaryRow label={copy.summary.name} value={summary.fullName} />
+        <SummaryRow label={copy.summary.email} value={summary.email} />
+        <SummaryRow label={copy.summary.term} value={summary.termLabel} />
+        <SummaryRow label={copy.summary.course} value={lang === "am" ? summary.courseNameAm : summary.courseNameEn} />
+      </dl>
+
+      <SupportContacts contacts={view.contacts} t={t.support} />
+
+      {view.status === "editable" && view.edit && (
+        <EditableBlock
+          // Fresh state from the server after every save.
+          key={editKey(view)}
+          lang={lang}
+          t={t}
+          token={token}
+          edit={view.edit}
+          banks={banks}
+          paymentNote={lang === "am" ? paymentNoteAm : paymentNoteEn}
+          onCancelled={() => setJustCancelled(true)}
+        />
+      )}
+    </section>
+  );
+}
+
+function editKey(view: Shown) {
+  const e = view.edit;
+  return e ? [e.termId, e.courseId, e.hasScholarship, e.hasReceipt].join(":") : "readonly";
+}
+
+function statusLine(line: ExistingThanksLine, t: Messages) {
+  switch (line) {
+    case "receipt":
+      return t.newForm.thanks.statusReceipt;
+    case "scholarship":
+      return t.newForm.thanks.statusScholarship;
+    case "both":
+      return t.newForm.thanks.statusBoth;
+    case "claim":
+      return t.existingForm.thanks.statusClaim;
+  }
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+      <dt className="shrink-0 font-medium text-brand sm:w-28">{label}</dt>
+      <dd className="break-words text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+/** Edit term, course or the scholarship tick; cancel. Feedback, answers and receipt stay as sent. */
+function EditableBlock({
+  lang,
+  t,
+  token,
+  edit,
+  banks,
+  paymentNote,
+  onCancelled,
+}: {
+  lang: Lang;
+  t: Messages;
+  token: string;
+  edit: ExistingEditChoices;
+  banks: WizardBank[];
+  paymentNote: string | null;
+  onCancelled: () => void;
+}) {
+  const router = useRouter();
+  const copy = t.newForm.thanks;
+  const existing = t.existingForm;
+  const [editing, setEditing] = useState(false);
+  const [termId, setTermId] = useState(edit.termId);
+  const [courseId, setCourseId] = useState<string | null>(edit.courseId);
+  const [hasScholarship, setHasScholarship] = useState(edit.hasScholarship);
+  const [bankAccountId, setBankAccountId] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const receipt = useReceiptUpload(t.newForm.errors);
+  const cancelDialog = useRef<HTMLDialogElement>(null);
+  const tickDialog = useRef<HTMLDialogElement>(null);
+
+  // The current term may be missing from the choices (e.g. nothing else to offer): term and course stay as they are.
+  const term = edit.terms.find((x) => x.id === termId) ?? null;
+  const cards = term?.cards ?? [];
+  const needsReceipt = !hasScholarship && !edit.hasApplication && !edit.hasReceipt;
+  const fee = term?.fee ?? edit.fee;
+  const canSave =
+    !pending && !receipt.uploading && (!term || cards.some((c) => c.courseId === courseId)) && (!needsReceipt || receipt.ready);
+
+  function chooseTerm(id: string) {
+    setTermId(id);
+    setError(null);
+    setCourseId(selectedCardAfterTermChange(edit.terms.find((x) => x.id === id)?.cards ?? [], courseId));
+  }
+
+  function save() {
+    if (!canSave) {
+      if (needsReceipt && !receipt.ready) setError(existing.thanks.untickNeedsReceipt);
+      else if (!courseId) setError(existing.errors.course);
+      return;
+    }
+    startTransition(async () => {
+      const result = await editExistingThanksAction(token, {
+        termId: term ? termId : edit.termId,
+        courseId: term && courseId ? courseId : edit.courseId,
+        hasScholarship,
+        bankAccountId: needsReceipt ? bankAccountId || null : null,
+        tempReceiptPath: needsReceipt ? receipt.tempPath : null,
+        originalReceiptName: needsReceipt ? receipt.receiptName : null,
+        receiptMimeType: needsReceipt ? receipt.receiptMimeType : null,
+      });
+      if (!result.ok) {
+        setError(editError(result.code, result.error, t));
+        if (result.code === "EXPIRED" || result.code.startsWith("INELIGIBLE")) router.refresh();
+        return;
+      }
+      setError(null);
+      setEditing(false);
+      router.refresh();
+    });
+  }
+
+  function confirmCancel() {
+    startTransition(async () => {
+      const result = await cancelExistingThanksAction(token);
+      cancelDialog.current?.close();
+      if (!result.ok) {
+        setError(result.code === "EXPIRED" ? existing.thanks.expired : copy.missing);
+        router.refresh();
+        return;
+      }
+      onCancelled();
+    });
+  }
+
+  return (
+    <div className="space-y-3">
+      {!editing ? (
+        <button type="button" className={buttonClass("secondary")} onClick={() => setEditing(true)} data-testid="edit-response">
+          {copy.editResponse}
+        </button>
+      ) : (
+        <div className="space-y-4 rounded-md border border-line p-3" data-testid="edit-form">
+          {edit.terms.length > 1 && term ? (
+            <Field label={copy.termStillOpen}>
+              <select
+                className={inputClass}
+                value={termId}
+                onChange={(e) => chooseTerm(e.target.value)}
+                data-testid="edit-term"
+              >
+                {edit.terms.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+
+          {term && (
+            <CourseCards
+              lang={lang}
+              copy={existing.courseStep}
+              cards={cards}
+              selectedCourseId={courseId}
+              onSelect={(id) => {
+                setCourseId(id);
+                setError(null);
+              }}
+            />
+          )}
+
+          <TickBox
+            label={existing.courseStep.hasScholarshipLabel}
+            hint={existing.courseStep.hasScholarshipWarning}
+            checked={hasScholarship}
+            disabled={edit.hasApplication}
+            onChange={(checked) => {
+              setError(null);
+              if (checked) tickDialog.current?.showModal();
+              else setHasScholarship(false);
+            }}
+            testId="has-scholarship-checkbox"
+            hintTestId="has-scholarship-warning"
+          />
+
+          {needsReceipt && (
+            <div className="space-y-4" data-testid="untick-receipt">
+              <p className="text-13 text-foreground">{existing.thanks.untickNeedsReceipt}</p>
+              <PaymentBlock
+                copy={t.newForm.courseStep}
+                feeText={formatFeeAmount(fee, lang)}
+                paymentNote={paymentNote}
+                banks={banks}
+                bankAccountId={bankAccountId}
+                onBankChange={setBankAccountId}
+                receipt={receipt}
+              />
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="text-13 text-danger" data-testid="edit-error">
+              {error}
+            </p>
+          )}
+          <button type="button" className={buttonClass("primary")} disabled={!canSave} onClick={save} data-testid="save-edit">
+            {pending ? copy.saving : copy.save}
+          </button>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={buttonClass("danger")}
+        disabled={pending}
+        onClick={() => cancelDialog.current?.showModal()}
+        data-testid="cancel-registration"
+      >
+        {copy.cancel}
+      </button>
+
+      <Dialog dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
+        <p className="text-muted">{copy.cancelConfirmBody}</p>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className={buttonClass("secondary")} onClick={() => cancelDialog.current?.close()}>
+            {copy.cancelAbort}
+          </button>
+          <button type="button" className={buttonClass("danger")} onClick={confirmCancel} data-testid="confirm-cancel">
+            {copy.cancelConfirm}
+          </button>
+        </div>
+      </Dialog>
+
+      <TickConfirmDialog
+        dialogRef={tickDialog}
+        title={existing.courseStep.hasScholarshipConfirmTitle}
+        body={existing.courseStep.hasScholarshipConfirmBody}
+        confirmLabel={existing.courseStep.hasScholarshipConfirm}
+        cancelLabel={t.newForm.courseStep.scholarshipConfirmCancel}
+        onConfirm={() => setHasScholarship(true)}
+        onCancel={() => setHasScholarship(false)}
+        testIdPrefix="has-scholarship-confirm"
+      />
+    </div>
+  );
+}
+
+function editError(code: string, error: string, t: Messages): string {
+  if (code === "EXPIRED") return t.existingForm.thanks.expired;
+  if (code === "INELIGIBLE_TERM" || code === "INELIGIBLE_COURSE") return t.existingForm.errors.choiceChanged;
+  if (error === "RECEIPT_REQUIRED") return t.existingForm.thanks.untickNeedsReceipt;
+  return t.newForm.errors.generic;
+}

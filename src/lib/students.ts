@@ -771,7 +771,11 @@ export async function listStudentChangeHistory(
         });
   const flagIds = flags.map((flag) => flag.id);
 
-  const orFilters: Prisma.AuditEntryWhereInput[] = [{ entityType: "Student", entityId: studentId }];
+  const orFilters: Prisma.AuditEntryWhereInput[] = [
+    { entityType: "Student", entityId: studentId },
+    // Registration rows that carry the student id (e.g. an Existing-form cancel, after the registration is gone).
+    { entityType: "Registration", before: { path: ["studentId"], equals: studentId } },
+  ];
   if (registrationIds.length > 0) {
     orFilters.push({ entityType: "Registration", entityId: { in: registrationIds } });
   }

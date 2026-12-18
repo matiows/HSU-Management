@@ -184,6 +184,12 @@ export const en: Messages = {
       receiptRequired: "Upload a receipt, or tick one of the scholarship options.",
       choiceChanged: "That choice is no longer available. Please choose again.",
     },
+    thanks: {
+      statusClaim: "We'll check your scholarship.",
+      termLabel: "Term",
+      untickNeedsReceipt: "To untick this, upload your payment receipt below.",
+      expired: "This response can no longer be edited.",
+    },
     blocks: {
       finished: "You've finished all courses in the program.",
       alreadyRegistered: "You're already registered for this term ({course}).",

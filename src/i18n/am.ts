@@ -183,6 +183,12 @@ export const am = {
       receiptRequired: "ደረሰኝ ይጫኑ፣ ወይም ከስኮላርሺፕ ምርጫዎቹ አንዱን ይምረጡ።",
       choiceChanged: "ይህ ምርጫ አሁን አይገኝም። እባክዎ እንደገና ይምረጡ።",
     },
+    thanks: {
+      statusClaim: "ስኮላርሺፕዎን እናረጋግጣለን።",
+      termLabel: "የትምህርት ጊዜ",
+      untickNeedsReceipt: "ምልክቱን ለማንሳት የክፍያ ደረሰኝዎን ከታች ይጫኑ።",
+      expired: "ይህ ምላሽ ከአሁን በኋላ አይስተካከልም።",
+    },
     blocks: {
       finished: "በፕሮግራሙ ያሉትን ኮርሶች በሙሉ አጠናቀዋል።",
       alreadyRegistered: "ለዚህ ተርም አስቀድመው ተመዝግበዋል ({course})።",

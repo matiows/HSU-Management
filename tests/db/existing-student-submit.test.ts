@@ -2,17 +2,21 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { submitExistingStudentForm, type ExistingFormSubmitInput } from "@/lib/existing-student";
 import { assertLocalSupabase } from "@/lib/local-only";
-import { ensurePrivateBucket, storageBucket } from "@/lib/storage";
-import { createAdminClient } from "@/lib/supabase";
+import { ensurePrivateBucket } from "@/lib/storage";
 import { db, resetDatabase } from "./helpers";
-import { NOW, addHistory, createCatalog, createStudent, createTermWith, type Courses } from "./existing-helpers";
+import {
+  NOW,
+  addHistory,
+  createCatalog,
+  createStudent,
+  createTermWith,
+  objectExists,
+  putTemp,
+  receipt,
+  type Courses,
+} from "./existing-helpers";
 
 assertLocalSupabase(process.env);
-
-const JPEG_BYTES = Buffer.from(
-  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGfAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8Bf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQIBAT8Bf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEABj8Cf//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAT8hf//Z",
-  "base64",
-);
 
 const answers = {
   situation: "employed" as const,
@@ -26,27 +30,6 @@ let courses: Courses;
 let at = NOW;
 /** One second per submit so receipt names (Addis timestamp) stay unique. */
 const nextNow = () => (at = new Date(at.getTime() + 1000));
-
-async function putTemp() {
-  const path = `tmp/${randomUUID()}.jpg`;
-  const { error } = await createAdminClient().storage.from(storageBucket()).upload(path, JPEG_BYTES, {
-    contentType: "image/jpeg",
-    upsert: true,
-  });
-  if (error) throw new Error(error.message);
-  return path;
-}
-
-async function receipt() {
-  return { tempReceiptPath: await putTemp(), originalReceiptName: "slip.jpg", receiptMimeType: "image/jpeg" };
-}
-
-async function objectExists(path: string) {
-  const folder = path.slice(0, path.lastIndexOf("/"));
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const { data } = await createAdminClient().storage.from(storageBucket()).list(folder, { search: name });
-  return (data ?? []).some((o) => o.name === name);
-}
 
 /** A student who passed Bible Study, and an open term with all three courses. */
 async function passedBible(fee = 1700) {

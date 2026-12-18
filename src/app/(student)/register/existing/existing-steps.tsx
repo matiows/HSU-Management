@@ -5,7 +5,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { Field } from "@/components/form-parts";
 import { buttonClass, inputClass, textareaClass } from "@/components/styles";
 import { fillText, type Lang, type Messages } from "@/i18n";
-import type { ExistingCardOption, ExistingPickState } from "@/lib/existing-student";
+import type { ExistingPickState } from "@/lib/existing-student";
 import {
   FEEDBACK_COMMENT_MAX,
   feedbackCounterVisible,
@@ -27,6 +27,7 @@ import {
   type WizardBank,
 } from "../shared/payment-parts";
 import { pickExistingAction, submitExistingFormAction } from "./actions";
+import { CourseCards } from "./course-cards";
 
 type OkState = Extract<ExistingPickState, { kind: "ok" }>;
 type Step = "feedback" | "course" | "scholarship";
@@ -172,12 +173,6 @@ export function ExistingSteps({
     setSubmitError(null);
   }
 
-  function cardText(option: ExistingCardOption) {
-    if (option.kind === "next") return copy.courseStep.cardNext;
-    if (option.kind === "again") return copy.courseStep.cardAgain;
-    return copy.courseStep.cardStarter;
-  }
-
   const errorLine = submitError && (
     <p role="alert" className="text-13 text-danger" data-testid="submit-error">
       {submitError}
@@ -289,36 +284,16 @@ export function ExistingSteps({
           )}
 
           {term && (
-            <div className="space-y-2">
-              <p className="text-12 font-medium text-brand">{copy.courseStep.pickCourse}</p>
-              <div role="radiogroup" aria-label={copy.courseStep.pickCourse} className="space-y-2">
-                {cards.map((option) => {
-                  const selected = option.courseId === card?.courseId;
-                  return (
-                    <button
-                      key={option.courseId}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
-                        selected ? "border-brand bg-canvas ring-2 ring-gold/60" : "border-line bg-white hover:border-brand"
-                      }`}
-                      onClick={() => {
-                        setCourseId(option.courseId);
-                        setSubmitError(null);
-                      }}
-                      data-testid="course-card"
-                      data-course-id={option.courseId}
-                    >
-                      <span className="block break-words text-15 font-medium text-foreground">
-                        {lang === "am" ? option.nameAm : option.nameEn}
-                      </span>
-                      <span className="block text-12 text-muted">{cardText(option)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <CourseCards
+              lang={lang}
+              copy={copy.courseStep}
+              cards={cards}
+              selectedCourseId={card?.courseId ?? null}
+              onSelect={(id) => {
+                setCourseId(id);
+                setSubmitError(null);
+              }}
+            />
           )}
 
           <PaymentBlock
