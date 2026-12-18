@@ -21,7 +21,7 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
-| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection`, `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components) |
+| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection`, `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components). **Student pages** use the student size: `studentButtonClass`, `studentInputClass`, `studentTextareaClass`, `studentCheckboxClass`, `studentLinkClass`, `<Field size="student">`, `<Dialog size="student">`; text `text-14` / `text-15`, hints `text-13`. Focus outline (`globals.css`): navy, gold inside `.on-navy`; white popups hanging from a navy bar need `.on-light` |
 | Receipt file names / paths | `src/lib/file-rules.ts` (term slug, sanitize, Addis timestamp) |
 | Private Storage (signed temp upload, promote, HEIC→JPEG, tmp cleanup) | `src/lib/storage.ts`; cron `src/app/api/cron/cleanup-temp-files/route.ts` (`CRON_SECRET`) |
 | Default why-we-charge notes | `src/lib/payment-note-defaults.ts` (seeded into Settings) |

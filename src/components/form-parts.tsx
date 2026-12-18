@@ -12,18 +12,21 @@ export function Field({
   label,
   hint,
   children,
+  size = "staff",
 }: {
   label: string;
   hint?: string;
   children: React.ReactNode;
+  size?: "staff" | "student";
 }) {
+  const student = size === "student";
   return (
     <div className="space-y-1">
       <label className="block space-y-1">
-        <span className="block text-12 font-medium text-brand">{label}</span>
+        <span className={`block font-medium text-brand ${student ? "text-14" : "text-12"}`}>{label}</span>
         {children}
       </label>
-      {hint && <p className="text-12 text-faint">{hint}</p>}
+      {hint && <p className={student ? "text-13 text-muted" : "text-12 text-faint"}>{hint}</p>}
     </div>
   );
 }
@@ -56,12 +59,14 @@ export function Dialog({
   children,
   onClose,
   width = "max-w-sm",
+  size = "staff",
 }: {
   dialogRef: React.RefObject<HTMLDialogElement | null>;
   title: string;
   children: React.ReactNode;
   onClose?: () => void;
   width?: string;
+  size?: "staff" | "student";
 }) {
   const titleId = useId();
   return (
@@ -69,7 +74,7 @@ export function Dialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
-      className={`m-auto w-[calc(100%-2rem)] ${width} rounded-lg border border-line p-0 text-13 text-foreground shadow-xl backdrop:bg-brand/40`}
+      className={`m-auto w-[calc(100%-2rem)] ${width} rounded-lg border border-line p-0 ${size === "student" ? "text-15" : "text-13"} text-foreground shadow-xl backdrop:bg-brand/40`}
     >
       <div className="space-y-3 p-4">
         <h2 id={titleId} className="text-15 font-semibold">

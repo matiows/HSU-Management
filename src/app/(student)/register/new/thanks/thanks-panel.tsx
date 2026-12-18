@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Dialog, Field } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
-import { buttonClass, inputClass } from "@/components/styles";
+import { studentButtonClass, studentInputClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import { formatStudentName } from "@/lib/student-directory-rules";
 import { cancelThanksAction, editThanksAction } from "./actions";
@@ -59,7 +59,7 @@ export function ThanksPanel({
     return (
       <section className="space-y-4" data-testid="new-form-thanks">
         <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
-        <p className="text-muted" data-testid={justCancelled || mode === "cancelled" ? "thanks-cancelled" : "thanks-status"}>
+        <p className="text-15 text-muted" data-testid={justCancelled || mode === "cancelled" ? "thanks-cancelled" : "thanks-status"}>
           {justCancelled || mode === "cancelled" ? copy.cancelled : copy.missing}
         </p>
         <SupportContacts contacts={contacts} t={t.support} />
@@ -73,17 +73,17 @@ export function ThanksPanel({
     <section className="space-y-5" data-testid="new-form-thanks">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
-        <p className="text-muted" data-testid="thanks-status">
+        <p className="text-15 text-muted" data-testid="thanks-status">
           {mode === "editable" ? copy.received : copy.readonly}
         </p>
         {pathStatus && (
-          <p className="text-13 text-brand" data-testid="thanks-path-status">
+          <p className="text-14 text-brand" data-testid="thanks-path-status">
             {pathStatus}
           </p>
         )}
       </header>
 
-      <dl className="space-y-2 rounded-md border border-line p-3 text-13" data-testid="thanks-summary">
+      <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow
           label={copy.summary.name}
           value={formatStudentName({ title: null, ...summary })}
@@ -188,7 +188,7 @@ function EditableBlock({
       {!editing ? (
         <button
           type="button"
-          className={buttonClass("secondary")}
+          className={studentButtonClass("secondary")}
           onClick={() => setEditing(true)}
           data-testid="edit-response"
         >
@@ -196,26 +196,26 @@ function EditableBlock({
         </button>
       ) : (
         <div className="space-y-3 rounded-md border border-line p-3" data-testid="edit-form">
-          {!termStillListed && <p className="text-13 text-muted">{copy.termClosedHint}</p>}
-          <Field label={fields.firstName}>
-            <input className={inputClass} value={firstName} onChange={(e) => setFirstName(e.target.value)} data-testid="edit-first-name" />
+          {!termStillListed && <p className="text-14 text-muted">{copy.termClosedHint}</p>}
+          <Field size="student" label={fields.firstName}>
+            <input className={studentInputClass} value={firstName} onChange={(e) => setFirstName(e.target.value)} data-testid="edit-first-name" />
           </Field>
-          <Field label={fields.middleName}>
-            <input className={inputClass} value={middleName} onChange={(e) => setMiddleName(e.target.value)} data-testid="edit-middle-name" />
+          <Field size="student" label={fields.middleName}>
+            <input className={studentInputClass} value={middleName} onChange={(e) => setMiddleName(e.target.value)} data-testid="edit-middle-name" />
           </Field>
-          <Field label={fields.lastName}>
-            <input className={inputClass} value={lastName} onChange={(e) => setLastName(e.target.value)} data-testid="edit-last-name" />
+          <Field size="student" label={fields.lastName}>
+            <input className={studentInputClass} value={lastName} onChange={(e) => setLastName(e.target.value)} data-testid="edit-last-name" />
           </Field>
-          <Field label={fields.phone}>
-            <input className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} data-testid="edit-phone" />
+          <Field size="student" label={fields.phone}>
+            <input className={studentInputClass} value={phone} onChange={(e) => setPhone(e.target.value)} data-testid="edit-phone" />
           </Field>
-          <Field label={fields.email}>
-            <input className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="edit-email" />
+          <Field size="student" label={fields.email}>
+            <input className={studentInputClass} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="edit-email" />
           </Field>
           {eligibleTerms.length > 0 && (
-            <Field label={copy.termStillOpen}>
+            <Field size="student" label={copy.termStillOpen}>
               <select
-                className={inputClass}
+                className={studentInputClass}
                 value={eligibleTerms.some((term) => term.id === termId) ? termId : ""}
                 onChange={(e) => setTermId(e.target.value)}
                 data-testid="edit-term"
@@ -230,11 +230,11 @@ function EditableBlock({
             </Field>
           )}
           {error && (
-            <p role="alert" className="text-13 text-danger" data-testid="edit-error">
+            <p role="alert" className="text-14 text-danger" data-testid="edit-error">
               {error}
             </p>
           )}
-          <button type="button" className={buttonClass("primary")} disabled={pending} onClick={save} data-testid="save-edit">
+          <button type="button" className={studentButtonClass("primary")} disabled={pending} onClick={save} data-testid="save-edit">
             {pending ? copy.saving : copy.save}
           </button>
         </div>
@@ -242,7 +242,7 @@ function EditableBlock({
 
       <button
         type="button"
-        className={buttonClass("danger")}
+        className={studentButtonClass("danger")}
         disabled={pending}
         onClick={() => cancelDialog.current?.showModal()}
         data-testid="cancel-registration"
@@ -250,13 +250,13 @@ function EditableBlock({
         {copy.cancel}
       </button>
 
-      <Dialog dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
+      <Dialog size="student" dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
         <p className="text-muted">{copy.cancelConfirmBody}</p>
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" className={buttonClass("secondary")} onClick={() => cancelDialog.current?.close()}>
+          <button type="button" className={studentButtonClass("secondary")} onClick={() => cancelDialog.current?.close()}>
             {copy.cancelAbort}
           </button>
-          <button type="button" className={buttonClass("danger")} onClick={confirmCancel} data-testid="confirm-cancel">
+          <button type="button" className={studentButtonClass("danger")} onClick={confirmCancel} data-testid="confirm-cancel">
             {copy.cancelConfirm}
           </button>
         </div>

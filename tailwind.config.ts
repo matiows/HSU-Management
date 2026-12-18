@@ -24,12 +24,14 @@ const config: Config = {
         line: "var(--line)",
         faint: "var(--faint)",
         hover: "var(--hover)",
+        field: "var(--field)",
       },
-      // Staff site type scale (px): small, dense dashboard text.
+      // Type scale (px). Staff: 11-13, small and dense. Student pages: 13 (hints) and up, inputs 16 (text-base).
       fontSize: {
         "11": ["11px", "16px"],
         "12": ["12px", "16px"],
         "13": ["13px", "20px"],
+        "14": ["14px", "22px"],
         "15": ["15px", "22px"],
         "20": ["20px", "28px"],
       },

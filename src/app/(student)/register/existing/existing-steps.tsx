@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { Field } from "@/components/form-parts";
-import { buttonClass, inputClass, textareaClass } from "@/components/styles";
+import { studentButtonClass, studentInputClass, studentTextareaClass } from "@/components/styles";
 import { fillText, type Lang, type Messages } from "@/i18n";
 import type { ExistingPickState } from "@/lib/existing-student";
 import {
@@ -174,14 +174,14 @@ export function ExistingSteps({
   }
 
   const errorLine = submitError && (
-    <p role="alert" className="text-13 text-danger" data-testid="submit-error">
+    <p role="alert" className="text-14 text-danger" data-testid="submit-error">
       {submitError}
     </p>
   );
 
   return (
     <div className="space-y-4">
-      <p className="text-13 text-muted" data-testid="existing-step-label">
+      <p className="text-14 text-muted" data-testid="existing-step-label">
         {stepLabel}
       </p>
 
@@ -198,10 +198,10 @@ export function ExistingSteps({
                   type="button"
                   role="radio"
                   aria-checked={rating === value}
-                  className={`size-10 rounded-md border text-15 font-medium transition-colors ${
+                  className={`size-11 rounded-md border text-15 font-medium transition-colors sm:size-10 ${
                     rating === value
                       ? "border-brand bg-brand text-white"
-                      : "border-line bg-white text-brand hover:border-brand"
+                      : "border-field bg-white text-brand hover:border-brand"
                   }`}
                   onClick={() => setRating(rating === value ? null : value)}
                   data-testid={`feedback-rating-${value}`}
@@ -210,14 +210,14 @@ export function ExistingSteps({
                 </button>
               ))}
             </div>
-            <p className="text-12 text-muted" data-testid="feedback-scale">
+            <p className="text-13 text-muted" data-testid="feedback-scale">
               {copy.feedback.scale}
             </p>
           </div>
 
-          <Field label={copy.feedback.comment}>
+          <Field size="student" label={copy.feedback.comment}>
             <textarea
-              className={textareaClass}
+              className={studentTextareaClass}
               rows={4}
               maxLength={FEEDBACK_COMMENT_MAX}
               value={comment}
@@ -225,7 +225,7 @@ export function ExistingSteps({
               data-testid="feedback-comment"
             />
             {feedbackCounterVisible(comment.length) && (
-              <p className="text-12 text-muted" data-testid="feedback-comment-counter">
+              <p className="text-13 text-muted" data-testid="feedback-comment-counter">
                 {FEEDBACK_COMMENT_MAX - comment.length} {newCopy.scholarshipStep.charsLeft}
               </p>
             )}
@@ -234,7 +234,7 @@ export function ExistingSteps({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={buttonClass("secondary")}
+              className={studentButtonClass("secondary")}
               onClick={() => {
                 setRating(null);
                 setComment("");
@@ -246,7 +246,7 @@ export function ExistingSteps({
             </button>
             <button
               type="button"
-              className={buttonClass("primary")}
+              className={studentButtonClass("primary")}
               onClick={() => setStep("course")}
               data-testid="feedback-next"
             >
@@ -260,14 +260,14 @@ export function ExistingSteps({
         <div className="space-y-4" data-testid="course-step">
           {terms.length === 1 ? (
             <div className="space-y-1" data-testid="term-confirm">
-              <p className="text-12 font-medium text-brand">{newCopy.courseStep.termLabel}</p>
+              <p className="text-14 font-medium text-brand">{newCopy.courseStep.termLabel}</p>
               <p className="text-15 text-foreground">{terms[0].label}</p>
-              <p className="text-13 text-muted">{newCopy.courseStep.termConfirm}</p>
+              <p className="text-14 text-muted">{newCopy.courseStep.termConfirm}</p>
             </div>
           ) : (
-            <Field label={newCopy.courseStep.pickTerm}>
+            <Field size="student" label={newCopy.courseStep.pickTerm}>
               <select
-                className={inputClass}
+                className={studentInputClass}
                 name="termId"
                 value={termId}
                 onChange={(e) => chooseTerm(e.target.value)}
@@ -338,7 +338,7 @@ export function ExistingSteps({
             {previous && (
               <button
                 type="button"
-                className={buttonClass("secondary")}
+                className={studentButtonClass("secondary")}
                 onClick={() => {
                   setStep("feedback");
                   setSubmitError(null);
@@ -350,7 +350,7 @@ export function ExistingSteps({
             )}
             <button
               type="button"
-              className={buttonClass("primary")}
+              className={studentButtonClass("primary")}
               onClick={leaveCourseStep}
               disabled={!canLeaveCourse}
               data-testid={considerMe ? "continue-to-scholarship" : "submit-existing-form"}
@@ -368,7 +368,7 @@ export function ExistingSteps({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={buttonClass("secondary")}
+              className={studentButtonClass("secondary")}
               onClick={() => {
                 setStep("course");
                 setSubmitError(null);
@@ -379,7 +379,7 @@ export function ExistingSteps({
             </button>
             <button
               type="button"
-              className={buttonClass("primary")}
+              className={studentButtonClass("primary")}
               onClick={submitFromQuestions}
               disabled={busy}
               data-testid="submit-existing-form"

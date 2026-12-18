@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Field } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
-import { buttonClass, inputClass } from "@/components/styles";
+import { studentButtonClass, studentInputClass, studentLinkClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
 import type { ExistingPickState, ExistingSearchOutcome } from "@/lib/existing-student";
 import { parseSearchQuery } from "@/lib/existing-student-rules";
@@ -66,9 +66,9 @@ export function FindYourself({
   return (
     <div className="space-y-4" data-testid="find-yourself">
       <form className="space-y-3" onSubmit={runSearch}>
-        <Field label={copy.label} hint={copy.hint}>
+        <Field size="student" label={copy.label} hint={copy.hint}>
           <input
-            className={inputClass}
+            className={studentInputClass}
             type="search"
             name="query"
             autoComplete="off"
@@ -81,24 +81,24 @@ export function FindYourself({
           />
         </Field>
         {hint && (
-          <p role="alert" className="text-13 text-danger" data-testid="search-hint">
+          <p role="alert" className="text-14 text-danger" data-testid="search-hint">
             {hint}
           </p>
         )}
-        <button type="submit" className={buttonClass("primary")} disabled={pending} data-testid="existing-search-button">
+        <button type="submit" className={studentButtonClass("primary")} disabled={pending} data-testid="existing-search-button">
           {pending ? copy.searching : copy.button}
         </button>
       </form>
 
       {error && (
-        <p role="alert" className="text-13 text-danger" data-testid="search-error">
+        <p role="alert" className="text-14 text-danger" data-testid="search-error">
           {copy.error}
         </p>
       )}
 
       {outcome?.kind === "limited" && (
         <div className="space-y-3" data-testid="search-limited">
-          <p role="alert" className="text-13 text-danger">
+          <p role="alert" className="text-14 text-danger">
             {copy.tooMany}
           </p>
           <SupportContacts contacts={contacts} t={t.support} />
@@ -107,10 +107,10 @@ export function FindYourself({
 
       {notFound && (
         <div className="space-y-3" data-testid="search-not-found">
-          <p className="text-13 text-foreground">{copy.notFound}</p>
+          <p className="text-14 text-foreground">{copy.notFound}</p>
           <Link
             href="/register/new"
-            className="inline-block text-13 font-medium text-brand underline-offset-2 hover:underline"
+            className={`inline-flex min-h-11 items-center text-14 font-medium sm:min-h-10 ${studentLinkClass}`}
             data-testid="new-form-link"
           >
             {copy.newFormLink}
@@ -121,25 +121,25 @@ export function FindYourself({
 
       {outcome?.kind === "results" && outcome.results.length > 0 && (
         <div className="space-y-2" data-testid="search-results">
-          <p className="text-13 text-muted">{copy.resultsHeading}</p>
+          <p className="text-14 text-muted">{copy.resultsHeading}</p>
           <ul className="space-y-2">
             {outcome.results.map((hit) => (
               <li key={hit.id}>
                 <button
                   type="button"
-                  className="w-full rounded-md border border-line bg-white px-3 py-2 text-left hover:border-brand disabled:opacity-60"
+                  className="min-h-11 w-full rounded-md border border-field bg-white px-3 py-2 text-left hover:border-brand disabled:opacity-60"
                   onClick={() => pick(hit.id)}
                   disabled={pending}
                   data-testid="search-result"
                 >
                   <span className="block text-15 font-medium text-foreground">{hit.fullName}</span>
-                  {hit.email && <span className="block break-all text-12 text-muted">{hit.email}</span>}
+                  {hit.email && <span className="block break-all text-13 text-muted">{hit.email}</span>}
                 </button>
               </li>
             ))}
           </ul>
           {outcome.more && (
-            <p className="text-13 text-muted" data-testid="search-refine">
+            <p className="text-14 text-muted" data-testid="search-refine">
               {copy.refine}
             </p>
           )}

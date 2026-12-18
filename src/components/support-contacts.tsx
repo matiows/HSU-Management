@@ -1,3 +1,4 @@
+import { studentLinkClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
 
 export type SupportContactValues = {
@@ -29,12 +30,12 @@ export function SupportContacts({
 
   return (
     <div className="space-y-2 rounded-md border border-line bg-canvas p-3" data-testid="support-contacts">
-      <p className="text-13 font-medium text-brand">{t.heading}</p>
-      <ul className="space-y-1 text-13 text-muted">
+      <p className="text-14 font-medium text-brand">{t.heading}</p>
+      <ul className="space-y-1 text-14 text-muted">
         {rows.map((row) => (
           <li key={row.label}>
             <span className="text-faint">{row.label}: </span>
-            <a href={row.href} className="text-brand underline-offset-2 hover:underline">
+            <a href={row.href} className={studentLinkClass}>
               {row.value}
             </a>
           </li>

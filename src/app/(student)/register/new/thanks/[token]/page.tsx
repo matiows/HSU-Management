@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { getLangAndMessages } from "@/i18n/server";
 import { getThankYouByToken } from "@/lib/new-student";
 import { ThanksPanel } from "../thanks-panel";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getLangAndMessages();
+  return { title: t.newForm.thanks.title };
+}
 
 export default async function NewFormThanksPage({
   params,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { studentLinkClass } from "@/components/styles";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { fillText, type Lang, type Messages } from "@/i18n";
 import type { ExistingPickState } from "@/lib/existing-student";
@@ -39,7 +40,7 @@ export function ExistingFormWizard({
       {picked && (
         <div className="space-y-4">
           <div className="space-y-1 rounded-md border border-line bg-canvas p-3" data-testid="registering-as">
-            <p className="break-words text-13 font-medium text-foreground">
+            <p className="break-words text-14 font-medium text-foreground">
               {fillText(copy.picked.registeringAs, {
                 name: picked.student.fullName,
                 email: picked.student.email ?? "—",
@@ -47,13 +48,13 @@ export function ExistingFormWizard({
             </p>
             <button
               type="button"
-              className="text-12 font-medium text-brand underline-offset-2 hover:underline"
+              className={`inline-flex min-h-11 items-center text-14 font-medium sm:min-h-10 ${studentLinkClass}`}
               onClick={() => setPicked(null)}
               data-testid="search-again"
             >
               {copy.picked.searchAgain}
             </button>
-            <p className="text-12 text-muted" data-testid="contact-to-change">
+            <p className="text-13 text-muted" data-testid="contact-to-change">
               {copy.picked.contactToChange}
             </p>
             {picked.kind === "ok" && <SupportContacts contacts={contacts} t={t.support} />}
@@ -61,7 +62,7 @@ export function ExistingFormWizard({
 
           {picked.kind === "blocked" ? (
             <div className="space-y-3" data-testid={`block-${picked.reason.toLowerCase().replace(/_/g, "-")}`}>
-              <p className="text-13 text-foreground" data-testid="block-message">
+              <p className="text-14 text-foreground" data-testid="block-message">
                 {blockMessage(picked, lang, copy.blocks)}
               </p>
               <SupportContacts contacts={contacts} t={t.support} />

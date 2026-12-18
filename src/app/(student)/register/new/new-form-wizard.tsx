@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Field } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
-import { buttonClass, inputClass } from "@/components/styles";
+import { studentButtonClass, studentInputClass, studentLinkClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import {
   isValidEmailShape,
@@ -243,15 +243,15 @@ export function NewFormWizard({
     <section className="space-y-5" data-testid="new-form-wizard">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold text-brand">{t.pages.registerNew.title}</h1>
-        <p className="text-13 text-muted">{stepLabel}</p>
+        <p className="text-14 text-muted">{stepLabel}</p>
       </header>
 
       {duplicate && (
         <div className="space-y-3 rounded-md border border-danger/30 bg-red-50 p-3" data-testid="duplicate-block">
-          <p className="text-13 text-danger">{copy.duplicate.message}</p>
+          <p className="text-14 text-danger">{copy.duplicate.message}</p>
           <Link
             href="/register/existing"
-            className="inline-block text-13 font-medium text-brand underline-offset-2 hover:underline"
+            className={`inline-flex min-h-11 items-center text-14 font-medium sm:min-h-10 ${studentLinkClass}`}
             data-testid="existing-form-link"
           >
             {copy.duplicate.existingLink}
@@ -262,9 +262,9 @@ export function NewFormWizard({
 
       {step === 1 && (
         <div className="space-y-3">
-          <Field label={copy.fields.firstName}>
+          <Field size="student" label={copy.fields.firstName}>
             <input
-              className={inputClass}
+              className={studentInputClass}
               name="firstName"
               autoComplete="given-name"
               value={fields.firstName}
@@ -272,9 +272,9 @@ export function NewFormWizard({
               data-testid="field-first-name"
             />
           </Field>
-          <Field label={copy.fields.middleName} hint={copy.fields.middleOrLastHint}>
+          <Field size="student" label={copy.fields.middleName} hint={copy.fields.middleOrLastHint}>
             <input
-              className={inputClass}
+              className={studentInputClass}
               name="middleName"
               autoComplete="additional-name"
               value={fields.middleName}
@@ -282,9 +282,9 @@ export function NewFormWizard({
               data-testid="field-middle-name"
             />
           </Field>
-          <Field label={copy.fields.lastName}>
+          <Field size="student" label={copy.fields.lastName}>
             <input
-              className={inputClass}
+              className={studentInputClass}
               name="lastName"
               autoComplete="family-name"
               value={fields.lastName}
@@ -292,9 +292,9 @@ export function NewFormWizard({
               data-testid="field-last-name"
             />
           </Field>
-          <Field label={copy.fields.phone}>
+          <Field size="student" label={copy.fields.phone}>
             <input
-              className={inputClass}
+              className={studentInputClass}
               name="phone"
               type="tel"
               autoComplete="tel"
@@ -304,9 +304,9 @@ export function NewFormWizard({
               data-testid="field-phone"
             />
           </Field>
-          <Field label={copy.fields.email}>
+          <Field size="student" label={copy.fields.email}>
             <input
-              className={inputClass}
+              className={studentInputClass}
               name="email"
               type="email"
               autoComplete="email"
@@ -318,14 +318,14 @@ export function NewFormWizard({
           </Field>
 
           {fieldError && (
-            <p role="alert" className="text-13 text-danger" data-testid="field-error">
+            <p role="alert" className="text-14 text-danger" data-testid="field-error">
               {fieldError}
             </p>
           )}
 
           <button
             type="button"
-            className={buttonClass("primary")}
+            className={studentButtonClass("primary")}
             onClick={() => void goToCourseStep()}
             disabled={duplicate}
             data-testid="continue-basic"
@@ -338,20 +338,20 @@ export function NewFormWizard({
       {step === 2 && (
         <div className="space-y-4">
           <div className="space-y-1" data-testid="course-confirm">
-            <p className="text-12 font-medium text-brand">{copy.courseStep.courseLabel}</p>
+            <p className="text-14 font-medium text-brand">{copy.courseStep.courseLabel}</p>
             <p className="text-15 text-foreground">{courseName}</p>
           </div>
 
           {terms.length === 1 ? (
             <div className="space-y-1" data-testid="term-confirm">
-              <p className="text-12 font-medium text-brand">{copy.courseStep.termLabel}</p>
+              <p className="text-14 font-medium text-brand">{copy.courseStep.termLabel}</p>
               <p className="text-15 text-foreground">{terms[0].label}</p>
-              <p className="text-13 text-muted">{copy.courseStep.termConfirm}</p>
+              <p className="text-14 text-muted">{copy.courseStep.termConfirm}</p>
             </div>
           ) : (
-            <Field label={copy.courseStep.pickTerm}>
+            <Field size="student" label={copy.courseStep.pickTerm}>
               <select
-                className={inputClass}
+                className={studentInputClass}
                 name="termId"
                 value={termId}
                 onChange={(e) => {
@@ -390,7 +390,7 @@ export function NewFormWizard({
           />
 
           {submitError && (
-            <p role="alert" className="text-13 text-danger" data-testid="submit-error">
+            <p role="alert" className="text-14 text-danger" data-testid="submit-error">
               {submitError}
             </p>
           )}
@@ -398,7 +398,7 @@ export function NewFormWizard({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={buttonClass("secondary")}
+              className={studentButtonClass("secondary")}
               onClick={() => {
                 setStep(1);
                 setSubmitError(null);
@@ -409,7 +409,7 @@ export function NewFormWizard({
             </button>
             <button
               type="button"
-              className={buttonClass("primary")}
+              className={studentButtonClass("primary")}
               onClick={goToScholarshipStep}
               disabled={!canLeaveStep2}
               data-testid={wantsScholarship ? "continue-to-scholarship" : "submit-new-form"}
@@ -429,7 +429,7 @@ export function NewFormWizard({
           <ScholarshipQuestions copy={copy.scholarshipStep} answers={scholarshipAnswers} onChange={setAnswer} />
 
           {submitError && (
-            <p role="alert" className="text-13 text-danger" data-testid="submit-error">
+            <p role="alert" className="text-14 text-danger" data-testid="submit-error">
               {submitError}
             </p>
           )}
@@ -437,7 +437,7 @@ export function NewFormWizard({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={buttonClass("secondary")}
+              className={studentButtonClass("secondary")}
               onClick={() => {
                 setStep(2);
                 setSubmitError(null);
@@ -448,7 +448,7 @@ export function NewFormWizard({
             </button>
             <button
               type="button"
-              className={buttonClass("primary")}
+              className={studentButtonClass("primary")}
               onClick={onSubmitFromScholarship}
               disabled={pending || submitted}
               data-testid="submit-new-form"

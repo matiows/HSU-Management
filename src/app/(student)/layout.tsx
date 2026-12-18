@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Noto_Sans_Ethiopic } from "next/font/google";
 import "../globals.css";
-import { BrandBar, COLLEGE_NAME } from "@/components/brand";
+import { BrandBar } from "@/components/brand";
 import { LanguageSwitch } from "@/components/language-switch";
 import { getLangAndMessages } from "@/i18n/server";
 
@@ -10,9 +10,11 @@ const ethiopic = Noto_Sans_Ethiopic({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: COLLEGE_NAME,
-};
+/** Tab title: "{page title} · {college name}", in the page's language. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getLangAndMessages();
+  return { title: { template: `%s · ${t.site.name}`, default: t.site.name } };
+}
 
 export default async function StudentLayout({
   children,

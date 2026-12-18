@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Dialog, Field } from "@/components/form-parts";
-import { buttonClass, checkboxClass, inputClass, textareaClass } from "@/components/styles";
+import { studentButtonClass, studentCheckboxClass, studentInputClass, studentTextareaClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
 import { validateReceiptFile } from "@/lib/payment-display-rules";
 import {
@@ -144,29 +144,29 @@ export function PaymentBlock({
     <>
       {feeText && (
         <div className="space-y-1" data-testid="fee-display">
-          <p className="text-12 font-medium text-brand">{copy.feeLabel}</p>
+          <p className="text-14 font-medium text-brand">{copy.feeLabel}</p>
           <p className="text-15 text-foreground">{feeText}</p>
         </div>
       )}
 
       {paymentNote && (
-        <p className="text-13 text-muted" data-testid="payment-note">
+        <p className="text-14 text-muted" data-testid="payment-note">
           {paymentNote}
         </p>
       )}
 
       <div className="space-y-2" data-testid="banks-block">
-        <p className="text-12 font-medium text-brand">{copy.banksHeading}</p>
+        <p className="text-14 font-medium text-brand">{copy.banksHeading}</p>
         {banks.length === 0 ? (
-          <p className="text-13 text-muted" data-testid="banks-empty">
+          <p className="text-14 text-muted" data-testid="banks-empty">
             {copy.banksEmpty}
           </p>
         ) : (
           <>
-            <p className="text-13 text-muted">{copy.banksHint}</p>
+            <p className="text-14 text-muted">{copy.banksHint}</p>
             <ul className="space-y-2" data-testid="banks-list">
               {banks.map((bank) => (
-                <li key={bank.id} className="text-13 text-foreground" data-testid={`bank-${bank.id}`}>
+                <li key={bank.id} className="text-14 text-foreground" data-testid={`bank-${bank.id}`}>
                   <span className="font-medium">{bank.bankName}</span>
                   {" · "}
                   {bank.accountName}
@@ -175,9 +175,9 @@ export function PaymentBlock({
                 </li>
               ))}
             </ul>
-            <Field label={copy.bankOptional}>
+            <Field size="student" label={copy.bankOptional}>
               <select
-                className={inputClass}
+                className={studentInputClass}
                 name="bankAccountId"
                 value={bankAccountId}
                 onChange={(e) => onBankChange(e.target.value)}
@@ -196,9 +196,9 @@ export function PaymentBlock({
       </div>
 
       <div className="space-y-2" data-testid="receipt-block">
-        <Field label={copy.receiptLabel} hint={copy.receiptHint}>
+        <Field size="student" label={copy.receiptLabel} hint={copy.receiptHint}>
           <input
-            className={inputClass}
+            className={`${studentInputClass} py-2 sm:py-1.5`}
             type="file"
             accept="image/jpeg,image/png,image/webp,application/pdf,image/heic,image/heif,.heic,.heif"
             disabled={receipt.uploading}
@@ -211,19 +211,19 @@ export function PaymentBlock({
           />
         </Field>
         {receipt.uploading && (
-          <p className="text-13 text-muted" data-testid="receipt-uploading">
+          <p className="text-14 text-muted" data-testid="receipt-uploading">
             {copy.receiptUploading}
           </p>
         )}
         {receipt.ready && !receipt.uploading && (
           <div className="flex flex-wrap items-center gap-2" data-testid="receipt-ready">
-            <p className="text-13 text-foreground">
+            <p className="text-14 text-foreground">
               {copy.receiptReady}
               {receipt.receiptName ? ` (${receipt.receiptName})` : ""}
             </p>
             <button
               type="button"
-              className={buttonClass("secondary")}
+              className={studentButtonClass("secondary")}
               onClick={() => document.querySelector<HTMLInputElement>('[data-testid="receipt-input"]')?.click()}
               data-testid="receipt-replace"
             >
@@ -231,7 +231,7 @@ export function PaymentBlock({
             </button>
             <button
               type="button"
-              className={buttonClass("secondary")}
+              className={studentButtonClass("secondary")}
               onClick={receipt.clear}
               data-testid="receipt-remove"
             >
@@ -240,7 +240,7 @@ export function PaymentBlock({
           </div>
         )}
         {receipt.receiptError && (
-          <p role="alert" className="text-13 text-danger" data-testid="receipt-error">
+          <p role="alert" className="text-14 text-danger" data-testid="receipt-error">
             {receipt.receiptError}
           </p>
         )}
@@ -269,12 +269,12 @@ export function TickBox({
 }) {
   return (
     <label
-      className={`flex items-start gap-2 text-13 ${disabled ? "text-faint" : "text-foreground"}`}
+      className={`flex min-h-11 items-start gap-2.5 py-1 text-14 ${disabled ? "text-faint" : "text-foreground"}`}
       data-testid={testId.replace(/-checkbox$/, "-tick")}
     >
       <input
         type="checkbox"
-        className={checkboxClass}
+        className={studentCheckboxClass}
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
@@ -282,7 +282,7 @@ export function TickBox({
       />
       <span>
         <span className="font-medium">{label}</span>
-        <span className="mt-0.5 block text-12 text-muted" data-testid={hintTestId}>
+        <span className="mt-0.5 block text-13 text-muted" data-testid={hintTestId}>
           {hint}
         </span>
       </span>
@@ -311,14 +311,14 @@ export function TickConfirmDialog({
   testIdPrefix: string;
 }) {
   return (
-    <Dialog dialogRef={dialogRef} title={title}>
+    <Dialog size="student" dialogRef={dialogRef} title={title}>
       <p className="text-muted" data-testid={`${testIdPrefix}-body`}>
         {body}
       </p>
       <div className="flex justify-end gap-2 pt-1">
         <button
           type="button"
-          className={buttonClass("secondary")}
+          className={studentButtonClass("secondary")}
           onClick={() => {
             onCancel();
             dialogRef.current?.close();
@@ -329,7 +329,7 @@ export function TickConfirmDialog({
         </button>
         <button
           type="button"
-          className={buttonClass("primary")}
+          className={studentButtonClass("primary")}
           onClick={() => {
             onConfirm();
             dialogRef.current?.close();
@@ -356,9 +356,9 @@ export function ScholarshipQuestions({
   function paragraphField(key: "needReason" | "courseHelp" | "other", label: string, testId: string) {
     const value = answers[key];
     return (
-      <Field label={label}>
+      <Field size="student" label={label}>
         <textarea
-          className={textareaClass}
+          className={studentTextareaClass}
           rows={4}
           maxLength={SCHOLARSHIP_PARAGRAPH_MAX}
           value={value}
@@ -366,7 +366,7 @@ export function ScholarshipQuestions({
           data-testid={testId}
         />
         {scholarshipCounterVisible(value.length) && (
-          <p className="text-12 text-muted" data-testid={`${testId}-counter`}>
+          <p className="text-13 text-muted" data-testid={`${testId}-counter`}>
             {SCHOLARSHIP_PARAGRAPH_MAX - value.length} {copy.charsLeft}
           </p>
         )}
@@ -376,13 +376,13 @@ export function ScholarshipQuestions({
 
   return (
     <>
-      <p className="text-13 text-muted" data-testid="scholarship-intro">
+      <p className="text-14 text-muted" data-testid="scholarship-intro">
         {copy.intro}
       </p>
 
-      <Field label={copy.situation}>
+      <Field size="student" label={copy.situation}>
         <select
-          className={inputClass}
+          className={studentInputClass}
           value={answers.situation}
           onChange={(e) => onChange("situation", e.target.value as ScholarshipAnswersDraft["situation"])}
           data-testid="scholarship-situation"
@@ -396,9 +396,9 @@ export function ScholarshipQuestions({
         </select>
       </Field>
 
-      <Field label={copy.canPay}>
+      <Field size="student" label={copy.canPay}>
         <select
-          className={inputClass}
+          className={studentInputClass}
           value={answers.canPay}
           onChange={(e) => onChange("canPay", e.target.value as ScholarshipAnswersDraft["canPay"])}
           data-testid="scholarship-can-pay"
