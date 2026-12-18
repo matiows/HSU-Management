@@ -66,13 +66,14 @@ on `127.0.0.1` / `localhost`.
   secret (owner, 18 Dec 2026).
 - **Built, waiting to merge:** Slice 6, Existing student form, tickets 01–06
   done on branch `slice-6-existing-form` (spec and tickets in
-  `docs/slices/slice-6/`). Before the owner merges: apply migration
-  `existing_form_search_limit` (table `SearchLimit`) to production with the
-  owner's yes, and add `SEARCH_LIMIT_SECRET` in Vercel (Production).
+  `docs/slices/slice-6/`), [PR #13](https://github.com/matiows/HSU-Management/pull/13).
+  Production has migration `existing_form_search_limit` (table
+  `SearchLimit`; applied with the owner's yes on 18 Dec 2026). Before the
+  merge, the owner adds `SEARCH_LIMIT_SECRET` in Vercel (Production).
 - **Next:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
   January.
-- **Waiting on the owner:** the Slice 6 production migration and
-  `SEARCH_LIMIT_SECRET`, then merging the Slice 6 PR; late
+- **Waiting on the owner:** `SEARCH_LIMIT_SECRET` in Vercel, then merging
+  the Slice 6 PR; late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
   site (Terms and courses → Payment / Contacts). The owner may tweak the
