@@ -66,5 +66,8 @@ still.
 
 01, 03, 06 and 07 first, then 02, 04, 05, 08, 09 and 10. Tickets 08, 09 and 10
 all edit the student page, so build those one after another. The Term dates
-slice starts after this one. Branch: `ui-fixes`, from `main` once PR #15 is
-merged.
+slice starts after this one.
+
+Branch: `ui-fixes-plan`, which also holds this plan. Everything goes into
+[PR #16](https://github.com/matiows/HSU-Management/pull/16); the owner merges
+it once, when all tickets are done.

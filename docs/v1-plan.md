@@ -71,14 +71,15 @@ on `127.0.0.1` / `localhost`.
   Production has migration `existing_form_search_limit` (table
   `SearchLimit`; applied with the owner's yes on 18 Dec 2026), and Vercel
   (Production) has `SEARCH_LIMIT_SECRET` (checked 19 Dec 2026).
-- **Built, waiting for the owner to merge:** UI/UX pass (owner, 19 Dec
-  2026), all 13 tickets, in [PR #15](https://github.com/matiows/HSU-Management/pull/15).
+- **Done:** UI/UX pass (owner, 19 Dec 2026), all 13 tickets, merged in
+  [PR #15](https://github.com/matiows/HSU-Management/pull/15).
   No migrations and no new settings. Includes ticket 13: the Existing form
   offers the next course by course order. Spec, findings and tickets in
   `docs/slices/ui-pass/`; decisions in `docs/decisions.md` → UI/UX pass.
   The student-form redesign (D20) runs in a separate owner chat.
-- **Next, once the UI pass is merged:** UI fixes from the owner's second
-  review (19 Dec 2026), 10 tickets in `docs/slices/ui-fixes/`. No migrations.
+- **Next:** UI fixes from the owner's second review (19 Dec 2026), 10 tickets
+  in `docs/slices/ui-fixes/`, built on branch `ui-fixes-plan`
+  ([PR #16](https://github.com/matiows/HSU-Management/pull/16)). No migrations.
 - **After the UI fixes:** Term dates and order (owner, 19 Dec
   2026), 3 tickets in `docs/slices/term-dates/`: labels written by the site,
   required term dates, one term order everywhere, registration closes by
