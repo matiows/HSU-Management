@@ -98,7 +98,8 @@ npm run typecheck
   Browser tests: `e2e/`.
 - A full browser run against `next dev` can time out on slow pages, and each
   run leaves test staff accounts behind (`npm test` clears them). For a full
-  run, use `npm test` first, then the production-build command above.
+  run, use `npm test` first, then `npm run db:seed` (the browser tests need the
+  three courses), then the production-build command above.
 - First run of browser tests: `npx playwright install chromium`.
 - GitHub Actions (`.github/workflows/tests.yml`) runs everything on every pull
   request and on `main`, against a fresh local Supabase inside the runner.
