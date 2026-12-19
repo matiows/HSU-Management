@@ -252,3 +252,61 @@ export async function expectReceiptReplaceAndRemove(page: Page, copy: Messages["
   await expect(ready).toHaveCount(0);
   await expect(control).toBeVisible();
 }
+
+/** The wording of the thank-you pages, spelled out so a wrong text in src/i18n fails. */
+export const THANKS_COPY = {
+  am: {
+    editHeading: "ምዝገባዎን ያስተካክሉ",
+    close: "ዝጋ",
+    term: "ተርም",
+    keep: "አይ፣ ይቆይ",
+    cancelled: "ምዝገባዎ ተሰርዟል።",
+    thankYou: "እናመሰግናለን",
+    receiptPending: "ደረሰኝዎ ለግምገማ በመጠባበቅ ላይ ነው።",
+  },
+  en: {
+    editHeading: "Edit your registration",
+    close: "Close",
+    term: "Term",
+    keep: "Keep it",
+    cancelled: "Your registration was cancelled.",
+    thankYou: "Thank you",
+    receiptPending: "Your receipt is pending review.",
+  },
+} as const;
+
+/** The status line sits in a highlighted block; Edit and Cancel are at least 8px apart. */
+export async function expectThanksLayout(page: Page, status: string) {
+  const block = page.getByTestId("thanks-status-block");
+  await expect(block).toHaveText(status);
+  await expect(block).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(block).toHaveCSS("border-top-width", "1px");
+  const edit = (await page.getByTestId("edit-response").boundingBox())!;
+  const cancel = (await page.getByTestId("cancel-registration").boundingBox())!;
+  const across = Math.max(cancel.x - (edit.x + edit.width), edit.x - (cancel.x + cancel.width));
+  const down = Math.max(cancel.y - (edit.y + edit.height), edit.y - (cancel.y + cancel.height));
+  expect(Math.max(across, down)).toBeGreaterThanOrEqual(8);
+  await expectNoSidewaysScroll(page);
+}
+
+/** The keep button closes the popup and keeps the registration; then cancel for real and check the cancelled page. */
+export async function keepThenCancel(page: Page, lang: "am" | "en", back: { name: string; href: string }) {
+  const copy = THANKS_COPY[lang];
+  await page.getByTestId("cancel-registration").click();
+  const popup = page.getByRole("dialog");
+  await popup.getByRole("button", { name: copy.keep, exact: true }).click();
+  await expect(popup).toBeHidden();
+  await expect(page.getByTestId("thanks-summary")).toBeVisible();
+
+  await page.getByTestId("cancel-registration").click();
+  await popup.getByTestId("confirm-cancel").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.cancelled);
+  await expect(page.getByRole("main")).not.toContainText(copy.thankYou);
+  const link = page.getByRole("link", { name: back.name, exact: true });
+  await expect(link).toHaveAttribute("href", back.href);
+  const contacts = page.getByTestId("support-contacts");
+  expect((await contacts.boundingBox())!.y).toBeGreaterThan((await link.boundingBox())!.y);
+  await expectNoSidewaysScroll(page);
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`${back.href}$`));
+}

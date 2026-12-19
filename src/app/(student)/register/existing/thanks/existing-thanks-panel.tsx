@@ -18,6 +18,7 @@ import {
   type WizardBank,
 } from "../../shared/payment-parts";
 import { clearSavedForm } from "../../shared/saved-form";
+import { CancelledPage, ThanksStatusBlock } from "../../shared/thanks-parts";
 import { CourseCards } from "../course-cards";
 import { cancelExistingThanksAction, editExistingThanksAction } from "./actions";
 
@@ -43,12 +44,16 @@ export function ExistingThanksPanel({
   const copy = t.newForm.thanks;
   const [justCancelled, setJustCancelled] = useState(false);
 
-  if (view.status === "missing" || justCancelled) {
+  if (justCancelled) {
+    return <CancelledPage t={t} form="existing" contacts={view.contacts} testId="existing-form-thanks" />;
+  }
+
+  if (view.status === "missing") {
     return (
       <section className="space-y-4" data-testid="existing-form-thanks">
         <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
-        <p className="text-15 text-muted" data-testid={justCancelled ? "thanks-cancelled" : "thanks-status"}>
-          {justCancelled ? copy.cancelled : copy.missing}
+        <p className="text-15 text-muted" data-testid="thanks-status">
+          {copy.missing}
         </p>
         <SupportContacts contacts={view.contacts} t={t.support} />
       </section>
@@ -63,12 +68,17 @@ export function ExistingThanksPanel({
         <p className="text-15 text-muted" data-testid="thanks-status">
           {view.status === "editable" ? copy.received : copy.readonly}
         </p>
-        {view.statusLines.map((line) => (
-          <p key={line} className="text-14 text-brand" data-testid="thanks-status-line">
-            {statusLine(line, t)}
-          </p>
-        ))}
       </header>
+
+      {view.statusLines.length > 0 && (
+        <ThanksStatusBlock>
+          {view.statusLines.map((line) => (
+            <p key={line} data-testid="thanks-status-line">
+              {statusLine(line, t)}
+            </p>
+          ))}
+        </ThanksStatusBlock>
+      )}
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow label={copy.summary.name} value={summary.fullName} />
@@ -172,6 +182,18 @@ function EditableBlock({
     setCourseId(selectedCardAfterTermChange(edit.terms.find((x) => x.id === id)?.cards ?? [], courseId));
   }
 
+  /** Hides the form and drops everything that wasn't saved, an uploaded receipt included. */
+  function closeEdit() {
+    setTermId(edit.termId);
+    setCourseId(edit.courseId);
+    setHasScholarship(edit.hasScholarship);
+    setBankAccountId("");
+    receipt.clear();
+    setAttempted(false);
+    setError(null);
+    setEditing(false);
+  }
+
   function save() {
     if (pending || receipt.uploading) return;
     setError(null);
@@ -217,14 +239,11 @@ function EditableBlock({
 
   return (
     <div className="space-y-3">
-      {!editing ? (
-        <button type="button" className={studentButtonClass("secondary")} onClick={() => setEditing(true)} data-testid="edit-response">
-          {copy.editResponse}
-        </button>
-      ) : (
+      {editing && (
         <div ref={scope} className="space-y-4 rounded-md border border-line p-3" data-testid="edit-form">
+          <h2 className="text-lg font-semibold text-brand">{copy.editHeading}</h2>
           {edit.terms.length > 1 && term ? (
-            <Field size="student" label={copy.termStillOpen}>
+            <Field size="student" label={t.newForm.courseStep.termLabel}>
               <select
                 className={studentInputClass}
                 value={termId}
@@ -285,21 +304,33 @@ function EditableBlock({
           )}
 
           <FormErrorLine message={error} testId="edit-error" />
-          <button type="button" className={studentButtonClass("primary")} disabled={pending || receipt.uploading} onClick={save} data-testid="save-edit">
-            {pending ? copy.saving : copy.save}
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className={studentButtonClass("primary")} disabled={pending || receipt.uploading} onClick={save} data-testid="save-edit">
+              {pending ? copy.saving : copy.save}
+            </button>
+            <button type="button" className={studentButtonClass("secondary")} disabled={pending || receipt.uploading} onClick={closeEdit} data-testid="close-edit">
+              {copy.close}
+            </button>
+          </div>
         </div>
       )}
 
-      <button
-        type="button"
-        className={studentButtonClass("danger")}
-        disabled={pending}
-        onClick={() => cancelDialog.current?.showModal()}
-        data-testid="cancel-registration"
-      >
-        {copy.cancel}
-      </button>
+      <div className="flex flex-wrap gap-3">
+        {!editing && (
+          <button type="button" className={studentButtonClass("secondary")} onClick={() => setEditing(true)} data-testid="edit-response">
+            {copy.editResponse}
+          </button>
+        )}
+        <button
+          type="button"
+          className={studentButtonClass("danger")}
+          disabled={pending}
+          onClick={() => cancelDialog.current?.showModal()}
+          data-testid="cancel-registration"
+        >
+          {copy.cancel}
+        </button>
+      </div>
 
       <Dialog size="student" dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
         <p className="text-muted">{copy.cancelConfirmBody}</p>

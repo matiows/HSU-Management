@@ -14,9 +14,12 @@ import {
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
+  expectThanksLayout,
+  keepThenCancel,
   removeTestData,
   testTag,
   testTermLabel,
+  THANKS_COPY,
 } from "./helpers";
 import { am } from "../src/i18n/am";
 import { en } from "../src/i18n/en";
@@ -177,6 +180,39 @@ test.describe("existing form: thank-you, edit, cancel", () => {
   });
 
   for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`status block, edit form Close, keep button, cancelled page (${lang})`, async ({ page }) => {
+      const words = THANKS_COPY[lang];
+      const { student, past, first, second } = await setup(tag);
+      await registerWithTick(page, tag, first.id, `?lang=${lang}`);
+      await expectThanksLayout(page, copy.existingForm.thanks.statusClaim);
+
+      await page.getByTestId("edit-response").click();
+      const form = page.getByTestId("edit-form");
+      await expect(form.getByRole("heading", { name: words.editHeading, exact: true })).toBeVisible();
+      await expect(form.locator("label", { has: page.getByTestId("edit-term") }).locator("span")).toHaveText(words.term);
+
+      // Close drops every change, an uploaded receipt included.
+      await form.getByTestId("edit-term").selectOption(second.id);
+      await form.getByTestId("has-scholarship-checkbox").click();
+      await form.getByTestId("receipt-input").setInputFiles(SAMPLE_JPG);
+      await expect(form.getByTestId("receipt-ready")).toBeVisible({ timeout: 15_000 });
+      await form.getByRole("button", { name: words.close, exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await expect(page.getByTestId("thanks-summary")).toContainText(first.label);
+      expect(await registrationOf(student.id, past.id)).toMatchObject({ termId: first.id, claimsSponsorship: true });
+      await page.getByTestId("edit-response").click();
+      await expect(form.getByTestId("edit-term")).toHaveValue(first.id);
+      await expect(form.getByTestId("has-scholarship-checkbox")).toBeChecked();
+      await form.getByTestId("has-scholarship-checkbox").click();
+      await expect(form.getByTestId("receipt-ready")).toHaveCount(0);
+      await form.getByRole("button", { name: words.close, exact: true }).click();
+
+      await keepThenCancel(page, lang, {
+        name: lang === "am" ? "ወደ የነባር ተማሪ ቅጽ ይሂዱ" : "Go to the Existing student form",
+        href: "/register/existing",
+      });
+    });
+
     test(`Save after unticking without a receipt says what is missing (${lang})`, async ({ page }) => {
       const { student, past, first } = await setup(tag);
       await registerWithTick(page, tag, first.id, `?lang=${lang}`);

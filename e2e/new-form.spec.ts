@@ -8,10 +8,13 @@ import {
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
+  expectThanksLayout,
+  keepThenCancel,
   removeTestData,
   scrollToEnd,
   testTag,
   testTermLabel,
+  THANKS_COPY,
 } from "./helpers";
 import { am } from "../src/i18n/am";
 import { en } from "../src/i18n/en";
@@ -311,6 +314,73 @@ test.describe("new student form", () => {
       } finally {
         await db.student.deleteMany({ where: { email } });
         await removeTestData(tag);
+      }
+    });
+  }
+
+  for (const lang of ["am", "en"] as const) {
+    test(`thank-you: status block, edit form Close, keep button, cancelled page (${lang})`, async ({ page }) => {
+      const words = THANKS_COPY[lang];
+      const tag = testTag();
+      const { starter, term } = await openEligibleTerm(tag);
+      await setSupportContacts(tag);
+      const termCourse = await db.termCourse.findFirstOrThrow({ where: { termId: term.id, courseId: starter.id } });
+      const token = `e2e-${randomUUID()}`;
+      const email = `close-${tag.toLowerCase()}@example.com`;
+      const student = await db.student.create({
+        data: {
+          firstName: "Sara",
+          lastName: "Hailu",
+          phone: `0966${`${Date.now()}`.slice(-6)}`,
+          email,
+          source: "NEW_FORM",
+          status: "PROSPECTIVE",
+        },
+      });
+      await db.registration.create({
+        data: {
+          studentId: student.id,
+          termId: term.id,
+          termCourseId: termCourse.id,
+          choice: "NEW_STUDENT",
+          feeAmount: 1600,
+          amountDue: 1600,
+          paymentStatus: "PENDING_REVIEW",
+          editToken: token,
+          editTokenExpiresAt: new Date(Date.now() + 3_600_000),
+        },
+      });
+
+      try {
+        await page.goto(`/register/new/thanks/${token}?lang=${lang}`);
+        await expectThanksLayout(page, words.receiptPending);
+
+        await page.getByTestId("edit-response").click();
+        const form = page.getByTestId("edit-form");
+        await expect(form.getByRole("heading", { name: words.editHeading, exact: true })).toBeVisible();
+        await expect(form.locator("label", { has: page.getByTestId("edit-term") }).locator("span")).toHaveText(words.term);
+
+        // Close drops what was typed, error messages included.
+        await form.getByTestId("edit-first-name").fill("Changed");
+        await form.getByTestId("edit-phone").fill("12");
+        await form.getByTestId("save-edit").click();
+        await expectFieldError(form.getByTestId("edit-phone"), COPY[lang].newForm.errors.phone);
+        await form.getByRole("button", { name: words.close, exact: true }).click();
+        await expect(form).toHaveCount(0);
+        await expect(page.getByTestId("thanks-summary")).toContainText("Sara Hailu");
+        expect(await db.student.findUnique({ where: { id: student.id } })).toMatchObject({ firstName: "Sara" });
+        await page.getByTestId("edit-response").click();
+        await expect(form.getByTestId("edit-first-name")).toHaveValue("Sara");
+        await expectNoFieldError(form.getByTestId("edit-phone"));
+        await form.getByRole("button", { name: words.close, exact: true }).click();
+
+        await keepThenCancel(page, lang, {
+          name: lang === "am" ? "ወደ የአዲስ ተማሪ ቅጽ ይሂዱ" : "Go to the New student form",
+          href: "/register/new",
+        });
+      } finally {
+        await removeTestData(tag);
+        await db.student.deleteMany({ where: { email } });
       }
     });
   }
