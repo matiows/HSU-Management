@@ -1,5 +1,5 @@
 # 09: Flag boxes as warnings
-Status: todo
+Status: done (commit 5a9b189, PR #16)
 Blocked by: 01
 Type: AFK
 Problems: 10
