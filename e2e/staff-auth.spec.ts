@@ -69,7 +69,7 @@ test.describe("signing in and out", () => {
     await page.goto("/staff-accounts");
     await expect(page).toHaveURL("/?next=%2Fstaff-accounts");
     await page.getByLabel("Email").fill(owner.email);
-    await page.getByLabel("Password").fill(owner.password);
+    await page.getByLabel("Password", { exact: true }).fill(owner.password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL("/staff-accounts");
   });

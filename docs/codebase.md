@@ -73,6 +73,11 @@ a slice may change them with a new migration.
   `requiredMessage` explain a missing choice under the box. Browser tests:
   `dropdown(scope, name)`, `pickOption(box, value)`, `expectPicked`,
   `openDropdown` (`e2e/helpers.ts`), never `selectOption`.
+- **Passwords**: `<PasswordField name label autoComplete>`
+  (`src/components/password-field.tsx`), never `<input type="password">`. It
+  has the show / hide eye and hides again when the form is sent. Browser
+  tests need `getByLabel("Password", { exact: true })`: the eye's name is
+  "Show password".
 - **Top bars** (`brand.tsx`): `StaffBar` and `BrandBar` stick to the top. `globals.css`
   turns off the bounce (`overscroll-behavior: none`), sets `--bar-height` so
   focus and `scrollIntoView` stop below the bar (`scroll-padding-top`; change it

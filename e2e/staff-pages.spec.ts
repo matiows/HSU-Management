@@ -9,7 +9,7 @@ test("the main address is the staff sign-in page in English, branded St. Philip 
   await expect(wordmark).toContainText("Holy Sophia University");
   await expect(wordmark.locator('img[src*="hsu-seal"]')).toBeVisible();
   await expect(page.getByLabel("Email")).toBeEnabled();
-  await expect(page.getByLabel("Password")).toBeEnabled();
+  await expect(page.getByLabel("Password", { exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
 

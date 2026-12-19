@@ -86,6 +86,11 @@ body {
   scroll-margin-block: 3rem;
 }
 
+/* Password fields have our own eye icon; Edge would add a second one. */
+input::-ms-reveal {
+  display: none;
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
