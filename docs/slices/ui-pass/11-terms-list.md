@@ -1,5 +1,5 @@
 # 11: Terms list
-Status: todo
+Status: done (f02471b)
 Blocked by: none
 Type: AFK
 Findings: O18, D14
@@ -8,14 +8,15 @@ Findings: O18, D14
 The Terms tab lists open terms first and drops the empty date line.
 
 ## Acceptance
-- [ ] D14: order is open and scheduled terms first; then the rest newest
+- [x] D14: order is open and scheduled terms first; then the rest newest
       first by start date, or, when a term has no start date, by academic
-      year then season number read from the label (newest added first as the
-      last tie-break). Rule test with mixed terms (some dated, some not, one
+      year, season (Fall → Spring → Summer), then number read from the label
+      (newest added first as the last tie-break). Open before scheduled
+      (both: owner, 19 Dec 2026). Rule test with mixed terms (some dated, some not, one
       open, one scheduled); database test on the list query.
-- [ ] O18: a term with no start or end date shows no "—" line under its label.
+- [x] O18: a term with no start or end date shows no "—" line under its label.
       Browser test (`terms-courses.spec.ts`), 1280px + 360px.
-- [ ] Existing tests still pass (`terms-courses.spec.ts`, `tests/db/terms.test.ts`;
+- [x] Existing tests still pass (`terms-courses.spec.ts`, `tests/db/terms.test.ts`;
       update any that assert the old order).
 
 ## Notes
