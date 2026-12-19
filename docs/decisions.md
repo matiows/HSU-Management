@@ -636,7 +636,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   Teacher+ set Not set / Passed / Failed for the selected students' matching
   registration, with a confirm that shows the count. Student status is never
   batch-edited.
-- Student page — profile: show all imported Populi fields (name parts, phones,
+- Student page — profile (empty fields will be hidden, see UI fixes, second
+  review; not built yet): show all imported Populi fields (name parts, phones,
   emails, gender, date of birth, address, education, church role/parish,
   program, application term / id) plus status and source. Hide Telegram
   fields (Slice 10). Source and application id are read-only. Super Admin
@@ -934,3 +935,26 @@ order. Spec and tickets: `docs/slices/term-dates/`.
   4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·
   በ{date} ተጀምሯል. The date stays in English in both languages, e.g.
   በ4 Jan 2027 ይጀምራል (owner, 19 Dec 2026).
+
+## UI fixes, second review (owner, 19 Dec 2026)
+
+Spec and tickets: `docs/slices/ui-fixes/`. Not built yet.
+
+- **Whole system:** a problem seen in one place is fixed everywhere it occurs.
+- **Messages:** one set of info, success, warning and error, each with its own
+  icon and colour, on the staff site and the student forms. Shown beside the
+  button or field; success stays until something changes. No pop-ups.
+- **Confirmation:** every important action clearly shows that it worked or
+  failed.
+- **Dropdowns:** our own design everywhere, phones included; no glass look.
+- **Bars:** the top bar stays fixed on student pages too, and the Apple bounce
+  is turned off.
+- **Passwords:** every password field has a show / hide icon.
+- **Course history:** one "Save results" button at the top right, instead of
+  one per row. It always shows, and so does "Save status".
+- **Flag boxes:** warning style, "Mark as checked" instead of "Resolve", note
+  field hidden until asked for. Real actions are decided in Slices 7 and 8.
+- **Profile:** empty fields are hidden, without a list of them. Phone and email
+  always show, "Not on file" when empty. Replaces "show all imported Populi
+  fields" (Slice 4).
+- **Order:** these fixes are built before the Term dates slice.
