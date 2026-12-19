@@ -73,6 +73,12 @@ a slice may change them with a new migration.
   `requiredMessage` explain a missing choice under the box. Browser tests:
   `dropdown(scope, name)`, `pickOption(box, value)`, `expectPicked`,
   `openDropdown` (`e2e/helpers.ts`), never `selectOption`.
+- **Top bars** (`brand.tsx`): `StaffBar` and `BrandBar` stick to the top. `globals.css`
+  turns off the bounce (`overscroll-behavior: none`), sets `--bar-height` so
+  focus and `scrollIntoView` stop below the bar (`scroll-padding-top`; change it
+  if a bar's height changes), and locks the page behind any open `<dialog>`
+  (`showModal`). Scrolling panels get `overscroll-contain`. Browser tests:
+  `expectFixedBar`, `expectFocusedLabelBelowBar`, `expectPageBehindLocked`.
 - **Student form errors**: `<Field error={…}>{(field) => <input {...field} />}</Field>`
   shows the message under the control and links it (`aria-invalid`,
   `aria-describedby`, red border). Buttons stay enabled except while sending

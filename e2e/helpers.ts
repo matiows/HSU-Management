@@ -423,3 +423,54 @@ export async function pickOption(box: Locator, value: string) {
 export async function expectPicked(box: Locator, value: string) {
   await expect(box).toHaveAttribute("data-value", value);
 }
+
+/** The page's top bar (student BrandBar or staff StaffBar). */
+export function topBar(page: Page) {
+  return page.locator("body header").first();
+}
+
+/**
+ * The top bar stays put: it sticks to the top while the page scrolls, and pulling past the
+ * top or bottom of the page does nothing (no Apple bounce, no empty space). The bounce itself
+ * can't be seen in a test; this checks the setting that turns it off.
+ */
+export async function expectFixedBar(page: Page) {
+  const bar = topBar(page);
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS("position", "sticky");
+  await expect(bar).toHaveCSS("top", "0px");
+  for (const element of ["html", "body"]) {
+    await expect(page.locator(element)).toHaveCSS("overscroll-behavior-y", "none");
+  }
+  await scrollToEnd(page);
+  await expect.poll(() => bar.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+/** The focused field's label is on screen and not hidden under the fixed top bar. */
+export async function expectFocusedLabelBelowBar(page: Page) {
+  const barBottom = await topBar(page).evaluate((el) => el.getBoundingClientRect().bottom);
+  const label = await page.evaluate(() => {
+    const focused = document.activeElement as HTMLElement | null;
+    const owner = (focused?.closest("[aria-labelledby]") ?? focused) as HTMLElement | null;
+    const labelledBy = owner?.getAttribute("aria-labelledby");
+    const label =
+      (focused as HTMLInputElement | null)?.labels?.[0] ?? (labelledBy ? document.getElementById(labelledBy) : null);
+    if (!label) return null;
+    const box = label.getBoundingClientRect();
+    return { top: box.top, bottom: box.bottom, height: window.innerHeight };
+  });
+  expect(label, "focused field has a label").not.toBeNull();
+  expect(label!.top, "label top vs bar bottom").toBeGreaterThanOrEqual(barBottom - 0.5);
+  expect(label!.bottom).toBeLessThanOrEqual(label!.height);
+}
+
+/** While a popup or the phone menu is open, the page behind it can't scroll. */
+export async function expectPageBehindLocked(page: Page) {
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(5, 300);
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+}

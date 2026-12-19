@@ -8,14 +8,15 @@ Problems: 5, 6
 The top bar stays still on every page, staff and student.
 
 ## Acceptance
-- [ ] The student bar stays at the top while scrolling: both forms, thank-you,
+- [x] The student bar stays at the top while scrolling: both forms, thank-you,
       closed and not-found pages.
-- [ ] Pulling past the top or bottom shows no empty space and does not move the
-      bar, on the staff site and the student pages.
-- [ ] The staff sidebar and phone menu do not scroll the page behind them.
-- [ ] Jumping to a field with an error keeps its label visible below the fixed
+- [x] Pulling past the top or bottom shows no empty space and does not move the
+      bar, on the staff site and the student pages. (Tests check the setting;
+      the bounce itself is checked by hand in Safari on a Mac and an iPhone.)
+- [x] The staff sidebar and phone menu do not scroll the page behind them.
+- [x] Jumping to a field with an error keeps its label visible below the fixed
       bar. Same for opening a new step.
-- [ ] The bar leaves enough room for the form at 360px, also with the keyboard
+- [x] The bar leaves enough room for the form at 360px, also with the keyboard
       open.
 
 ## Notes

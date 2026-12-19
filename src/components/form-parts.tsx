@@ -100,7 +100,7 @@ export function Dialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
-      className={`m-auto w-[calc(100%-2rem)] ${width} rounded-lg border border-line p-0 ${size === "student" ? "text-15" : "text-13"} text-foreground shadow-xl backdrop:bg-brand/40`}
+      className={`m-auto w-[calc(100%-2rem)] ${width} overscroll-contain rounded-lg border border-line p-0 ${size === "student" ? "text-15" : "text-13"} text-foreground shadow-xl backdrop:bg-brand/40`}
     >
       <div className="space-y-3 p-4">
         <h2 id={titleId} className="text-15 font-semibold">

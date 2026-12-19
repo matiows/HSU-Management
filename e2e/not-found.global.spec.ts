@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
-import { createTestStaff, expectContactsOnceAtBottom, expectNoSidewaysScroll, signInAndWait } from "./helpers";
+import { createTestStaff, expectContactsOnceAtBottom, expectFixedBar, expectNoSidewaysScroll, signInAndWait } from "./helpers";
 
 // Changes the shared support contacts for a moment, so it runs alone in the
 // "global-state" project (see new-form-closed.global.spec.ts).
@@ -42,6 +42,7 @@ async function expectNotFoundPage(page: Page, path: string) {
   const font = await main.evaluate((el) => getComputedStyle(el).fontFamily);
   expect(font).toMatch(/Noto.Sans.Ethiopic/i);
   await expectNoSidewaysScroll(page);
+  await expectFixedBar(page);
 }
 
 async function expectContacts(page: Page) {

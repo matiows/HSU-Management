@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
-import { expectNoSidewaysScroll, testTag } from "./helpers";
+import { expectFixedBar, expectNoSidewaysScroll, testTag } from "./helpers";
 
 // Closes every registration window in the database, so it runs alone in the
 // "global-state" project after desktop and phone have finished
@@ -42,5 +42,6 @@ test.describe("new student form", () => {
     await expect(page.getByTestId("new-form-wizard")).toHaveCount(0);
     await expect(page.getByTestId("support-contacts")).toContainText(contacts.email);
     await expectNoSidewaysScroll(page);
+    await expectFixedBar(page);
   });
 });
