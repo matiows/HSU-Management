@@ -724,6 +724,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 
 ## Language and look
 
+- **Don't translate everything into Amharic** (owner, 19 Dec 2026). In Amharic
+  text, words people normally use in English stay in English, e.g. month
+  names ("4 Jan 2027"). Don't write them in Amharic letters.
 - Student pages: Amharic default, English switch; the browser remembers the
   choice; `?lang=en` opens a link in English. No student home page; students
   arrive by direct links (`/register/new`, `/register/existing`,
@@ -922,5 +925,5 @@ order. Spec and tickets: `docs/slices/term-dates/`.
 - When students can choose between several terms, each shows a tag and its
   start date: "Current" · በመካሄድ ላይ, "Upcoming" · ቀጣይ, e.g. "Upcoming, starts
   4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·
-  በ{date} ተጀምሯል, with Gregorian month names in Amharic letters, e.g.
-  በጃንዋሪ 4፣ 2027 ይጀምራል (the owner left this wording to the agent).
+  በ{date} ተጀምሯል. The date stays in English in both languages, e.g.
+  በ4 Jan 2027 ይጀምራል (owner, 19 Dec 2026).

@@ -29,9 +29,7 @@ current and which is upcoming.
 ## Notes
 - `windowState` in `catalog-rules.ts` is the one place "open" is decided; give
   it the term's dates rather than adding checks around it.
-- Amharic dates: Gregorian months in Amharic letters (ጃንዋሪ, ፌብሩዋሪ, ማርች,
-  ኤፕሪል, ሜይ, ጁን, ጁላይ, ኦገስት, ሴፕቴምበር, ኦክቶበር, ኖቬምበር, ዲሴምበር), e.g.
-  በጃንዋሪ 4፣ 2027 ይጀምራል.
+- The date stays in English inside the Amharic text: በ4 Jan 2027 ይጀምራል.
 - Student text in `src/i18n/am.ts` and `en.ts` only.
 - Test terms opened in the past need dates whose halfway day is still ahead.
 - Before release: see "Order and release" in `spec.md`.

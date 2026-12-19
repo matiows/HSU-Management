@@ -72,7 +72,8 @@ feature or ticket per chat. Migrations reach production when their ticket
 passes; any other production change only with the owner's yes.
 
 Every staff change goes through `auditedChange()` (`src/lib/audit.ts`).
-Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
+Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only. In
+Amharic text, keep words normally used in English (e.g. months) in English.
 
 ## Domain words
 

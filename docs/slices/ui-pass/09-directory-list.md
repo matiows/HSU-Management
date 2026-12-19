@@ -42,4 +42,6 @@ are about to change and how many are selected.
 - `students/page.tsx`, `students/batch-results.tsx`,
   `src/lib/students.ts` (`listDirectory`: add the filtered registration's
   result when course + term are set), `student-directory-rules.ts`.
+- Leave the order of the terms in the Term filter as it is: it changes in
+  `docs/slices/term-dates/02-term-order.md`.
 - Staff text is English; no i18n.
