@@ -7,21 +7,22 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Area | Path |
 |------|------|
 | Database schema / migrations | `prisma/schema.prisma`, `prisma/migrations/` |
-| Local sample data | `prisma/seed-data.ts` (`npm run db:seed`) |
+| Local sample data | `prisma/seed-data.ts` (`npm run db:seed`); optional student scenarios: `scripts/seed-local-half-students.ts` → `scripts/local-student-seed.ts` (see `docs/setup.md`) |
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
-| Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, latest registration, course cards + `choice`, block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
-| Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock`, `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/receipt-actions.ts` (temp receipt upload / remove) |
+| Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, latest registration (feedback only), course cards + `choice` from the furthest course in catalog order, block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
+| Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock` (bank blocks with Copy; file control hidden once a receipt is uploaded), `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/form-errors.tsx` (`useFocusFirstError`, `useTopOnChange`, `FormErrorLine`), `register/shared/thanks-parts.tsx` (`ThanksStatusBlock`, `CancelledPage`), `register/shared/receipt-actions.ts` (temp receipt upload / remove), `register/shared/saved-form.ts` (language switch keeps the form: saved to `sessionStorage` on the switch click, taken out by the next page; a new form field must be added to the wizard's snapshot and initial state) |
+| Wrong address (404) | `src/components/not-found-page.tsx` (both languages at once), used by `src/app/global-not-found.tsx` (unmatched addresses; needs `experimental.globalNotFound` in `next.config.mjs`) and `src/app/(staff)/not-found.tsx` (staff pages calling `notFound()`) |
 | Student text | `src/i18n/am.ts`, `src/i18n/en.ts` (only place for student-facing words) |
 | Staff sign-in, first password, sign-out | `src/app/(staff)/` |
 | Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page) |
 | Staff layout, sidebar, breadcrumbs | `src/components/staff-shell.tsx` (`TRAILS` for breadcrumbs) |
 | Roles and sidebar sections | `src/lib/permissions.ts` (`canAccess(role, section)`; `studentDirectory` for all roles; one-off helpers such as `canEditStudentProfile`, `canResolveScholarshipClaim`), server-side actor checks in `src/lib/admin-actor.ts` |
-| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`), `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; "Claims a scholarship: none on file" flag). Flags: `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+) share `resolveFlag` in `students.ts` |
+| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`); list UI in `students/`: `directory-filters.tsx` (dropdowns apply on change, fold on phones; address from `directoryHref`), `student-row.tsx` (columns and cells shared by the normal list and `batch-results.tsx`); `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; "Claims a scholarship: none on file" flag). Flags: `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+) share `resolveFlag` in `students.ts` |
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
-| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection`, `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components) |
+| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection` (`wide` for full-width tables), `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components). **Student pages** use the student size: `studentButtonClass`, `studentInputClass`, `studentTextareaClass`, `studentCheckboxClass`, `studentLinkClass`, `<Field size="student">`, `<Dialog size="student">`; text `text-14` / `text-15`, hints `text-13`. Focus outline (`globals.css`): navy, gold inside `.on-navy`; white popups hanging from a navy bar need `.on-light` |
 | Receipt file names / paths | `src/lib/file-rules.ts` (term slug, sanitize, Addis timestamp) |
 | Private Storage (signed temp upload, promote, HEIC→JPEG, tmp cleanup) | `src/lib/storage.ts`; cron `src/app/api/cron/cleanup-temp-files/route.ts` (`CRON_SECRET`) |
 | Default why-we-charge notes | `src/lib/payment-note-defaults.ts` (seeded into Settings) |
@@ -52,12 +53,24 @@ a slice may change them with a new migration.
   after every action, so fields use `defaultValue={state?.values?.x ?? initial}`.
   Controlled forms remount with a `key` after each result (see `WindowPanel`
   in `terms-courses/term-forms.tsx`).
+- **Student form errors**: `<Field error={…}>{(field) => <input {...field} />}</Field>`
+  shows the message under the control and links it (`aria-invalid`,
+  `aria-describedby`, red border). Buttons stay enabled except while sending
+  or uploading; a click with something missing marks every field and calls
+  `focusFirstError()`. Server errors go through `newFormErrorText`
+  (`src/lib/new-form-messages.ts`) by `code`, never their English `error`.
 - **Pages** check access: `requireStaff()` then `canAccess(...)`, else
   `<NoAccess />`.
 - Server components can't call functions exported from a `"use client"`
   file; put shared class helpers in `src/components/styles.ts`.
 - Times: Addis Ababa (UTC+3), shown on the 12-hour clock; helpers in
   `catalog-rules.ts` (`formatAddis`, `parseAddisTime`).
+- Staff dates: `<DateSelect>` (`src/components/date-select.tsx`): day / month
+  / year dropdowns sent as one `YYYY-MM-DD` field, so the server reads one
+  value. `years="term"` or `"birth"`, `required` for no blank choice,
+  `defaultValue` (follows the form's reset) or `value` + `onChange`. Each is
+  its own named group, so several fit on one page. Rules in `date-rules.ts`;
+  browser tests use `pickDate` / `expectDate` / `dateField` (`e2e/helpers.ts`).
 
 ## Tests
 
@@ -66,7 +79,8 @@ a slice may change them with a new migration.
   run `npm run db:seed` afterwards for sample data.
 - `e2e/helpers.ts`: `createTestStaff`, `signInAndWait`, `testTag` and
   `removeTestData` (unique data per test so tests run in parallel),
-  `createTestCourse(s)`, `createTestTerm`, `expectNoSidewaysScroll`.
+  `createTestCourse(s)`, `createTestTerm`, `expectNoSidewaysScroll`,
+  `expectContactsOnceAtBottom`.
 - `tests/db/existing-helpers.ts`: Existing-form fixtures (catalog, terms,
   history, temp receipts in local Storage). `e2e/existing-helpers.ts`:
   `useOwnNetwork` (own `x-forwarded-for`, so the search limit never trips
@@ -76,6 +90,9 @@ a slice may change them with a new migration.
   catalog course) live in `e2e/*.global.spec.ts`; the `global-state`
   Playwright project runs them alone after desktop + phone. Listing one of
   them on the command line pulls in every file.
+- On the phone size, `next dev`'s floating tools button covers bottom-left
+  buttons and blocks clicks; use the production build below for phone runs
+  (not while `npm run dev` is running: both write `.next`).
 - Full browser run like GitHub: `npm test` first, then
   `npx dotenv -e .env -o -- env CI=1 npx playwright test` (production build;
   `next dev` times out under full parallel load).

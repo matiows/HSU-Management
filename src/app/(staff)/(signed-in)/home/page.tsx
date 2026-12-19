@@ -23,7 +23,7 @@ export default async function StaffHomePage() {
             <h2 id="staff-summary" className="font-semibold">
               Staff accounts
             </h2>
-            <StaffLink href="/staff-accounts" className="text-12 text-muted hover:text-brand">
+            <StaffLink href="/staff-accounts" className="text-12 text-muted hover:text-brand max-md:-my-2 max-md:py-2">
               Manage
             </StaffLink>
           </div>

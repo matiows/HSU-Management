@@ -21,6 +21,21 @@
   --line: #e3e6ee;
   --faint: #7d859c;
   --hover: #eaecf2;
+
+  /* Student form controls: border at least 3:1 against white. */
+  --field: #767f97;
+
+  /* Keyboard focus outline: navy on light, gold on navy. */
+  --focus: var(--brand);
+}
+
+/* Navy bars, and white popups that hang from them. */
+.on-navy {
+  --focus: var(--gold);
+}
+
+.on-light {
+  --focus: var(--brand);
 }
 
 body {
@@ -31,8 +46,14 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Scrolling to a field with an error keeps its label (above it) and focus outline on screen. */
+[aria-invalid="true"],
+[aria-invalid="true"] > button {
+  scroll-margin-block: 3rem;
 }
 
 .tabular {

@@ -29,6 +29,7 @@ export default defineConfig({
     // Tests that change shared data (e.g. close every term) run alone, last.
     {
       name: "global-state",
+      workers: 1, // one at a time: they change the same rows (support contacts, banks, terms)
       testMatch: GLOBAL_STATE,
       dependencies: ["desktop", "phone"],
       use: { ...devices["Desktop Chrome"] },

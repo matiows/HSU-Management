@@ -1,5 +1,5 @@
 # 07: Branded not-found page
-Status: todo
+Status: done (82704a4)
 Blocked by: none
 Type: AFK
 Findings: D18
@@ -9,16 +9,16 @@ Any wrong address shows a St. Philip College page in Amharic and English at
 once, with the support contacts, instead of Next.js's default "404".
 
 ## Acceptance
-- [ ] `/register/nope`, `/nope` and a mistyped staff path show: the student
+- [x] `/register/nope`, `/nope` and a mistyped staff path show: the student
       brand bar (college name + "Holy Sophia University" line), heading
       "ገጹ አልተገኘም።" with "Page not found." under it, the lines "የተሰጠዎትን
       አገናኝ ያረጋግጡ፣ ወይም ከታች ያሉትን መገኛዎች ይጠቀሙ።" and "Check the link you
       were given, or use the contacts below.", and the support contacts from
       Settings. HTTP status stays 404. Browser test, 360px + 1280px, no
       sideways scroll.
-- [ ] With no contacts set, the page still renders without an empty box.
+- [x] With no contacts set, the page still renders without an empty box.
       Browser test or component test.
-- [ ] Text lives in `src/i18n/am.ts` / `en.ts` (rule test `messages.test.ts`
+- [x] Text lives in `src/i18n/am.ts` / `en.ts` (rule test `messages.test.ts`
       keeps keys equal).
 
 ## Notes

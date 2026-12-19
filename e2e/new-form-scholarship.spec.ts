@@ -3,11 +3,15 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   createTestCourse,
   createTestTerm,
+  expectFieldError,
+  expectNoFieldError,
   expectNoSidewaysScroll,
   removeTestData,
   testTag,
   testTermLabel,
 } from "./helpers";
+import { am } from "../src/i18n/am";
+import { en } from "../src/i18n/en";
 
 const db = new PrismaClient();
 
@@ -77,7 +81,7 @@ test.describe("new form scholarship step", () => {
       await expect(page.getByTestId("scholarship-intro")).toContainText("award scholarships fairly");
 
       await page.getByTestId("submit-new-form").click();
-      await expect(page.getByTestId("submit-error")).toContainText("all scholarship questions");
+      await expectFieldError(page.getByTestId("scholarship-situation"), "Answer this question.");
       await expect(page.getByTestId("scholarship-step")).toBeVisible();
 
       await page.getByTestId("scholarship-situation").selectOption("employed");
@@ -144,4 +148,38 @@ test.describe("new form scholarship step", () => {
       await db.student.deleteMany({ where: { email } });
     }
   });
+
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`each unanswered question gets its own message (${lang})`, async ({ page }) => {
+      const tag = testTag();
+      const { term } = await openEligibleTerm(tag);
+
+      try {
+        await page.goto(`/register/new?lang=${lang}`);
+        await fillBasic(page, tag);
+        await reachPayment(page, term.id, term.label);
+        await page.getByTestId("scholarship-checkbox").click();
+        await page.getByTestId("scholarship-confirm-yes").click();
+        await page.getByTestId("continue-to-scholarship").click();
+        await page.getByTestId("scholarship-can-pay").selectOption("no");
+        await page.getByTestId("submit-new-form").click();
+
+        const message = copy.newForm.errors.answerQuestion;
+        for (const id of ["situation", "need-reason", "course-help", "other"]) {
+          await expectFieldError(page.getByTestId(`scholarship-${id}`), message);
+        }
+        await expectNoFieldError(page.getByTestId("scholarship-can-pay"));
+        await expect(page.getByTestId("scholarship-situation")).toBeFocused();
+        await expect(page.getByTestId("submit-new-form")).toBeEnabled();
+
+        await page.getByTestId("scholarship-situation").selectOption("employed");
+        await expectNoFieldError(page.getByTestId("scholarship-situation"));
+        await page.getByTestId("submit-new-form").click();
+        await expect(page.getByTestId("scholarship-need-reason")).toBeFocused();
+        await expectNoSidewaysScroll(page);
+      } finally {
+        await removeTestData(tag);
+      }
+    });
+  }
 });

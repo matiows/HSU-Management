@@ -12,6 +12,7 @@ import {
   checkboxClass,
   inputClass,
 } from "@/components/form-parts";
+import { DateSelect } from "@/components/date-select";
 import { StaffLink } from "@/components/staff-link";
 import {
   HOURS,
@@ -22,6 +23,7 @@ import {
   type Clock,
   type TimeInput,
 } from "@/lib/catalog-rules";
+import { isRealDate } from "@/lib/date-rules";
 import type { Overlap, WindowInput } from "@/lib/terms";
 import {
   closeNowAction,
@@ -107,12 +109,8 @@ export function TermForm({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Start date (optional)">
-          <input name="startsOn" type="date" defaultValue={values.startsOn} className={inputClass} />
-        </Field>
-        <Field label="End date (optional)">
-          <input name="endsOn" type="date" defaultValue={values.endsOn} className={inputClass} />
-        </Field>
+        <DateSelect name="startsOn" label="Start date (optional)" years="term" defaultValue={values.startsOn} />
+        <DateSelect name="endsOn" label="End date (optional)" years="term" defaultValue={values.endsOn} />
       </div>
 
       <Field
@@ -287,7 +285,7 @@ export function WindowPanel({
   );
 }
 
-/** A date plus hour / minutes / AM-PM dropdowns. The time is only sent while a date is chosen. */
+/** Date dropdowns plus hour / minutes / AM-PM dropdowns. The time is only sent while a full date is picked. */
 function TimeRow({
   label,
   prefix,
@@ -301,11 +299,11 @@ function TimeRow({
 }) {
   const [time, setTime] = useState(initial);
   const Name = what === "opening" ? "Opening" : "Closing";
-  const noDate = !time.date;
+  const noDate = !isRealDate(time.date);
 
   function pickDate(date: string) {
     setTime((current) =>
-      date && !current.hour && !current.minute && !current.period
+      isRealDate(date) && !current.hour && !current.minute && !current.period
         ? { date, ...defaultClock(what) }
         : { ...current, date },
     );
@@ -320,13 +318,13 @@ function TimeRow({
         {label}
       </span>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12.5rem]">
-        <input
+        <DateSelect
           name={`${prefix}Date`}
-          type="date"
-          aria-label={`${Name} date`}
+          label={`${Name} date`}
+          hideLabel
+          years="term"
           value={time.date}
-          onChange={(event) => pickDate(event.target.value)}
-          className={inputClass}
+          onChange={pickDate}
         />
         <div className="grid grid-cols-3 gap-1.5">
           <select

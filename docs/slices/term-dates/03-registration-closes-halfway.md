@@ -1,0 +1,38 @@
+# 03: Registration closes by halfway
+Status: todo
+Blocked by: 01
+Type: AFK
+
+## What it delivers
+A term takes no registrations past the middle of its learning dates, staff
+see the real closing date, and students choosing between terms see which is
+current and which is upcoming.
+
+## Acceptance
+- [ ] Rule tests: last day = start + half the days rounded down, until 11:59
+      PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec); the earlier of that and
+      the Admin's closing time wins.
+- [ ] It applies everywhere "open" is checked: both student forms, submit on
+      the server, edit links, staff lists, overlap warnings.
+- [ ] With no closing time set, the Terms tab and term page show "Open until
+      {halfway}".
+- [ ] "Open now", or a window that starts after halfway, is refused with a
+      message naming the last day. A closing time after halfway is refused.
+- [ ] Changing a term's dates so that its closing date moves shows the new
+      date and asks to confirm; Cancel saves nothing.
+- [ ] Student forms with two or more terms to choose from: each shows
+      "Current" · በመካሄድ ላይ or "Upcoming" · ቀጣይ with its start date:
+      "starts {date}" · በ{date} ይጀምራል, "started {date}" · በ{date} ተጀምሯል. With
+      one term nothing extra shows. Amharic and English, 360px.
+- [ ] Rule, database and browser tests.
+
+## Notes
+- `windowState` in `catalog-rules.ts` is the one place "open" is decided; give
+  it the term's dates rather than adding checks around it.
+- The date stays in English inside the Amharic text: በ4 Jan 2027 ይጀምራል.
+- Student text in `src/i18n/am.ts` and `en.ts` only.
+- `scripts/seed-local-half-students.ts` opens Fall 3 2026 "now"; after this
+  ticket that term is past halfway (2 Dec 2026), so the script must open a
+  term whose halfway day is still ahead.
+- Test terms opened in the past need dates whose halfway day is still ahead.
+- Before release: see "Order and release" in `spec.md`.

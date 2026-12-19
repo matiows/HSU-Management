@@ -78,6 +78,8 @@ export type LatestCourseInput = {
   result: CourseResult;
 };
 
+export type LatestCourseLines = { course: string; termResult: string };
+
 export type RegistrationActivity = {
   createdAt: Date;
   updatedAt: Date;
@@ -183,9 +185,15 @@ export function latestRegistration<T extends RegistrationActivity>(registrations
   );
 }
 
+/** The latest-course cell on two lines: the course, then "term · result". */
+export function latestCourseLines(latest: LatestCourseInput | null): LatestCourseLines | null {
+  if (!latest) return null;
+  return { course: latest.courseNameEn, termResult: `${latest.termLabel} · ${formatCourseResult(latest.result)}` };
+}
+
 export function formatLatestCourseCell(latest: LatestCourseInput | null): string {
-  if (!latest) return "No course yet";
-  return `${latest.courseNameEn} · ${latest.termLabel} · ${formatCourseResult(latest.result)}`;
+  const lines = latestCourseLines(latest);
+  return lines ? `${lines.course} · ${lines.termResult}` : "No course yet";
 }
 
 export function studentActivityAt(studentUpdatedAt: Date, registrations: RegistrationActivity[]): Date {
@@ -224,6 +232,19 @@ export function parseDirectoryParams(params: Record<string, string | string[] | 
     result: asResult(one("result")),
     page: asPage(one("page")),
   };
+}
+
+/** The list's address for these filters: the reverse of parseDirectoryParams. */
+export function directoryHref(params: DirectoryParams): string {
+  const query = new URLSearchParams();
+  if (params.q) query.set("q", params.q);
+  if (params.status) query.set("status", params.status);
+  if (params.courseId) query.set("courseId", params.courseId);
+  if (params.termId) query.set("termId", params.termId);
+  if (params.result) query.set("result", params.result);
+  if (params.page > 1) query.set("page", String(params.page));
+  const text = query.toString();
+  return text ? `/students?${text}` : "/students";
 }
 
 export const STUDENT_STATUS_OPTIONS = STUDENT_STATUSES.map((value) => ({

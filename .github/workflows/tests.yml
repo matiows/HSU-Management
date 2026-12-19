@@ -49,10 +49,12 @@ jobs:
 
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm run db:seed
 
       - name: Rule and database tests
         run: npm test
+
+      # After the database tests, which empty the tables: the browser tests need the three courses.
+      - run: npm run db:seed
 
       - run: npx playwright install --with-deps chromium
 

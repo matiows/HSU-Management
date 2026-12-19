@@ -71,3 +71,18 @@ export function parseScholarshipAnswers(input: ScholarshipAnswersDraft): Result<
     other,
   });
 }
+
+/** Every question with a problem (same rules as `parseScholarshipAnswers`). */
+export function scholarshipAnswerErrors(
+  input: ScholarshipAnswersDraft,
+): Partial<Record<keyof ScholarshipAnswersDraft, "missing" | "too_long">> {
+  const errors: Partial<Record<keyof ScholarshipAnswersDraft, "missing" | "too_long">> = {};
+  if (!SITUATION_VALUES.includes(input.situation as SituationValue)) errors.situation = "missing";
+  if (!CAN_PAY_VALUES.includes(input.canPay as CanPayValue)) errors.canPay = "missing";
+  for (const key of ["needReason", "courseHelp", "other"] as const) {
+    const length = input[key].trim().length;
+    if (length === 0) errors[key] = "missing";
+    else if (length > SCHOLARSHIP_PARAGRAPH_MAX) errors[key] = "too_long";
+  }
+  return errors;
+}

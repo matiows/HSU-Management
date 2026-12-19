@@ -7,6 +7,8 @@ import {
   useOwnNetwork,
 } from "./existing-helpers";
 import { expectNoSidewaysScroll, removeTestData, testTag } from "./helpers";
+import { am } from "../src/i18n/am";
+import { en } from "../src/i18n/en";
 
 test.describe("existing form: find yourself", () => {
   let tag: string;
@@ -38,6 +40,24 @@ test.describe("existing form: find yourself", () => {
     await expect(notFound.getByTestId("support-contacts")).toBeVisible();
     await expectNoSidewaysScroll(page);
   });
+
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`the too-short message replaces the hint until the student types again (${lang})`, async ({ page }) => {
+      const { hint, tooShort } = copy.existingForm.search;
+      await page.goto(`/register/existing?lang=${lang}`);
+      const form = page.getByTestId("find-yourself");
+      await expect(form.getByText(hint, { exact: true })).toBeVisible();
+
+      await page.getByTestId("existing-search-input").fill("ab");
+      await page.getByTestId("existing-search-button").click();
+      await expect(form.getByText(tooShort, { exact: true })).toBeVisible();
+      await expect(form.getByText(hint, { exact: true })).toHaveCount(0);
+
+      await page.getByTestId("existing-search-input").pressSequentially("c");
+      await expect(form.getByText(hint, { exact: true })).toBeVisible();
+      await expect(form.getByText(tooShort, { exact: true })).toHaveCount(0);
+    });
+  }
 
   test("searching by full email finds the student; results never show a phone", async ({ page }) => {
     await createExistingStudent(tag);

@@ -20,15 +20,18 @@ export default async function StaffSignInPage({
   }
 
   return (
-    <main className="grid min-h-screen bg-white md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <section className="flex flex-col items-start justify-between gap-6 bg-gradient-to-br from-brand to-brand-deep px-6 py-6 md:px-12 md:py-12">
+    <main className="grid min-h-screen bg-white max-md:grid-rows-[auto_1fr] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <section
+        data-testid="sign-in-panel"
+        className="flex flex-col items-start justify-between gap-6 bg-gradient-to-br from-brand to-brand-deep px-6 py-6 md:px-12 md:py-12"
+      >
         <Wordmark size="lg" />
         <p className="hidden max-w-xs text-white/70 md:block">
           Staff site for registrations, payments, scholarships and late submissions.
         </p>
       </section>
 
-      <section className="flex items-center justify-center px-6 py-10">
+      <section className="flex items-start justify-center px-6 py-10 md:items-center">
         <div className="w-full max-w-80 space-y-5">
           <h1 className="text-20 font-semibold">Staff sign in</h1>
           {reason === "deactivated" && <FormError message={DEACTIVATED} />}

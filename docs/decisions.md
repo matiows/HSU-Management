@@ -36,13 +36,18 @@ ask, don't assume. When a new decision is made, add it here.
 
 ### Terms (Slice 2)
 
+> **Changing in the Term dates slice** (owner, 19 Dec 2026; not built yet): see
+> **Term dates and order** at the end of this file. Until its tickets are
+> built, the text below describes the live behaviour.
+
 - The Admin pastes the label from Populi. The site checks only its shape
   (consecutive years, colon, any season word, a number, months in brackets),
   shows the year / season / number it read, and refuses a duplicate.
 - Optional start and end dates. List order (changed in the UI/UX pass,
-  19 Dec 2026): open and scheduled terms first; then newest first by start
-  date or, without one, by the academic year and season number read from the
-  label.
+  19 Dec 2026): open terms first, then scheduled ones, then the rest; each
+  group newest first by start date or, without one, by the label: academic
+  year, then season (Fall → Spring → Summer), then number. A season the site
+  doesn't know goes by its number, below the known seasons of that year.
 - Editable and deletable until the first student registers. After that the
   label is locked and the term can't be deleted; dates, fee and adding courses
   stay editable, and a course with registrations can't be unticked.
@@ -54,6 +59,10 @@ ask, don't assume. When a new decision is made, add it here.
   fee); it's in the audit history.
 
 ### Opening registration (Slice 2)
+
+> **Changing in the Term dates slice** (owner, 19 Dec 2026; not built yet): see
+> **Term dates and order** at the end of this file. Until its tickets are
+> built, the text below describes the live behaviour.
 
 - Each term has an optional opening window: "opens at" and "closes at"
   (Gregorian calendar, Addis Ababa time). Open whenever now is inside the
@@ -167,7 +176,8 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   contacts plus a New-form link (Slice 6). Search details under **Existing
   student form (Slice 6)**.
 - Course choice rules: new (or no history) → first active catalog course (by
-  Admin order); passed → next course; failed → retake or continue to next;
+  Admin order); passed → next course (after the furthest one taken);
+  failed → retake or continue to next;
   result not set → same course again or next. Earlier failed courses never
   passed since can also be retaken. Shown as course cards (Slice 6).
 - Existing students have an "I already have a scholarship from St. Philip
@@ -346,12 +356,19 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Term first (only when more than one eligible open term), then course cards
   for that term. Payment sits below the cards on the same step, same layout
   as the New form.
-- "Latest" registration = newest term by start date (terms without one: by
-  academic year, then season number, then when the term was added).
+- **The order of the courses decides what comes next, not the terms**
+  (changed by the owner, 19 Dec 2026; it was "the course after the latest
+  one"). The student's *furthest* course = the one highest in the catalog
+  order among all they have taken, whichever term it was in. Retaking an
+  earlier course never moves a student back, and missing term dates don't
+  matter.
+- "Latest" registration (used for the feedback question) = newest term by
+  start date (terms without one: by academic year, then season number, then
+  when the term was added).
 - Cards (a single card is preselected; with several the student taps one):
-  - The next course after the latest one (catalog order), whatever the
-    latest result.
-  - The latest course again, when its result is Failed or Not set.
+  - The next course after the furthest one (catalog order), whatever the
+    furthest one's result.
+  - The furthest course again, when its result is Failed or Not set.
   - Any earlier course the student Failed and never Passed since.
   - Only courses in the chosen open term appear; a retired or not-running
     course simply doesn't appear. No cards → closed-style message +
@@ -429,9 +446,11 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 
 **Settled while building (owner, 18 Dec 2026)**
 
-- Next course already failed earlier and never passed: offered as "Take this
-  course again" and recorded as `RETAKE` (so a grant won't auto-apply in
-  Slice 8; staff review).
+- ~~Next course already failed earlier and never passed: offered as "Take
+  this course again"~~. Can't happen since 19 Dec 2026: the next course is
+  always one the student has never taken. A failed furthest course is offered
+  again as `RETAKE` (a grant won't auto-apply in Slice 8; staff review), next
+  to the course after it.
 - No open term, and "none of their courses is running", share one message:
   "Registration is not open right now. If you need help, use the contacts
   below." · "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን
@@ -513,10 +532,11 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   wording and keys are under **Track B** (owner may edit in testing).
 - Inside registration it's the conditional step 3 above. A standalone
   scholarship form also exists (anytime / staff-sent links), following the same
-  course rules from the student's latest registration.
+  course rules as the Existing form (next after the furthest course taken).
 - Which course they can apply for: New → first active catalog course (by Admin
   order); passed → next; failed → failed course or next; result not set →
-  previous and/or next.
+  previous and/or next. "Next" = after the furthest course taken, as on the
+  Existing form (19 Dec 2026).
 - Approve and Decline each have a default message; staff can edit it for that
   one send without changing the saved default. Archive is silent.
 - Review: Admin + Super Admin only; reviewers can see archives.
@@ -704,6 +724,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 
 ## Language and look
 
+- **Don't translate everything into Amharic** (owner, 19 Dec 2026). In Amharic
+  text, words people normally use in English stay in English, e.g. month
+  names ("4 Jan 2027"). Don't write them in Amharic letters.
 - Student pages: Amharic default, English switch; the browser remembers the
   choice; `?lang=en` opens a link in English. No student home page; students
   arrive by direct links (`/register/new`, `/register/existing`,
@@ -805,9 +828,11 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   still applies on Enter or Apply). On phones the filters fold behind a
   "Filters" button showing how many are set, e.g. "Filters (2)"; desktop
   unchanged.
-- **D14 Terms list order:** open and scheduled terms first, then newest first
-  by start date, or by year + season number from the label when there is no
-  start date. Replaces the order under Terms (Slice 2).
+- **D14 Terms list order:** open terms first, then scheduled, then the rest;
+  each newest first by start date, or by year + season (Fall → Spring →
+  Summer) + number from the label when there is no start date (season and
+  open-before-scheduled added while building ticket 11, 19 Dec 2026). Replaces
+  the order under Terms (Slice 2).
 - **D15 Staff wording:** "Teacher+" in staff descriptions becomes "Teachers,
   Admins and Super Admins". The batch button reads "Set result for {n}
   selected" and, with none ticked, is disabled with "Select students first".
@@ -819,12 +844,93 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   college header, AM "ገጹ አልተገኘም።" + "የተሰጠዎትን አገናኝ ያረጋግጡ፣ ወይም
   ከታች ያሉትን መገኛዎች ይጠቀሙ።", EN "Page not found." + "Check the link you
   were given, or use the contacts below.", support contacts. Used for every
-  wrong address, staff included.
+  wrong address, staff included. The college name in the bar and the contacts
+  box are in English only (owner, 19 Dec 2026).
 - **D19 Staff date fields:** day / month / year dropdowns (month by name,
   e.g. "Jan") instead of the browser date picker, everywhere staff enter a
   date (term start / end, opening and closing dates, date of birth).
+  Years offered (ticket 12, 19 Dec 2026), counted from the current year in
+  Addis Ababa: term dates and opening / closing dates 2024 to this year + 2,
+  oldest first (2024–2028 in 2026); date of birth 100 years ago to 15 years
+  ago, newest first (2011 down to 1926 in 2026). A saved date outside the
+  range still shows its own year. Optional dates have a blank choice ("Day",
+  "Month", "Year"); picking it in any of the three clears the whole date. A
+  day that doesn't exist (e.g. 31 Feb) is refused under the date.
+- **Unanswered scholarship question** (ticket 02, 19 Dec 2026): each one shows
+  EN "Answer this question." · AM "ይህን ጥያቄ ይመልሱ።" under it.
+- **Next course by course order** (ticket 13, 19 Dec 2026): the Existing form
+  offers the course after the furthest one taken, not after the latest term.
+  Details under Existing student form → Course step.
 - **D20 Student form layout:** the owner found the Existing form unclear ("a
   bunch of text in the middle of the page"). Two agent mockups were rejected.
   The owner will redesign the student forms in a separate chat; that work is
   not part of this pass.
 
+## Term dates and order (owner, 19 Dec 2026)
+
+Why: term dates were optional, so the site couldn't reliably say which term
+came after which. Accepting that was a design mistake. From now on every term
+has a start and an end date, and those dates are the only source of term
+order. Spec and tickets: `docs/slices/term-dates/`.
+
+**Dates**
+
+- Start and end date are required: by the form, the server and the database.
+- The 18 terms on the live site (dates were whole calendar months, not the
+  real ones; no registrations) were deleted on 19 Dec 2026 at the owner's
+  request, so every term is created again with real dates. Students, courses,
+  the bank account and staff stayed.
+- They are the **learning** dates of the term. Registration opening and
+  closing times stay separate.
+- Months aren't stored separately; they are worked out from the dates (one
+  fact in one place).
+- The dates come from the Admin. HSU's dates aren't exact calendar months, so
+  nothing is pre-filled. If the real dates show a clear pattern, pre-filling
+  may be proposed then.
+- Terms may not overlap; gaps between terms are fine.
+- Dates must include at least some of the months in the term's label;
+  otherwise they are refused (catches a wrong year).
+- Admins may change dates at any time. If the change moves the date
+  registration closes, the site shows the new closing date and asks to
+  confirm. Audited.
+
+**Creating terms**
+
+- The label is written by the system, never pasted: the Admin picks the
+  academic year and one of six terms: Fall 1 (9-10), Fall 3 (11-12), Spring 1
+  (1-2), Spring 3 (3-4), Summer 1 (5-6), Summer 3 (7-8). Same text as Populi,
+  e.g. `2026-2027: Fall 3 (11-12/2026)`; Spring and Summer use the second year
+  of the academic year.
+- Only these six. A new kind of term is a code change.
+- New term opens with the next missing term chosen. "Add another term" adds
+  the following one on the same page. One Save stores them all; each needs its
+  own dates.
+
+**Order of terms**
+
+- Current = start and end dates include today (Addis Ababa, both days
+  included). Upcoming = not started. Past = ended. Open = registration is
+  open. A term that is open and current shows once, under open.
+- Terms tab: open → current → upcoming (soonest first) → past (newest first).
+- Directory Term filter: open → current → past (newest first) → upcoming.
+- Add past course history: current → past (newest first). A term that hasn't
+  started isn't offered, and the server refuses it.
+- Student forms: open terms only, soonest start first.
+- Course history on the student page, "latest course" in the directory,
+  result-conflict warnings ("later" course) and the feedback question: by the
+  term's start date, newest first. Not by when a row was added or edited. A
+  registration for an upcoming term counts as the latest.
+- The next course offered stays by course order (UI pass ticket 13).
+
+**Registration closes by halfway**
+
+- A term takes no registrations past the middle of its learning dates, even
+  with no closing time or a later one, whether or not another term is open.
+  Admins can close earlier. Staff see the real closing date.
+- The last day is start + half the number of days, rounded down, until 11:59
+  PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec).
+- When students can choose between several terms, each shows a tag and its
+  start date: "Current" · በመካሄድ ላይ, "Upcoming" · ቀጣይ, e.g. "Upcoming, starts
+  4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·
+  በ{date} ተጀምሯል. The date stays in English in both languages, e.g.
+  በ4 Jan 2027 ይጀምራል (owner, 19 Dec 2026).

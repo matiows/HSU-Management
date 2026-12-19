@@ -7,7 +7,9 @@ import {
   findAndPick,
   useOwnNetwork,
 } from "./existing-helpers";
-import { createTestCourse, expectNoSidewaysScroll, removeTestData, testTag } from "./helpers";
+import { createTestCourse, expectContactsOnceAtBottom, expectNoSidewaysScroll, removeTestData, testTag } from "./helpers";
+import { am } from "../src/i18n/am";
+import { en } from "../src/i18n/en";
 
 // "Finished all courses" needs the student's course to be the last one in the
 // whole catalog. Parallel tests keep adding courses at the end, so this runs in
@@ -45,12 +47,25 @@ for (const size of [
         new RegExp(`Registering as Existing${tag} E2E Student · existing-${tag.toLowerCase()}@example.com`),
       );
       await expect(page.getByTestId("block-message")).toHaveText("You've finished all courses in the program.");
-      await expect(page.getByTestId("block-finished").getByTestId("support-contacts")).toBeVisible();
+      await expectContactsOnceAtBottom(page);
       await expectNoSidewaysScroll(page);
 
       await page.getByTestId("search-again").click();
       await expect(page.getByTestId("existing-search-input")).toBeVisible();
       await expect(page.getByTestId("registering-as")).toHaveCount(0);
     });
+
+    for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+      test(`the block screen shows the contacts once, at the bottom (${lang})`, async ({ page }) => {
+        const student = await createExistingStudent(tag);
+        const last = await createTestCourse(`${tag}L`, `Last ${tag}`);
+        await addPastRegistration(tag, student.id, last.id, "PASSED");
+
+        await page.goto(`/register/existing?lang=${lang}`);
+        await findAndPick(page, `existing${tag}`);
+        await expect(page.getByTestId("block-message")).toHaveText(copy.existingForm.blocks.finished);
+        await expectContactsOnceAtBottom(page);
+      });
+    }
   });
 }

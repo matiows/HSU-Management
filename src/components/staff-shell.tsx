@@ -146,7 +146,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
         ref={dialog}
         aria-label="Menu"
         onClick={(event) => event.target === dialog.current && dialog.current.close()}
-        className="m-0 h-full max-h-none w-64 max-w-[85vw] bg-canvas p-0 text-13 text-brand backdrop:bg-brand/40"
+        className="on-light m-0 h-full max-h-none w-64 max-w-[85vw] bg-canvas p-0 text-13 text-brand backdrop:bg-brand/40"
       >
         <div className="relative h-full px-3 py-4">
           <button
@@ -178,10 +178,10 @@ export function PageTrail() {
   const trail = TRAILS.find((t) => pathname.startsWith(t.under));
   if (!trail) return null;
   return (
-    <nav aria-label="Breadcrumb" className="mb-3 min-w-0">
+    <nav aria-label="Breadcrumb" className="mb-3 min-w-0 max-md:-mt-2 max-md:mb-1">
       <ol className="flex items-center gap-1 text-12">
         <li className="truncate">
-          <StaffLink href={trail.href} className="text-muted hover:text-brand">
+          <StaffLink href={trail.href} className="text-muted hover:text-brand max-md:block max-md:truncate max-md:py-2">
             {trail.parent}
           </StaffLink>
         </li>
@@ -234,7 +234,7 @@ export function AccountMenu({ staff }: { staff: ShellStaff }) {
   }
 
   const itemClass =
-    "flex h-8 w-full items-center gap-2 rounded px-2 text-left text-13 text-brand hover:bg-canvas focus:bg-canvas focus:outline-none";
+    "flex h-8 w-full items-center gap-2 rounded px-2 text-left text-13 text-brand hover:bg-canvas focus:bg-canvas focus:-outline-offset-2";
 
   return (
     <div ref={wrapper} className="relative">
@@ -260,7 +260,7 @@ export function AccountMenu({ staff }: { staff: ShellStaff }) {
           role="menu"
           aria-label="Account"
           onKeyDown={moveFocus}
-          className="absolute right-0 top-full z-30 mt-1 w-64 rounded-lg border border-line bg-white p-1 shadow-lg"
+          className="on-light absolute right-0 top-full z-30 mt-1 w-64 rounded-lg border border-line bg-white p-1 shadow-lg"
         >
           <div data-testid="signed-in-as" className="px-2 py-2">
             <p className="truncate font-medium text-brand">{staff.name}</p>

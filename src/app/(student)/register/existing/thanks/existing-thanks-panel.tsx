@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Dialog, Field } from "@/components/form-parts";
 import { SupportContacts } from "@/components/support-contacts";
-import { buttonClass, inputClass } from "@/components/styles";
+import { studentButtonClass, studentInputClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import type { ExistingEditChoices, ExistingThankYouView } from "@/lib/existing-student-edit";
 import { selectedCardAfterTermChange, type ExistingThanksLine } from "@/lib/existing-student-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
+import { FormErrorLine, useFocusFirstError } from "../../shared/form-errors";
 import {
   PaymentBlock,
   TickBox,
@@ -16,6 +17,8 @@ import {
   useReceiptUpload,
   type WizardBank,
 } from "../../shared/payment-parts";
+import { clearSavedForm } from "../../shared/saved-form";
+import { CancelledPage, ThanksStatusBlock } from "../../shared/thanks-parts";
 import { CourseCards } from "../course-cards";
 import { cancelExistingThanksAction, editExistingThanksAction } from "./actions";
 
@@ -41,12 +44,16 @@ export function ExistingThanksPanel({
   const copy = t.newForm.thanks;
   const [justCancelled, setJustCancelled] = useState(false);
 
-  if (view.status === "missing" || justCancelled) {
+  if (justCancelled) {
+    return <CancelledPage t={t} form="existing" contacts={view.contacts} testId="existing-form-thanks" />;
+  }
+
+  if (view.status === "missing") {
     return (
       <section className="space-y-4" data-testid="existing-form-thanks">
         <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
-        <p className="text-muted" data-testid={justCancelled ? "thanks-cancelled" : "thanks-status"}>
-          {justCancelled ? copy.cancelled : copy.missing}
+        <p className="text-15 text-muted" data-testid="thanks-status">
+          {copy.missing}
         </p>
         <SupportContacts contacts={view.contacts} t={t.support} />
       </section>
@@ -58,17 +65,22 @@ export function ExistingThanksPanel({
     <section className="space-y-5" data-testid="existing-form-thanks">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold text-brand">{copy.title}</h1>
-        <p className="text-muted" data-testid="thanks-status">
+        <p className="text-15 text-muted" data-testid="thanks-status">
           {view.status === "editable" ? copy.received : copy.readonly}
         </p>
-        {view.statusLines.map((line) => (
-          <p key={line} className="text-13 text-brand" data-testid="thanks-status-line">
-            {statusLine(line, t)}
-          </p>
-        ))}
       </header>
 
-      <dl className="space-y-2 rounded-md border border-line p-3 text-13" data-testid="thanks-summary">
+      {view.statusLines.length > 0 && (
+        <ThanksStatusBlock>
+          {view.statusLines.map((line) => (
+            <p key={line} data-testid="thanks-status-line">
+              {statusLine(line, t)}
+            </p>
+          ))}
+        </ThanksStatusBlock>
+      )}
+
+      <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow label={copy.summary.name} value={summary.fullName} />
         <SummaryRow label={copy.summary.email} value={summary.email} />
         <SummaryRow label={copy.summary.term} value={summary.termLabel} />
@@ -147,9 +159,12 @@ function EditableBlock({
   const [courseId, setCourseId] = useState<string | null>(edit.courseId);
   const [hasScholarship, setHasScholarship] = useState(edit.hasScholarship);
   const [bankAccountId, setBankAccountId] = useState("");
+  /** Save was clicked with something missing: show each field's message until it is fixed. */
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const receipt = useReceiptUpload(t.newForm.errors);
+  const { scope, focusFirstError } = useFocusFirstError<HTMLDivElement>();
   const cancelDialog = useRef<HTMLDialogElement>(null);
   const tickDialog = useRef<HTMLDialogElement>(null);
 
@@ -158,8 +173,8 @@ function EditableBlock({
   const cards = term?.cards ?? [];
   const needsReceipt = !hasScholarship && !edit.hasApplication && !edit.hasReceipt;
   const fee = term?.fee ?? edit.fee;
-  const canSave =
-    !pending && !receipt.uploading && (!term || cards.some((c) => c.courseId === courseId)) && (!needsReceipt || receipt.ready);
+  const courseMissing = Boolean(term) && !cards.some((c) => c.courseId === courseId);
+  const receiptMissing = needsReceipt && !receipt.ready;
 
   function chooseTerm(id: string) {
     setTermId(id);
@@ -167,10 +182,24 @@ function EditableBlock({
     setCourseId(selectedCardAfterTermChange(edit.terms.find((x) => x.id === id)?.cards ?? [], courseId));
   }
 
+  /** Hides the form and drops everything that wasn't saved, an uploaded receipt included. */
+  function closeEdit() {
+    setTermId(edit.termId);
+    setCourseId(edit.courseId);
+    setHasScholarship(edit.hasScholarship);
+    setBankAccountId("");
+    receipt.clear();
+    setAttempted(false);
+    setError(null);
+    setEditing(false);
+  }
+
   function save() {
-    if (!canSave) {
-      if (needsReceipt && !receipt.ready) setError(existing.thanks.untickNeedsReceipt);
-      else if (!courseId) setError(existing.errors.course);
+    if (pending || receipt.uploading) return;
+    setError(null);
+    if (courseMissing || receiptMissing) {
+      setAttempted(true);
+      focusFirstError();
       return;
     }
     startTransition(async () => {
@@ -203,22 +232,20 @@ function EditableBlock({
         router.refresh();
         return;
       }
+      clearSavedForm("existing");
       onCancelled();
     });
   }
 
   return (
     <div className="space-y-3">
-      {!editing ? (
-        <button type="button" className={buttonClass("secondary")} onClick={() => setEditing(true)} data-testid="edit-response">
-          {copy.editResponse}
-        </button>
-      ) : (
-        <div className="space-y-4 rounded-md border border-line p-3" data-testid="edit-form">
+      {editing && (
+        <div ref={scope} className="space-y-4 rounded-md border border-line p-3" data-testid="edit-form">
+          <h2 className="text-lg font-semibold text-brand">{copy.editHeading}</h2>
           {edit.terms.length > 1 && term ? (
-            <Field label={copy.termStillOpen}>
+            <Field size="student" label={t.newForm.courseStep.termLabel}>
               <select
-                className={inputClass}
+                className={studentInputClass}
                 value={termId}
                 onChange={(e) => chooseTerm(e.target.value)}
                 data-testid="edit-term"
@@ -242,6 +269,7 @@ function EditableBlock({
                 setCourseId(id);
                 setError(null);
               }}
+              error={attempted && courseMissing ? existing.errors.course : null}
             />
           )}
 
@@ -261,7 +289,7 @@ function EditableBlock({
 
           {needsReceipt && (
             <div className="space-y-4" data-testid="untick-receipt">
-              <p className="text-13 text-foreground">{existing.thanks.untickNeedsReceipt}</p>
+              <p className="text-14 text-foreground">{existing.thanks.untickNeedsReceipt}</p>
               <PaymentBlock
                 copy={t.newForm.courseStep}
                 feeText={formatFeeAmount(fee, lang)}
@@ -270,38 +298,47 @@ function EditableBlock({
                 bankAccountId={bankAccountId}
                 onBankChange={setBankAccountId}
                 receipt={receipt}
+                receiptMissing={attempted && receiptMissing ? existing.thanks.untickNeedsReceipt : null}
               />
             </div>
           )}
 
-          {error && (
-            <p role="alert" className="text-13 text-danger" data-testid="edit-error">
-              {error}
-            </p>
-          )}
-          <button type="button" className={buttonClass("primary")} disabled={!canSave} onClick={save} data-testid="save-edit">
-            {pending ? copy.saving : copy.save}
-          </button>
+          <FormErrorLine message={error} testId="edit-error" />
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className={studentButtonClass("primary")} disabled={pending || receipt.uploading} onClick={save} data-testid="save-edit">
+              {pending ? copy.saving : copy.save}
+            </button>
+            <button type="button" className={studentButtonClass("secondary")} disabled={pending || receipt.uploading} onClick={closeEdit} data-testid="close-edit">
+              {copy.close}
+            </button>
+          </div>
         </div>
       )}
 
-      <button
-        type="button"
-        className={buttonClass("danger")}
-        disabled={pending}
-        onClick={() => cancelDialog.current?.showModal()}
-        data-testid="cancel-registration"
-      >
-        {copy.cancel}
-      </button>
+      <div className="flex flex-wrap gap-3">
+        {!editing && (
+          <button type="button" className={studentButtonClass("secondary")} onClick={() => setEditing(true)} data-testid="edit-response">
+            {copy.editResponse}
+          </button>
+        )}
+        <button
+          type="button"
+          className={studentButtonClass("danger")}
+          disabled={pending}
+          onClick={() => cancelDialog.current?.showModal()}
+          data-testid="cancel-registration"
+        >
+          {copy.cancel}
+        </button>
+      </div>
 
-      <Dialog dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
+      <Dialog size="student" dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
         <p className="text-muted">{copy.cancelConfirmBody}</p>
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" className={buttonClass("secondary")} onClick={() => cancelDialog.current?.close()}>
+          <button type="button" className={studentButtonClass("secondary")} onClick={() => cancelDialog.current?.close()}>
             {copy.cancelAbort}
           </button>
-          <button type="button" className={buttonClass("danger")} onClick={confirmCancel} data-testid="confirm-cancel">
+          <button type="button" className={studentButtonClass("danger")} onClick={confirmCancel} data-testid="confirm-cancel">
             {copy.cancelConfirm}
           </button>
         </div>

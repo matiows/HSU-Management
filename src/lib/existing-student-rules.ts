@@ -138,6 +138,22 @@ type CardsInput = {
   registrations: CardRegistration[];
 };
 
+/**
+ * The furthest course (catalog order) the student has taken and where they
+ * stand in it. The order of the courses decides, never which term came last:
+ * retaking an earlier course doesn't move a student back.
+ */
+function furthestCourse({ catalog, registrations }: CardsInput) {
+  const taken = new Set(registrations.map((r) => r.courseId));
+  const course = catalog
+    .filter((c) => taken.has(c.id))
+    .reduce<CatalogCourseRef | null>((far, c) => (!far || c.sequence > far.sequence ? c : far), null);
+  if (!course) return null;
+  const attempts = registrations.filter((r) => r.courseId === course.id);
+  const passed = attempts.some((r) => r.result === "PASSED");
+  return { course, result: passed ? ("PASSED" as const) : latestRegistration(attempts)!.result };
+}
+
 /** Cards before the term filter: only active courses, never passed, no duplicates. */
 function candidateCards({ catalog, registrations }: CardsInput): CourseCard[] {
   if (registrations.length === 0) {
@@ -145,11 +161,10 @@ function candidateCards({ catalog, registrations }: CardsInput): CourseCard[] {
     return starter ? [{ courseId: starter.id, kind: "starter", choice: "NEW_STUDENT" }] : [];
   }
 
-  const latest = latestRegistration(registrations)!;
+  const furthest = furthestCourse({ catalog, registrations });
   const passed = new Set(registrations.filter((r) => r.result === "PASSED").map((r) => r.courseId));
   const failed = new Set(registrations.filter((r) => r.result === "FAILED").map((r) => r.courseId));
   const bySequence = [...catalog].sort((a, b) => a.sequence - b.sequence);
-  const latestCourse = catalog.find((c) => c.id === latest.courseId);
 
   const cards: CourseCard[] = [];
   const add = (card: CourseCard) => {
@@ -158,18 +173,17 @@ function candidateCards({ catalog, registrations }: CardsInput): CourseCard[] {
     cards.push(card);
   };
 
-  const next = latestCourse ? bySequence.find((c) => c.sequence > latestCourse.sequence) : undefined;
-  if (next) {
-    // Taking a course failed before is a retake, even when it is the next one.
-    if (failed.has(next.id)) add({ courseId: next.id, kind: "again", choice: "RETAKE" });
-    else
+  if (furthest) {
+    const next = bySequence.find((c) => c.sequence > furthest.course.sequence);
+    if (next) {
       add({
         courseId: next.id,
         kind: "next",
-        choice: latest.result === "FAILED" ? "CONTINUE_AFTER_FAIL" : "NEXT_COURSE",
+        choice: furthest.result === "FAILED" ? "CONTINUE_AFTER_FAIL" : "NEXT_COURSE",
       });
+    }
+    add({ courseId: furthest.course.id, kind: "again", choice: "RETAKE" });
   }
-  if (latest.result !== "PASSED") add({ courseId: latest.courseId, kind: "again", choice: "RETAKE" });
   for (const course of bySequence) {
     if (failed.has(course.id)) add({ courseId: course.id, kind: "again", choice: "RETAKE" });
   }
@@ -200,10 +214,9 @@ export type ExistingBlock =
   | { state: "OK"; termIds: string[] };
 
 export function isFinishedProgram(input: CardsInput): boolean {
-  const latest = latestRegistration(input.registrations);
-  if (!latest || latest.result !== "PASSED") return false;
-  const last = [...input.catalog].sort((a, b) => b.sequence - a.sequence)[0];
-  if (!last || last.id !== latest.courseId) return false;
+  const furthest = furthestCourse(input);
+  if (furthest?.result !== "PASSED") return false;
+  if (input.catalog.some((c) => c.sequence > furthest.course.sequence)) return false;
   // Nothing left to retake in the catalog (a retired course can't be retaken).
   return candidateCards(input).length === 0;
 }

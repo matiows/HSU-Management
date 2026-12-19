@@ -5,27 +5,40 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Field } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
-import { buttonClass, inputClass } from "@/components/styles";
+import { studentButtonClass, studentInputClass, studentLinkClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
+import { newFormErrorText } from "@/lib/new-form-messages";
 import {
+  basicInfoErrors,
   isValidEmailShape,
   isValidNewStudentPhone,
-  parseNewStudentBasicInfo,
+  type BasicInfoField,
 } from "@/lib/new-student-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
 import {
   EMPTY_SCHOLARSHIP_ANSWERS,
   parseScholarshipAnswers,
+  type ScholarshipAnswers,
   type ScholarshipAnswersDraft,
 } from "@/lib/scholarship-rules";
+import {
+  FormErrorLine,
+  scholarshipErrorTexts,
+  useFocusFirstError,
+  useShowOnAppear,
+  useTopOnChange,
+} from "../shared/form-errors";
 import {
   PaymentBlock,
   ScholarshipQuestions,
   TickBox,
   TickConfirmDialog,
+  receiptToSave,
   useReceiptUpload,
+  type SavedReceipt,
   type WizardBank,
 } from "../shared/payment-parts";
+import { clearSavedForm, useSavedForm, useSaveOnLanguageSwitch } from "../shared/saved-form";
 import { checkNewFormDuplicateAction, submitNewFormAction } from "./actions";
 
 export type WizardTerm = { id: string; label: string; fee: number };
@@ -39,6 +52,17 @@ type BasicFields = {
   email: string;
 };
 
+/** Which of the basic-info checks a field belongs to. */
+const ERROR_OF: Record<keyof BasicFields, BasicInfoField> = {
+  firstName: "firstName",
+  middleName: "middleOrLast",
+  lastName: "middleOrLast",
+  phone: "phone",
+  email: "email",
+};
+
+type Step = 1 | 2 | 3;
+
 const EMPTY: BasicFields = {
   firstName: "",
   middleName: "",
@@ -47,16 +71,7 @@ const EMPTY: BasicFields = {
   email: "",
 };
 
-export function NewFormWizard({
-  lang,
-  t,
-  course,
-  terms,
-  contacts,
-  banks,
-  paymentNoteAm,
-  paymentNoteEn,
-}: {
+type WizardProps = {
   lang: Lang;
   t: Messages;
   course: WizardCourse;
@@ -65,31 +80,75 @@ export function NewFormWizard({
   banks: WizardBank[];
   paymentNoteAm: string | null;
   paymentNoteEn: string | null;
-}) {
+};
+
+/** What a language switch keeps. */
+type SavedNewForm = {
+  step: Step;
+  fields: BasicFields;
+  termId: string;
+  bankAccountId: string;
+  wantsScholarship: boolean;
+  scholarshipAnswers: ScholarshipAnswersDraft;
+  receipt: SavedReceipt;
+};
+
+export function NewFormWizard(props: WizardProps) {
+  const saved = useSavedForm<SavedNewForm>("new");
+  return <WizardSteps key={saved ? "restored" : "empty"} {...props} saved={saved} />;
+}
+
+function WizardSteps({
+  lang,
+  t,
+  course,
+  terms,
+  contacts,
+  banks,
+  paymentNoteAm,
+  paymentNoteEn,
+  saved,
+}: WizardProps & { saved: SavedNewForm | null }) {
   const router = useRouter();
   const scholarshipDialog = useRef<HTMLDialogElement>(null);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [fields, setFields] = useState<BasicFields>(EMPTY);
-  const [termId, setTermId] = useState(terms.length === 1 ? terms[0].id : "");
-  const [bankAccountId, setBankAccountId] = useState("");
-  const [wantsScholarship, setWantsScholarship] = useState(false);
-  const [scholarshipAnswers, setScholarshipAnswers] = useState<ScholarshipAnswersDraft>(EMPTY_SCHOLARSHIP_ANSWERS);
-  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>(saved?.step ?? 1);
+  const [fields, setFields] = useState<BasicFields>(saved?.fields ?? EMPTY);
+  const [termId, setTermId] = useState(
+    terms.length === 1 ? terms[0].id : (terms.find((term) => term.id === saved?.termId)?.id ?? ""),
+  );
+  const [bankAccountId, setBankAccountId] = useState(
+    banks.find((bank) => bank.id === saved?.bankAccountId)?.id ?? "",
+  );
+  const [wantsScholarship, setWantsScholarship] = useState(saved?.wantsScholarship ?? false);
+  const [scholarshipAnswers, setScholarshipAnswers] = useState<ScholarshipAnswersDraft>(
+    saved?.scholarshipAnswers ?? EMPTY_SCHOLARSHIP_ANSWERS,
+  );
+  const [fieldErrors, setFieldErrors] = useState<BasicInfoField[]>([]);
+  /** Submit was clicked on step 2 or 3 with something missing: show each field's message until it is fixed. */
+  const [attempted, setAttempted] = useState(false);
   const [duplicate, setDuplicate] = useState(false);
   const [shownContacts, setShownContacts] = useState(contacts);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
   const [pending, startTransition] = useTransition();
   const [submitted, setSubmitted] = useState(false);
 
   const courseName = lang === "am" ? course.nameAm : course.nameEn;
   const copy = t.newForm;
-  const receipt = useReceiptUpload(copy.errors);
+  const receipt = useReceiptUpload(copy.errors, saved?.receipt);
   const { tempPath, receiptName, receiptMimeType, uploading } = receipt;
   const selectedTerm = terms.find((term) => term.id === termId) ?? (terms.length === 1 ? terms[0] : null);
   const paymentNote = lang === "am" ? paymentNoteAm : paymentNoteEn;
-  const receiptReady = receipt.ready;
-  const canLeaveStep2 =
-    Boolean(termId) && !uploading && (wantsScholarship || receiptReady) && !pending && !submitted;
+  const paymentOk = wantsScholarship || receipt.ready;
+  const busy = pending || submitted;
+  useSaveOnLanguageSwitch<SavedNewForm>("new", () =>
+    busy
+      ? null
+      : { step, fields, termId, bankAccountId, wantsScholarship, scholarshipAnswers, receipt: receiptToSave(receipt) },
+  );
+  const { scope, focusFirstError } = useFocusFirstError<HTMLElement>();
+  useTopOnChange(step);
+  const duplicateNotice = useShowOnAppear<HTMLDivElement>(duplicate);
   const stepLabel =
     step === 1 ? copy.steps.basic : step === 2 ? copy.steps.course : copy.steps.scholarship;
 
@@ -98,22 +157,40 @@ export function NewFormWizard({
     return formatFeeAmount(selectedTerm.fee, lang);
   }, [selectedTerm, lang]);
 
-  function setField<K extends keyof BasicFields>(key: K, value: string) {
-    setFields((prev) => ({ ...prev, [key]: value }));
-    setFieldError(null);
-    setDuplicate(false);
+  function errorFor(field: BasicInfoField) {
+    return fieldErrors.includes(field) ? copy.errors[field] : null;
+  }
+
+  function markField(field: BasicInfoField, wrong: boolean) {
+    setFieldErrors((prev) => [...prev.filter((x) => x !== field), ...(wrong ? [field] : [])]);
+  }
+
+  function goTo(next: Step) {
+    setStep(next);
+    setAttempted(false);
+    clearSubmitError();
+  }
+
+  function clearSubmitError() {
     setSubmitError(null);
+    setClosed(false);
+  }
+
+  function setField(key: keyof BasicFields, value: string) {
+    setFields((prev) => ({ ...prev, [key]: value }));
+    markField(ERROR_OF[key], false);
+    setDuplicate(false);
   }
 
   async function onContactBlur(kind: "phone" | "email") {
     const value = fields[kind].trim();
     if (!value) return;
     if (kind === "phone" && !isValidNewStudentPhone(value)) {
-      setFieldError(copy.errors.phone);
+      markField("phone", true);
       return;
     }
     if (kind === "email" && !isValidEmailShape(value)) {
-      setFieldError(copy.errors.email);
+      markField("email", true);
       return;
     }
 
@@ -121,20 +198,20 @@ export function NewFormWizard({
       kind === "phone" ? { phone: value } : { email: value },
     );
     if (!result.ok) {
-      setFieldError(kind === "phone" ? copy.errors.phone : copy.errors.email);
+      markField(kind, true);
       return;
     }
     if (result.duplicate) {
       setDuplicate(true);
       setShownContacts(result.contacts);
-      setFieldError(null);
     }
   }
 
   async function goToCourseStep() {
-    const parsed = parseNewStudentBasicInfo(fields);
-    if (!parsed.ok) {
-      setFieldError(mapValidation(parsed.error, copy));
+    const problems = basicInfoErrors(fields);
+    setFieldErrors(problems);
+    if (problems.length > 0) {
+      focusFirstError();
       return;
     }
     if (duplicate) return;
@@ -152,139 +229,130 @@ export function NewFormWizard({
       return;
     }
 
-    setStep(2);
+    goTo(2);
   }
 
   function onScholarshipCheckboxChange(checked: boolean) {
-    setSubmitError(null);
+    clearSubmitError();
     if (checked) {
       scholarshipDialog.current?.showModal();
       return;
     }
     setWantsScholarship(false);
-    if (step === 3) setStep(2);
   }
 
-  function goToScholarshipStep() {
-    if (!canLeaveStep2) {
-      if (!termId) setSubmitError(copy.errors.term);
-      else if (!wantsScholarship && !receiptReady) setSubmitError(copy.errors.receiptRequired);
-      return;
-    }
-    if (!wantsScholarship) {
-      onSubmitFromPayment();
-      return;
-    }
-    setSubmitError(null);
-    setStep(3);
+  function showFieldErrors() {
+    setAttempted(true);
+    clearSubmitError();
+    focusFirstError();
   }
 
-  function onSubmitFromPayment() {
-    if (submitted || pending || uploading) return;
-    if (!termId) {
-      setSubmitError(copy.errors.term);
+  function leaveCourseStep() {
+    if (busy || uploading) return;
+    if (!termId || !paymentOk) {
+      showFieldErrors();
       return;
     }
-    if (!wantsScholarship && !receiptReady) {
-      setSubmitError(copy.errors.receiptRequired);
-      return;
-    }
-    runSubmit(null);
+    if (wantsScholarship) goTo(3);
+    else runSubmit(null);
   }
 
   function onSubmitFromScholarship() {
-    if (submitted || pending) return;
+    if (busy) return;
     const parsed = parseScholarshipAnswers(scholarshipAnswers);
     if (!parsed.ok) {
-      setSubmitError(
-        parsed.error.endsWith("_LONG") ? copy.errors.scholarshipTooLong : copy.errors.scholarshipIncomplete,
-      );
+      showFieldErrors();
       return;
     }
     runSubmit(parsed.value);
   }
 
-  function runSubmit(answers: import("@/lib/scholarship-rules").ScholarshipAnswers | null) {
+  function runSubmit(answers: ScholarshipAnswers | null) {
+    clearSubmitError();
     setSubmitted(true);
     startTransition(async () => {
-      const result = await submitNewFormAction({
-        ...fields,
-        termId,
-        wantsScholarship,
-        bankAccountId: bankAccountId || null,
-        tempReceiptPath: tempPath,
-        originalReceiptName: receiptName,
-        receiptMimeType,
-        scholarshipAnswers: answers,
-      });
-      if (!result.ok) {
-        setSubmitted(false);
-        if (result.code === "DUPLICATE") {
-          setDuplicate(true);
-          setShownContacts(result.contacts);
-          setStep(1);
-          setSubmitError(null);
+      try {
+        const result = await submitNewFormAction({
+          ...fields,
+          termId,
+          wantsScholarship,
+          bankAccountId: bankAccountId || null,
+          tempReceiptPath: tempPath,
+          originalReceiptName: receiptName,
+          receiptMimeType,
+          scholarshipAnswers: answers,
+        });
+        if (result.ok) {
+          clearSavedForm("new");
+          router.push(result.thankYouPath);
           return;
         }
-        setSubmitError(result.code === "VALIDATION" ? mapValidation(result.error, copy) : result.error);
+        setSubmitted(false);
         setShownContacts(result.contacts);
-        return;
+        if (result.code === "DUPLICATE") {
+          setDuplicate(true);
+          goTo(1);
+          return;
+        }
+        setSubmitError(newFormErrorText(result, t));
+        setClosed(result.code === "UNAVAILABLE");
+      } catch {
+        setSubmitted(false);
+        setSubmitError(copy.errors.generic);
       }
-      router.push(result.thankYouPath);
     });
   }
 
   function setAnswer<K extends keyof ScholarshipAnswersDraft>(key: K, value: ScholarshipAnswersDraft[K]) {
     setScholarshipAnswers((prev) => ({ ...prev, [key]: value }));
-    setSubmitError(null);
+    clearSubmitError();
   }
 
+  const submitErrorBlock = submitError && (
+    <div className="space-y-3">
+      <FormErrorLine message={submitError} testId="submit-error" />
+      {closed && <SupportContacts contacts={shownContacts} t={t.support} />}
+    </div>
+  );
+
   return (
-    <section className="space-y-5" data-testid="new-form-wizard">
+    <section ref={scope} className="space-y-5" data-testid="new-form-wizard">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold text-brand">{t.pages.registerNew.title}</h1>
-        <p className="text-13 text-muted">{stepLabel}</p>
+        <p className="text-14 text-muted">{stepLabel}</p>
       </header>
-
-      {duplicate && (
-        <div className="space-y-3 rounded-md border border-danger/30 bg-red-50 p-3" data-testid="duplicate-block">
-          <p className="text-13 text-danger">{copy.duplicate.message}</p>
-          <Link
-            href="/register/existing"
-            className="inline-block text-13 font-medium text-brand underline-offset-2 hover:underline"
-            data-testid="existing-form-link"
-          >
-            {copy.duplicate.existingLink}
-          </Link>
-          <SupportContacts contacts={shownContacts} t={t.support} />
-        </div>
-      )}
 
       {step === 1 && (
         <div className="space-y-3">
-          <Field label={copy.fields.firstName}>
-            <input
-              className={inputClass}
-              name="firstName"
-              autoComplete="given-name"
-              value={fields.firstName}
-              onChange={(e) => setField("firstName", e.target.value)}
-              data-testid="field-first-name"
-            />
+          <Field size="student" label={copy.fields.firstName} error={errorFor("firstName")}>
+            {(field) => (
+              <input
+                {...field}
+                className={studentInputClass}
+                name="firstName"
+                autoComplete="given-name"
+                value={fields.firstName}
+                onChange={(e) => setField("firstName", e.target.value)}
+                data-testid="field-first-name"
+              />
+            )}
           </Field>
-          <Field label={copy.fields.middleName} hint={copy.fields.middleOrLastHint}>
-            <input
-              className={inputClass}
-              name="middleName"
-              autoComplete="additional-name"
-              value={fields.middleName}
-              onChange={(e) => setField("middleName", e.target.value)}
-              data-testid="field-middle-name"
-            />
+          <Field size="student" label={copy.fields.middleName} hint={copy.fields.middleOrLastHint} error={errorFor("middleOrLast")}>
+            {(field) => (
+              <input
+                {...field}
+                className={studentInputClass}
+                name="middleName"
+                autoComplete="additional-name"
+                value={fields.middleName}
+                onChange={(e) => setField("middleName", e.target.value)}
+                data-testid="field-middle-name"
+              />
+            )}
           </Field>
-          <Field label={copy.fields.lastName}>
+          <Field size="student" label={copy.fields.lastName}>
             <input
-              className={inputClass}
+              className={studentInputClass}
               name="lastName"
               autoComplete="family-name"
               value={fields.lastName}
@@ -292,42 +360,64 @@ export function NewFormWizard({
               data-testid="field-last-name"
             />
           </Field>
-          <Field label={copy.fields.phone}>
-            <input
-              className={inputClass}
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              value={fields.phone}
-              onChange={(e) => setField("phone", e.target.value)}
-              onBlur={() => void onContactBlur("phone")}
-              data-testid="field-phone"
-            />
+          <Field size="student" label={copy.fields.phone} error={errorFor("phone")}>
+            {(field) => (
+              <input
+                {...field}
+                className={studentInputClass}
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                value={fields.phone}
+                onChange={(e) => setField("phone", e.target.value)}
+                onBlur={() => void onContactBlur("phone")}
+                data-testid="field-phone"
+              />
+            )}
           </Field>
-          <Field label={copy.fields.email}>
-            <input
-              className={inputClass}
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={fields.email}
-              onChange={(e) => setField("email", e.target.value)}
-              onBlur={() => void onContactBlur("email")}
-              data-testid="field-email"
-            />
+          <Field size="student" label={copy.fields.email} error={errorFor("email")}>
+            {(field) => (
+              <input
+                {...field}
+                className={studentInputClass}
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={fields.email}
+                onChange={(e) => setField("email", e.target.value)}
+                onBlur={() => void onContactBlur("email")}
+                data-testid="field-email"
+              />
+            )}
           </Field>
 
-          {fieldError && (
-            <p role="alert" className="text-13 text-danger" data-testid="field-error">
-              {fieldError}
-            </p>
+          {duplicate && (
+            <div
+              ref={duplicateNotice}
+              className="space-y-3 rounded-md border border-danger/30 bg-red-50 p-3"
+              data-testid="duplicate-block"
+            >
+              <p role="alert" className="text-14 text-danger">
+                {copy.duplicate.message}
+              </p>
+              <Link
+                href="/register/existing"
+                className={`inline-flex min-h-11 items-center text-14 font-medium sm:min-h-10 ${studentLinkClass}`}
+                data-testid="existing-form-link"
+              >
+                {copy.duplicate.existingLink}
+              </Link>
+              <SupportContacts contacts={shownContacts} t={t.support} />
+            </div>
           )}
 
           <button
             type="button"
-            className={buttonClass("primary")}
+            className={studentButtonClass("primary")}
+            // Keep the cursor in the field while pressing: a field error appearing
+            // on blur would push this button away before the click lands.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => void goToCourseStep()}
-            disabled={duplicate}
             data-testid="continue-basic"
           >
             {copy.actions.continue}
@@ -338,35 +428,42 @@ export function NewFormWizard({
       {step === 2 && (
         <div className="space-y-4">
           <div className="space-y-1" data-testid="course-confirm">
-            <p className="text-12 font-medium text-brand">{copy.courseStep.courseLabel}</p>
+            <p className="text-14 font-medium text-brand">{copy.courseStep.courseLabel}</p>
             <p className="text-15 text-foreground">{courseName}</p>
           </div>
 
           {terms.length === 1 ? (
             <div className="space-y-1" data-testid="term-confirm">
-              <p className="text-12 font-medium text-brand">{copy.courseStep.termLabel}</p>
+              <p className="text-14 font-medium text-brand">{copy.courseStep.termLabel}</p>
               <p className="text-15 text-foreground">{terms[0].label}</p>
-              <p className="text-13 text-muted">{copy.courseStep.termConfirm}</p>
+              <p className="text-14 text-muted">{copy.courseStep.termConfirm}</p>
             </div>
           ) : (
-            <Field label={copy.courseStep.pickTerm}>
-              <select
-                className={inputClass}
-                name="termId"
-                value={termId}
-                onChange={(e) => {
-                  setTermId(e.target.value);
-                  setSubmitError(null);
-                }}
-                data-testid="term-picker"
-              >
-                <option value="">—</option>
-                {terms.map((term) => (
-                  <option key={term.id} value={term.id}>
-                    {term.label}
-                  </option>
-                ))}
-              </select>
+            <Field
+              size="student"
+              label={copy.courseStep.pickTerm}
+              error={attempted && !termId ? copy.errors.term : null}
+            >
+              {(field) => (
+                <select
+                  {...field}
+                  className={studentInputClass}
+                  name="termId"
+                  value={termId}
+                  onChange={(e) => {
+                    setTermId(e.target.value);
+                    clearSubmitError();
+                  }}
+                  data-testid="term-picker"
+                >
+                  <option value="">—</option>
+                  {terms.map((term) => (
+                    <option key={term.id} value={term.id}>
+                      {term.label}
+                    </option>
+                  ))}
+                </select>
+              )}
             </Field>
           )}
 
@@ -379,6 +476,7 @@ export function NewFormWizard({
             bankAccountId={bankAccountId}
             onBankChange={setBankAccountId}
             receipt={receipt}
+            receiptMissing={attempted && !paymentOk ? copy.errors.receiptRequired : null}
           />
 
           <TickBox
@@ -389,34 +487,27 @@ export function NewFormWizard({
             testId="scholarship-checkbox"
           />
 
-          {submitError && (
-            <p role="alert" className="text-13 text-danger" data-testid="submit-error">
-              {submitError}
-            </p>
-          )}
+          {submitErrorBlock}
 
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={buttonClass("secondary")}
-              onClick={() => {
-                setStep(1);
-                setSubmitError(null);
-              }}
+              className={studentButtonClass("secondary")}
+              onClick={() => goTo(1)}
               data-testid="back-to-basic"
             >
               {copy.actions.back}
             </button>
             <button
               type="button"
-              className={buttonClass("primary")}
-              onClick={goToScholarshipStep}
-              disabled={!canLeaveStep2}
+              className={studentButtonClass("primary")}
+              onClick={leaveCourseStep}
+              disabled={busy || uploading}
               data-testid={wantsScholarship ? "continue-to-scholarship" : "submit-new-form"}
             >
               {wantsScholarship
                 ? copy.actions.continue
-                : pending || submitted
+                : busy
                   ? copy.actions.submitting
                   : copy.actions.submit}
             </button>
@@ -426,34 +517,32 @@ export function NewFormWizard({
 
       {step === 3 && (
         <div className="space-y-4" data-testid="scholarship-step">
-          <ScholarshipQuestions copy={copy.scholarshipStep} answers={scholarshipAnswers} onChange={setAnswer} />
+          <ScholarshipQuestions
+            copy={copy.scholarshipStep}
+            answers={scholarshipAnswers}
+            onChange={setAnswer}
+            errors={attempted ? scholarshipErrorTexts(scholarshipAnswers, copy.errors) : undefined}
+          />
 
-          {submitError && (
-            <p role="alert" className="text-13 text-danger" data-testid="submit-error">
-              {submitError}
-            </p>
-          )}
+          {submitErrorBlock}
 
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={buttonClass("secondary")}
-              onClick={() => {
-                setStep(2);
-                setSubmitError(null);
-              }}
+              className={studentButtonClass("secondary")}
+              onClick={() => goTo(2)}
               data-testid="back-to-payment"
             >
               {copy.actions.back}
             </button>
             <button
               type="button"
-              className={buttonClass("primary")}
+              className={studentButtonClass("primary")}
               onClick={onSubmitFromScholarship}
-              disabled={pending || submitted}
+              disabled={busy}
               data-testid="submit-new-form"
             >
-              {pending || submitted ? copy.actions.submitting : copy.actions.submit}
+              {busy ? copy.actions.submitting : copy.actions.submit}
             </button>
           </div>
         </div>
@@ -471,21 +560,4 @@ export function NewFormWizard({
       />
     </section>
   );
-}
-
-function mapValidation(error: string, copy: Messages["newForm"]): string {
-  switch (error) {
-    case "Enter your first name.":
-      return copy.errors.firstName;
-    case "Enter your middle name or last name.":
-      return copy.errors.middleOrLast;
-    case "Enter your phone number.":
-    case "Enter a phone number with at least 9 digits.":
-      return copy.errors.phone;
-    case "Enter your email address.":
-    case "Enter a valid email address.":
-      return copy.errors.email;
-    default:
-      return copy.errors.generic;
-  }
 }

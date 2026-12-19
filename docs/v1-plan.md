@@ -65,21 +65,27 @@ on `127.0.0.1` / `localhost`.
   migrations `registration_edit_token`, `audit_actor_label` and
   `track_b_storage_foundations`, the private Storage bucket and the cron
   secret (owner, 18 Dec 2026).
-- **Built, waiting to merge:** Slice 6, Existing student form, tickets 01–06
-  done on branch `slice-6-existing-form` (spec and tickets in
-  `docs/slices/slice-6/`), [PR #13](https://github.com/matiows/HSU-Management/pull/13).
+- **Done:** Slice 6, Existing student form (spec and tickets in
+  `docs/slices/slice-6/`), merged in
+  [PR #13](https://github.com/matiows/HSU-Management/pull/13).
   Production has migration `existing_form_search_limit` (table
-  `SearchLimit`; applied with the owner's yes on 18 Dec 2026). Before the
-  merge, the owner adds `SEARCH_LIMIT_SECRET` in Vercel (Production).
-- **Next:** UI/UX pass, before Slice 7 (owner, 19 Dec 2026): 12 tickets
-  from the 18–19 Dec review, no database changes. Spec, findings and tickets
-  in `docs/slices/ui-pass/`; decisions in `docs/decisions.md` → UI/UX pass.
-  One ticket per chat (08 + 11 may share one). The student-form redesign
-  (D20) runs in a separate owner chat.
+  `SearchLimit`; applied with the owner's yes on 18 Dec 2026), and Vercel
+  (Production) has `SEARCH_LIMIT_SECRET` (checked 19 Dec 2026).
+- **Built, waiting for the owner to merge:** UI/UX pass (owner, 19 Dec
+  2026), all 13 tickets, in [PR #15](https://github.com/matiows/HSU-Management/pull/15).
+  No migrations and no new settings. Includes ticket 13: the Existing form
+  offers the next course by course order. Spec, findings and tickets in
+  `docs/slices/ui-pass/`; decisions in `docs/decisions.md` → UI/UX pass.
+  The student-form redesign (D20) runs in a separate owner chat.
+- **Next, once the UI pass is merged:** Term dates and order (owner, 19 Dec
+  2026), 3 tickets in `docs/slices/term-dates/`: labels written by the site,
+  required term dates, one term order everywhere, registration closes by
+  halfway.
+  The live site has no terms since 19 Dec 2026 (deleted at the owner's
+  request); an Admin adds them with their real dates.
 - **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
   January.
-- **Waiting on the owner:** `SEARCH_LIMIT_SECRET` in Vercel, then merging
-  the Slice 6 PR; late
+- **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
   site (Terms and courses → Payment / Contacts). The owner may tweak the

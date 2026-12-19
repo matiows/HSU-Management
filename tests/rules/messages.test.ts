@@ -40,6 +40,28 @@ describe("student-facing text", () => {
   });
 });
 
+describe("Amharic wording (UI pass D9–D11, D16, D17)", () => {
+  it('uses "ተርም" for term, never "የትምህርት ጊዜ"', () => {
+    const old = Object.entries(flatten(am)).filter(([, v]) => String(v).includes("የትምህርት ጊዜ"));
+    expect(old).toEqual([]);
+    expect(am.newForm.courseStep.termLabel).toBe("ተርም");
+    expect(am.newForm.courseStep.termConfirm).toBe("ለዚህ ክፍት ተርም ይመዘገባሉ።");
+    expect(am.newForm.courseStep.pickTerm).toBe("የትኛውን ተርም መመዝገብ ይፈልጋሉ?");
+    expect(am.newForm.errors.term).toBe("ተርም ይምረጡ።");
+    expect(am.newForm.thanks.summary.term).toBe("ተርም");
+    expect(am.newForm.thanks.termClosedHint).toBe("የመረጡት ተርም አሁን ክፍት አይደለም። መረጃ ማስተካከል ወይም መሰረዝ ይችላሉ።");
+  });
+
+  it("scholarship question 4", () => {
+    expect(am.newForm.scholarshipStep.courseHelp).toBe("ይህን ኮርስ ለመማር ያነሳሳዎት ወይም የፈለጉበት ምክንያት ምንድን ነው?");
+  });
+
+  it("thank-you edit form and cancel popup", () => {
+    expect(am.newForm.thanks).toMatchObject({ editHeading: "ምዝገባዎን ያስተካክሉ", close: "ዝጋ", cancelAbort: "አይ፣ ይቆይ" });
+    expect(en.newForm.thanks).toMatchObject({ editHeading: "Edit your registration", close: "Close", cancelAbort: "Keep it" });
+  });
+});
+
 describe("language choice", () => {
   it("defaults to Amharic", () => {
     expect(DEFAULT_LANG).toBe("am");

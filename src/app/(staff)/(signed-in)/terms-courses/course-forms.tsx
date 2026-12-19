@@ -19,7 +19,7 @@ export function CourseButton({ course }: { course?: CourseRow }) {
           type="button"
           onClick={() => dialog.current?.showModal()}
           aria-label={`Edit ${course.nameEn}`}
-          className={buttonClass("secondary", "", "sm")}
+          className={buttonClass("secondary", "max-md:h-8 max-md:w-[5.5rem]", "sm")}
         >
           Edit
         </button>

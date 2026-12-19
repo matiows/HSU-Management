@@ -8,22 +8,51 @@ import { buttonClass, type ButtonSize as Size, type ButtonVariant as Variant } f
 // Server components import these from "@/components/styles" directly.
 export { buttonClass, checkboxClass, inputClass, inputClassFor, textareaClass } from "@/components/styles";
 
+/** Marks a control as wrong and links it to its message; spread it on the input. */
+export type FieldErrorProps = { "aria-invalid"?: true; "aria-describedby"?: string };
+
+export function fieldErrorProps(error: string | null | undefined, errorId: string): FieldErrorProps {
+  return error ? { "aria-invalid": true, "aria-describedby": errorId } : {};
+}
+
+/**
+ * A label, its control and a hint. To show an error under the control, pass
+ * `error` and give the control as a function: `{(field) => <input {...field} />}`.
+ */
 export function Field({
   label,
   hint,
   children,
+  size = "staff",
+  error,
+  errorTestId = "field-error",
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  children: React.ReactNode | ((field: FieldErrorProps) => React.ReactNode);
+  size?: "staff" | "student";
+  error?: string | null;
+  errorTestId?: string;
 }) {
+  const student = size === "student";
+  const errorId = useId();
   return (
     <div className="space-y-1">
       <label className="block space-y-1">
-        <span className="block text-12 font-medium text-brand">{label}</span>
-        {children}
+        <span className={`block font-medium text-brand ${student ? "text-14" : "text-12"}`}>{label}</span>
+        {typeof children === "function" ? children(fieldErrorProps(error, errorId)) : children}
       </label>
-      {hint && <p className="text-12 text-faint">{hint}</p>}
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className={`${student ? "text-14" : "text-12"} text-danger`}
+          data-testid={errorTestId}
+        >
+          {error}
+        </p>
+      )}
+      {hint && <p className={student ? "text-13 text-muted" : "text-12 text-faint"}>{hint}</p>}
     </div>
   );
 }
@@ -56,12 +85,14 @@ export function Dialog({
   children,
   onClose,
   width = "max-w-sm",
+  size = "staff",
 }: {
   dialogRef: React.RefObject<HTMLDialogElement | null>;
   title: string;
   children: React.ReactNode;
   onClose?: () => void;
   width?: string;
+  size?: "staff" | "student";
 }) {
   const titleId = useId();
   return (
@@ -69,7 +100,7 @@ export function Dialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
-      className={`m-auto w-[calc(100%-2rem)] ${width} rounded-lg border border-line p-0 text-13 text-foreground shadow-xl backdrop:bg-brand/40`}
+      className={`m-auto w-[calc(100%-2rem)] ${width} rounded-lg border border-line p-0 ${size === "student" ? "text-15" : "text-13"} text-foreground shadow-xl backdrop:bg-brand/40`}
     >
       <div className="space-y-3 p-4">
         <h2 id={titleId} className="text-15 font-semibold">
@@ -88,12 +119,14 @@ export function ConfirmSubmit({
   body,
   confirmText,
   variant = "secondary",
+  disabled = false,
 }: {
   children: React.ReactNode;
   title: string;
   body: string;
   confirmText: string;
   variant?: Variant;
+  disabled?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { pending } = useFormStatus();
@@ -102,7 +135,7 @@ export function ConfirmSubmit({
     <div>
       <button
         type="button"
-        disabled={pending}
+        disabled={pending || disabled}
         onClick={() => dialog.current?.showModal()}
         className={buttonClass(variant)}
       >

@@ -19,7 +19,7 @@ export function RowAction({
   label,
   disabled,
   children,
-  className = "flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-brand disabled:pointer-events-none disabled:opacity-30",
+  className = "flex size-8 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-brand md:size-7 disabled:pointer-events-none disabled:opacity-30",
 }: {
   action: () => Promise<FormState>;
   label: string;

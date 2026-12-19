@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { SupportContacts } from "@/components/support-contacts";
 import { getLangAndMessages } from "@/i18n/server";
 import { getNewFormEligibility } from "@/lib/new-student";
 import { getSettings, listActiveBankAccounts } from "@/lib/settings";
 import { NewFormWizard } from "./new-form-wizard";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getLangAndMessages();
+  return { title: t.pages.registerNew.title };
+}
 
 export default async function NewStudentRegistrationPage() {
   const { lang, t } = await getLangAndMessages();
@@ -22,7 +28,7 @@ export default async function NewStudentRegistrationPage() {
     return (
       <section className="space-y-4" data-testid="new-form-closed">
         <h1 className="text-2xl font-semibold text-brand">{t.pages.registerNew.title}</h1>
-        <p className="text-muted">{t.newForm.closed.body}</p>
+        <p className="text-15 text-muted">{t.newForm.closed.body}</p>
         <SupportContacts contacts={contacts} t={t.support} />
       </section>
     );

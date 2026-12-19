@@ -17,6 +17,7 @@ import {
   COURSE_RESULT_OPTIONS,
   STUDENT_STATUS_OPTIONS,
 } from "@/lib/student-directory-rules";
+import { DateSelect } from "@/components/date-select";
 import { PROFILE_FIELD_LABELS, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import {
   addHistoryAction,
@@ -95,7 +96,7 @@ export function ResultForm({
       <FormError message={state?.error} />
       <FormSuccess message={state?.message} />
       <label className="block space-y-1">
-        <span className="text-12 text-muted">Result</span>
+        <span className="text-12 text-muted lg:hidden">Result</span>
         <select
           name="result"
           aria-label={`Result for ${courseName}`}
@@ -214,15 +215,19 @@ export function ProfileEditForm({
       <div className="grid gap-3 sm:grid-cols-2">
         {PROFILE_FIELDS.map((field) => (
           <div key={field} className={LONG_PROFILE_FIELDS.includes(field) ? "sm:col-span-2" : undefined}>
-            <Field label={PROFILE_FIELD_LABELS[field]}>
-              <input
-                name={field}
-                type={field === "dateOfBirth" ? "date" : "text"}
-                className={inputClass}
-                defaultValue={value(field)}
-                required={field === "firstName" || field === "lastName"}
-              />
-            </Field>
+            {field === "dateOfBirth" ? (
+              <DateSelect name={field} label={PROFILE_FIELD_LABELS[field]} years="birth" defaultValue={value(field)} />
+            ) : (
+              <Field label={PROFILE_FIELD_LABELS[field]}>
+                <input
+                  name={field}
+                  type="text"
+                  className={inputClass}
+                  defaultValue={value(field)}
+                  required={field === "firstName" || field === "lastName"}
+                />
+              </Field>
+            )}
           </div>
         ))}
       </div>
@@ -274,7 +279,7 @@ export function AddHistoryForm({
     <form action={action} className="space-y-3" data-testid="add-history-form">
       <FormError message={state?.error} />
       <FormSuccess message={state?.message} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3">
         <Field label="Term">
           <select name="termId" className={inputClass} value={termId} onChange={(event) => setTermId(event.target.value)}>
             {terms.map((term) => (

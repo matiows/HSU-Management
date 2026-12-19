@@ -98,16 +98,24 @@ describe("creating terms", () => {
     expect(defaults.courses.map((c) => c.id)).toEqual([courseIds[0], courseIds[2]]);
   });
 
-  it("lists terms by start date, newest first, with undated terms on top, newest added first", async () => {
-    await makeTerm({ label: "2026-2027: Fall 1 (7-8/2026)", startsOn: "2026-07-01" });
-    await makeTerm({ label: "2026-2027: Fall 3 (11-12/2026)", startsOn: "2026-11-01" });
-    await makeTerm({ label: "2026-2027: Spring 1 (1-2/2027)" });
-    await makeTerm({ label: "2026-2027: Spring 2 (3-4/2027)" });
-    expect((await listTerms()).map((t) => t.label)).toEqual([
-      "2026-2027: Spring 2 (3-4/2027)",
+  it("lists open terms first, then scheduled, then newest first by start date or by the label", async () => {
+    const now = new Date("2026-12-11T07:00:00Z");
+    await makeTerm({ label: "2026-2027: Summer 1 (5-6/2027)" });
+    await makeTerm({ label: "2026-2027: Fall 1 (9-10/2026)", startsOn: "2026-09-01" });
+    await makeTerm({ label: "2026-2027: Spring 1 (1-2/2027)", startsOn: "2027-01-01" });
+    await makeTerm({ label: "2025-2026: Summer 3 (7-8/2026)" });
+    const scheduled = await makeTerm({ label: "2026-2027: Spring 3 (3-4/2027)" });
+    const open = await makeTerm({ label: FALL_3 });
+    await setTermWindow(adminId, scheduled, { opens: time("2027-02-15", "9", "00", "AM"), closes: time() }, true, now);
+    await openTermNow(adminId, open, true, now);
+
+    expect((await listTerms(now)).map((t) => t.label)).toEqual([
+      FALL_3,
+      "2026-2027: Spring 3 (3-4/2027)",
+      "2026-2027: Summer 1 (5-6/2027)",
       "2026-2027: Spring 1 (1-2/2027)",
-      "2026-2027: Fall 3 (11-12/2026)",
-      "2026-2027: Fall 1 (7-8/2026)",
+      "2026-2027: Fall 1 (9-10/2026)",
+      "2025-2026: Summer 3 (7-8/2026)",
     ]);
   });
 });

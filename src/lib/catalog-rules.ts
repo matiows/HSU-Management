@@ -157,6 +157,45 @@ export function closeNowWindow(window: Window, now: Date): Window {
   return { opensAt: window.opensAt, closesAt: now };
 }
 
+// ---------- Terms list order ----------
+
+type ListedTerm = Window & Omit<TermLabel, "label"> & { startsOn: Date | null; createdAt: Date };
+
+/** Seasons in the order they run inside one academic year; an unknown one goes before them. */
+const SEASONS = ["fall", "spring", "summer"];
+const seasonRank = (term: ListedTerm) => SEASONS.indexOf(term.season.toLowerCase());
+
+/** Negative when the label of `a` is newer: year, season, number, then newest added. */
+function newerLabelFirst(a: ListedTerm, b: ListedTerm): number {
+  if (a.academicYear !== b.academicYear) return a.academicYear > b.academicYear ? -1 : 1;
+  return (
+    seasonRank(b) - seasonRank(a) || b.seasonNumber - a.seasonNumber || b.createdAt.getTime() - a.createdAt.getTime()
+  );
+}
+
+/**
+ * Terms with a start date go by that date, terms without one by their label.
+ * The two sorted lists are then merged by label: comparing pairs by date or
+ * label in one sort could contradict itself (a before b before c before a).
+ */
+function newestFirst<T extends ListedTerm>(terms: T[]): T[] {
+  const dated = terms
+    .filter((term) => term.startsOn)
+    .sort((a, b) => b.startsOn!.getTime() - a.startsOn!.getTime() || newerLabelFirst(a, b));
+  const undated = terms.filter((term) => !term.startsOn).sort(newerLabelFirst);
+  const merged: T[] = [];
+  while (dated.length > 0 && undated.length > 0) {
+    merged.push((newerLabelFirst(dated[0], undated[0]) < 0 ? dated : undated).shift()!);
+  }
+  return [...merged, ...dated, ...undated];
+}
+
+/** Open terms first, then scheduled ones, then the rest; each group newest first. */
+export function sortTermsForList<T extends ListedTerm>(terms: T[], now: Date): T[] {
+  const inState = (state: WindowState["state"]) => terms.filter((term) => windowState(term, now).state === state);
+  return [...newestFirst(inState("open")), ...newestFirst(inState("scheduled")), ...newestFirst(inState("closed"))];
+}
+
 // ---------- Display ----------
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", {

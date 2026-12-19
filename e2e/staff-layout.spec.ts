@@ -1,6 +1,17 @@
 import type { StaffRole } from "@prisma/client";
 import { expect, test } from "@playwright/test";
-import { createTestStaff, openAccountMenu, openSidebar, signInAndWait } from "./helpers";
+import {
+  createTestStaff,
+  createTestTerm,
+  expectNoSidewaysScroll,
+  expectTapArea,
+  openAccountMenu,
+  openSidebar,
+  removeTestData,
+  signInAndWait,
+  testTag,
+  testTermLabel,
+} from "./helpers";
 
 const NAV: Record<StaffRole, string[]> = {
   TEACHER: ["home", "studentDirectory"],
@@ -116,6 +127,24 @@ test.describe("phones", () => {
     await nav.getByRole("link", { name: "Staff accounts" }).click();
     await expect(page).toHaveURL("/staff-accounts");
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+  });
+
+  test("Home's Manage link and the breadcrumbs are easy to tap", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout only");
+    const tag = testTag();
+    try {
+      const owner = await createTestStaff("SUPER_ADMIN");
+      const term = await createTestTerm(testTermLabel(tag), []);
+      await signInAndWait(page, owner);
+      await expectTapArea(page.getByRole("link", { name: "Manage" }));
+      for (const path of [`/staff-accounts/${owner.id}`, "/terms-courses/terms/new", `/terms-courses/terms/${term.id}`]) {
+        await page.goto(path);
+        await expectTapArea(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link"));
+        await expectNoSidewaysScroll(page);
+      }
+    } finally {
+      await removeTestData(tag);
+    }
   });
 
   test("staff pages fit a small phone without sideways scrolling", async ({ page }) => {

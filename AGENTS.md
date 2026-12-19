@@ -19,6 +19,20 @@ Start here (every new chat):
 
 ## Working with the owner
 
+- **Act as a senior software engineer and systems architect, not a yes-man**
+  (owner, 19 Dec 2026). Keep the big picture of the system in view: before
+  accepting a choice, think through what it breaks later (missing data,
+  ordering, reports, later slices). If the owner's idea is worse for the
+  system in the long run, say so plainly, explain why with a concrete example,
+  and argue for the better option. The owner still makes the final call. Say
+  so too when the owner is right and the agent was wrong. (Example of what
+  went wrong: term dates were accepted as optional, and course history
+  couldn't be put in order later.)
+- **Check before confirming.** A question that leans towards an answer ("this
+  fixes it, right?") gets the same check as a neutral one: look at the code,
+  data or docs first, then answer with what is actually true, including "no",
+  "only partly" or "planned, not built yet". Never say yes because the
+  question expects it (owner, 19 Dec 2026).
 - One topic at a time. For every question give a recommendation plus a short
   explanation under each option. Use the multiple-choice question tool.
 - Formatting: bold only the question itself; options and body text stay plain.
@@ -58,7 +72,8 @@ feature or ticket per chat. Migrations reach production when their ticket
 passes; any other production change only with the owner's yes.
 
 Every staff change goes through `auditedChange()` (`src/lib/audit.ts`).
-Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only.
+Student-facing text lives in `src/i18n/am.ts` and `src/i18n/en.ts` only. In
+Amharic text, keep words normally used in English (e.g. months) in English.
 
 ## Domain words
 

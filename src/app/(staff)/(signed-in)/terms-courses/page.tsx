@@ -12,15 +12,14 @@ import { TermStatus } from "./term-status";
 const columns = "md:grid-cols-[minmax(0,1fr)_4rem_4rem_5rem_minmax(0,1.2fr)_1rem]";
 
 function dates(startsOn: Date | null, endsOn: Date | null) {
-  if (!startsOn && !endsOn) return "—";
   return `${startsOn ? formatDay(startsOn) : "…"} – ${endsOn ? formatDay(endsOn) : "…"}`;
 }
 
 export default async function TermsPage() {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "termsCourses")) return <NoAccess />;
-  const terms = await listTerms();
   const now = new Date();
+  const terms = await listTerms(now);
 
   return (
     <div className="space-y-5">
@@ -55,7 +54,11 @@ export default async function TermsPage() {
               >
                 <span className="min-w-0">
                   <span className="block font-medium md:truncate">{term.label}</span>
-                  <span className="tabular block text-12 text-muted md:truncate">{dates(term.startsOn, term.endsOn)}</span>
+                  {(term.startsOn || term.endsOn) && (
+                    <span data-testid="term-dates" className="tabular block text-12 text-muted md:truncate">
+                      {dates(term.startsOn, term.endsOn)}
+                    </span>
+                  )}
                 </span>
                 <span className="tabular text-12 text-muted md:text-right md:text-13 md:text-brand">
                   <span className="md:hidden">Fee </span>

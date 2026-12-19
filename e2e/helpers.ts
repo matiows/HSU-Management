@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { PrismaClient, type StaffRole } from "@prisma/client";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import type { Messages } from "../src/i18n";
 import { assertLocalDatabase } from "../src/lib/local-only";
 
 if (!process.env.DATABASE_URL && existsSync(".env")) process.loadEnvFile(".env");
@@ -102,7 +104,7 @@ export async function createTestCourse(tag: string, nameEn = `Course ${tag}`) {
 export async function createTestTerm(
   label: string,
   courseIds: string[],
-  window: { opensAt?: Date; fee?: number } = {},
+  window: { opensAt?: Date; startsOn?: Date; endsOn?: Date; fee?: number } = {},
 ) {
   return db.term.create({
     data: {
@@ -112,6 +114,8 @@ export async function createTestTerm(
       seasonNumber: 3,
       fee: window.fee ?? 1600,
       opensAt: window.opensAt,
+      startsOn: window.startsOn,
+      endsOn: window.endsOn,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },
     },
   });
@@ -166,6 +170,19 @@ export async function findTermByLabel(label: string) {
   return db.term.findUniqueOrThrow({ where: { label }, include: { termCourses: true } });
 }
 
+/** The support contacts show once, as the last thing on the page. */
+export async function expectContactsOnceAtBottom(page: Page) {
+  const contacts = page.getByTestId("support-contacts");
+  await expect(contacts).toHaveCount(1);
+  await expect(contacts).toBeVisible();
+  const gap = await contacts.evaluate((el) => {
+    const main = el.closest("main")!;
+    const contentBottom = main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom);
+    return contentBottom - el.getBoundingClientRect().bottom;
+  });
+  expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+}
+
 /** The page fits the screen without sideways scrolling. */
 export async function expectNoSidewaysScroll(page: Page) {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({
@@ -175,6 +192,17 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
 }
 
+/** Every match is big enough to tap on a phone: at least 32px tall and wide. */
+export async function expectTapArea(targets: Locator) {
+  await expect(targets.first()).toBeVisible();
+  for (const target of await targets.all()) {
+    const box = (await target.boundingBox())!;
+    const name = (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "";
+    expect(box.height, `height of "${name}"`).toBeGreaterThanOrEqual(32);
+    expect(box.width, `width of "${name}"`).toBeGreaterThanOrEqual(32);
+  }
+}
+
 /** The sidebar links; on phones they sit behind the menu button. */
 export async function openSidebar(page: Page) {
   const menuButton = page.getByRole("button", { name: "Open menu" });
@@ -182,4 +210,154 @@ export async function openSidebar(page: Page) {
   const nav = page.getByRole("navigation", { name: "Sections" }).filter({ visible: true });
   await expect(nav).toBeVisible();
   return nav;
+}
+
+/** The field is marked as wrong (red border) and linked to its own message, which shows below it. */
+export async function expectFieldError(field: Locator, message: string) {
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  const id = await field.getAttribute("aria-describedby");
+  expect(id, "aria-describedby").toBeTruthy();
+  const error = field.page().locator(`[id="${id}"]`);
+  await expect(error).toBeVisible();
+  await expect(error).toHaveText(message);
+  const group = (await field.getAttribute("role")) === "radiogroup";
+  await expect(group ? field.getByRole("radio").first() : field).toHaveCSS("border-top-color", "rgb(180, 35, 24)");
+  expect((await error.boundingBox())!.y).toBeGreaterThanOrEqual((await field.boundingBox())!.y);
+}
+
+export async function expectNoFieldError(field: Locator) {
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await expect(field).not.toHaveAttribute("aria-describedby", /.+/);
+}
+
+/** Scrolls to the end of the page (where the buttons are), so a later check for the top means something. */
+export async function scrollToEnd(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+}
+
+export async function expectAtTop(page: Page) {
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+}
+
+/**
+ * On a payment step with no receipt yet: upload one, replace it, remove it.
+ * The browser's file control shows only while there is no uploaded receipt.
+ */
+export async function expectReceiptReplaceAndRemove(page: Page, copy: Messages["newForm"]["courseStep"]) {
+  const sample = join(__dirname, "../tests/fixtures/sample.jpg");
+  const control = page.getByTestId("receipt-input");
+  const ready = page.getByTestId("receipt-ready");
+  const replace = page.getByTestId("receipt-replace");
+  await expect(control).toBeVisible();
+  await expect(page.getByText(copy.receiptHint)).toBeVisible();
+  await expect(ready).toHaveCount(0);
+
+  await control.setInputFiles(sample);
+  await expect(ready.locator("p")).toHaveText(`${copy.receiptReady} (sample.jpg)`, { timeout: 15_000 });
+  await expect(control).toBeHidden();
+  await expect(page.getByText(copy.receiptHint)).toBeHidden();
+  await expect(replace).toHaveText(copy.receiptReplace);
+  await expectNoSidewaysScroll(page);
+
+  // A replacement that isn't allowed says why and keeps the first receipt.
+  let chooser = page.waitForEvent("filechooser");
+  await replace.click();
+  await (await chooser).setFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("notes") });
+  await expect(page.getByTestId("receipt-error")).toBeVisible();
+  await expect(ready).toContainText("(sample.jpg)");
+  await expect(control).toBeHidden();
+
+  chooser = page.waitForEvent("filechooser");
+  await replace.click();
+  await (await chooser).setFiles({ name: "second.jpg", mimeType: "image/jpeg", buffer: readFileSync(sample) });
+  await expect(ready).toContainText("(second.jpg)", { timeout: 15_000 });
+  await expect(page.getByTestId("receipt-error")).toHaveCount(0);
+  await expect(control).toBeHidden();
+
+  await page.getByTestId("receipt-remove").click();
+  await expect(ready).toHaveCount(0);
+  await expect(control).toBeVisible();
+}
+
+/** The wording of the thank-you pages, spelled out so a wrong text in src/i18n fails. */
+export const THANKS_COPY = {
+  am: {
+    editHeading: "ምዝገባዎን ያስተካክሉ",
+    close: "ዝጋ",
+    term: "ተርም",
+    keep: "አይ፣ ይቆይ",
+    cancelled: "ምዝገባዎ ተሰርዟል።",
+    thankYou: "እናመሰግናለን",
+    receiptPending: "ደረሰኝዎ ለግምገማ በመጠባበቅ ላይ ነው።",
+  },
+  en: {
+    editHeading: "Edit your registration",
+    close: "Close",
+    term: "Term",
+    keep: "Keep it",
+    cancelled: "Your registration was cancelled.",
+    thankYou: "Thank you",
+    receiptPending: "Your receipt is pending review.",
+  },
+} as const;
+
+/** The status line sits in a highlighted block; Edit and Cancel are at least 8px apart. */
+export async function expectThanksLayout(page: Page, status: string) {
+  const block = page.getByTestId("thanks-status-block");
+  await expect(block).toHaveText(status);
+  await expect(block).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(block).toHaveCSS("border-top-width", "1px");
+  const edit = (await page.getByTestId("edit-response").boundingBox())!;
+  const cancel = (await page.getByTestId("cancel-registration").boundingBox())!;
+  const across = Math.max(cancel.x - (edit.x + edit.width), edit.x - (cancel.x + cancel.width));
+  const down = Math.max(cancel.y - (edit.y + edit.height), edit.y - (cancel.y + cancel.height));
+  expect(Math.max(across, down)).toBeGreaterThanOrEqual(8);
+  await expectNoSidewaysScroll(page);
+}
+
+/** The keep button closes the popup and keeps the registration; then cancel for real and check the cancelled page. */
+export async function keepThenCancel(page: Page, lang: "am" | "en", back: { name: string; href: string }) {
+  const copy = THANKS_COPY[lang];
+  await page.getByTestId("cancel-registration").click();
+  const popup = page.getByRole("dialog");
+  await popup.getByRole("button", { name: copy.keep, exact: true }).click();
+  await expect(popup).toBeHidden();
+  await expect(page.getByTestId("thanks-summary")).toBeVisible();
+
+  await page.getByTestId("cancel-registration").click();
+  await popup.getByTestId("confirm-cancel").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.cancelled);
+  await expect(page.getByRole("main")).not.toContainText(copy.thankYou);
+  const link = page.getByRole("link", { name: back.name, exact: true });
+  await expect(link).toHaveAttribute("href", back.href);
+  const contacts = page.getByTestId("support-contacts");
+  expect((await contacts.boundingBox())!.y).toBeGreaterThan((await link.boundingBox())!.y);
+  await expectNoSidewaysScroll(page);
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`${back.href}$`));
+}
+
+/** The day / month / year dropdowns of a staff date (decisions → D19), found by the date's label. */
+export function dateField(scope: Page | Locator, label: string) {
+  const group = scope.getByRole("group", { name: label, exact: true });
+  return { group, day: group.getByLabel("Day"), month: group.getByLabel("Month"), year: group.getByLabel("Year") };
+}
+
+/** Picks a date (`YYYY-MM-DD`, or "" to clear it) in the staff date dropdowns. */
+export async function pickDate(scope: Page | Locator, label: string, iso: string) {
+  const field = dateField(scope, label);
+  if (!iso) return field.day.selectOption("");
+  const [year, month, day] = iso.split("-");
+  await field.day.selectOption(day);
+  await field.month.selectOption(month);
+  await field.year.selectOption(year);
+}
+
+/** The staff date dropdowns show this date (`YYYY-MM-DD`, or "" for none). */
+export async function expectDate(scope: Page | Locator, label: string, iso: string) {
+  const field = dateField(scope, label);
+  const [year = "", month = "", day = ""] = iso ? iso.split("-") : [];
+  await expect(field.day).toHaveValue(day);
+  await expect(field.month).toHaveValue(month);
+  await expect(field.year).toHaveValue(year);
 }
