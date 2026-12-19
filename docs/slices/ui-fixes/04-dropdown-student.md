@@ -1,5 +1,5 @@
 # 04: Our own dropdown, student forms
-Status: todo
+Status: done (commit b85903e, PR #16)
 Blocked by: 03
 Type: AFK
 Problems: 7, 8
