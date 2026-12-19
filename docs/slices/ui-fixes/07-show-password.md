@@ -1,5 +1,5 @@
 # 07: Show password
-Status: todo
+Status: done (ee0aeaa, PR #16)
 Blocked by: none
 Type: AFK
 Problems: 1
