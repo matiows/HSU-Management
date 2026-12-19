@@ -28,6 +28,11 @@ Start here (every new chat):
   so too when the owner is right and the agent was wrong. (Example of what
   went wrong: term dates were accepted as optional, and course history
   couldn't be put in order later.)
+- **Check before confirming.** A question that leans towards an answer ("this
+  fixes it, right?") gets the same check as a neutral one: look at the code,
+  data or docs first, then answer with what is actually true, including "no",
+  "only partly" or "planned, not built yet". Never say yes because the
+  question expects it (owner, 19 Dec 2026).
 - One topic at a time. For every question give a recommendation plus a short
   explanation under each option. Use the multiple-choice question tool.
 - Formatting: bold only the question itself; options and body text stay plain.
