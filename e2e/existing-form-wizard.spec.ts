@@ -442,8 +442,7 @@ test.describe("existing form: wizard", () => {
       await findAndPick(page, `existing${tag}`);
       const picked = copy.existingForm.picked;
       const registeringAs = picked.registeringAs
-        .replace("{name}", `Existing${tag} E2E Student`)
-        .replace("{email}", `existing-${tag.toLowerCase()}@example.com`);
+        .replace("{student}", `Existing${tag} E2E Student · existing-${tag.toLowerCase()}@example.com`);
       await expect(page.getByTestId("registering-as")).toHaveText(
         `${registeringAs}${picked.searchAgain}${picked.contactToChange}`,
       );

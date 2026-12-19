@@ -5,6 +5,7 @@ import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
 import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
+import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { SCHOLARSHIP_CLAIM_LABEL, claimPaymentLines } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { directoryFilterOptions, getStudentPage, listStudentChangeHistory } from "@/lib/students";
@@ -19,11 +20,6 @@ import {
   StatusForm,
 } from "../student-forms";
 
-function display(value: string | null | undefined): string {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : "—";
-}
-
 function statusTone(status: string): "success" | "warning" | "danger" | "neutral" {
   if (status === "ACTIVE") return "success";
   if (status === "GRADUATED") return "neutral";
@@ -37,7 +33,17 @@ function resultTone(result: string): "success" | "warning" | "danger" | "neutral
   return "neutral";
 }
 
-function ProfileField({ label, value, readOnly = false }: { label: string; value: string; readOnly?: boolean }) {
+/** One known profile field; an empty one isn't shown at all. */
+function ProfileField({
+  label,
+  value,
+  readOnly = false,
+}: {
+  label: string;
+  value: string | null;
+  readOnly?: boolean;
+}) {
+  if (!value?.trim()) return null;
   return (
     <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-b border-line py-2 last:border-b-0">
       <dt className="text-12 text-muted">
@@ -118,8 +124,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             ) : null}
           </div>
           <dl className="flex flex-wrap gap-x-5 gap-y-0.5 pt-1" data-testid="student-contact">
-            <HeaderContact label="Phone" value={display(profile.phone)} />
-            <HeaderContact label="Email" value={display(profile.email)} />
+            <HeaderContact label="Phone" value={contactOrNotOnFile(profile.phone)} />
+            <HeaderContact label="Email" value={contactOrNotOnFile(profile.email)} />
           </dl>
         </PageHeader>
         {/* A resolved flag disappears (its section too, when it was the last), so its message shows here. */}
@@ -318,23 +324,23 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
 
         <SettingsSection title="Profile" description="Imported Populi fields. Messaging fields are not shown here.">
           <dl data-testid="student-profile">
-            <ProfileField label="Title" value={display(profile.title)} />
+            <ProfileField label="Title" value={profile.title} />
             <ProfileField label="First name" value={profile.firstName} />
-            <ProfileField label="Middle name" value={display(profile.middleName)} />
+            <ProfileField label="Middle name" value={profile.middleName} />
             <ProfileField label="Last name" value={profile.lastName} />
-            <ProfileField label="Phone" value={display(profile.phone)} />
-            <ProfileField label="Secondary phone" value={display(profile.secondaryPhone)} />
-            <ProfileField label="Email" value={display(profile.email)} />
-            <ProfileField label="Secondary email" value={display(profile.secondaryEmail)} />
-            <ProfileField label="Gender" value={display(profile.gender)} />
+            <ProfileField label="Phone" value={contactOrNotOnFile(profile.phone)} />
+            <ProfileField label="Secondary phone" value={profile.secondaryPhone} />
+            <ProfileField label="Email" value={contactOrNotOnFile(profile.email)} />
+            <ProfileField label="Secondary email" value={profile.secondaryEmail} />
+            <ProfileField label="Gender" value={profile.gender} />
             <ProfileField label="Date of birth" value={profile.dateOfBirthLabel} />
-            <ProfileField label="Address" value={display(profile.address)} />
-            <ProfileField label="Education" value={display(profile.education)} />
-            <ProfileField label="Church role" value={display(profile.churchServiceRole)} />
-            <ProfileField label="Church parish" value={display(profile.churchParish)} />
-            <ProfileField label="Program" value={display(profile.program)} />
-            <ProfileField label="Application term" value={display(profile.applicationTerm)} />
-            <ProfileField label="Application id" value={display(profile.applicationId)} readOnly />
+            <ProfileField label="Address" value={profile.address} />
+            <ProfileField label="Education" value={profile.education} />
+            <ProfileField label="Church role" value={profile.churchServiceRole} />
+            <ProfileField label="Church parish" value={profile.churchParish} />
+            <ProfileField label="Program" value={profile.program} />
+            <ProfileField label="Application term" value={profile.applicationTerm} />
+            <ProfileField label="Application id" value={profile.applicationId} readOnly />
             <ProfileField label="Status" value={profile.statusLabel} />
             <ProfileField label="Source" value={profile.sourceLabel} readOnly />
           </dl>

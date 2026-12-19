@@ -161,7 +161,7 @@ export const am = {
       error: "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
     },
     picked: {
-      registeringAs: "የሚመዘገቡት፦ {name} · {email}",
+      registeringAs: "የሚመዘገቡት፦ {student}",
       searchAgain: "እርስዎ አይደሉም? እንደገና ይፈልጉ",
       contactToChange: "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።",
     },

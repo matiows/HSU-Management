@@ -162,7 +162,7 @@ export const en: Messages = {
       error: "Something went wrong. Please try again.",
     },
     picked: {
-      registeringAs: "Registering as {name} · {email}",
+      registeringAs: "Registering as {student}",
       searchAgain: "Not you? Search again",
       contactToChange: "To change your details, use the details below to contact us.",
     },

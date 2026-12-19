@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { addisYear } from "../src/lib/date-rules";
+import { PROFILE_FIELDS } from "../src/lib/student-profile-rules";
 import {
   createTestCourse,
   createTestStaff,
@@ -927,7 +928,7 @@ test.describe("student page layout", () => {
     });
   }
 
-  test("the header shows status, phone and email, or a dash", async ({ page, isMobile }) => {
+  test("the header shows status, phone and email, or Not on file", async ({ page, isMobile }) => {
     if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
     const email = `a-rather-long-address-for-a-phone-${tag}@test.local`;
     const { student } = await setup({ phone: "+251 911-234-567", email });
@@ -944,7 +945,60 @@ test.describe("student page layout", () => {
     await expectNoSidewaysScroll(page);
 
     await page.goto(`/students/${bare.id}`);
-    await expect(contact.locator("dd")).toHaveText(["—", "—"]);
+    await expect(contact.locator("dd")).toHaveText(["Not on file", "Not on file"]);
+  });
+
+  test("the profile shows only what is known; the edit form still has every field", async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
+    const bare = await createDirectoryStudent({ firstName: "Bare" });
+    // Blank text counts as empty too.
+    await db.student.update({ where: { id: bare.id }, data: { address: "  ", education: "BA" } });
+    await signInAndWait(page, await createTestStaff("SUPER_ADMIN"));
+    await page.goto(`/students/${bare.id}`);
+
+    const profile = page.getByTestId("student-profile");
+    await expect(profile.locator("dt")).toHaveText([
+      "First name",
+      "Last name",
+      "Phone",
+      "Email",
+      "Education",
+      "Status",
+      /^Source/,
+    ]);
+    await expect(profile.locator("dd")).toHaveText([
+      "Bare",
+      `Dir${tag}`,
+      "Not on file",
+      "Not on file",
+      "BA",
+      "Active",
+      "Staff",
+    ]);
+    await expect(page.getByTestId("student-page")).not.toContainText("—");
+
+    await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
+    const form = page.getByTestId("profile-form");
+    for (const field of PROFILE_FIELDS) await expect(form.locator(`[name="${field}"]`), field).toHaveCount(1);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the directory list says when a phone or email is not on file", async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
+    await createDirectoryStudent({ firstName: "Bare" });
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students?q=Dir${tag}`);
+    for (const [cell, label] of [
+      ["row-phone", "Phone"],
+      ["row-email", "Email"],
+    ]) {
+      // Phones have no column headers, so the row names the missing field.
+      await expect(page.getByTestId(cell)).toHaveText(`${label}: Not on file`);
+      const name = (await page.getByTestId(cell).getByText(`${label}:`).boundingBox())!;
+      if (isMobile) expect(name.width).toBeGreaterThan(10);
+      else expect(name.width).toBeLessThanOrEqual(1);
+    }
+    await expectNoSidewaysScroll(page);
   });
 
   test("1280px: course history is full width, with whole labels named once", async ({ page, isMobile }) => {

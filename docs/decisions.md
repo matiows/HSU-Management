@@ -636,8 +636,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   Teacher+ set Not set / Passed / Failed for the selected students' matching
   registration, with a confirm that shows the count. Student status is never
   batch-edited.
-- Student page — profile (empty fields will be hidden, see UI fixes, second
-  review; not built yet): show all imported Populi fields (name parts, phones,
+- Student page — profile (empty fields are hidden, see UI fixes, second
+  review): show all imported Populi fields (name parts, phones,
   emails, gender, date of birth, address, education, church role/parish,
   program, application term / id) plus status and source. Hide Telegram
   fields (Slice 10). Source and application id are read-only. Super Admin
@@ -964,6 +964,9 @@ Spec and tickets: `docs/slices/ui-fixes/`. Not built yet.
 - **Profile:** empty fields are hidden, without a list of them. Phone and email
   always show, "Not on file" when empty. Replaces "show all imported Populi
   fields" (Slice 4).
+- **Existing form without an email** (ticket 10, owner, 20 Dec 2026): a
+  missing email is left out: "Registering as {name}" without a dash, and no
+  Email line on the thank-you page.
 - **Thank-you Save** (ticket 02, owner, 19 Dec 2026): after saving an edit,
   "Your changes were saved." · "ለውጦችዎ ተቀምጠዋል።" shows beside Edit
   response.

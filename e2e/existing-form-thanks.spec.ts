@@ -77,6 +77,30 @@ test.describe("existing form: thank-you, edit, cancel", () => {
     await db.student.deleteMany({ where: { firstName: `Existing${tag}` } });
   });
 
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`a student without an email: no dash and no empty Email line (${lang})`, async ({ page, isMobile }) => {
+      if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
+      const { student, first } = await setup(tag);
+      await db.student.update({ where: { id: student.id }, data: { email: null } });
+
+      await page.goto(`/register/existing?lang=${lang}`);
+      await findAndPick(page, `existing${tag}`);
+      await expect(page.getByTestId("registering-as").locator("p").first()).toHaveText(
+        copy.existingForm.picked.registeringAs.replace("{student}", `Existing${tag} E2E Student`),
+      );
+      await expectNoSidewaysScroll(page);
+
+      await registerWithTick(page, tag, first.id, `?lang=${lang}`);
+      const labels = copy.newForm.thanks.summary;
+      await expect(page.getByTestId("thanks-summary").locator("dt")).toHaveText([
+        labels.name,
+        labels.term,
+        labels.course,
+      ]);
+      await expectNoSidewaysScroll(page);
+    });
+  }
+
   test("summary, change term, untick with a receipt, then read-only (English)", async ({ page }) => {
     const { student, past, courseB, first, second } = await setup(tag);
     await registerWithTick(page, tag, first.id, "?lang=en");

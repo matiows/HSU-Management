@@ -168,10 +168,14 @@ export function formatStudentSource(source: StudentSource): string {
   return SOURCE_LABELS[source];
 }
 
-/** Calendar date of birth, e.g. "3 Jan 1998". */
-export function formatDateOfBirth(date: Date | null | undefined): string {
-  if (!date) return "—";
-  return formatDay(date);
+/** Calendar date of birth, e.g. "3 Jan 1998"; `null` when unknown (empty profile fields are hidden). */
+export function formatDateOfBirth(date: Date | null | undefined): string | null {
+  return date ? formatDay(date) : null;
+}
+
+/** Phone and email always show on staff pages, so staff notice a missing one. */
+export function contactOrNotOnFile(value: string | null | undefined): string {
+  return value?.trim() || "Not on file";
 }
 
 export function registrationActivityAt(reg: RegistrationActivity): Date {

@@ -90,7 +90,7 @@ export function ExistingThanksPanel({
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow label={copy.summary.name} value={summary.fullName} />
-        <SummaryRow label={copy.summary.email} value={summary.email} />
+        {summary.email.trim() && <SummaryRow label={copy.summary.email} value={summary.email} />}
         <SummaryRow label={copy.summary.term} value={summary.termLabel} />
         <SummaryRow label={copy.summary.course} value={lang === "am" ? summary.courseNameAm : summary.courseNameEn} />
       </dl>

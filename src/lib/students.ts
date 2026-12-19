@@ -208,7 +208,7 @@ export type StudentPageProfile = {
   secondaryEmail: string | null;
   gender: string | null;
   dateOfBirth: Date | null;
-  dateOfBirthLabel: string;
+  dateOfBirthLabel: string | null;
   address: string | null;
   education: string | null;
   churchServiceRole: string | null;

@@ -81,8 +81,7 @@ function Wizard({
           <div className="space-y-1 rounded-md border border-line bg-canvas p-3" data-testid="registering-as">
             <p className="break-words text-14 font-medium text-foreground">
               {fillText(copy.picked.registeringAs, {
-                name: picked.student.fullName,
-                email: picked.student.email ?? "—",
+                student: [picked.student.fullName, picked.student.email?.trim()].filter(Boolean).join(" · "),
               })}
             </p>
             <button
