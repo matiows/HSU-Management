@@ -375,6 +375,7 @@ test.describe("existing form: wizard", () => {
       await expectFieldError(receipt, copy.existingForm.errors.receiptRequired);
       await expect(cards.first()).toBeFocused();
       await expect(cards.first()).toBeInViewport({ ratio: 1 });
+      await expect(step.getByText(copy.existingForm.courseStep.pickCourse, { exact: true })).toBeInViewport({ ratio: 1 });
 
       await cards.first().click();
       await expectNoFieldError(group);

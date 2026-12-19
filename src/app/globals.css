@@ -50,6 +50,12 @@ body {
   outline-offset: 2px;
 }
 
+/* Scrolling to a field with an error keeps its label (above it) and focus outline on screen. */
+[aria-invalid="true"],
+[aria-invalid="true"] > button {
+  scroll-margin-block: 3rem;
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
