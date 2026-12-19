@@ -1,5 +1,5 @@
 # 08: Course history: one Save results button
-Status: todo
+Status: done (commit 3fc5060, PR #16)
 Blocked by: 01, 03
 Type: AFK
 Problems: 11
