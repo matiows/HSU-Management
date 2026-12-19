@@ -32,4 +32,7 @@ retaking an earlier course.
 - Already failing before this ticket (10 of 10 runs on the previous commit,
   production build): `existing-form-wizard.spec.ts` "Submit says what is
   missing" (am, desktop). After Submit the first course card is 99.2% in
-  view and the test wants 100%. Fix before the pass's pull request.
+  view and the test wants 100%. Fixed when closing the pass: the page
+  scrolled only until the card touched the top edge, hiding "pick a course"
+  and the focus outline. Fields with an error now keep 3rem of room
+  (`scroll-margin-block` in `globals.css`), and the test also checks the label.

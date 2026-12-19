@@ -95,5 +95,6 @@ merges). No migrations, so nothing goes to production before a merge.
 
 ## Status
 
-Planned 19 Dec 2026; tickets all todo. Sits before Slice 7 (owner). One
-ticket per chat; 08 + 11 may share one chat.
+All 13 tickets done, 19 Dec 2026; waiting for the owner to merge
+[PR #15](https://github.com/matiows/HSU-Management/pull/15). No migrations. Next: Term dates and order
+(`docs/slices/term-dates/`), then Slice 7.
