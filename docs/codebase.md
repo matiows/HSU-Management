@@ -22,7 +22,7 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
-| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection` (`wide` for full-width tables), `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components). **Student pages** use the student size: `studentButtonClass`, `studentInputClass`, `studentTextareaClass`, `studentCheckboxClass`, `studentLinkClass`, `<Field size="student">`, `<Dialog size="student">`; text `text-14` / `text-15`, hints `text-13`. Focus outline (`globals.css`): navy, gold inside `.on-navy`; white popups hanging from a navy bar need `.on-light` |
+| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection` (`wide` for full-width tables, `roomy` for a 32rem panel; title above the fields below 1024px), `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components). **Student pages** use the student size: `studentButtonClass`, `studentInputClass`, `studentTextareaClass`, `studentCheckboxClass`, `studentLinkClass`, `<Field size="student">`, `<Dialog size="student">`; text `text-14` / `text-15`, hints `text-13`. Focus outline (`globals.css`): navy, gold inside `.on-navy`; white popups hanging from a navy bar need `.on-light` |
 | Receipt file names / paths | `src/lib/file-rules.ts` (term slug, sanitize, Addis timestamp) |
 | Private Storage (signed temp upload, promote, HEIC→JPEG, tmp cleanup) | `src/lib/storage.ts`; cron `src/app/api/cron/cleanup-temp-files/route.ts` (`CRON_SECRET`) |
 | Default why-we-charge notes | `src/lib/payment-note-defaults.ts` (seeded into Settings) |
@@ -107,8 +107,13 @@ a slice may change them with a new migration.
   / year dropdowns sent as one `YYYY-MM-DD` field, so the server reads one
   value. `years="term"` or `"birth"`, `required` for no blank choice,
   `defaultValue` (follows the form's reset) or `value` + `onChange`. Each is
-  its own named group, so several fit on one page. Rules in `date-rules.ts`;
-  browser tests use `pickDate` / `expectDate` / `dateField` (`e2e/helpers.ts`).
+  its own named group, so several fit on one page. Built on `Dropdown`
+  (`compact` boxes); a whole date needs 15rem, so give its wrapper
+  `min-w-[15rem] flex-1` inside a `flex flex-wrap` row (see `TimeRow` in
+  `term-forms.tsx`: time moves under the date only when there's no room).
+  Rules in `date-rules.ts`; browser tests use `pickDate` / `expectDate` /
+  `dateField`, and `expectBoxesFit` + `CHECK_WIDTHS` measure that no box is
+  cut off or covers another (`e2e/helpers.ts`).
 
 ## Tests
 

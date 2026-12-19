@@ -6,13 +6,19 @@ import {
   createTestCourses,
   createTestStaff,
   createTestTerm,
+  CHECK_WIDTHS,
   dateField,
+  dropdown,
+  dropdownChoices,
+  expectBoxesFit,
   expectDate,
   expectNoSidewaysScroll,
+  expectPicked,
   expectTapArea,
   findTermByLabel,
   openSidebar,
   pickDate,
+  pickOption,
   registerTestStudent,
   removeTestData,
   signInAndWait,
@@ -288,14 +294,15 @@ test.describe("term date dropdowns", () => {
   test("day, month by name and year; years 2024 to this year + 2", async ({ page }) => {
     await signInAdmin(page, "/terms-courses/terms/new");
     await expect(page.locator('input[type="date"]')).toHaveCount(0);
+    await expect(page.locator("select")).toHaveCount(0);
     const start = dateField(page, "Start date (optional)");
-    await expect(start.day.locator("option")).toHaveText(["Day", ...Array.from({ length: 31 }, (_, i) => String(i + 1))]);
-    await expect(start.month.locator("option")).toHaveText([
+    expect(await dropdownChoices(start.day)).toEqual(["Day", ...Array.from({ length: 31 }, (_, i) => String(i + 1))]);
+    expect(await dropdownChoices(start.month)).toEqual([
       "Month", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ]);
     const thisYear = addisYear(new Date());
     const years = Array.from({ length: thisYear + 3 - 2024 }, (_, i) => String(2024 + i));
-    await expect(start.year.locator("option")).toHaveText(["Year", ...years]);
+    expect(await dropdownChoices(start.year)).toEqual(["Year", ...years]);
     await expectNoSidewaysScroll(page);
   });
 
@@ -313,17 +320,17 @@ test.describe("term date dropdowns", () => {
     await page.getByRole("button", { name: "Create term" }).click();
     await expect(page).toHaveURL("/terms-courses/terms/new");
 
-    await start.day.selectOption("28");
+    await pickOption(start.day, "28");
     await expect(start.group.getByTestId("date-problem")).toHaveCount(0);
-    await end.day.selectOption("30");
+    await pickOption(end.day, "30");
     await expect(end.group.getByTestId("date-problem")).toHaveCount(0);
     await page.getByRole("button", { name: "Create term" }).click();
     await expect(end.group.getByTestId("date-problem")).toHaveText("Pick the day, month and year.");
     await expect(page).toHaveURL("/terms-courses/terms/new");
     expect(await findTermByLabel(label).catch(() => null)).toBeNull();
 
-    await end.month.selectOption("04");
-    await end.year.selectOption("2027");
+    await pickOption(end.month, "04");
+    await pickOption(end.year, "2027");
     await page.getByRole("button", { name: "Create term" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
     expect(await findTermByLabel(label)).toMatchObject({
@@ -333,7 +340,7 @@ test.describe("term date dropdowns", () => {
     await page.reload();
     await expectDate(page, "Start date (optional)", "2027-02-28");
     await expectDate(page, "End date (optional)", "2027-04-30");
-    await expect(start.month.locator("option:checked")).toHaveText("Feb");
+    await expect(start.month).toHaveText("Feb");
   });
 
   test("the blank choice clears a saved date; a saved year outside the range is kept", async ({ page }) => {
@@ -345,7 +352,7 @@ test.describe("term date dropdowns", () => {
     await expectDate(page, "Start date (optional)", "2102-11-01");
     await expectDate(page, "End date (optional)", "2102-12-20");
 
-    await dateField(page, "End date (optional)").year.selectOption("");
+    await pickOption(dateField(page, "End date (optional)").year, "");
     await expectDate(page, "End date (optional)", "");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Changes saved.")).toBeVisible();
@@ -380,6 +387,84 @@ test.describe("terms list", () => {
   });
 });
 
+/** Where the label, date boxes and time boxes of an Opens / Closes row sit. */
+async function timeRowLayout(page: Page, label: "Opens" | "Closes") {
+  const row = page.getByRole("group", { name: label, exact: true });
+  return row.evaluate((el) => {
+    const box = (e: Element) => e.getBoundingClientRect();
+    const name = el.querySelector("[data-testid=time-row-label]")!;
+    const date = [...el.querySelectorAll("[data-date-boxes] [data-dropdown]")].map(box);
+    const time = [...el.querySelectorAll("[data-time] [data-dropdown]")].map(box);
+    const middle = (r: DOMRect) => r.top + r.height / 2;
+    return {
+      labelMiddle: middle(box(name)),
+      dateTops: date.map((r) => r.top),
+      dateMiddle: middle(date[0]),
+      dateBottom: date[0].bottom,
+      dateLeft: date[0].left,
+      dateRight: date[2].right,
+      timeTops: time.map((r) => r.top),
+      timeLeft: time[0].left,
+      // Room needed for one line: label, the narrowest whole date (15rem), the time, and the gaps.
+      needed: box(name).width + 8 + 240 + 8 + box(el.querySelector("[data-time]")!).width,
+      room: box(el).width,
+    };
+  });
+}
+
+test.describe("date and time boxes fit", () => {
+  test.skip(({ isMobile }) => isMobile, "Checks every width itself, from 360px up.");
+
+  test("new term: start and end dates are fully readable at every width", async ({ page }) => {
+    await signInAdmin(page, "/terms-courses/terms/new");
+    const dates = page.locator("main");
+    await pickDate(page, "End date (optional)", "2026-05-31");
+    for (const width of CHECK_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      // Start stays blank ("Day", "Month", "Year"), End is filled: both must fit.
+      await expectBoxesFit(dates);
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
+  test("term page: dates, and Opens / Closes on one line, time below only when there's no room", async ({ page }) => {
+    const course = await createTestCourse(tag);
+    const term = await createTestTerm(testTermLabel(tag), [course.id], {
+      startsOn: new Date("2026-09-30T00:00:00Z"),
+      endsOn: new Date("2026-12-31T00:00:00Z"),
+    });
+    await signInAdmin(page, `/terms-courses/terms/${term.id}`);
+    await expect(page.locator("select")).toHaveCount(0);
+    await pickDate(page, "Opening date", "2028-05-28");
+    await pickOption(page.getByRole("combobox", { name: "Opening hour" }), "12");
+    await pickOption(page.getByRole("combobox", { name: "Opening minutes" }), "45");
+    await pickOption(page.getByRole("combobox", { name: "Opening AM or PM" }), "PM");
+    // Closes stays blank: its placeholders must fit too.
+
+    for (const width of CHECK_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectBoxesFit(page.locator("main"));
+      await expectNoSidewaysScroll(page);
+      for (const label of ["Opens", "Closes"] as const) {
+        const row = await timeRowLayout(page, label);
+        const where = `${label} at ${width}px`;
+        // The three date boxes always share a line, and the label sits level with them.
+        for (const top of row.dateTops) expect(top, where).toBeCloseTo(row.dateTops[0], 0);
+        expect(row.labelMiddle, where).toBeCloseTo(row.dateMiddle, 0);
+        for (const top of row.timeTops) expect(top, where).toBeCloseTo(row.timeTops[0], 0);
+        const oneLine = Math.abs(row.timeTops[0] - row.dateTops[0]) < 1;
+        if (width === 1280) expect(oneLine, `${where}: one line`).toBe(true);
+        // Moved down only when it can't fit beside the date: then it starts under the date.
+        if (!oneLine) {
+          expect(row.room, `${where}: room`).toBeLessThan(row.needed);
+          expect(row.timeTops[0], where).toBeGreaterThan(row.dateBottom);
+          expect(row.timeLeft, where).toBeCloseTo(row.dateLeft, 0);
+        }
+      }
+    }
+  });
+});
+
 test.describe("opening registration", () => {
   test("Open now opens the term; Close now closes it", async ({ page }) => {
     const course = await createTestCourse(tag);
@@ -390,7 +475,7 @@ test.describe("opening registration", () => {
     await expect(page.getByTestId("term-status")).toHaveText("Open");
     const opened = addisInputs((await findTermByLabel(term.label)).opensAt);
     await expectDate(page, "Opening date", opened.date);
-    await expect(page.getByLabel("Opening minutes")).toHaveValue(opened.minute);
+    await expectPicked(dropdown(page, "opensMinute"), opened.minute);
     await page.getByRole("button", { name: "Close now" }).click();
     await expect(page.getByTestId("term-status")).toHaveText("Closed");
   });
@@ -401,30 +486,30 @@ test.describe("opening registration", () => {
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
     await expect(page.getByText("All times are Addis Ababa time.")).toBeVisible();
     await pickDate(page, "Opening date", "2028-12-15");
-    await page.getByLabel("Opening hour").selectOption("9");
-    await page.getByLabel("Opening minutes").selectOption("15");
-    await page.getByLabel("Opening AM or PM").selectOption("AM");
+    await pickOption(page.getByRole("combobox", { name: "Opening hour" }), "9");
+    await pickOption(page.getByRole("combobox", { name: "Opening minutes" }), "15");
+    await pickOption(page.getByRole("combobox", { name: "Opening AM or PM" }), "AM");
     await pickDate(page, "Closing date", "2028-12-31");
-    await page.getByLabel("Closing hour").selectOption("6");
-    await page.getByLabel("Closing minutes").selectOption("00");
-    await page.getByLabel("Closing AM or PM").selectOption("PM");
+    await pickOption(page.getByRole("combobox", { name: "Closing hour" }), "6");
+    await pickOption(page.getByRole("combobox", { name: "Closing minutes" }), "00");
+    await pickOption(page.getByRole("combobox", { name: "Closing AM or PM" }), "PM");
     await page.getByRole("button", { name: "Save schedule" }).click();
     await continuePastOverlap(page, "Save anyway");
     await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2028, 9:15 AM, closes 31 Dec 2028, 6:00 PM");
     const saved = await findTermByLabel(term.label);
     expect(saved.opensAt).toEqual(new Date("2028-12-15T06:15:00Z"));
     expect(saved.closesAt).toEqual(new Date("2028-12-31T15:00:00Z"));
-    await expect(page.getByLabel("Opening minutes")).toHaveValue("15");
-    await expect(page.getByLabel("Closing AM or PM")).toHaveValue("PM");
+    await expectPicked(dropdown(page, "opensMinute"), "15");
+    await expectPicked(dropdown(page, "closesPeriod"), "PM");
     await page.reload();
     await expectDate(page, "Opening date", "2028-12-15");
     await expectDate(page, "Closing date", "2028-12-31");
-    await expect(page.getByLabel("Opening hour")).toHaveValue("9");
+    await expectPicked(dropdown(page, "opensHour"), "9");
 
     // The blank choice clears the closing date: registration then stays open until closed.
-    await dateField(page, "Closing date").month.selectOption("");
+    await pickOption(dateField(page, "Closing date").month, "");
     await expectDate(page, "Closing date", "");
-    await expect(page.getByLabel("Closing hour")).toBeDisabled();
+    await expect(dropdown(page, "closesHour")).toBeDisabled();
     await page.getByRole("button", { name: "Save schedule" }).click();
     await continuePastOverlap(page, "Save anyway");
     await expect.poll(async () => (await findTermByLabel(term.label)).closesAt).toBeNull();
@@ -437,19 +522,19 @@ test.describe("opening registration", () => {
     const course = await createTestCourse(tag);
     const term = await createTestTerm(testTermLabel(tag), [course.id]);
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
-    await expect(page.getByLabel("Opening hour")).toBeDisabled();
+    await expect(dropdown(page, "opensHour")).toBeDisabled();
     // Only a full date fills the time.
-    await dateField(page, "Opening date").day.selectOption("15");
-    await dateField(page, "Opening date").month.selectOption("12");
-    await expect(page.getByLabel("Opening hour")).toBeDisabled();
-    await dateField(page, "Opening date").year.selectOption("2028");
-    await expect(page.getByLabel("Opening hour")).toHaveValue("12");
-    await expect(page.getByLabel("Opening minutes")).toHaveValue("00");
-    await expect(page.getByLabel("Opening AM or PM")).toHaveValue("AM");
+    await pickOption(dateField(page, "Opening date").day, "15");
+    await pickOption(dateField(page, "Opening date").month, "12");
+    await expect(dropdown(page, "opensHour")).toBeDisabled();
+    await pickOption(dateField(page, "Opening date").year, "2028");
+    await expectPicked(dropdown(page, "opensHour"), "12");
+    await expectPicked(dropdown(page, "opensMinute"), "00");
+    await expectPicked(dropdown(page, "opensPeriod"), "AM");
     await pickDate(page, "Closing date", "2028-12-31");
-    await expect(page.getByLabel("Closing hour")).toHaveValue("11");
-    await expect(page.getByLabel("Closing minutes")).toHaveValue("59");
-    await expect(page.getByLabel("Closing AM or PM")).toHaveValue("PM");
+    await expectPicked(dropdown(page, "closesHour"), "11");
+    await expectPicked(dropdown(page, "closesMinute"), "59");
+    await expectPicked(dropdown(page, "closesPeriod"), "PM");
     await page.getByRole("button", { name: "Save schedule" }).click();
     await continuePastOverlap(page, "Save anyway");
     await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2028, 12:00 AM, closes 31 Dec 2028, 11:59 PM");

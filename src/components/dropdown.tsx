@@ -8,6 +8,9 @@ import { inputClass, studentInputClass } from "./styles";
 
 export type DropdownOption = { value: string; label: string };
 
+// The staff box with less padding on the sides (padding classes can't be overridden by adding another).
+const COMPACT_BOX = inputClass.replace("px-2.5", "tabular px-2");
+
 /** Sets the input as if the person had typed it, so `onChange` runs here and on the `<form>`. */
 function enterValue(input: HTMLInputElement, value: string) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -27,6 +30,10 @@ function enterValue(input: HTMLInputElement, value: string) {
  *
  * Student pages use `size="student"` (bigger text and rows, long text wraps
  * instead of being cut off) and pass their own message as `error`.
+ *
+ * `compact` boxes (date and time parts) have less padding so short choices
+ * such as "Sep" or "PM" fit in a narrow box; `invalid` + `describedBy` mark a
+ * box wrong when the message is shown by the control around it.
  */
 export function Dropdown({
   name,
@@ -42,6 +49,10 @@ export function Dropdown({
   requiredMessage = "Choose one from the list.",
   error,
   disabled = false,
+  compact = false,
+  invalid = false,
+  describedBy,
+  onInvalid,
   value,
   defaultValue = "",
   onChange,
@@ -62,6 +73,12 @@ export function Dropdown({
   /** A message decided by the form, shown under the box (`required` has its own). */
   error?: string | null;
   disabled?: boolean;
+  compact?: boolean;
+  invalid?: boolean;
+  /** The id of a message shown outside the dropdown, e.g. under a whole date. */
+  describedBy?: string;
+  /** Runs when the form refuses to send because of this dropdown. */
+  onInvalid?: () => void;
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
@@ -75,6 +92,7 @@ export function Dropdown({
   const current = controlled ? value : own;
   const chosen = options.find((option) => option.value === current);
   const problem = error || (required && !current && triedToSave ? requiredMessage : null);
+  const marked = !!problem || invalid;
   const student = size === "student";
   const labelId = useId();
   const problemId = useId();
@@ -114,13 +132,15 @@ export function Dropdown({
     // Our message replaces the browser's bubble, so moving to the first wrong field is up to us.
     event.preventDefault();
     setTriedToSave(true);
+    onInvalid?.();
     const controls = [...(event.currentTarget.form?.elements ?? [])] as HTMLInputElement[];
     const firstWrong = controls.find((el) => el.tagName !== "FIELDSET" && el.willValidate && !el.validity.valid);
     if (firstWrong === event.currentTarget) trigger.current?.focus();
   }
 
   return (
-    <div className={layout === "inline" ? "flex items-center gap-2" : "min-w-0 space-y-1"}>
+    // A column with gaps rather than margins: a hidden label then takes no room, so boxes line up.
+    <div className={layout === "inline" ? "flex items-center gap-2" : "flex min-w-0 flex-col gap-1"}>
       <Select.Root
         items={options}
         value={chosen ? chosen.value : null}
@@ -139,12 +159,12 @@ export function Dropdown({
           aria-labelledby={ariaLabel ? undefined : labelId}
           // Not `required` on Select.Root: its own hidden field would show a second, browser message.
           aria-required={required || undefined}
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={[problem && problemId, hint && hintId].filter(Boolean).join(" ") || undefined}
+          aria-invalid={marked || undefined}
+          aria-describedby={[problem && problemId, describedBy, hint && hintId].filter(Boolean).join(" ") || undefined}
           data-testid={testId}
           data-dropdown={name}
           data-value={current}
-          className={`${student ? `${studentInputClass} py-2 sm:py-1.5` : inputClass} flex items-center justify-between gap-2 text-left aria-[invalid=true]:border-danger data-[popup-open]:border-brand`}
+          className={`${student ? `${studentInputClass} py-2 sm:py-1.5` : compact ? COMPACT_BOX : inputClass} flex items-center justify-between text-left aria-[invalid=true]:border-danger data-[popup-open]:border-brand ${compact ? "gap-1" : "gap-2"}`}
         >
           <span className={`min-w-0 ${student ? "break-words" : "truncate"} ${chosen ? "" : "text-faint"}`}>{chosen?.label ?? placeholder}</span>
           {/* The icon has empty space inside it; pulling it out lines the arrow up with the padding. */}

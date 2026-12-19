@@ -341,27 +341,65 @@ export async function keepThenCancel(page: Page, lang: "am" | "en", back: { name
 /** The day / month / year dropdowns of a staff date (decisions → D19), found by the date's label. */
 export function dateField(scope: Page | Locator, label: string) {
   const group = scope.getByRole("group", { name: label, exact: true });
-  return { group, day: group.getByLabel("Day"), month: group.getByLabel("Month"), year: group.getByLabel("Year") };
+  const part = (name: string) => group.getByRole("combobox", { name, exact: true });
+  return { group, day: part("Day"), month: part("Month"), year: part("Year") };
 }
 
 /** Picks a date (`YYYY-MM-DD`, or "" to clear it) in the staff date dropdowns. */
 export async function pickDate(scope: Page | Locator, label: string, iso: string) {
   const field = dateField(scope, label);
-  if (!iso) return field.day.selectOption("");
+  if (!iso) return pickOption(field.day, "");
   const [year, month, day] = iso.split("-");
-  await field.day.selectOption(day);
-  await field.month.selectOption(month);
-  await field.year.selectOption(year);
+  await pickOption(field.day, day);
+  await pickOption(field.month, month);
+  await pickOption(field.year, year);
 }
 
 /** The staff date dropdowns show this date (`YYYY-MM-DD`, or "" for none). */
 export async function expectDate(scope: Page | Locator, label: string, iso: string) {
   const field = dateField(scope, label);
   const [year = "", month = "", day = ""] = iso ? iso.split("-") : [];
-  await expect(field.day).toHaveValue(day);
-  await expect(field.month).toHaveValue(month);
-  await expect(field.year).toHaveValue(year);
+  await expectPicked(field.day, day);
+  await expectPicked(field.month, month);
+  await expectPicked(field.year, year);
 }
+
+/** The text of every choice in a dropdown's list (opened, read, closed again). */
+export async function dropdownChoices(box: Locator) {
+  const list = await openDropdown(box);
+  const texts = await list.getByRole("option").allTextContents();
+  await box.page().keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  return texts;
+}
+
+/**
+ * Measures the dropdown boxes inside `scope`: each shows its whole text (nothing cut off by
+ * the box) and no box covers another. Checking the value alone misses both.
+ */
+export async function expectBoxesFit(scope: Locator) {
+  const problems = await scope.evaluate((root) => {
+    const found: string[] = [];
+    const boxes = [...root.querySelectorAll<HTMLElement>("[data-dropdown]")].filter((box) => box.offsetParent);
+    const rects = boxes.map((box) => box.getBoundingClientRect());
+    const name = (box: HTMLElement) => `${box.getAttribute("aria-label") ?? box.dataset.dropdown}`;
+    boxes.forEach((box, i) => {
+      const text = box.querySelector("span")!;
+      if (text.scrollWidth > text.clientWidth + 0.5) found.push(`${name(box)}: "${text.textContent}" is cut off`);
+      if (text.getBoundingClientRect().right > rects[i].right + 0.5) found.push(`${name(box)}: text sticks out`);
+      for (let j = i + 1; j < boxes.length; j++) {
+        const [a, b] = [rects[i], rects[j]];
+        const cover = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        if (cover) found.push(`${name(box)} covers ${name(boxes[j])}`);
+      }
+    });
+    return found;
+  });
+  expect(problems).toEqual([]);
+}
+
+/** The widths every date is checked at: phone, the narrowest staff panels (next to the sidebar), desktop. */
+export const CHECK_WIDTHS = [360, 640, 768, 900, 1024, 1280];
 
 /**
  * The message is on screen without scrolling (not under the top bar, not below the fold) and

@@ -55,7 +55,7 @@ export default async function TermPage({
       <DoneNotice message={done === "created" ? "Term created." : undefined} className="pt-4" />
 
       <SettingsSection
-        title="Registration"
+        title="Registration" roomy
         description="Students can register while the term is open. Several terms may be open at once; students then choose."
       >
         <WindowPanel
@@ -67,7 +67,7 @@ export default async function TermPage({
       </SettingsSection>
 
       <SettingsSection
-        title="Details"
+        title="Details" roomy
         description={
           locked
             ? "Students have registered, so the label is locked. Dates, fee and adding courses still work."

@@ -8,16 +8,16 @@ Problems: 2, 3
 Every date is fully readable and lines up with the time beside it.
 
 ## Acceptance
-- [ ] Day, month and year are fully readable, with no overlap, at 360px, 768px,
+- [x] Day, month and year are fully readable, with no overlap, at 360px, 768px,
       1280px, and the narrowest width of each panel they sit in.
-- [ ] In Opens / Closes, the label, date boxes and time boxes share one line.
+- [x] In Opens / Closes, the label, date boxes and time boxes share one line.
       Where there is no room, the time goes on its own line below.
-- [ ] Uses the dropdown from ticket 03, including hour, minutes and AM / PM.
-- [ ] Every place is checked: new term and term details (start, end), schedule
+- [x] Uses the dropdown from ticket 03, including hour, minutes and AM / PM.
+- [x] Every place is checked: new term and term details (start, end), schedule
       (opens, closes), student date of birth.
-- [ ] Browser test measures that no box overlaps another and no chosen text is
+- [x] Browser test measures that no box overlaps another and no chosen text is
       cut off. The earlier tests only checked the value.
-- [ ] No `<select>` is left in the staff site.
+- [x] No `<select>` is left in the staff site.
 
 ## Notes
 - `src/components/date-select.tsx` (day and year have a fixed width, month

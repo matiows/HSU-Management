@@ -5,8 +5,11 @@ import {
   createTestCourse,
   createTestStaff,
   createTestTerm,
+  CHECK_WIDTHS,
   dateField,
   dropdown,
+  dropdownChoices,
+  expectBoxesFit,
   expectDate,
   expectNoSidewaysScroll,
   expectPicked,
@@ -662,6 +665,23 @@ test.describe("student status and result", () => {
 });
 
 test.describe("profile edit and past history", () => {
+  test("date of birth is fully readable at every width, blank or filled", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Checks every width itself, from 360px up.");
+    const student = await createDirectoryStudent({ firstName: "Born", lastName: `Wide${tag}`, phone: "0911000222" });
+    await signInAndWait(page, await createTestStaff("SUPER_ADMIN"));
+    await page.goto(`/students/${student.id}`);
+    await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
+    const form = page.getByTestId("profile-form");
+    for (const iso of ["", "1998-05-31"]) {
+      await pickDate(form, "Date of birth", iso);
+      for (const width of CHECK_WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectBoxesFit(form);
+        await expectNoSidewaysScroll(page);
+      }
+    }
+  });
+
   test("Super Admin edits the profile; source and application id stay read-only", async ({ page }) => {
     test.setTimeout(60_000);
     const student = await createDirectoryStudent({ firstName: "Edit", lastName: `Me${tag}`, phone: "0911000111" });
@@ -678,10 +698,11 @@ test.describe("profile edit and past history", () => {
     await expect(form.locator('input[type="date"]')).toHaveCount(0);
     // Years from 15 to 100 years ago, newest first.
     const thisYear = addisYear(new Date());
-    const birthYears = dateField(form, "Date of birth").year.locator("option");
-    await expect(birthYears).toHaveCount(87);
-    await expect(birthYears.nth(1)).toHaveText(String(thisYear - 15));
-    await expect(birthYears.last()).toHaveText(String(thisYear - 100));
+    await expect(form.locator("select")).toHaveCount(0);
+    const birthYears = await dropdownChoices(dateField(form, "Date of birth").year);
+    expect(birthYears).toHaveLength(87);
+    expect(birthYears[1]).toBe(String(thisYear - 15));
+    expect(birthYears.at(-1)).toBe(String(thisYear - 100));
 
     await form.locator('input[name="address"]').fill("Bole, Addis Ababa");
     await pickDate(form, "Date of birth", "1998-01-03");
@@ -710,7 +731,7 @@ test.describe("profile edit and past history", () => {
     // The blank choice clears it; a day the month doesn't have is refused.
     await pickDate(form, "Date of birth", "1998-02-30");
     await expect(form.getByTestId("date-problem")).toHaveText("30 Feb 1998 isn't a real date.");
-    await dateField(form, "Date of birth").day.selectOption("");
+    await pickOption(dateField(form, "Date of birth").day, "");
     await expectDate(form, "Date of birth", "");
     await form.getByRole("button", { name: "Save profile" }).click();
     await expect(form.getByTestId("form-success")).toHaveText(/Profile saved/);

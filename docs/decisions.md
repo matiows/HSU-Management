@@ -967,4 +967,10 @@ Spec and tickets: `docs/slices/ui-fixes/`. Not built yet.
 - **Thank-you Save** (ticket 02, owner, 19 Dec 2026): after saving an edit,
   "Your changes were saved." · "ለውጦችዎ ተቀምጠዋል።" shows beside Edit
   response.
+- **Room for dates** (ticket 05, owner, 20 Dec 2026): below 1024px every
+  settings section puts its title and description above the fields instead
+  of beside them, so fields get the full width (at 768px the panel was only
+  182px, too narrow for a whole date). The term page's Registration and
+  Details panels are wider (512px instead of 448px), so Opens / Closes fit on
+  one line on computers; where there is no room the time goes under the date.
 - **Order:** these fixes are built before the Term dates slice.
