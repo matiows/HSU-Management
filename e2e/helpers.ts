@@ -168,6 +168,19 @@ export async function findTermByLabel(label: string) {
   return db.term.findUniqueOrThrow({ where: { label }, include: { termCourses: true } });
 }
 
+/** The support contacts show once, as the last thing on the page. */
+export async function expectContactsOnceAtBottom(page: Page) {
+  const contacts = page.getByTestId("support-contacts");
+  await expect(contacts).toHaveCount(1);
+  await expect(contacts).toBeVisible();
+  const gap = await contacts.evaluate((el) => {
+    const main = el.closest("main")!;
+    const contentBottom = main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom);
+    return contentBottom - el.getBoundingClientRect().bottom;
+  });
+  expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+}
+
 /** The page fits the screen without sideways scrolling. */
 export async function expectNoSidewaysScroll(page: Page) {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({

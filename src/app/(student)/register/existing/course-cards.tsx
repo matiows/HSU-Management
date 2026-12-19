@@ -46,7 +46,7 @@ export function CourseCards({
               type="button"
               role="radio"
               aria-checked={selected}
-              className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
+              className={`flex w-full items-start gap-3 rounded-md border px-3 py-2 text-left transition-colors ${
                 selected
                   ? "border-brand bg-canvas ring-2 ring-gold/60"
                   : `${error ? "border-danger" : "border-field"} bg-white hover:border-brand`
@@ -55,10 +55,21 @@ export function CourseCards({
               data-testid="course-card"
               data-course-id={option.courseId}
             >
-              <span className="block break-words text-15 font-medium text-foreground">
-                {lang === "am" ? option.nameAm : option.nameEn}
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 bg-white ${
+                  selected ? "border-brand" : "border-field"
+                }`}
+                data-testid="course-card-mark"
+              >
+                {selected && <span className="size-2.5 rounded-full bg-brand" data-testid="course-card-mark-fill" />}
               </span>
-              <span className="block text-13 text-muted">{cardText(option)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-15 font-medium text-foreground">
+                  {lang === "am" ? option.nameAm : option.nameEn}
+                </span>
+                <span className="block text-13 text-muted">{cardText(option)}</span>
+              </span>
             </button>
           );
         })}

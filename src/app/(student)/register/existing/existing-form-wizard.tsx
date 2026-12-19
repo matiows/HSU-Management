@@ -98,15 +98,13 @@ function Wizard({
             <p className="text-13 text-muted" data-testid="contact-to-change">
               {copy.picked.contactToChange}
             </p>
-            {picked.kind === "ok" && <SupportContacts contacts={contacts} t={t.support} />}
           </div>
 
           {picked.kind === "blocked" ? (
-            <div className="space-y-3" data-testid={`block-${picked.reason.toLowerCase().replace(/_/g, "-")}`}>
+            <div data-testid={`block-${picked.reason.toLowerCase().replace(/_/g, "-")}`}>
               <p className="text-14 text-foreground" data-testid="block-message">
                 {blockMessage(picked, lang, copy.blocks)}
               </p>
-              <SupportContacts contacts={contacts} t={t.support} />
             </div>
           ) : (
             <ExistingSteps
@@ -122,6 +120,8 @@ function Wizard({
               onRefreshed={(fresh) => changePicked(fresh.kind === "missing" ? null : fresh)}
             />
           )}
+
+          <SupportContacts contacts={contacts} t={t.support} />
         </div>
       )}
     </section>

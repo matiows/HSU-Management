@@ -30,7 +30,7 @@ export function FindYourself({
 }) {
   const copy = t.existingForm.search;
   const [query, setQuery] = useState(saved?.query ?? "");
-  const [hint, setHint] = useState<string | null>(null);
+  const [tooShort, setTooShort] = useState(false);
   const [outcome, setOutcome] = useState<ExistingSearchOutcome | null>(saved?.outcome ?? null);
   const [error, setError] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -40,11 +40,11 @@ export function FindYourself({
     event.preventDefault();
     setError(false);
     if (parseSearchQuery(query).kind === "too_short") {
-      setHint(copy.tooShort);
+      setTooShort(true);
       setOutcome(null);
       return;
     }
-    setHint(null);
+    setTooShort(false);
     startTransition(async () => {
       try {
         setOutcome(await searchExistingAction(query));
@@ -75,7 +75,13 @@ export function FindYourself({
   return (
     <div className="space-y-4" data-testid="find-yourself">
       <form className="space-y-3" onSubmit={runSearch}>
-        <Field size="student" label={copy.label} hint={copy.hint} error={hint} errorTestId="search-hint">
+        <Field
+          size="student"
+          label={copy.label}
+          hint={tooShort ? undefined : copy.hint}
+          error={tooShort ? copy.tooShort : null}
+          errorTestId="search-hint"
+        >
           {(field) => (
             <input
               {...field}
@@ -86,7 +92,7 @@ export function FindYourself({
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setHint(null);
+                setTooShort(false);
               }}
               data-testid="existing-search-input"
             />
