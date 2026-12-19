@@ -80,7 +80,7 @@ export default async function CoursesPage() {
                 <RowAction
                   action={courseActiveAction.bind(null, course.id, !course.active)}
                   label={course.active ? `Retire ${course.nameEn}` : `Bring back ${course.nameEn}`}
-                  className="inline-flex h-7 w-[5.5rem] items-center justify-center rounded-md border border-line bg-white px-2 text-13 font-medium text-brand hover:bg-canvas disabled:opacity-60"
+                  className="inline-flex h-8 w-[5.5rem] items-center justify-center rounded-md border border-line bg-white px-2 text-13 font-medium text-brand hover:bg-canvas disabled:opacity-60 md:h-7"
                 >
                   {course.active ? "Retire" : "Bring back"}
                 </RowAction>

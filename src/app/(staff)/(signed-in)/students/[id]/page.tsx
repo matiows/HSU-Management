@@ -180,7 +180,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           description="Super Admin only. Source and application id can't be changed; use Status below for status."
         >
           <details data-testid="profile-edit">
-            <summary className="cursor-pointer text-13 font-medium text-brand">Edit profile fields</summary>
+            <summary className="cursor-pointer max-md:py-1.5 text-13 font-medium text-brand">Edit profile fields</summary>
             <div className="pt-3">
               <ProfileEditForm studentId={student.id} initial={profileInitial} />
             </div>

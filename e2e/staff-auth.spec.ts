@@ -2,6 +2,7 @@ import type { StaffRole } from "@prisma/client";
 import { expect, test, type Browser } from "@playwright/test";
 import {
   createTestStaff,
+  expectNoSidewaysScroll,
   findStaffByEmail,
   openAccountMenu,
   openSidebar,
@@ -20,6 +21,19 @@ async function newPage(browser: Browser) {
 }
 
 test.describe("signing in and out", () => {
+  test("on a phone the navy panel is compact and the form is near the top", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout only");
+    await page.goto("/");
+    const panel = (await page.getByTestId("sign-in-panel").boundingBox())!;
+    expect(panel.y).toBe(0);
+    expect(panel.width).toBe(360);
+    expect(panel.height).toBeLessThanOrEqual(140);
+    const heading = (await page.getByRole("heading", { level: 1, name: "Staff sign in" }).boundingBox())!;
+    expect(heading.y).toBeGreaterThanOrEqual(panel.height);
+    expect(heading.y).toBeLessThanOrEqual(300);
+    await expectNoSidewaysScroll(page);
+  });
+
   test("a wrong password and an unknown email show the same message", async ({ page }) => {
     const teacher = await createTestStaff("TEACHER");
 

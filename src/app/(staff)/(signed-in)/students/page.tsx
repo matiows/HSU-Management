@@ -15,6 +15,9 @@ import { BatchStudentList } from "./batch-results";
 
 const columns = "md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_7rem_minmax(0,1.6fr)_1rem]";
 
+// 32px tall on phones, 28px on wide screens.
+const pageButton = buttonClass("secondary", "max-md:h-8", "sm");
+
 export default async function StudentDirectoryPage({
   searchParams,
 }: {
@@ -186,21 +189,21 @@ export default async function StudentDirectoryPage({
         {list.pageCount > 1 && (
           <nav aria-label="Pagination" className="flex items-center gap-2">
             {list.page > 1 ? (
-              <StaffLink href={queryFor(list.page - 1)} className={buttonClass("secondary", "", "sm")}>
+              <StaffLink href={queryFor(list.page - 1)} className={pageButton}>
                 Previous
               </StaffLink>
             ) : (
-              <span className={`${buttonClass("secondary", "", "sm")} pointer-events-none opacity-40`}>Previous</span>
+              <span className={`${pageButton} pointer-events-none opacity-40`}>Previous</span>
             )}
             <span>
               Page {list.page} of {list.pageCount}
             </span>
             {list.page < list.pageCount ? (
-              <StaffLink href={queryFor(list.page + 1)} className={buttonClass("secondary", "", "sm")}>
+              <StaffLink href={queryFor(list.page + 1)} className={pageButton}>
                 Next
               </StaffLink>
             ) : (
-              <span className={`${buttonClass("secondary", "", "sm")} pointer-events-none opacity-40`}>Next</span>
+              <span className={`${pageButton} pointer-events-none opacity-40`}>Next</span>
             )}
           </nav>
         )}

@@ -5,6 +5,7 @@ import {
   createTestStaff,
   createTestTerm,
   expectNoSidewaysScroll,
+  expectTapArea,
   openSidebar,
   removeTestData,
   signInAndWait,
@@ -186,6 +187,30 @@ test.describe("student directory", () => {
     await signInAndWait(page, await createTestStaff("ASSISTANT"));
     await page.goto("/students");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Student directory");
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("on phones Previous / Next and Edit profile fields are easy to tap", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout only");
+    await db.student.createMany({
+      data: Array.from({ length: 101 }, (_, i) => ({
+        firstName: `Tap${String(i).padStart(3, "0")}`,
+        lastName: `Page${tag}`,
+        source: "STAFF" as const,
+      })),
+    });
+    const student = await db.student.findFirstOrThrow({ where: { lastName: `Page${tag}` } });
+    await signInAndWait(page, await createTestStaff("SUPER_ADMIN"));
+
+    await page.goto(`/students?q=Page${tag}&page=2`);
+    const links = page.getByRole("navigation", { name: "Pagination" }).getByRole("link");
+    await expect(links).toHaveText(["Previous", "Next"]);
+    await expectTapArea(links);
+    await expectNoSidewaysScroll(page);
+
+    await page.goto(`/students/${student.id}`);
+    await expectTapArea(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link"));
+    await expectTapArea(page.getByTestId("profile-edit").locator("summary"));
     await expectNoSidewaysScroll(page);
   });
 

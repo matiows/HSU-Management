@@ -178,10 +178,10 @@ export function PageTrail() {
   const trail = TRAILS.find((t) => pathname.startsWith(t.under));
   if (!trail) return null;
   return (
-    <nav aria-label="Breadcrumb" className="mb-3 min-w-0">
+    <nav aria-label="Breadcrumb" className="mb-3 min-w-0 max-md:-mt-2 max-md:mb-1">
       <ol className="flex items-center gap-1 text-12">
         <li className="truncate">
-          <StaffLink href={trail.href} className="text-muted hover:text-brand">
+          <StaffLink href={trail.href} className="text-muted hover:text-brand max-md:block max-md:truncate max-md:py-2">
             {trail.parent}
           </StaffLink>
         </li>

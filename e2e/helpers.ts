@@ -190,6 +190,17 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
 }
 
+/** Every match is big enough to tap on a phone: at least 32px tall and wide. */
+export async function expectTapArea(targets: Locator) {
+  await expect(targets.first()).toBeVisible();
+  for (const target of await targets.all()) {
+    const box = (await target.boundingBox())!;
+    const name = (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "";
+    expect(box.height, `height of "${name}"`).toBeGreaterThanOrEqual(32);
+    expect(box.width, `width of "${name}"`).toBeGreaterThanOrEqual(32);
+  }
+}
+
 /** The sidebar links; on phones they sit behind the menu button. */
 export async function openSidebar(page: Page) {
   const menuButton = page.getByRole("button", { name: "Open menu" });

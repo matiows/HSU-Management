@@ -6,6 +6,7 @@ import {
   createTestStaff,
   createTestTerm,
   expectNoSidewaysScroll,
+  expectTapArea,
   findTermByLabel,
   openSidebar,
   registerTestStudent,
@@ -150,6 +151,25 @@ test.describe("courses", () => {
     await expect(rowsFor(page)).toHaveText([new RegExp(`Second ${tag}`), new RegExp(`First ${tag}`)]);
     await page.getByRole("button", { name: `Move Second ${tag} down` }).click();
     await expect(rowsFor(page)).toHaveText([new RegExp(`First ${tag}`), new RegExp(`Second ${tag}`)]);
+  });
+
+  test("on phones the arrows, Edit and Retire are easy to tap, and Edit is as wide as Retire", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout only");
+    await createTestCourses([
+      { tag: `${tag}A`, nameEn: `First ${tag}` },
+      { tag: `${tag}B`, nameEn: `Second ${tag}` },
+    ]);
+    await signInAdmin(page, "/terms-courses/courses");
+    await expect(rowsFor(page)).toHaveCount(2);
+    for (const row of await rowsFor(page).all()) {
+      await expect(row.getByRole("button")).toHaveCount(4);
+      await expectTapArea(row.getByRole("button"));
+      const edit = (await row.getByRole("button", { name: /^Edit / }).boundingBox())!;
+      const retire = (await row.getByRole("button", { name: /^Retire / }).boundingBox())!;
+      expect(edit.width).toBe(retire.width);
+      expect(edit.height).toBe(retire.height);
+    }
+    await expectNoSidewaysScroll(page);
   });
 
   test("a retired course isn't offered for new terms until it's brought back", async ({ page }) => {
