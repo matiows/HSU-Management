@@ -115,9 +115,33 @@ the local keys.
 
 `npx tsx scripts/seed-local-half-students.ts` **replaces all local students**
 with half of `.research/students_confirmed.json` and gives them made-up course
-history (passed, failed, graduated …) to try the staff pages with. Local
-database only. The file holds real student data and is not in git, so the
-script only works on a Mac that has it.
+history. It refuses non-local database and Storage URLs. Staff logins, audit
+history and existing contacts stay; student receipts, grants and other linked
+records are replaced. Database replacement is transactional. Old local receipt
+objects are removed after commit; new fixture objects are removed on rollback.
+The source holds real student data and is not in git, so the script only works
+on a Mac that has it. Run this after tests to restore sample students.
+
+There are 22 repeating scenarios: all six statuses; no history; passed, failed
+and unset results; passed two courses; already registered; completed program;
+retake after fail; continue after fail; an earlier retake after a later course;
+feedback; a result-conflict flag; scholarship claim flags; New and Existing
+scholarship applications; a pending receipt; receipt plus application; and
+receipt plus scholarship claim. The receipts are marked **LOCAL SAMPLE** and
+each registration owns a separate object in private local Storage. The unpaid
+open-term and feedback examples use `NOT_SUBMITTED` for testing legacy unpaid
+rows. Review queues, grants and late submissions wait for their feature slices.
+
+The January 2027 term is open with all three courses, fee 1600; the three
+earlier sample terms are closed. These dates are fixed sample data for the
+December 2026 / January 2027 development period. If other local terms already
+exist, they are kept. `npm run db:seed` stays the small courses/term/settings
+seed used by tests; this optional script adds the student scenarios.
+
+After seeding, `.research/local-seed-scenarios.json` lists each scenario with
+the student's name and staff page path, making examples easy to find. It is
+gitignored because it contains real names. Implementation:
+`scripts/local-student-seed.ts`; coverage: `tests/db/local-student-seed.test.ts`.
 
 Sample terms run from the first Wednesday of their first month to the last
 Wednesday of their last month (`sampleTermDates` in `prisma/seed-data.ts`).

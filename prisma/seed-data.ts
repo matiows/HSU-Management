@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { DEFAULT_PAYMENT_NOTE_AM, DEFAULT_PAYMENT_NOTE_EN } from "../src/lib/payment-note-defaults";
 
 export const SEED_COURSES = [
@@ -35,7 +35,7 @@ export const SEED_TERM = {
 } as const;
 
 /** Local test data only. Safe to run repeatedly. */
-export async function seed(db: PrismaClient) {
+export async function seed(db: PrismaClient | Prisma.TransactionClient) {
   const courses = [];
   for (const course of SEED_COURSES) {
     courses.push(

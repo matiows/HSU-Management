@@ -7,7 +7,7 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Area | Path |
 |------|------|
 | Database schema / migrations | `prisma/schema.prisma`, `prisma/migrations/` |
-| Local sample data | `prisma/seed-data.ts` (`npm run db:seed`) |
+| Local sample data | `prisma/seed-data.ts` (`npm run db:seed`); optional student scenarios: `scripts/seed-local-half-students.ts` → `scripts/local-student-seed.ts` (see `docs/setup.md`) |
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
 | Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, latest registration (feedback only), course cards + `choice` from the furthest course in catalog order, block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
