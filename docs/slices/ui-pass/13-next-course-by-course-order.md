@@ -1,5 +1,5 @@
 # 13: Next course by course order
-Status: in progress
+Status: done (c7b02cb)
 Blocked by: none
 Type: AFK
 Findings: none (found while building ticket 11; owner, 19 Dec 2026)
@@ -11,20 +11,25 @@ student could be offered nothing when a term had no start date, or after
 retaking an earlier course.
 
 ## Acceptance
-- [ ] Next = the course after the furthest course taken, whichever term it
+- [x] Next = the course after the furthest course taken, whichever term it
       was in: passed 501 (Fall 3) and 502 (Spring 1), no start dates → 503.
-- [ ] Failed 501, passed 502, then passed the 501 retake → 503.
-- [ ] Furthest course Failed or Not set → next, or the same course again;
+- [x] Failed 501, passed 502, then passed the 501 retake → 503.
+- [x] Furthest course Failed or Not set → next, or the same course again;
       also when an earlier course was taken after it.
-- [ ] Passed courses are never offered; earlier fails never passed stay
+- [x] Passed courses are never offered; earlier fails never passed stay
       offered as a retake; the recorded `choice` goes by the furthest
       course's result (Passed if any attempt passed, else the last attempt).
-- [ ] "Finished" shows when the last course is passed and nothing is left to
+- [x] "Finished" shows when the last course is passed and nothing is left to
       retake, also when the last thing passed was an earlier course's retake.
-- [ ] The feedback question still asks about the latest registration.
-- [ ] Rule tests, database tests and the Existing-form browser tests pass.
+- [x] The feedback question still asks about the latest registration.
+- [x] Rule tests, database tests and the Existing-form browser tests pass,
+      except one that already failed before this ticket (see Notes).
 
 ## Notes
 - `src/lib/existing-student-rules.ts` (`furthestCourse`, `candidateCards`,
   `isFinishedProgram`). No database change, no wording change.
 - `docs/decisions.md` → Existing student form (Slice 6) → Course step.
+- Already failing before this ticket (10 of 10 runs on the previous commit,
+  production build): `existing-form-wizard.spec.ts` "Submit says what is
+  missing" (am, desktop). After Submit the first course card is 99.2% in
+  view and the test wants 100%. Fix before the pass's pull request.
