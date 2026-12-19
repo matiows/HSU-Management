@@ -8,7 +8,8 @@ lose what they typed by switching language. Staff find, read and update
 students faster: full-width course history, results visible in batch mode,
 filters that apply straight away, terms in a sensible order, and dates that
 can't be misread. Nothing changes what the site records; this pass is layout,
-wording and interaction only.
+wording and interaction only, except ticket 13 (added by the owner), which
+corrects which course the Existing form offers next.
 
 ## Decisions
 
@@ -68,6 +69,7 @@ wording and interaction only.
 | 10 | [Student page layout](10-student-page.md) | O15, O16, O17, D5, D15a | none | AFK |
 | 11 | [Terms list](11-terms-list.md) | O18, D14 | none | AFK |
 | 12 | [Staff date dropdowns](12-staff-date-dropdowns.md) | D19 | none | AFK |
+| 13 | [Next course by course order](13-next-course-by-course-order.md) | none (found while building 11) | none | AFK |
 
 D15 is split: D15a ("Teacher+" wording, student page) in 10, D15b (batch
 count) in 09.

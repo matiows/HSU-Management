@@ -34,6 +34,8 @@ grants).
 - A student with a previous course sees the optional feedback step (1–5 +
   comment, Skip); a student with no history goes straight to the course step
   with the starter course.
+- (Next / again now go by the furthest course in catalog order, not the
+  latest term: `docs/slices/ui-pass/13-next-course-by-course-order.md`.)
 - Course cards follow the rules: next course; the latest course again when
   Failed / Not set; earlier fails never passed since; only courses running
   in the chosen term; neutral wording; the right `choice` is recorded.

@@ -178,6 +178,22 @@ describe("getExistingPickState", () => {
     expect(state.terms[0].cards[0].termCourseId).toBe(tc.id);
   });
 
+  it("offers the course after the furthest one when an earlier course was retaken last", async () => {
+    const student = await createStudent();
+    await addHistory(student.id, courses.bible.id, "FAILED", "2025-01-01");
+    await addHistory(student.id, courses.science.id, "PASSED", "2025-06-01");
+    const retake = await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");
+    await createTermWith([courses.bible.id, courses.science.id, courses.apologetics.id], { open: true });
+    const state = await getExistingPickState(student.id, NOW);
+    expect(state.kind).toBe("ok");
+    if (state.kind !== "ok") return;
+    // Feedback still asks about the course they took last.
+    expect(state.previous?.registrationId).toBe(retake.id);
+    expect(state.terms[0].cards.map((c) => [c.courseId, c.kind, c.choice])).toEqual([
+      [courses.apologetics.id, "next", "NEXT_COURSE"],
+    ]);
+  });
+
   it("hides an open term they're already registered in and offers the other", async () => {
     const student = await createStudent();
     await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");

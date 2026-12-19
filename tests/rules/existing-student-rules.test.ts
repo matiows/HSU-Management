@@ -222,13 +222,42 @@ describe("courseCardsForTerm", () => {
       reg("c1", "FAILED", "2025-01-01"),
       reg("c1", "FAILED", "2025-06-01"),
     ];
-    // Latest is c1 failed: next is c2 (passed → dropped), c1 again once.
-    expect(cards(history)).toEqual([["c1", "again", "RETAKE"]]);
+    // The furthest course is c2 (passed): c3 is next, c1 again once.
+    expect(cards(history)).toEqual([
+      ["c3", "next", "NEXT_COURSE"],
+      ["c1", "again", "RETAKE"],
+    ]);
   });
 
-  it("records a next course that was failed before as a retake", () => {
+  it("goes on from the furthest course after an earlier one is retaken and passed", () => {
+    const history = [
+      reg("c1", "FAILED", "2025-01-01"),
+      reg("c2", "PASSED", "2025-06-01"),
+      reg("c1", "PASSED", "2026-01-01"),
+    ];
+    expect(cards(history)).toEqual([["c3", "next", "NEXT_COURSE"]]);
+  });
+
+  it("goes on from the furthest course whatever the terms say (no start dates, label numbers out of order)", () => {
+    const fall3 = { ...reg("c1", "PASSED", "2026-01-01"), term: term({ academicYear: "2026-2027", seasonNumber: 3 }) };
+    const spring1 = { ...reg("c2", "PASSED", "2026-01-02"), term: term({ academicYear: "2026-2027", seasonNumber: 1 }) };
+    expect(cards([fall3, spring1])).toEqual([["c3", "next", "NEXT_COURSE"]]);
+    expect(cards([spring1, fall3])).toEqual([["c3", "next", "NEXT_COURSE"]]);
+  });
+
+  it("a failed furthest course can be continued past or retaken, also when an earlier course came later", () => {
     const history = [reg("c2", "FAILED", "2025-01-01"), reg("c1", "PASSED", "2026-01-01")];
-    expect(cards(history)).toEqual([["c2", "again", "RETAKE"]]);
+    expect(cards(history)).toEqual([
+      ["c3", "next", "CONTINUE_AFTER_FAIL"],
+      ["c2", "again", "RETAKE"],
+    ]);
+  });
+
+  it("goes by the last attempt when the furthest course was taken more than once", () => {
+    const failed = reg("c1", "FAILED", "2025-01-01");
+    expect(cards([failed, reg("c1", "UNSET", "2026-01-01")])[0]).toEqual(["c2", "next", "NEXT_COURSE"]);
+    expect(cards([reg("c1", "UNSET", "2024-01-01"), failed])[0]).toEqual(["c2", "next", "CONTINUE_AFTER_FAIL"]);
+    expect(cards([failed, reg("c1", "PASSED", "2024-01-01")])).toEqual([["c2", "next", "NEXT_COURSE"]]);
   });
 
   it("drops retired or not-in-term courses", () => {
@@ -247,6 +276,16 @@ describe("existingRegistrationBlock", () => {
   it("is FINISHED when the last course is passed and nothing is left to retake", () => {
     expect(block([reg("c3", "PASSED", "2026-01-01")], [openTerm("open")])).toEqual({ state: "FINISHED" });
     expect(block([reg("c3", "PASSED", "2026-01-01")], [])).toEqual({ state: "FINISHED" });
+  });
+
+  it("is FINISHED when the last thing passed was a retake of an earlier course", () => {
+    const history = [
+      reg("c1", "FAILED", "2025-01-01"),
+      reg("c2", "PASSED", "2025-03-01"),
+      reg("c3", "PASSED", "2025-06-01"),
+      reg("c1", "PASSED", "2026-01-01"),
+    ];
+    expect(block(history, [openTerm("open")])).toEqual({ state: "FINISHED" });
   });
 
   it("is not finished when an earlier fail is still open", () => {

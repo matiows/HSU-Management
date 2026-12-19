@@ -168,7 +168,8 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   contacts plus a New-form link (Slice 6). Search details under **Existing
   student form (Slice 6)**.
 - Course choice rules: new (or no history) → first active catalog course (by
-  Admin order); passed → next course; failed → retake or continue to next;
+  Admin order); passed → next course (after the furthest one taken);
+  failed → retake or continue to next;
   result not set → same course again or next. Earlier failed courses never
   passed since can also be retaken. Shown as course cards (Slice 6).
 - Existing students have an "I already have a scholarship from St. Philip
@@ -347,12 +348,19 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Term first (only when more than one eligible open term), then course cards
   for that term. Payment sits below the cards on the same step, same layout
   as the New form.
-- "Latest" registration = newest term by start date (terms without one: by
-  academic year, then season number, then when the term was added).
+- **The order of the courses decides what comes next, not the terms**
+  (changed by the owner, 19 Dec 2026; it was "the course after the latest
+  one"). The student's *furthest* course = the one highest in the catalog
+  order among all they have taken, whichever term it was in. Retaking an
+  earlier course never moves a student back, and missing term dates don't
+  matter.
+- "Latest" registration (used for the feedback question) = newest term by
+  start date (terms without one: by academic year, then season number, then
+  when the term was added).
 - Cards (a single card is preselected; with several the student taps one):
-  - The next course after the latest one (catalog order), whatever the
-    latest result.
-  - The latest course again, when its result is Failed or Not set.
+  - The next course after the furthest one (catalog order), whatever the
+    furthest one's result.
+  - The furthest course again, when its result is Failed or Not set.
   - Any earlier course the student Failed and never Passed since.
   - Only courses in the chosen open term appear; a retired or not-running
     course simply doesn't appear. No cards → closed-style message +
@@ -430,9 +438,11 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 
 **Settled while building (owner, 18 Dec 2026)**
 
-- Next course already failed earlier and never passed: offered as "Take this
-  course again" and recorded as `RETAKE` (so a grant won't auto-apply in
-  Slice 8; staff review).
+- ~~Next course already failed earlier and never passed: offered as "Take
+  this course again"~~. Can't happen since 19 Dec 2026: the next course is
+  always one the student has never taken. A failed furthest course is offered
+  again as `RETAKE` (a grant won't auto-apply in Slice 8; staff review), next
+  to the course after it.
 - No open term, and "none of their courses is running", share one message:
   "Registration is not open right now. If you need help, use the contacts
   below." · "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን
@@ -514,10 +524,11 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   wording and keys are under **Track B** (owner may edit in testing).
 - Inside registration it's the conditional step 3 above. A standalone
   scholarship form also exists (anytime / staff-sent links), following the same
-  course rules from the student's latest registration.
+  course rules as the Existing form (next after the furthest course taken).
 - Which course they can apply for: New → first active catalog course (by Admin
   order); passed → next; failed → failed course or next; result not set →
-  previous and/or next.
+  previous and/or next. "Next" = after the furthest course taken, as on the
+  Existing form (19 Dec 2026).
 - Approve and Decline each have a default message; staff can edit it for that
   one send without changing the saved default. Archive is silent.
 - Review: Admin + Super Admin only; reviewers can see archives.
@@ -829,6 +840,9 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   date (term start / end, opening and closing dates, date of birth).
 - **Unanswered scholarship question** (ticket 02, 19 Dec 2026): each one shows
   EN "Answer this question." · AM "ይህን ጥያቄ ይመልሱ።" under it.
+- **Next course by course order** (ticket 13, 19 Dec 2026): the Existing form
+  offers the course after the furthest one taken, not after the latest term.
+  Details under Existing student form → Course step.
 - **D20 Student form layout:** the owner found the Existing form unclear ("a
   bunch of text in the middle of the page"). Two agent mockups were rejected.
   The owner will redesign the student forms in a separate chat; that work is

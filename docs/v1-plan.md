@@ -71,7 +71,7 @@ on `127.0.0.1` / `localhost`.
   Production has migration `existing_form_search_limit` (table
   `SearchLimit`; applied with the owner's yes on 18 Dec 2026). Before the
   merge, the owner adds `SEARCH_LIMIT_SECRET` in Vercel (Production).
-- **Next:** UI/UX pass, before Slice 7 (owner, 19 Dec 2026): 12 tickets
+- **Next:** UI/UX pass, before Slice 7 (owner, 19 Dec 2026): 13 tickets
   from the 18–19 Dec review, no database changes. Spec, findings and tickets
   in `docs/slices/ui-pass/`; decisions in `docs/decisions.md` → UI/UX pass.
   One ticket per chat (08 + 11 may share one). The student-form redesign
