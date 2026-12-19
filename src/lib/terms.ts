@@ -10,6 +10,7 @@ import {
   parseDate,
   parseFee,
   parseTermLabel,
+  sortTermsForList,
   termDatesProblem,
   windowProblem,
   windowState,
@@ -52,12 +53,9 @@ function findTerm(termId: string, client: Prisma.TransactionClient = db) {
   return client.term.findUnique({ where: { id: termId }, include: termInclude });
 }
 
-/** Newest start date first; terms without a start date on top, newest added first. */
-export function listTerms() {
-  return db.term.findMany({
-    include: termInclude,
-    orderBy: [{ startsOn: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
-  });
+/** Every term in the order of the Terms tab (`sortTermsForList`). */
+export async function listTerms(now = new Date()) {
+  return sortTermsForList(await db.term.findMany({ include: termInclude }), now);
 }
 
 export { findTerm as getTerm };

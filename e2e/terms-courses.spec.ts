@@ -274,6 +274,29 @@ test.describe("terms", () => {
   });
 });
 
+test.describe("terms list", () => {
+  test("shows open terms first and no dash under a term without dates", async ({ page }) => {
+    const course = await createTestCourse(tag);
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    const term = (year: number, window = {}) =>
+      createTestTerm(`${year}-${year + 1}: Fall 3 (e2e-${tag})`, [course.id], window);
+    const oldest = await term(2101);
+    const dated = await term(2102, { startsOn: day("2102-11-01") });
+    const scheduled = await term(2100, { opensAt: day("2099-12-01") });
+    const open = await term(2099, { opensAt: new Date(Date.now() - 60_000) });
+
+    await signInAdmin(page, "/terms-courses");
+    const rows = page.getByTestId("term-row").filter({ hasText: tag });
+    await expect(rows).toHaveText([open, scheduled, dated, oldest].map((t) => new RegExp(`^${t.label.slice(0, 9)}`)));
+    await expect(rows.nth(2)).toContainText("1 Nov 2102 – …");
+    for (const undated of [rows.nth(0), rows.nth(1), rows.nth(3)]) {
+      await expect(undated.getByTestId("term-dates")).toHaveCount(0);
+      await expect(undated).not.toContainText("—");
+    }
+    await expectNoSidewaysScroll(page);
+  });
+});
+
 test.describe("opening registration", () => {
   test("Open now opens the term; Close now closes it", async ({ page }) => {
     const course = await createTestCourse(tag);

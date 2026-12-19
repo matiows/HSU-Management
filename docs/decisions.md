@@ -40,9 +40,10 @@ ask, don't assume. When a new decision is made, add it here.
   (consecutive years, colon, any season word, a number, months in brackets),
   shows the year / season / number it read, and refuses a duplicate.
 - Optional start and end dates. List order (changed in the UI/UX pass,
-  19 Dec 2026): open and scheduled terms first; then newest first by start
-  date or, without one, by the academic year and season number read from the
-  label.
+  19 Dec 2026): open terms first, then scheduled ones, then the rest; each
+  group newest first by start date or, without one, by the label: academic
+  year, then season (Fall → Spring → Summer), then number. A season the site
+  doesn't know goes by its number, below the known seasons of that year.
 - Editable and deletable until the first student registers. After that the
   label is locked and the term can't be deleted; dates, fee and adding courses
   stay editable, and a course with registrations can't be unticked.
@@ -805,9 +806,11 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   still applies on Enter or Apply). On phones the filters fold behind a
   "Filters" button showing how many are set, e.g. "Filters (2)"; desktop
   unchanged.
-- **D14 Terms list order:** open and scheduled terms first, then newest first
-  by start date, or by year + season number from the label when there is no
-  start date. Replaces the order under Terms (Slice 2).
+- **D14 Terms list order:** open terms first, then scheduled, then the rest;
+  each newest first by start date, or by year + season (Fall → Spring →
+  Summer) + number from the label when there is no start date (season and
+  open-before-scheduled added while building ticket 11, 19 Dec 2026). Replaces
+  the order under Terms (Slice 2).
 - **D15 Staff wording:** "Teacher+" in staff descriptions becomes "Teachers,
   Admins and Super Admins". The batch button reads "Set result for {n}
   selected" and, with none ticked, is disabled with "Select students first".

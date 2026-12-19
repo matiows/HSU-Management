@@ -104,7 +104,7 @@ export async function createTestCourse(tag: string, nameEn = `Course ${tag}`) {
 export async function createTestTerm(
   label: string,
   courseIds: string[],
-  window: { opensAt?: Date; fee?: number } = {},
+  window: { opensAt?: Date; startsOn?: Date; fee?: number } = {},
 ) {
   return db.term.create({
     data: {
@@ -114,6 +114,7 @@ export async function createTestTerm(
       seasonNumber: 3,
       fee: window.fee ?? 1600,
       opensAt: window.opensAt,
+      startsOn: window.startsOn,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },
     },
   });
