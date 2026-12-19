@@ -6,6 +6,8 @@ import {
   createTestCourses,
   createTestTerm,
   expectNoSidewaysScroll,
+  expectPicked,
+  pickOption,
   removeTestData,
   testTag,
   testTermLabel,
@@ -109,7 +111,7 @@ test.describe("language switch keeps the New form", () => {
       await page.goto(`/register/new?lang=${from}`);
       await fillBasic(page, info);
       await page.getByTestId("continue-basic").click();
-      await page.getByTestId("term-picker").selectOption(term.id);
+      await pickOption(page.getByTestId("term-picker"), term.id);
       await uploadReceipt(page);
       const receiptName = "sample.jpg";
       await expect(page.getByTestId("receipt-ready")).toContainText(receiptName);
@@ -117,7 +119,7 @@ test.describe("language switch keeps the New form", () => {
 
       await switchLanguage(page, to);
       await expect(page.getByTestId("course-confirm")).toContainText(COPY[to].newForm.courseStep.courseLabel);
-      await expect(page.getByTestId("term-picker")).toHaveValue(term.id);
+      await expectPicked(page.getByTestId("term-picker"), term.id);
       await expect(page.getByTestId("receipt-ready")).toContainText(receiptName);
       await expect(page.getByTestId("scholarship-checkbox")).toBeChecked();
       await expectNoSidewaysScroll(page);
@@ -127,14 +129,14 @@ test.describe("language switch keeps the New form", () => {
       // Step 3, and back to the first language.
       await page.getByTestId("continue-basic").click();
       await page.getByTestId("continue-to-scholarship").click();
-      await page.getByTestId("scholarship-situation").selectOption("employed");
-      await page.getByTestId("scholarship-can-pay").selectOption("part");
+      await pickOption(page.getByTestId("scholarship-situation"), "employed");
+      await pickOption(page.getByTestId("scholarship-can-pay"), "part");
       await page.getByTestId("scholarship-need-reason").fill("Need partial help.");
       await page.getByTestId("scholarship-course-help").fill("ለማገልገል");
       await switchLanguage(page, from);
       await expect(page.getByTestId("scholarship-step")).toBeVisible();
-      await expect(page.getByTestId("scholarship-situation")).toHaveValue("employed");
-      await expect(page.getByTestId("scholarship-can-pay")).toHaveValue("part");
+      await expectPicked(page.getByTestId("scholarship-situation"), "employed");
+      await expectPicked(page.getByTestId("scholarship-can-pay"), "part");
       await expect(page.getByTestId("scholarship-need-reason")).toHaveValue("Need partial help.");
       await expect(page.getByTestId("scholarship-course-help")).toHaveValue("ለማገልገል");
       await expect(page.getByTestId("scholarship-other")).toHaveValue("");
@@ -159,7 +161,7 @@ test.describe("language switch keeps the New form", () => {
     await page.goto("/register/new?lang=en");
     await fillBasic(page, info);
     await page.getByTestId("continue-basic").click();
-    await page.getByTestId("term-picker").selectOption(term.id);
+    await pickOption(page.getByTestId("term-picker"), term.id);
     await uploadReceipt(page);
     await failedSwitch(page);
 
@@ -182,7 +184,7 @@ test.describe("language switch keeps the New form", () => {
     await page.goto("/register/new?lang=en");
     await fillBasic(page, basicInfo(tag));
     await page.getByTestId("continue-basic").click();
-    await page.getByTestId("term-picker").selectOption(term.id);
+    await pickOption(page.getByTestId("term-picker"), term.id);
     await uploadReceipt(page);
     await page.getByTestId("submit-new-form").click();
     await expect(page.getByTestId("new-form-thanks")).toBeVisible({ timeout: 15_000 });
@@ -251,10 +253,10 @@ test.describe("language switch keeps the Existing form", () => {
       await page.getByTestId("feedback-next").click();
       await tickConsiderMe(page);
       await page.getByTestId("continue-to-scholarship").click();
-      await page.getByTestId("scholarship-situation").selectOption("not_employed");
+      await pickOption(page.getByTestId("scholarship-situation"), "not_employed");
       await page.getByTestId("scholarship-need-reason").fill("No income now.");
       await switchLanguage(page, from);
-      await expect(page.getByTestId("scholarship-situation")).toHaveValue("not_employed");
+      await expectPicked(page.getByTestId("scholarship-situation"), "not_employed");
       await expect(page.getByTestId("scholarship-need-reason")).toHaveValue("No income now.");
       await page.getByTestId("back-to-payment").click();
       await expect(page.getByTestId("scholarship-checkbox")).toBeChecked();

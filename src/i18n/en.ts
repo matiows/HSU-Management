@@ -137,6 +137,7 @@ export const en: Messages = {
       close: "Close",
       save: "Save",
       saving: "Saving…",
+      saved: "Your changes were saved.",
       cancel: "Cancel registration",
       cancelConfirmTitle: "Cancel this registration?",
       cancelConfirmBody: "This registration will be removed. You can register again later if you need to.",
@@ -161,7 +162,7 @@ export const en: Messages = {
       error: "Something went wrong. Please try again.",
     },
     picked: {
-      registeringAs: "Registering as {name} · {email}",
+      registeringAs: "Registering as {student}",
       searchAgain: "Not you? Search again",
       contactToChange: "To change your details, use the details below to contact us.",
     },

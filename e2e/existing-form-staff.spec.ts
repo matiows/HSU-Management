@@ -4,6 +4,8 @@ import {
   createTestCourses,
   createTestStaff,
   createTestTerm,
+  expectBeside,
+  expectMessageType,
   expectNoSidewaysScroll,
   removeTestData,
   signInAndWait,
@@ -13,7 +15,8 @@ import {
 
 /** Slice 6 ticket 06: staff side of the Existing form (feedback on history, scholarship claim flag). */
 
-const CLAIM = "Claims a scholarship: none on file";
+const CLAIM = "Says they have a scholarship, but none is on file";
+const HINT = "This only removes the reminder. It doesn't change the registration or message the student.";
 
 let tag: string;
 
@@ -60,7 +63,7 @@ async function setup() {
 }
 
 test.describe("student page: Existing-form feedback and scholarship claim", () => {
-  test("Admin sees feedback on the history row and resolves the scholarship claim with a note", async ({ page }) => {
+  test("Admin sees feedback on the history row and marks the scholarship claim as checked with a note", async ({ page }) => {
     test.setTimeout(60_000);
     const { student, termLabel } = await setup();
     await signInAndWait(page, await createTestStaff("ADMIN"));
@@ -86,19 +89,39 @@ test.describe("student page: Existing-form feedback and scholarship claim", () =
     await expect(claimRow.getByTestId("history-scholarship-claim")).toContainText(CLAIM);
     await expectNoSidewaysScroll(page);
 
-    const resolve = page.getByTestId("resolve-scholarship-claim-form");
-    await resolve.getByLabel("Resolve note (optional)").fill("Grant confirmed");
-    await resolve.getByRole("button", { name: "Resolve" }).click();
-    await page
-      .getByRole("dialog", { name: "Resolve this scholarship claim?" })
-      .getByRole("button", { name: "Resolve" })
-      .click();
+    // A warning box: what the student said, course and term, receipt and hold.
+    await expectMessageType(flag, "warning");
+    await expect(flag).toContainText(termLabel);
+    await expect(flag).toContainText("No receipt uploaded");
+    await expect(flag).toContainText("On hold until they pay or a scholarship is found");
 
+    const form = page.getByTestId("mark-checked-form");
+    const button = form.getByRole("button", { name: "Mark as checked" });
+    await expect(button).toBeVisible();
+    await expectBeside(form.getByTestId("mark-checked-hint"), button);
+    await expect(form.getByTestId("mark-checked-hint")).toHaveText(HINT);
+
+    // The note opens only from "Add a note".
+    await expect(form.getByLabel("Note (optional)")).toHaveCount(0);
+    await form.getByRole("button", { name: "Add a note" }).click();
+    await expect(form.getByLabel("Note (optional)")).toBeFocused();
+    await expect(form.getByRole("button", { name: "Add a note" })).toHaveCount(0);
+    await form.getByLabel("Note (optional)").fill("Grant confirmed");
+
+    await button.click();
+    const dialog = page.getByRole("dialog", { name: "Mark this scholarship claim as checked?" });
+    await expect(dialog).toContainText(CLAIM);
+    await expect(dialog).toContainText(HINT);
+    await dialog.getByRole("button", { name: "Mark as checked" }).click();
+
+    const done = page.getByTestId("flags-message").getByTestId("form-success");
+    await expect(done).toHaveText("Scholarship claim marked as checked.");
+    await expect(done).toBeInViewport();
     await expect(page.getByTestId("scholarship-claim-list")).toHaveCount(0);
     await expect(claimRow.getByTestId("history-scholarship-claim")).toHaveCount(0);
     // The change-history panel keeps the entries it opened with; a reload shows the new one.
     await page.reload();
-    await expect(page.getByTestId("change-history")).toContainText("Resolved a scholarship claim");
+    await expect(page.getByTestId("change-history")).toContainText("Marked a scholarship claim as checked");
     await expect(page.getByTestId("scholarship-claim-list")).toHaveCount(0);
     const saved = await db.staffFlag.findFirstOrThrow({ where: { registration: { studentId: student.id } } });
     expect(saved).toMatchObject({ resolved: true, note: "Resolved: Grant confirmed" });
@@ -107,7 +130,7 @@ test.describe("student page: Existing-form feedback and scholarship claim", () =
   });
 
   for (const role of ["TEACHER", "ASSISTANT"] as const) {
-    test(`${role} sees the feedback and the flag but no Resolve control`, async ({ page }) => {
+    test(`${role} sees the feedback and the warning but no Mark as checked button`, async ({ page }) => {
       const { student } = await setup();
       await signInAndWait(page, await createTestStaff(role));
       await page.goto(`/students/${student.id}`);
@@ -115,9 +138,12 @@ test.describe("student page: Existing-form feedback and scholarship claim", () =
       await expect(
         page.getByTestId("history-row").filter({ hasText: `E2E-${tag}A` }).getByTestId("history-feedback"),
       ).toContainText(`Loved it ${tag}`);
-      await expect(page.getByTestId("scholarship-claim-flag")).toContainText(CLAIM);
-      await expect(page.getByTestId("resolve-scholarship-claim-form")).toHaveCount(0);
-      await expect(page.getByTestId("scholarship-claim-list").getByRole("button", { name: "Resolve" })).toHaveCount(0);
+      const flag = page.getByTestId("scholarship-claim-flag");
+      await expect(flag).toContainText(CLAIM);
+      await expectMessageType(flag, "warning");
+      await expect(flag).toContainText("On hold until they pay or a scholarship is found");
+      await expect(page.getByTestId("mark-checked-form")).toHaveCount(0);
+      await expect(page.getByTestId("scholarship-claim-list").getByRole("button")).toHaveCount(0);
       await expectNoSidewaysScroll(page);
     });
   }

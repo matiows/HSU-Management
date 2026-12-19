@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ConfirmSubmit, FormError, FormSuccess, inputClass } from "@/components/form-parts";
+import { ConfirmSubmit, FormError, FormSuccess, useSuccessUntilChange } from "@/components/form-parts";
+import { Dropdown } from "@/components/dropdown";
 import { StaffLink } from "@/components/staff-link";
 import { checkboxClass } from "@/components/styles";
 import { COURSE_RESULT_OPTIONS } from "@/lib/student-directory-rules";
@@ -32,6 +33,7 @@ export function BatchStudentList({
   // Only students still on the page count: the filters can change under the selection.
   const count = rows.filter((row) => selected.has(row.id)).length;
   const allSelected = rows.length > 0 && count === rows.length;
+  const { success, onChange } = useSuccessUntilChange(state);
 
   function toggle(id: string, checked: boolean) {
     const next = new Set(selected);
@@ -44,6 +46,7 @@ export function BatchStudentList({
     <div className="space-y-3" data-testid="batch-directory">
       <form
         action={action}
+        onChange={onChange}
         className="space-y-3"
         data-testid="batch-results"
       >
@@ -66,16 +69,15 @@ export function BatchStudentList({
               />
               Select all on this page ({rows.length})
             </label>
-            <label className="flex h-8 items-center gap-2">
-              <span className="whitespace-nowrap text-12 font-medium text-brand">Batch result</span>
-              <select name="result" className={inputClass} defaultValue="PASSED" data-testid="batch-result">
-                {COURSE_RESULT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Dropdown
+              name="result"
+              label="Batch result"
+              layout="inline"
+              labelClassName="whitespace-nowrap text-12 font-medium text-brand"
+              options={COURSE_RESULT_OPTIONS}
+              defaultValue="PASSED"
+              testId="batch-result"
+            />
             <ConfirmSubmit
               title="Batch set results?"
               body={`Set ${count} selected ${count === 1 ? "student" : "students"} on this page to the chosen result for ${courseLabel} · ${termLabel}?`}
@@ -88,8 +90,9 @@ export function BatchStudentList({
           <p className="text-12 text-muted">
             Only this page · {courseLabel} · {termLabel}
           </p>
+          {/* Right under the bar with the button; the list below can be long. */}
           <FormError message={state?.error} />
-          <FormSuccess message={state?.message} />
+          <FormSuccess message={success} />
         </div>
 
         <div className="overflow-hidden rounded-lg border border-line">

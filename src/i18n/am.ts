@@ -136,6 +136,7 @@ export const am = {
       close: "ዝጋ",
       save: "አስቀምጥ",
       saving: "በማስቀመጥ ላይ…",
+      saved: "ለውጦችዎ ተቀምጠዋል።",
       cancel: "ምዝገባ ሰርዝ",
       cancelConfirmTitle: "ምዝገባው ይሰረዝ?",
       cancelConfirmBody: "ይህ ምዝገባ ይሰረዛል። ከፈለጉ በኋላ እንደገና መመዝገብ ይችላሉ።",
@@ -160,7 +161,7 @@ export const am = {
       error: "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
     },
     picked: {
-      registeringAs: "የሚመዘገቡት፦ {name} · {email}",
+      registeringAs: "የሚመዘገቡት፦ {student}",
       searchAgain: "እርስዎ አይደሉም? እንደገና ይፈልጉ",
       contactToChange: "መረጃዎን ለመቀየር ከታች ያሉትን መረጃዎች ተጠቅመው ያግኙን።",
     },

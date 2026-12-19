@@ -55,6 +55,8 @@ const FLAG_NOT_FOUND = "That conflict flag was not found.";
 const CLAIM_NOT_FOUND = "That scholarship claim flag was not found.";
 const BAD_STATUS = "Choose a valid student status.";
 const BAD_RESULT = "Choose Not set, Passed or Failed.";
+const NO_RESULT_CHANGES = "Change at least one result first.";
+const RESULT_ROW_GONE = "One of these course history rows no longer exists. Nothing was saved. Reload the page and try again.";
 const TERM_NOT_FOUND = "That term was not found.";
 const COURSE_NOT_FOUND = "That course was not found.";
 const BATCH_NEEDS_FILTERS = "Choose both a course and a term before batch-setting results.";
@@ -206,7 +208,7 @@ export type StudentPageProfile = {
   secondaryEmail: string | null;
   gender: string | null;
   dateOfBirth: Date | null;
-  dateOfBirthLabel: string;
+  dateOfBirthLabel: string | null;
   address: string | null;
   education: string | null;
   churchServiceRole: string | null;
@@ -250,6 +252,8 @@ export type StudentScholarshipClaim = {
   label: string;
   termLabel: string;
   courseNameEn: string;
+  /** A receipt came with the registration (no receipt → on hold until they pay). */
+  hasReceipt: boolean;
 };
 
 export type StudentPage = {
@@ -349,6 +353,36 @@ async function syncResultConflictFlags(
   }
 }
 
+/**
+ * Sets one result inside an open transaction: its own audit row (when it changed) and its
+ * conflict check. Every way of setting a result goes through here.
+ */
+async function setResultIn(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  registration: { id: string; studentId: string; createdAt: Date; result: CourseResult },
+  result: CourseResult,
+) {
+  if (registration.result === result) {
+    await syncResultConflictFlags(tx, registration, result, actorId);
+    return;
+  }
+  await auditedChangeIn(
+    tx,
+    {
+      staffUserId: actorId,
+      action: "registration.setResult",
+      entityType: "Registration",
+      entityId: registration.id,
+    },
+    async () => {
+      const updated = await tx.registration.update({ where: { id: registration.id }, data: { result } });
+      await syncResultConflictFlags(tx, registration, result, actorId);
+      return { before: { result: registration.result }, after: { result: updated.result }, result: undefined };
+    },
+  );
+}
+
 /** Teacher+ set pass/fail on one registration; raises or clears conflict flags. */
 export async function setRegistrationResult(
   actorId: string,
@@ -362,31 +396,34 @@ export async function setRegistrationResult(
   const registration = await db.registration.findUnique({ where: { id: registrationId } });
   if (!registration) return fail(REGISTRATION_NOT_FOUND);
 
-  if (registration.result === result) {
-    await db.$transaction(async (tx) => {
-      await syncResultConflictFlags(tx, registration, result, actor.value.id);
-    });
-    return ok({ registrationId, studentId: registration.studentId });
-  }
-
-  await auditedChange(
-    {
-      staffUserId: actor.value.id,
-      action: "registration.setResult",
-      entityType: "Registration",
-      entityId: registrationId,
-    },
-    async (tx) => {
-      const updated = await tx.registration.update({ where: { id: registrationId }, data: { result } });
-      await syncResultConflictFlags(tx, registration, result, actor.value.id);
-      return {
-        before: { result: registration.result },
-        after: { result: updated.result },
-        result: { registrationId, studentId: registration.studentId },
-      };
-    },
-  );
+  await db.$transaction((tx) => setResultIn(tx, actor.value.id, registration, result));
   return ok({ registrationId, studentId: registration.studentId });
+}
+
+/** Teacher+ save several results of one student together: all of them, or none. */
+export async function saveStudentResults(
+  actorId: string,
+  studentId: string,
+  changes: { registrationId: string; result: CourseResult | string }[],
+): Promise<Result<{ saved: number }>> {
+  const actor = await resultsStatusActor(actorId);
+  if (!actor.ok) return actor;
+
+  const wanted = new Map<string, CourseResult>();
+  for (const { registrationId, result } of changes) {
+    if (!isCourseResult(result)) return fail(BAD_RESULT);
+    wanted.set(registrationId, result);
+  }
+  if (wanted.size === 0) return fail(NO_RESULT_CHANGES);
+
+  return db.$transaction(async (tx) => {
+    const registrations = await tx.registration.findMany({ where: { id: { in: [...wanted.keys()] }, studentId } });
+    if (registrations.length !== wanted.size) return fail(RESULT_ROW_GONE);
+    for (const registration of registrations) {
+      await setResultIn(tx, actor.value.id, registration, wanted.get(registration.id)!);
+    }
+    return ok({ saved: registrations.length });
+  });
 }
 
 /** Teacher+ batch-set pass/fail for selected students' matching course+term row. */
@@ -504,6 +541,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
             select: { id: true, type: true, note: true, registrationId: true },
             orderBy: { createdAt: "asc" },
           },
+          _count: { select: { payments: true } },
         },
       },
     },
@@ -544,18 +582,19 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
       scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
       feedback: feedback.get(reg.id) ?? [],
     }));
-  const scholarshipClaims: StudentScholarshipClaim[] = history.flatMap((row) =>
-    student.registrations
-      .find((reg) => reg.id === row.id)!
-      .flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH")
+  const scholarshipClaims: StudentScholarshipClaim[] = history.flatMap((row) => {
+    const reg = student.registrations.find((r) => r.id === row.id)!;
+    return reg.flags
+      .filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH")
       .map((flag) => ({
         id: flag.id,
         registrationId: row.id,
         label: SCHOLARSHIP_CLAIM_LABEL,
         termLabel: row.termLabel,
         courseNameEn: row.courseNameEn,
-      })),
-  );
+        hasReceipt: reg._count.payments > 0,
+      }));
+  });
 
   return {
     id: student.id,

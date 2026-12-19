@@ -18,11 +18,11 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page) |
 | Staff layout, sidebar, breadcrumbs | `src/components/staff-shell.tsx` (`TRAILS` for breadcrumbs) |
 | Roles and sidebar sections | `src/lib/permissions.ts` (`canAccess(role, section)`; `studentDirectory` for all roles; one-off helpers such as `canEditStudentProfile`, `canResolveScholarshipClaim`), server-side actor checks in `src/lib/admin-actor.ts` |
-| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`); list UI in `students/`: `directory-filters.tsx` (dropdowns apply on change, fold on phones; address from `directoryHref`), `student-row.tsx` (columns and cells shared by the normal list and `batch-results.tsx`); `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; "Claims a scholarship: none on file" flag). Flags: `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+) share `resolveFlag` in `students.ts` |
+| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`); list UI in `students/`: `directory-filters.tsx` (dropdowns apply on change, fold on phones; address from `directoryHref`), `student-row.tsx` (columns and cells shared by the normal list and `batch-results.tsx`); `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; scholarship-claim flag: "Says they have a scholarship, but none is on file"). Flags: warning boxes with "Mark as checked" (`MarkCheckedForm` in `student-forms.tsx`, note behind "Add a note"); `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+) share `resolveFlag` in `students.ts` |
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
-| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection` (`wide` for full-width tables), `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components). **Student pages** use the student size: `studentButtonClass`, `studentInputClass`, `studentTextareaClass`, `studentCheckboxClass`, `studentLinkClass`, `<Field size="student">`, `<Dialog size="student">`; text `text-14` / `text-15`, hints `text-13`. Focus outline (`globals.css`): navy, gold inside `.on-navy`; white popups hanging from a navy bar need `.on-light` |
+| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection` (`wide` for full-width tables, `roomy` for a 32rem panel; title above the fields below 1024px), `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components). **Student pages** use the student size: `studentButtonClass`, `studentInputClass`, `studentTextareaClass`, `studentCheckboxClass`, `studentLinkClass`, `<Field size="student">`, `<Dialog size="student">`; text `text-14` / `text-15`, hints `text-13`. Focus outline (`globals.css`): navy, gold inside `.on-navy`; white popups hanging from a navy bar need `.on-light` |
 | Receipt file names / paths | `src/lib/file-rules.ts` (term slug, sanitize, Addis timestamp) |
 | Private Storage (signed temp upload, promote, HEIC→JPEG, tmp cleanup) | `src/lib/storage.ts`; cron `src/app/api/cron/cleanup-temp-files/route.ts` (`CRON_SECRET`) |
 | Default why-we-charge notes | `src/lib/payment-note-defaults.ts` (seeded into Settings) |
@@ -35,7 +35,8 @@ note, contacts), Slice 4 (student directory), Slice 5 (New form: register,
 payment, scholarship step, thank-you / edit / cancel, private Storage),
 Slice 6 (Existing form: find yourself, feedback, course cards, payment and
 the "I already have a scholarship" tick, thank-you / edit / cancel; staff see
-feedback and resolve the scholarship-claim flag). The schema still has draft tables for later slices
+feedback and resolve the scholarship-claim flag), the UI/UX pass and the UI
+fixes (shared messages, dropdowns, dates, password field, fixed bars). The schema still has draft tables for later slices
 (`PaymentSubmission`, `Scholarship*`, `LateSubmission`, `StoredFile`, …);
 a slice may change them with a new migration.
 
@@ -53,6 +54,51 @@ a slice may change them with a new migration.
   after every action, so fields use `defaultValue={state?.values?.x ?? initial}`.
   Controlled forms remount with a `key` after each result (see `WindowPanel`
   in `terms-courses/term-forms.tsx`).
+- **Staff messages** (`form-parts.tsx`): one `Message` with four types (info,
+  success, warning, error), each with its own icon. End a form with
+  `<FormActions error={…} success={…}>buttons</FormActions>` so the result
+  shows beside the button; `useSuccessUntilChange(state)` gives `success` and
+  an `onChange` for the `<form>` (success hides once a field changes). When
+  the button can't hold the message (list rows, popups that close, items that
+  disappear) wrap the page in `ActionMessages`, put a `MessageSlot` where it
+  should show, and call `useShowMessage()(slot, result)` inside the action
+  (`src/components/action-messages.tsx`). After a redirect, open the page with
+  `?done=…` and show `DoneNotice` (`src/components/done-notice.tsx`). Browser
+  tests: `expectBeside(message, button)` and `expectMessageType` in
+  `e2e/helpers.ts`.
+- **One save button for many rows** (Course history, `students/result-changes.tsx`):
+  a provider holds the picked values, rows with their own forms read it, and one
+  form outside the table (`SettingsSection actions={…}`, top right) saves them
+  with `saveStudentResults` (all or none). Every way of setting a result goes
+  through `setResultIn` in `students.ts` (audit row + conflict check). Browser
+  tests: `saveResults(page, count)`. Rows line up from 1024px because their
+  cells are `lg:contents` with the text in two shared, baseline-aligned lines.
+- **Dropdowns**: `<Dropdown name label options …>`
+  (`src/components/dropdown.tsx`, on Base UI's Select), never `<select>`.
+  Works like one in a form: sends `name`, fires the form's `onChange`, follows
+  its reset; `defaultValue`, or `value` + `onChange`. A blank choice is an
+  option with the value `""`; `placeholder` can't be picked. `required` +
+  `requiredMessage` explain a missing choice under the box. Student pages:
+  `size="student"` and `error={…}` (no `<Field>` around it). Browser tests:
+  `dropdown(scope, name)`, `pickOption(box, value)`, `expectPicked`,
+  `openDropdown` (`e2e/helpers.ts`), never `selectOption`.
+- **Passwords**: `<PasswordField name label autoComplete>`
+  (`src/components/password-field.tsx`), never `<input type="password">`. It
+  has the show / hide eye and hides again when the form is sent. Browser
+  tests need `getByLabel("Password", { exact: true })`: the eye's name is
+  "Show password".
+- **Top bars** (`brand.tsx`): `StaffBar` and `BrandBar` stick to the top. `globals.css`
+  turns off the bounce (`overscroll-behavior: none`), sets `--bar-height` so
+  focus and `scrollIntoView` stop below the bar (`scroll-padding-top`; change it
+  if a bar's height changes), and locks the page behind any open `<dialog>`
+  (`showModal`). Scrolling panels get `overscroll-contain`. Browser tests:
+  `expectFixedBar`, `expectFocusedLabelBelowBar`, `expectPageBehindLocked`.
+- **Student messages**: the same `Message` / `FormActions` / `FormError` /
+  `FormSuccess` with `size="student"`; field errors with `<Field size="student"
+  error>` or `FieldErrorText` (icon included). Thank-you pages keep Save /
+  Cancel results in the panel (`ThanksNotice`, `ThanksButtons`,
+  `ThanksLeftoverError` in `register/shared/thanks-parts.tsx`), since saving
+  rebuilds the edit block.
 - **Student form errors**: `<Field error={…}>{(field) => <input {...field} />}</Field>`
   shows the message under the control and links it (`aria-invalid`,
   `aria-describedby`, red border). Buttons stay enabled except while sending
@@ -69,8 +115,13 @@ a slice may change them with a new migration.
   / year dropdowns sent as one `YYYY-MM-DD` field, so the server reads one
   value. `years="term"` or `"birth"`, `required` for no blank choice,
   `defaultValue` (follows the form's reset) or `value` + `onChange`. Each is
-  its own named group, so several fit on one page. Rules in `date-rules.ts`;
-  browser tests use `pickDate` / `expectDate` / `dateField` (`e2e/helpers.ts`).
+  its own named group, so several fit on one page. Built on `Dropdown`
+  (`compact` boxes); a whole date needs 15rem, so give its wrapper
+  `min-w-[15rem] flex-1` inside a `flex flex-wrap` row (see `TimeRow` in
+  `term-forms.tsx`: time moves under the date only when there's no room).
+  Rules in `date-rules.ts`; browser tests use `pickDate` / `expectDate` /
+  `dateField`, and `expectBoxesFit` + `CHECK_WIDTHS` measure that no box is
+  cut off or covers another (`e2e/helpers.ts`).
 
 ## Tests
 

@@ -4,7 +4,21 @@
  */
 
 /** Label of a SPONSORSHIP_CLAIM_MISMATCH flag on the student page and its history row. */
-export const SCHOLARSHIP_CLAIM_LABEL = "Claims a scholarship: none on file";
+export const SCHOLARSHIP_CLAIM_LABEL = "Says they have a scholarship, but none is on file";
+
+/** Under every "Mark as checked" button: the button only hides the flag (UI fixes 09). */
+export const MARK_CHECKED_HINT =
+  "This only removes the reminder. It doesn't change the registration or message the student.";
+
+/**
+ * Receipt and hold lines of a scholarship claim. The student was told the registration "stays on
+ * hold until you pay", so it is on hold exactly when no receipt came with it (owner, 20 Dec 2026).
+ */
+export function claimPaymentLines(hasReceipt: boolean): { receipt: string; hold: string; onHold: boolean } {
+  return hasReceipt
+    ? { receipt: "Receipt uploaded, waiting for review", hold: "Not on hold: they paid", onHold: false }
+    : { receipt: "No receipt uploaded", hold: "On hold until they pay or a scholarship is found", onHold: true };
+}
 
 /** `Registration.feedbackAnswers` as the Existing form stores it. */
 export type StoredFeedback = { aboutRegistrationId: string; rating: number | null; comment: string | null };
@@ -59,7 +73,7 @@ export function feedbackByAboutRegistration(
   return grouped;
 }
 
-/** A flag's note after a staff resolve: the optional resolve note is appended. */
+/** A flag's note after "Mark as checked": the optional note is appended (stored as before). */
 export function noteAfterResolve(note: string | null, resolveNote: string | null | undefined): string | null {
   const trimmed = resolveNote?.trim() ?? "";
   if (!trimmed) return note;

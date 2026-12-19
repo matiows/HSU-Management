@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useImperativeHandle, useState, useTransition, type Ref } from "react";
-import { Field } from "@/components/form-parts";
+import { Field, FormActions, Message } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { studentButtonClass, studentInputClass, studentLinkClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
@@ -98,29 +98,27 @@ export function FindYourself({
             />
           )}
         </Field>
-        <button type="submit" className={studentButtonClass("primary")} disabled={pending} data-testid="existing-search-button">
-          {pending ? copy.searching : copy.button}
-        </button>
+        <FormActions size="student" error={error ? copy.error : null} errorTestId="search-error">
+          <button type="submit" className={studentButtonClass("primary")} disabled={pending} data-testid="existing-search-button">
+            {pending ? copy.searching : copy.button}
+          </button>
+        </FormActions>
       </form>
-
-      {error && (
-        <p role="alert" className="text-14 text-danger" data-testid="search-error">
-          {copy.error}
-        </p>
-      )}
 
       {outcome?.kind === "limited" && (
         <div className="space-y-3" data-testid="search-limited">
-          <p role="alert" className="text-14 text-danger">
+          <Message type="error" size="student" role="alert" testId="search-limited-message">
             {copy.tooMany}
-          </p>
+          </Message>
           <SupportContacts contacts={contacts} t={t.support} />
         </div>
       )}
 
       {notFound && (
         <div className="space-y-3" data-testid="search-not-found">
-          <p className="text-14 text-foreground">{copy.notFound}</p>
+          <Message type="info" size="student" testId="search-not-found-message">
+            {copy.notFound}
+          </Message>
           <Link
             href="/register/new"
             className={`inline-flex min-h-11 items-center text-14 font-medium sm:min-h-10 ${studentLinkClass}`}
@@ -152,9 +150,9 @@ export function FindYourself({
             ))}
           </ul>
           {outcome.more && (
-            <p className="text-14 text-muted" data-testid="search-refine">
+            <Message type="info" size="student" testId="search-refine">
               {copy.refine}
-            </p>
+            </Message>
           )}
         </div>
       )}

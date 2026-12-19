@@ -121,7 +121,7 @@ function SidebarContent({
 /** Left sidebar on wide screens, below the navy bar. */
 export function Sidebar({ items }: { items: NavItem[] }) {
   return (
-    <aside className="fixed bottom-0 left-0 top-14 hidden w-60 overflow-y-auto px-3 py-4 md:block">
+    <aside className="fixed bottom-0 left-0 top-14 hidden w-60 overflow-y-auto overscroll-contain px-3 py-4 md:block">
       <SidebarContent items={items} />
     </aside>
   );
@@ -146,7 +146,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
         ref={dialog}
         aria-label="Menu"
         onClick={(event) => event.target === dialog.current && dialog.current.close()}
-        className="on-light m-0 h-full max-h-none w-64 max-w-[85vw] bg-canvas p-0 text-13 text-brand backdrop:bg-brand/40"
+        className="on-light m-0 h-full max-h-none w-64 max-w-[85vw] overflow-y-auto overscroll-contain bg-canvas p-0 text-13 text-brand backdrop:bg-brand/40"
       >
         <div className="relative h-full px-3 py-4">
           <button

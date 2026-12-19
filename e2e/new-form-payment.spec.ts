@@ -8,6 +8,7 @@ import {
   expectNoFieldError,
   expectNoSidewaysScroll,
   expectReceiptReplaceAndRemove,
+  pickOption,
   removeTestData,
   testTag,
   testTermLabel,
@@ -81,7 +82,7 @@ async function goToPaymentStep(page: Page, termId: string, termLabel: string) {
   await expect(page.getByTestId("course-confirm")).toBeVisible();
   const picker = page.getByTestId("term-picker");
   if (await picker.isVisible().catch(() => false)) {
-    await picker.selectOption(termId);
+    await pickOption(picker, termId);
   } else {
     await expect(page.getByTestId("term-confirm")).toContainText(termLabel);
   }
@@ -168,8 +169,8 @@ test.describe("new form payment step", () => {
       await expect(page.getByTestId("continue-to-scholarship")).toBeEnabled();
       await page.getByTestId("continue-to-scholarship").click();
       await expect(page.getByTestId("scholarship-step")).toBeVisible();
-      await page.getByTestId("scholarship-situation").selectOption("employed");
-      await page.getByTestId("scholarship-can-pay").selectOption("part");
+      await pickOption(page.getByTestId("scholarship-situation"), "employed");
+      await pickOption(page.getByTestId("scholarship-can-pay"), "part");
       await page.getByTestId("scholarship-need-reason").fill("Need partial help.");
       await page.getByTestId("scholarship-course-help").fill("Want to grow in faith.");
       await page.getByTestId("scholarship-other").fill("None.");
@@ -219,7 +220,7 @@ test.describe("new form payment step", () => {
         await expectFieldError(receipt, copy.newForm.errors.receiptRequired);
         await expect(termPicker).toBeFocused();
 
-        await termPicker.selectOption(term.id);
+        await pickOption(termPicker, term.id);
         await expectNoFieldError(termPicker);
         await submit.click();
         await expectFieldError(receipt, copy.newForm.errors.receiptRequired);
@@ -306,9 +307,9 @@ test.describe("new form payment step", () => {
           [page.getByTestId("banks-list"), picker].map(async (el) => (await el.boundingBox())!),
         );
         expect(dropdown.y).toBeGreaterThanOrEqual(list.y + list.height);
-        await expect(picker.locator("option").first()).toHaveText(copy.newForm.courseStep.bankNone);
-        await picker.selectOption(banks[1].id);
-        await expect(picker.locator("option:checked")).toHaveText(banks[1].bankName);
+        await expect(picker).toHaveText(copy.newForm.courseStep.bankNone);
+        await pickOption(picker, banks[1].id);
+        await expect(picker).toHaveText(banks[1].bankName);
         await expectNoSidewaysScroll(page);
       } finally {
         await removeTestData(tag);

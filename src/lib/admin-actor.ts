@@ -29,7 +29,7 @@ export async function profileEditActor(actorId: string): Promise<Result<StaffUse
   return ok(actor);
 }
 
-export const SCHOLARSHIP_CLAIM_ONLY = "Only Admins and Super Admins can resolve scholarship claims.";
+export const SCHOLARSHIP_CLAIM_ONLY = "Only Admins and Super Admins can mark scholarship claims as checked.";
 
 /** The active Admin or Super Admin resolving an "I already have a scholarship" flag. */
 export async function scholarshipClaimActor(actorId: string): Promise<Result<StaffUser>> {

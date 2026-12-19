@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Dialog, Field } from "@/components/form-parts";
+import { Dropdown } from "@/components/dropdown";
+import { Dialog, FormActions, Message } from "@/components/form-parts";
 import { SupportContacts } from "@/components/support-contacts";
-import { studentButtonClass, studentInputClass } from "@/components/styles";
+import { studentButtonClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import type { ExistingEditChoices, ExistingThankYouView } from "@/lib/existing-student-edit";
 import { selectedCardAfterTermChange, type ExistingThanksLine } from "@/lib/existing-student-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
-import { FormErrorLine, useFocusFirstError } from "../../shared/form-errors";
+import { useFocusFirstError } from "../../shared/form-errors";
 import {
   PaymentBlock,
   TickBox,
@@ -18,7 +19,13 @@ import {
   type WizardBank,
 } from "../../shared/payment-parts";
 import { clearSavedForm } from "../../shared/saved-form";
-import { CancelledPage, ThanksStatusBlock } from "../../shared/thanks-parts";
+import {
+  CancelledPage,
+  ThanksButtons,
+  ThanksLeftoverError,
+  ThanksStatusBlock,
+  type ThanksNotice,
+} from "../../shared/thanks-parts";
 import { CourseCards } from "../course-cards";
 import { cancelExistingThanksAction, editExistingThanksAction } from "./actions";
 
@@ -43,6 +50,7 @@ export function ExistingThanksPanel({
 }) {
   const copy = t.newForm.thanks;
   const [justCancelled, setJustCancelled] = useState(false);
+  const [notice, setNotice] = useState<ThanksNotice | null>(null);
 
   if (justCancelled) {
     return <CancelledPage t={t} form="existing" contacts={view.contacts} testId="existing-form-thanks" />;
@@ -82,14 +90,14 @@ export function ExistingThanksPanel({
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow label={copy.summary.name} value={summary.fullName} />
-        <SummaryRow label={copy.summary.email} value={summary.email} />
+        {summary.email.trim() && <SummaryRow label={copy.summary.email} value={summary.email} />}
         <SummaryRow label={copy.summary.term} value={summary.termLabel} />
         <SummaryRow label={copy.summary.course} value={lang === "am" ? summary.courseNameAm : summary.courseNameEn} />
       </dl>
 
       <SupportContacts contacts={view.contacts} t={t.support} />
 
-      {view.status === "editable" && view.edit && (
+      {view.status === "editable" && view.edit ? (
         <EditableBlock
           // Fresh state from the server after every save.
           key={editKey(view)}
@@ -99,8 +107,12 @@ export function ExistingThanksPanel({
           edit={view.edit}
           banks={banks}
           paymentNote={lang === "am" ? paymentNoteAm : paymentNoteEn}
+          notice={notice}
+          onNotice={setNotice}
           onCancelled={() => setJustCancelled(true)}
         />
+      ) : (
+        <ThanksLeftoverError notice={notice} />
       )}
     </section>
   );
@@ -141,6 +153,8 @@ function EditableBlock({
   edit,
   banks,
   paymentNote,
+  notice,
+  onNotice,
   onCancelled,
 }: {
   lang: Lang;
@@ -149,6 +163,8 @@ function EditableBlock({
   edit: ExistingEditChoices;
   banks: WizardBank[];
   paymentNote: string | null;
+  notice: ThanksNotice | null;
+  onNotice: (notice: ThanksNotice | null) => void;
   onCancelled: () => void;
 }) {
   const router = useRouter();
@@ -213,22 +229,35 @@ function EditableBlock({
         receiptMimeType: needsReceipt ? receipt.receiptMimeType : null,
       });
       if (!result.ok) {
+        if (result.code === "EXPIRED") {
+          // The page turns read-only and the form goes: the page shows the error instead.
+          onNotice({ type: "error", text: editError(result.code, result.error, t), testId: "edit-error" });
+          router.refresh();
+          return;
+        }
         setError(editError(result.code, result.error, t));
-        if (result.code === "EXPIRED" || result.code.startsWith("INELIGIBLE")) router.refresh();
+        if (result.code.startsWith("INELIGIBLE")) router.refresh();
         return;
       }
       setError(null);
       setEditing(false);
+      onNotice({ type: "success", text: copy.saved, testId: "edit-saved" });
       router.refresh();
     });
   }
 
   function confirmCancel() {
+    onNotice(null);
     startTransition(async () => {
       const result = await cancelExistingThanksAction(token);
       cancelDialog.current?.close();
       if (!result.ok) {
-        setError(result.code === "EXPIRED" ? existing.thanks.expired : copy.missing);
+        // Shown beside Cancel registration (it used to go to the edit form, hidden while that was closed).
+        onNotice({
+          type: "error",
+          text: result.code === "EXPIRED" ? existing.thanks.expired : copy.missing,
+          testId: "cancel-error",
+        });
         router.refresh();
         return;
       }
@@ -243,20 +272,15 @@ function EditableBlock({
         <div ref={scope} className="space-y-4 rounded-md border border-line p-3" data-testid="edit-form">
           <h2 className="text-lg font-semibold text-brand">{copy.editHeading}</h2>
           {edit.terms.length > 1 && term ? (
-            <Field size="student" label={t.newForm.courseStep.termLabel}>
-              <select
-                className={studentInputClass}
-                value={termId}
-                onChange={(e) => chooseTerm(e.target.value)}
-                data-testid="edit-term"
-              >
-                {edit.terms.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <Dropdown
+              size="student"
+              name="termId"
+              label={t.newForm.courseStep.termLabel}
+              options={edit.terms.map((x) => ({ value: x.id, label: x.label }))}
+              value={termId}
+              onChange={chooseTerm}
+              testId="edit-term"
+            />
           ) : null}
 
           {term && (
@@ -289,7 +313,9 @@ function EditableBlock({
 
           {needsReceipt && (
             <div className="space-y-4" data-testid="untick-receipt">
-              <p className="text-14 text-foreground">{existing.thanks.untickNeedsReceipt}</p>
+              <Message type="info" size="student" testId="untick-receipt-note">
+                {existing.thanks.untickNeedsReceipt}
+              </Message>
               <PaymentBlock
                 copy={t.newForm.courseStep}
                 feeText={formatFeeAmount(fee, lang)}
@@ -303,21 +329,28 @@ function EditableBlock({
             </div>
           )}
 
-          <FormErrorLine message={error} testId="edit-error" />
-          <div className="flex flex-wrap gap-3">
+          <FormActions size="student" error={error} errorTestId="edit-error">
             <button type="button" className={studentButtonClass("primary")} disabled={pending || receipt.uploading} onClick={save} data-testid="save-edit">
               {pending ? copy.saving : copy.save}
             </button>
             <button type="button" className={studentButtonClass("secondary")} disabled={pending || receipt.uploading} onClick={closeEdit} data-testid="close-edit">
               {copy.close}
             </button>
-          </div>
+          </FormActions>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-3">
+      <ThanksButtons notice={notice}>
         {!editing && (
-          <button type="button" className={studentButtonClass("secondary")} onClick={() => setEditing(true)} data-testid="edit-response">
+          <button
+            type="button"
+            className={studentButtonClass("secondary")}
+            onClick={() => {
+              onNotice(null);
+              setEditing(true);
+            }}
+            data-testid="edit-response"
+          >
             {copy.editResponse}
           </button>
         )}
@@ -330,7 +363,7 @@ function EditableBlock({
         >
           {copy.cancel}
         </button>
-      </div>
+      </ThanksButtons>
 
       <Dialog size="student" dialogRef={cancelDialog} title={copy.cancelConfirmTitle}>
         <p className="text-muted">{copy.cancelConfirmBody}</p>

@@ -13,6 +13,7 @@ import {
   createTestTerm,
   expectNoSidewaysScroll,
   openSidebar,
+  pickOption,
   removeTestData,
   signInAndWait,
   testTag,
@@ -41,12 +42,12 @@ async function measure(scope: Locator) {
     const fontPx = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
 
     // A tick is as tall as its whole row (the label), not the little box.
-    const controls = [...root.querySelectorAll("input, select, textarea, button")].filter(visible).map((el) => {
+    const controls = [...root.querySelectorAll("input:not([aria-hidden]), textarea, button")].filter(visible).map((el) => {
       const target = el instanceof HTMLInputElement && el.type === "checkbox" ? el.closest("label")! : el;
       return { name: name(el), height: target.getBoundingClientRect().height };
     });
     const fields = [
-      ...root.querySelectorAll<HTMLElement>("input:not([type=checkbox]), select, textarea"),
+      ...root.querySelectorAll<HTMLElement>("input:not([type=checkbox]):not([aria-hidden]), textarea, [data-dropdown]"),
     ].filter(visible);
     const style = (el: Element) => getComputedStyle(el);
     const texts = [...root.querySelectorAll("p, span, li, dt, dd, label, button, a")]
@@ -56,7 +57,7 @@ async function measure(scope: Locator) {
     return {
       controls,
       fields: fields.map((el) => ({ name: name(el), fontPx: fontPx(el), border: style(el).borderTopColor })),
-      labels: [...root.querySelectorAll("label > span:first-child")]
+      labels: [...root.querySelectorAll("label > span:first-child, span:has(+ [data-dropdown])")]
         .filter(visible)
         .map((el) => ({ name: name(el), fontPx: fontPx(el) })),
       texts,
@@ -141,7 +142,7 @@ test.describe("student look", () => {
       await page.getByTestId("continue-basic").click();
       await expect(page.getByTestId("course-confirm")).toBeVisible();
       const picker = page.getByTestId("term-picker");
-      if (await picker.isVisible()) await picker.selectOption(term.id);
+      if (await picker.isVisible()) await pickOption(picker, term.id);
       await expectStudentSizes(form, minHeight);
       await expectNoSidewaysScroll(page);
     });

@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { Check, CircleAlert, CircleCheck, Copy, Info, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass, type ButtonSize as Size, type ButtonVariant as Variant } from "@/components/styles";
 
@@ -42,18 +42,47 @@ export function Field({
         <span className={`block font-medium text-brand ${student ? "text-14" : "text-12"}`}>{label}</span>
         {typeof children === "function" ? children(fieldErrorProps(error, errorId)) : children}
       </label>
-      {error && (
-        <p
-          id={errorId}
-          role="alert"
-          className={`${student ? "text-14" : "text-12"} text-danger`}
-          data-testid={errorTestId}
-        >
-          {error}
-        </p>
-      )}
+      {error && <FieldErrorText id={errorId} message={error} size={size} testId={errorTestId} />}
       {hint && <p className={student ? "text-13 text-muted" : "text-12 text-faint"}>{hint}</p>}
     </div>
+  );
+}
+
+export type MessageSize = "staff" | "student";
+
+/**
+ * The message under one field, with the error icon. Give the control `aria-describedby={id}` (see
+ * `fieldErrorProps`). `role="alert"` unless the control announces it some other way.
+ */
+export function FieldErrorText({
+  id,
+  message,
+  size = "staff",
+  testId = "field-error",
+  role = "alert",
+}: {
+  id: string;
+  message: string;
+  size?: MessageSize;
+  testId?: string;
+  role?: "alert" | null;
+}) {
+  const student = size === "student";
+  return (
+    <p
+      id={id}
+      role={role ?? undefined}
+      className={`flex items-start gap-1.5 text-danger ${student ? "text-14" : "text-12"}`}
+      data-testid={testId}
+    >
+      <CircleAlert
+        aria-hidden
+        data-icon="error"
+        className={`shrink-0 ${student ? "mt-[3px] size-4" : "mt-[2px] size-3.5"}`}
+        strokeWidth={2.25}
+      />
+      <span className="min-w-0">{message}</span>
+    </p>
   );
 }
 
@@ -100,7 +129,7 @@ export function Dialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
-      className={`m-auto w-[calc(100%-2rem)] ${width} rounded-lg border border-line p-0 ${size === "student" ? "text-15" : "text-13"} text-foreground shadow-xl backdrop:bg-brand/40`}
+      className={`m-auto w-[calc(100%-2rem)] ${width} overscroll-contain rounded-lg border border-line p-0 ${size === "student" ? "text-15" : "text-13"} text-foreground shadow-xl backdrop:bg-brand/40`}
     >
       <div className="space-y-3 p-4">
         <h2 id={titleId} className="text-15 font-semibold">
@@ -123,7 +152,7 @@ export function ConfirmSubmit({
 }: {
   children: React.ReactNode;
   title: string;
-  body: string;
+  body: React.ReactNode;
   confirmText: string;
   variant?: Variant;
   disabled?: boolean;
@@ -142,7 +171,7 @@ export function ConfirmSubmit({
         {pending ? "Saving…" : children}
       </button>
       <Dialog dialogRef={dialog} title={title}>
-        <p className="text-muted">{body}</p>
+        <div className="text-muted">{body}</div>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("secondary")}>
             Cancel
@@ -160,33 +189,200 @@ export function ConfirmSubmit({
   );
 }
 
-export function FormError({ message }: { message?: string }) {
+export type MessageType = "info" | "success" | "warning" | "error";
+
+// Each type has its own icon as well as its own colour, so colour is never the only signal.
+const MESSAGE_LOOK: Record<MessageType, { Icon: typeof Info; box: string; icon: string }> = {
+  info: { Icon: Info, box: "border-[#c9d3e6] bg-[#f2f5fb] text-brand", icon: "text-brand" },
+  success: { Icon: CircleCheck, box: "border-[#b9dcc6] bg-[#eff8f2] text-brand", icon: "text-success" },
+  warning: { Icon: TriangleAlert, box: "border-[#ecd77a] bg-[#fffbea] text-brand", icon: "text-[#8a6a00]" },
+  error: { Icon: CircleAlert, box: "border-red-200 bg-red-50 text-danger", icon: "text-danger" },
+};
+
+/**
+ * One of the four messages used across the site. It has no live role of its own:
+ * `FormError` / `FormWarning` announce at once, `FormSuccess` / `FormInfo` politely.
+ */
+export function Message({
+  type,
+  title,
+  children,
+  testId,
+  role,
+  size = "staff",
+}: {
+  type: MessageType;
+  title?: string;
+  children?: React.ReactNode;
+  testId?: string;
+  role?: "alert";
+  /** `student`: the student forms' text size, a little roomier. */
+  size?: MessageSize;
+}) {
+  const { Icon, box, icon } = MESSAGE_LOOK[type];
+  const student = size === "student";
+  return (
+    <div
+      role={role}
+      data-type={type}
+      data-testid={testId}
+      className={`flex min-w-0 items-start gap-2 rounded-md border ${student ? "px-3 py-2 text-14" : "px-3 py-1.5 text-13"} ${box}`}
+    >
+      <Icon
+        aria-hidden
+        data-icon={type}
+        className={`shrink-0 ${student ? "mt-[3px] size-4" : "mt-[3px] size-3.5"} ${icon}`}
+        strokeWidth={2.25}
+      />
+      <div className="min-w-0 space-y-2">
+        {title && <p className="font-medium">{title}</p>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Brings a message that just appeared on screen if it isn't (e.g. on a phone it wraps below a
+ * button at the bottom edge), keeping clear of the fixed top bar. Pass what changes per message.
+ */
+export function useBringOnScreen<T extends HTMLElement>(shown: unknown) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!shown || !element || !element.firstElementChild) return;
+    const box = element.getBoundingClientRect();
+    if (box.top < 64 || box.bottom > window.innerHeight) element.scrollIntoView({ block: "nearest" });
+  }, [shown]);
+  return ref;
+}
+
+const ON_SCREEN_MARGINS = "scroll-mt-20 scroll-mb-4";
+
+/** A whole-form error. Screen readers read it out at once; it stays until the next try. */
+export function FormError({
+  message,
+  size,
+  testId = "form-error",
+}: {
+  message?: string | null;
+  size?: MessageSize;
+  testId?: string;
+}) {
+  const ref = useBringOnScreen<HTMLDivElement>(message);
   if (!message) return null;
   return (
-    <p role="alert" data-testid="form-error" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-13 text-danger">
-      {message}
-    </p>
+    <div ref={ref} className={`min-w-0 ${ON_SCREEN_MARGINS}`}>
+      <Message type="error" role="alert" testId={testId} size={size}>
+        {message}
+      </Message>
+    </div>
   );
 }
 
 /** A caution the person can read and still continue past. */
 export function FormWarning({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div role="alert" data-testid="form-warning" className="space-y-2 rounded-md border border-[#ecd77a] bg-[#fffbea] px-3 py-2 text-13 text-brand">
-      <p className="font-medium">{title}</p>
+    <Message type="warning" role="alert" title={title} testId="form-warning">
+      {children}
+    </Message>
+  );
+}
+
+/**
+ * A polite live region that is always there (screen readers only announce changes to a region they
+ * already know), holding the message when there is one. Empty, it takes no room.
+ */
+export function PoliteRegion({
+  children,
+  shown,
+  testId,
+  className = "",
+}: {
+  children: React.ReactNode;
+  /** What changes per message, so a new one is brought on screen. */
+  shown?: unknown;
+  testId?: string;
+  className?: string;
+}) {
+  const ref = useBringOnScreen<HTMLDivElement>(shown);
+  return (
+    <div ref={ref} role="status" data-testid={testId} className={`min-w-0 empty:absolute ${ON_SCREEN_MARGINS} ${className}`}>
       {children}
     </div>
   );
 }
 
-export function FormSuccess({ message }: { message?: string }) {
-  if (!message) return null;
+export function FormSuccess({
+  message,
+  size,
+  testId = "form-success",
+}: {
+  message?: string | null;
+  size?: MessageSize;
+  testId?: string;
+}) {
   return (
-    <p role="status" data-testid="form-success" className="rounded-md border border-line bg-canvas px-3 py-2 text-13 text-brand">
-      <Check aria-hidden className="mr-1.5 inline size-3.5 -translate-y-px text-success" strokeWidth={2.5} />
-      {message}
-    </p>
+    <PoliteRegion shown={message}>
+      {message ? (
+        <Message type="success" testId={testId} size={size}>
+          {message}
+        </Message>
+      ) : null}
+    </PoliteRegion>
   );
+}
+
+export function FormInfo({ message }: { message?: string }) {
+  return (
+    <PoliteRegion shown={message}>
+      {message ? (
+        <Message type="info" testId="form-info">
+          {message}
+        </Message>
+      ) : null}
+    </PoliteRegion>
+  );
+}
+
+/**
+ * The buttons at the end of a form with the form's result right beside them (below them on narrow
+ * screens or for long text), so the person sees it where they clicked.
+ */
+export function FormActions({
+  children,
+  error,
+  success,
+  className = "",
+  size,
+  errorTestId,
+  successTestId,
+}: {
+  children: React.ReactNode;
+  error?: string | null;
+  success?: string | null;
+  className?: string;
+  size?: MessageSize;
+  errorTestId?: string;
+  successTestId?: string;
+}) {
+  return (
+    <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
+      <div className={`flex flex-wrap items-center ${size === "student" ? "gap-3" : "gap-2"}`}>{children}</div>
+      <FormError message={error} size={size} testId={errorTestId} />
+      <FormSuccess message={success} size={size} testId={successTestId} />
+    </div>
+  );
+}
+
+/**
+ * A success shows until something in its form changes. Put `onChange` on the `<form>`; changes in
+ * any field bubble up to it. Errors are not hidden: they stay until the next try.
+ */
+export function useSuccessUntilChange(state: { message?: string } | undefined) {
+  const [hiddenFor, setHiddenFor] = useState<unknown>(undefined);
+  const success = state?.message && hiddenFor !== state ? state.message : undefined;
+  return { success, onChange: () => setHiddenFor(state) };
 }
 
 export function CopyButton({ value }: { value: string }) {
@@ -209,20 +405,22 @@ export function CopyButton({ value }: { value: string }) {
 /** Shows a temporary password once; it is never stored or shown again. */
 export function TemporaryPassword({ intro, password }: { intro: string; password: string }) {
   return (
-    <div role="status" className="space-y-2 rounded-md border border-gold/70 bg-gold/10 p-3">
-      <p>{intro}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <code
-          data-testid="temporary-password"
-          className="rounded-md border border-line bg-white px-2.5 py-1 font-mono text-15 tracking-wide text-brand"
-        >
-          {password}
-        </code>
-        <CopyButton value={password} />
-      </div>
-      <p className="text-12 text-muted">
-        This password won&apos;t be shown again. They&apos;ll choose their own password when they first sign in.
-      </p>
-    </div>
+    <PoliteRegion shown={password}>
+      <Message type="success" testId="form-success">
+        <p>{intro}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <code
+            data-testid="temporary-password"
+            className="rounded-md border border-line bg-white px-2.5 py-1 font-mono text-15 tracking-wide text-brand"
+          >
+            {password}
+          </code>
+          <CopyButton value={password} />
+        </div>
+        <p className="text-12 text-muted">
+          This password won&apos;t be shown again. They&apos;ll choose their own password when they first sign in.
+        </p>
+      </Message>
+    </PoliteRegion>
   );
 }

@@ -1,9 +1,38 @@
 import Link from "next/link";
+import { FormActions, FormError } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { studentLinkClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
 
 // Pieces shared by the New and Existing thank-you pages.
+
+/**
+ * The result of Save or Cancel, kept by the page rather than the edit block: saving closes the
+ * form and reloads the summary, and a link that ran out turns the page read-only, so the block
+ * holding the buttons may be gone or rebuilt by the time the result shows.
+ */
+export type ThanksNotice = { type: "success" | "error"; text: string; testId: "edit-saved" | "edit-error" | "cancel-error" };
+
+/** The Edit response / Cancel registration buttons, with the latest result beside them. */
+export function ThanksButtons({ notice, children }: { notice: ThanksNotice | null; children: React.ReactNode }) {
+  return (
+    <FormActions
+      size="student"
+      error={notice?.type === "error" ? notice.text : null}
+      errorTestId={notice?.testId}
+      success={notice?.type === "success" ? notice.text : null}
+      successTestId={notice?.testId}
+    >
+      {children}
+    </FormActions>
+  );
+}
+
+/** Once the page is read-only the buttons are gone: an error from them shows where they were. */
+export function ThanksLeftoverError({ notice }: { notice: ThanksNotice | null }) {
+  if (notice?.type !== "error") return null;
+  return <FormError size="student" message={notice.text} testId={notice.testId} />;
+}
 
 /** The highlighted block that says where the registration stands. */
 export function ThanksStatusBlock({ children }: { children: React.ReactNode }) {

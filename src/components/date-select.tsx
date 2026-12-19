@@ -14,7 +14,8 @@ import {
   type DateParts,
   type YearRange,
 } from "@/lib/date-rules";
-import { inputClass } from "./styles";
+import { Dropdown } from "./dropdown";
+import { FieldErrorText } from "./form-parts";
 
 const PARTS: DatePart[] = ["day", "month", "year"];
 const BLANK: Record<DatePart, string> = { day: "Day", month: "Month", year: "Year" };
@@ -28,6 +29,10 @@ const BLANK: Record<DatePart, string> = { day: "Day", month: "Month", year: "Yea
  * Uncontrolled with `defaultValue` (follows the form's reset), or controlled
  * with `value` + `onChange`. Each instance is its own named group, so several
  * can sit on one page.
+ *
+ * Built on our `Dropdown`. Day and year have a fixed width and the month gets
+ * the rest, never less than "Month" needs (about 15rem in all). The parts
+ * are sent too (`<name>Day`, …) but the server reads only `name`.
  */
 export function DateSelect({
   name,
@@ -58,8 +63,8 @@ export function DateSelect({
   const showProblem = problem && (complete || triedToSave) ? problem : null;
   const messageId = useId();
 
-  const hidden = useRef<HTMLInputElement>(null);
-  const selects = useRef<Partial<Record<DatePart, HTMLSelectElement | null>>>({});
+  const group = useRef<HTMLFieldSetElement>(null);
+  const check = useRef<HTMLInputElement>(null);
   const latestDefault = useRef(defaultValue);
   useLayoutEffect(() => {
     latestDefault.current = defaultValue;
@@ -72,7 +77,7 @@ export function DateSelect({
 
   // React resets a form after its action; the dropdowns go back to the saved value with it.
   useEffect(() => {
-    const form = hidden.current?.form;
+    const form = check.current?.form;
     if (controlled || !form) return;
     const onReset = () =>
       queueMicrotask(() => {
@@ -84,11 +89,21 @@ export function DateSelect({
     return () => form.removeEventListener("reset", onReset);
   }, [controlled]);
 
-  // The browser refuses to submit while there's a problem; it points at the first part to fix.
+  // The form refuses to send while there's a problem (an unnamed field that is never sent).
   useEffect(() => {
-    const target = PARTS.find((part) => !parts[part]) ?? "day";
-    for (const part of PARTS) selects.current[part]?.setCustomValidity(problem && part === target ? problem : "");
+    check.current?.setCustomValidity(problem ?? "");
   });
+
+  function refuse(event: React.FormEvent<HTMLInputElement>) {
+    // Our message under the date replaces the browser's bubble; focus the first part to fix.
+    event.preventDefault();
+    setTriedToSave(true);
+    const controls = [...(event.currentTarget.form?.elements ?? [])] as HTMLInputElement[];
+    const firstWrong = controls.find((el) => el.tagName !== "FIELDSET" && el.willValidate && !el.validity.valid);
+    if (firstWrong !== event.currentTarget) return;
+    const target = PARTS.find((part) => !parts[part]) ?? "day";
+    group.current?.querySelector<HTMLElement>(`[data-dropdown="${name}${BLANK[target]}"]`)?.focus();
+  }
 
   function pick(part: DatePart, picked: string) {
     const next: DateParts = pickDatePart(parts, part, picked, { required });
@@ -97,47 +112,39 @@ export function DateSelect({
   }
 
   const yearList = yearChoices(years, addisYear(new Date()), parts.year);
-  const choices: Record<DatePart, { value: string; text: string }[]> = {
-    day: DAY_CHOICES.map((day) => ({ value: day, text: String(Number(day)) })),
-    month: MONTH_CHOICES.map((month) => ({ value: month.value, text: month.name })),
-    year: yearList.map((year) => ({ value: year, text: year })),
+  const blank = (part: DatePart) => (required ? [] : [{ value: "", label: BLANK[part] }]);
+  const choices: Record<DatePart, { value: string; label: string }[]> = {
+    day: [...blank("day"), ...DAY_CHOICES.map((day) => ({ value: day, label: String(Number(day)) }))],
+    month: [...blank("month"), ...MONTH_CHOICES.map((month) => ({ value: month.value, label: month.name }))],
+    year: [...blank("year"), ...yearList.map((year) => ({ value: year, label: year }))],
   };
 
   return (
-    <fieldset className="min-w-0 space-y-1">
+    <fieldset ref={group} className="min-w-0">
       <legend className={hideLabel ? "sr-only" : "mb-1 text-12 font-medium text-brand"}>{label}</legend>
-      <input ref={hidden} type="hidden" name={name} value={joinDate(parts)} />
-      <div key={round} className="grid grid-cols-[4.25rem_minmax(0,1fr)_5.5rem] gap-1.5">
-        {PARTS.map((part) => (
-          <select
-            key={part}
-            ref={(element) => {
-              selects.current[part] = element;
-            }}
-            aria-label={BLANK[part]}
-            aria-invalid={showProblem ? true : undefined}
-            aria-describedby={showProblem ? messageId : undefined}
-            value={parts[part]}
-            onChange={(event) => pick(part, event.target.value)}
-            onInvalid={() => setTriedToSave(true)}
-            className={`${inputClass} tabular px-1.5`}
-          >
-            <option value="" disabled={required}>
-              {BLANK[part]}
-            </option>
-            {choices[part].map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.text}
-              </option>
-            ))}
-          </select>
-        ))}
+      {/* Not read-only: the browser skips read-only fields when it checks a form. */}
+      <input ref={check} tabIndex={-1} aria-hidden onInvalid={refuse} defaultValue="" className="sr-only" />
+      <input type="hidden" name={name} value={joinDate(parts)} />
+      <div className="flex flex-col gap-1">
+        <div key={round} data-date-boxes className="grid grid-cols-[4.25rem_minmax(5.25rem,1fr)_4.75rem] gap-1.5">
+          {PARTS.map((part) => (
+            <Dropdown
+              key={part}
+              name={`${name}${BLANK[part]}`}
+              label={BLANK[part]}
+              labelClassName="sr-only"
+              compact
+              options={choices[part]}
+              placeholder={BLANK[part]}
+              invalid={!!showProblem}
+              describedBy={showProblem ? messageId : undefined}
+              value={parts[part]}
+              onChange={(picked) => pick(part, picked)}
+            />
+          ))}
+        </div>
+        {showProblem && <FieldErrorText id={messageId} message={showProblem} testId="date-problem" role={null} />}
       </div>
-      {showProblem && (
-        <p id={messageId} data-testid="date-problem" className="text-12 text-danger">
-          {showProblem}
-        </p>
-      )}
     </fieldset>
   );
 }

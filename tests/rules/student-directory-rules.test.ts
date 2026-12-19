@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DIRECTORY_PAGE_SIZE,
   digitsOnly,
+  contactOrNotOnFile,
   formatDateOfBirth,
   directoryHref,
   formatLatestCourseCell,
@@ -118,7 +119,12 @@ describe("list labels and latest course", () => {
     expect(formatStudentSource("CSV_IMPORT")).toBe("CSV import");
     expect(formatStudentSource("STAFF")).toBe("Staff");
     expect(formatDateOfBirth(new Date("1998-01-03T00:00:00.000Z"))).toBe("3 Jan 1998");
-    expect(formatDateOfBirth(null)).toBe("—");
+    expect(formatDateOfBirth(null)).toBeNull();
+  });
+
+  it("shows a phone or email, or says it is not on file", () => {
+    expect(contactOrNotOnFile(" 0911234567 ")).toBe("0911234567");
+    for (const empty of [null, undefined, "", "  "]) expect(contactOrNotOnFile(empty)).toBe("Not on file");
   });
 
   it("picks the registration with the newest createdAt or updatedAt", () => {

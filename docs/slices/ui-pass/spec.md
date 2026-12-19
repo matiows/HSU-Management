@@ -95,6 +95,6 @@ merges). No migrations, so nothing goes to production before a merge.
 
 ## Status
 
-All 13 tickets done, 19 Dec 2026; waiting for the owner to merge
+All 13 tickets done and merged, 19 Dec 2026, in
 [PR #15](https://github.com/matiows/HSU-Management/pull/15). No migrations. Next: Term dates and order
 (`docs/slices/term-dates/`), then Slice 7.

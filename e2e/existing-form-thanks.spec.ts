@@ -14,8 +14,10 @@ import {
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
+  expectPicked,
   expectThanksLayout,
   keepThenCancel,
+  pickOption,
   removeTestData,
   testTag,
   testTermLabel,
@@ -47,7 +49,7 @@ async function registerWithTick(page: Page, tag: string, termId: string, query =
   await page.goto(`/register/existing${query}`);
   await findAndPick(page, `existing${tag}`);
   await page.getByTestId("feedback-skip").click();
-  await page.getByTestId("term-picker").selectOption(termId);
+  await pickOption(page.getByTestId("term-picker"), termId);
   await page.getByTestId("has-scholarship-checkbox").click();
   await page.getByTestId("has-scholarship-confirm-yes").click();
   await page.getByTestId("submit-existing-form").click();
@@ -75,6 +77,30 @@ test.describe("existing form: thank-you, edit, cancel", () => {
     await db.student.deleteMany({ where: { firstName: `Existing${tag}` } });
   });
 
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`a student without an email: no dash and no empty Email line (${lang})`, async ({ page, isMobile }) => {
+      if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
+      const { student, first } = await setup(tag);
+      await db.student.update({ where: { id: student.id }, data: { email: null } });
+
+      await page.goto(`/register/existing?lang=${lang}`);
+      await findAndPick(page, `existing${tag}`);
+      await expect(page.getByTestId("registering-as").locator("p").first()).toHaveText(
+        copy.existingForm.picked.registeringAs.replace("{student}", `Existing${tag} E2E Student`),
+      );
+      await expectNoSidewaysScroll(page);
+
+      await registerWithTick(page, tag, first.id, `?lang=${lang}`);
+      const labels = copy.newForm.thanks.summary;
+      await expect(page.getByTestId("thanks-summary").locator("dt")).toHaveText([
+        labels.name,
+        labels.term,
+        labels.course,
+      ]);
+      await expectNoSidewaysScroll(page);
+    });
+  }
+
   test("summary, change term, untick with a receipt, then read-only (English)", async ({ page }) => {
     const { student, past, courseB, first, second } = await setup(tag);
     await registerWithTick(page, tag, first.id, "?lang=en");
@@ -92,7 +118,7 @@ test.describe("existing form: thank-you, edit, cancel", () => {
     // Change term.
     await thanks.getByTestId("edit-response").click();
     const form = thanks.getByTestId("edit-form");
-    await form.getByTestId("edit-term").selectOption(second.id);
+    await pickOption(form.getByTestId("edit-term"), second.id);
     await expect(form.getByTestId("course-card")).toHaveAttribute("aria-checked", "true");
     await form.getByTestId("save-edit").click();
     await expect(summary).toContainText(second.label);
@@ -189,10 +215,10 @@ test.describe("existing form: thank-you, edit, cancel", () => {
       await page.getByTestId("edit-response").click();
       const form = page.getByTestId("edit-form");
       await expect(form.getByRole("heading", { name: words.editHeading, exact: true })).toBeVisible();
-      await expect(form.locator("label", { has: page.getByTestId("edit-term") }).locator("span")).toHaveText(words.term);
+      await expect(form.getByTestId("edit-term")).toHaveAccessibleName(words.term);
 
       // Close drops every change, an uploaded receipt included.
-      await form.getByTestId("edit-term").selectOption(second.id);
+      await pickOption(form.getByTestId("edit-term"), second.id);
       await form.getByTestId("has-scholarship-checkbox").click();
       await form.getByTestId("receipt-input").setInputFiles(SAMPLE_JPG);
       await expect(form.getByTestId("receipt-ready")).toBeVisible({ timeout: 15_000 });
@@ -201,7 +227,7 @@ test.describe("existing form: thank-you, edit, cancel", () => {
       await expect(page.getByTestId("thanks-summary")).toContainText(first.label);
       expect(await registrationOf(student.id, past.id)).toMatchObject({ termId: first.id, claimsSponsorship: true });
       await page.getByTestId("edit-response").click();
-      await expect(form.getByTestId("edit-term")).toHaveValue(first.id);
+      await expectPicked(form.getByTestId("edit-term"), first.id);
       await expect(form.getByTestId("has-scholarship-checkbox")).toBeChecked();
       await form.getByTestId("has-scholarship-checkbox").click();
       await expect(form.getByTestId("receipt-ready")).toHaveCount(0);

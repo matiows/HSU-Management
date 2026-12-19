@@ -75,7 +75,7 @@ export async function createTermAction(_state: FormState, formData: FormData): P
   const result = await createTerm(actor.id, input);
   if (!result.ok) return { error: result.error, ...termValues(input) };
   refresh();
-  redirect(`/terms-courses/terms/${result.value.termId}`);
+  redirect(`/terms-courses/terms/${result.value.termId}?done=created`);
 }
 
 export async function updateTermAction(termId: string, _state: FormState, formData: FormData): Promise<FormState> {
@@ -94,7 +94,7 @@ export async function deleteTermAction(termId: string): Promise<FormState> {
   const result = await deleteTerm(actor.id, termId);
   if (!result.ok) return { error: result.error };
   refresh();
-  redirect("/terms-courses");
+  redirect("/terms-courses?done=deleted");
 }
 
 export async function openNowAction(termId: string, _state: FormState, formData: FormData): Promise<FormState> {
@@ -165,7 +165,7 @@ export async function moveCourseAction(courseId: string, direction: Direction): 
   const result = await moveCourse(actor.id, courseId, direction);
   if (!result.ok) return { error: result.error };
   refresh();
-  return undefined;
+  return { message: direction === "up" ? "Moved up." : "Moved down." };
 }
 
 export async function courseActiveAction(courseId: string, active: boolean): Promise<FormState> {
@@ -174,7 +174,7 @@ export async function courseActiveAction(courseId: string, active: boolean): Pro
   const result = await setCourseActive(actor.id, courseId, active);
   if (!result.ok) return { error: result.error };
   refresh();
-  return undefined;
+  return { message: active ? "Course brought back." : "Course retired." };
 }
 
 // ---------- Payment ----------
@@ -213,7 +213,7 @@ export async function moveBankAction(bankAccountId: string, direction: Direction
   const result = await moveBankAccount(actor.id, bankAccountId, direction);
   if (!result.ok) return { error: result.error };
   refresh();
-  return undefined;
+  return { message: direction === "up" ? "Moved up." : "Moved down." };
 }
 
 export async function bankActiveAction(bankAccountId: string, active: boolean): Promise<FormState> {
@@ -222,7 +222,7 @@ export async function bankActiveAction(bankAccountId: string, active: boolean): 
   const result = await setBankAccountActive(actor.id, bankAccountId, active);
   if (!result.ok) return { error: result.error };
   refresh();
-  return undefined;
+  return { message: active ? "Bank account turned on." : "Bank account turned off." };
 }
 
 export async function paymentNoteAction(_state: FormState, formData: FormData): Promise<FormState> {

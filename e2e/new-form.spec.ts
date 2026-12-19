@@ -10,6 +10,7 @@ import {
   expectNoSidewaysScroll,
   expectThanksLayout,
   keepThenCancel,
+  pickOption,
   removeTestData,
   scrollToEnd,
   testTag,
@@ -83,7 +84,7 @@ async function chooseTermIfNeeded(page: Page, termId: string, termLabel: string)
   await expect(page.getByTestId("course-confirm")).toBeVisible();
   const picker = page.getByTestId("term-picker");
   if (await picker.isVisible().catch(() => false)) {
-    await picker.selectOption(termId);
+    await pickOption(picker, termId);
     return;
   }
   await expect(page.getByTestId("term-confirm")).toContainText(termLabel);
@@ -119,8 +120,8 @@ test.describe("new student form", () => {
       await page.getByTestId("scholarship-checkbox").click();
       await page.getByTestId("scholarship-confirm-yes").click();
       await page.getByTestId("continue-to-scholarship").click();
-      await page.getByTestId("scholarship-situation").selectOption("employed");
-      await page.getByTestId("scholarship-can-pay").selectOption("no");
+      await pickOption(page.getByTestId("scholarship-situation"), "employed");
+      await pickOption(page.getByTestId("scholarship-can-pay"), "no");
       await page.getByTestId("scholarship-need-reason").fill("Need help with the fee.");
       await page.getByTestId("scholarship-course-help").fill("I want to learn carefully.");
       await page.getByTestId("scholarship-other").fill("Nothing else.");
@@ -222,8 +223,8 @@ test.describe("new student form", () => {
       await page.getByTestId("scholarship-checkbox").click();
       await page.getByTestId("scholarship-confirm-yes").click();
       await page.getByTestId("continue-to-scholarship").click();
-      await page.getByTestId("scholarship-situation").selectOption("not_employed");
-      await page.getByTestId("scholarship-can-pay").selectOption("hardship");
+      await pickOption(page.getByTestId("scholarship-situation"), "not_employed");
+      await pickOption(page.getByTestId("scholarship-can-pay"), "hardship");
       await page.getByTestId("scholarship-need-reason").fill("Cannot cover the fee alone.");
       await page.getByTestId("scholarship-course-help").fill("Called to study apologetics.");
       await page.getByTestId("scholarship-other").fill("Thank you.");
@@ -358,7 +359,7 @@ test.describe("new student form", () => {
         await page.getByTestId("edit-response").click();
         const form = page.getByTestId("edit-form");
         await expect(form.getByRole("heading", { name: words.editHeading, exact: true })).toBeVisible();
-        await expect(form.locator("label", { has: page.getByTestId("edit-term") }).locator("span")).toHaveText(words.term);
+        await expect(form.getByTestId("edit-term")).toHaveAccessibleName(words.term);
 
         // Close drops what was typed, error messages included.
         await form.getByTestId("edit-first-name").fill("Changed");

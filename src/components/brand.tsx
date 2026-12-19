@@ -42,17 +42,23 @@ export function Wordmark({
   );
 }
 
-/** Full-width navy bar with a gold rule along its bottom edge, across the top of staff pages. */
+/**
+ * Full-width navy bar with a gold rule along its bottom edge, across the top of staff pages.
+ * Stays at the top while the page scrolls; `globals.css` keeps scrolled-to fields clear of it.
+ */
 export function StaffBar({ start, end }: { start?: React.ReactNode; end?: React.ReactNode }) {
   return (
-    <header className="on-navy sticky top-0 z-30 flex h-14 items-center gap-2 border-b-[3px] border-gold bg-brand px-3 md:px-4">
+    <header className="staff-bar on-navy sticky top-0 z-30 flex h-14 items-center gap-2 border-b-[3px] border-gold bg-brand px-3 md:px-4">
       {start}
       {end && <div className="ml-auto flex items-center">{end}</div>}
     </header>
   );
 }
 
-/** Navy top bar with a gold rule, used by the student pages. */
+/**
+ * Navy top bar with a gold rule, used by the student pages. Stays at the top while the page
+ * scrolls; `globals.css` keeps scrolled-to fields clear of it.
+ */
 export function BrandBar({
   name,
   parent,
@@ -65,7 +71,7 @@ export function BrandBar({
   width?: string;
 }) {
   return (
-    <header className="on-navy border-b-[3px] border-gold bg-brand">
+    <header className="brand-bar on-navy sticky top-0 z-30 border-b-[3px] border-gold bg-brand">
       <div className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-3 px-4 py-3`}>
         <Wordmark name={name} parent={parent} />
         {children}

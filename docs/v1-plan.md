@@ -71,16 +71,22 @@ on `127.0.0.1` / `localhost`.
   Production has migration `existing_form_search_limit` (table
   `SearchLimit`; applied with the owner's yes on 18 Dec 2026), and Vercel
   (Production) has `SEARCH_LIMIT_SECRET` (checked 19 Dec 2026).
-- **Built, waiting for the owner to merge:** UI/UX pass (owner, 19 Dec
-  2026), all 13 tickets, in [PR #15](https://github.com/matiows/HSU-Management/pull/15).
+- **Done:** UI/UX pass (owner, 19 Dec 2026), all 13 tickets, merged in
+  [PR #15](https://github.com/matiows/HSU-Management/pull/15).
   No migrations and no new settings. Includes ticket 13: the Existing form
   offers the next course by course order. Spec, findings and tickets in
   `docs/slices/ui-pass/`; decisions in `docs/decisions.md` → UI/UX pass.
   The student-form redesign (D20) runs in a separate owner chat.
-- **Next, once the UI pass is merged:** Term dates and order (owner, 19 Dec
-  2026), 3 tickets in `docs/slices/term-dates/`: labels written by the site,
-  required term dates, one term order everywhere, registration closes by
-  halfway.
+- **Done, waiting for the owner to merge:** UI fixes from the owner's second
+  review (19 Dec 2026), all 10 tickets, on branch `ui-fixes-plan`
+  ([PR #16](https://github.com/matiows/HSU-Management/pull/16)). No
+  migrations and no new settings. All 12 problems checked in a browser at
+  360px and 1280px (20 Dec 2026). Spec and tickets in `docs/slices/ui-fixes/`;
+  decisions in `docs/decisions.md` → UI fixes, second review.
+- **Next:** Term dates and order (owner, 19 Dec 2026), 3 tickets in
+  `docs/slices/term-dates/`: labels written by the site, required term dates,
+  one term order everywhere, registration closes by halfway. Starts after
+  PR #16 is merged.
   The live site has no terms since 19 Dec 2026 (deleted at the owner's
   request); an Admin adds them with their real dates.
 - **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
@@ -137,11 +143,20 @@ on `127.0.0.1` / `localhost`.
   sets the student to Active (New form: always; Existing form: unless
   Graduated) and ends the edit window. Student receipt upload, banks (pick
   optional) and file names already exist from Slice 5.
+  **Ask the owner in the grill** (raised 19 Dec 2026): the "Scholarship
+  claims" box on the student page. Today Resolve only hides the flag; the
+  registration stays on hold and the student is told nothing. Proposed, not
+  decided: when no scholarship is found, send the student a payment link from
+  that box, or cancel the registration.
 - [ ] **8. Scholarships:** Admin review of applications (New and Existing
   form, plus the standalone `/scholarship` form), full grants only in V1
   (partial % after V1), grant applied on the Existing form, carry-over to the
   next course as a new grant (including "continue after fail"; never a
   retake, which raises a staff flag).
+  **Ask the owner in the grill** (raised 19 Dec 2026): the other half of the
+  "Scholarship claims" box (see Slice 7). Proposed, not decided: when the
+  claim is real, grant the scholarship from that box so the registration goes
+  ahead; the real actions replace Resolve.
 - [ ] **9. Late submissions:** find self, course + week 1–8 + type, why late,
   PDF/images; Telegram username for audio/video; staff list.
 - [ ] **10. Student Telegram bot:** connect link, payment and scholarship

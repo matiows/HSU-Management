@@ -1,30 +1,32 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   buttonClass,
   ConfirmSubmit,
   Field,
-  FormError,
-  FormSuccess,
+  FormActions,
   FormWarning,
   inputClass,
   SubmitButton,
   textareaClass,
+  useSuccessUntilChange,
 } from "@/components/form-parts";
+import { useShowMessage } from "@/components/action-messages";
 import {
   COURSE_RESULT_OPTIONS,
   STUDENT_STATUS_OPTIONS,
 } from "@/lib/student-directory-rules";
 import { DateSelect } from "@/components/date-select";
+import { Dropdown } from "@/components/dropdown";
 import { PROFILE_FIELD_LABELS, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
+import { MARK_CHECKED_HINT } from "@/lib/student-page-rules";
 import {
   addHistoryAction,
   deleteHistoryAction,
   resolveConflictAction,
   resolveScholarshipClaimAction,
-  setResultAction,
   setStatusAction,
   updateProfileAction,
   type FormState,
@@ -41,87 +43,100 @@ export function StatusForm({
   const [status, setStatus] = useState(state?.values?.status ?? currentStatus);
   const statusOption = STUDENT_STATUS_OPTIONS.find((option) => option.value === status);
   const label = statusOption?.label ?? status;
+  const { success, onChange } = useSuccessUntilChange(state);
 
   return (
-    <form action={action} className="space-y-3" data-testid="status-form">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
-      <Field label="Status">
-        <select
-          id="status"
-          name="status"
-          className={inputClass}
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
+    <form action={action} onChange={onChange} className="space-y-3" data-testid="status-form">
+      <Dropdown name="status" label="Status" options={STUDENT_STATUS_OPTIONS} value={status} onChange={setStatus} />
+      <FormActions error={state?.error} success={success}>
+        <ConfirmSubmit
+          title="Change status?"
+          body={`Set this student's status to ${label}?`}
+          confirmText="Save status"
+          disabled={status === currentStatus}
         >
-          {STUDENT_STATUS_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <ConfirmSubmit
-        title="Change status?"
-        body={`Set this student's status to ${label}?`}
-        confirmText="Save status"
-      >
-        Save status
-      </ConfirmSubmit>
+          Save status
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }
 
-export function ResultForm({
-  studentId,
-  registrationId,
-  currentResult,
-  courseName,
-  termLabel,
+/**
+ * "Mark as checked" on a flag box (UI fixes 09): it only hides the flag. The optional note opens
+ * from "Add a note". Once checked, the box (and this form) is gone, so the success shows in the
+ * page's "flags" slot.
+ */
+function MarkCheckedForm({
+  flagId,
+  submit,
+  confirmTitle,
+  confirmBody,
 }: {
-  studentId: string;
-  registrationId: string;
-  currentResult: string;
-  courseName: string;
-  termLabel: string;
+  flagId: string;
+  submit: (previous: FormState, formData: FormData) => Promise<FormState>;
+  confirmTitle: string;
+  confirmBody: string;
 }) {
-  const [state, action] = useActionState(setResultAction.bind(null, studentId), undefined as FormState);
-  const [result, setResult] = useState(state?.values?.result ?? currentResult);
-  const resultOption = COURSE_RESULT_OPTIONS.find((option) => option.value === result);
-  const label = resultOption?.label ?? result;
+  const show = useShowMessage();
+  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
+    const result = await submit(previous, formData);
+    if (result?.message) show("flags", result);
+    return result;
+  }, undefined as FormState);
+  const keptNote = state?.values?.resolveNote ?? "";
+  const [noteOpen, setNoteOpen] = useState(false);
+  const showNote = noteOpen || keptNote !== "";
+  const note = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (noteOpen) note.current?.focus();
+  }, [noteOpen]);
 
   return (
-    <form action={action} className="space-y-2" data-testid="result-form">
-      <input type="hidden" name="registrationId" value={registrationId} />
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
-      <label className="block space-y-1">
-        <span className="text-12 text-muted lg:hidden">Result</span>
-        <select
-          name="result"
-          aria-label={`Result for ${courseName}`}
-          className={inputClass}
-          value={result}
-          onChange={(event) => setResult(event.target.value)}
+    <form action={action} className="space-y-2 pt-1" data-testid="mark-checked-form">
+      <input type="hidden" name="flagId" value={flagId} />
+      {showNote ? (
+        <Field label="Note (optional)" hint="Saved with the change history.">
+          <textarea
+            name="resolveNote"
+            rows={2}
+            ref={note}
+            className={`${textareaClass} bg-white`}
+            defaultValue={keptNote}
+          />
+        </Field>
+      ) : null}
+      <FormActions error={state?.error}>
+        <ConfirmSubmit
+          title={confirmTitle}
+          body={
+            <>
+              <p>{confirmBody}</p>
+              <p className="pt-2">{MARK_CHECKED_HINT}</p>
+            </>
+          }
+          confirmText="Mark as checked"
         >
-          {COURSE_RESULT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <ConfirmSubmit
-        title="Change result?"
-        body={`Set ${courseName} (${termLabel}) to ${label}?`}
-        confirmText="Save result"
-      >
-        Save result
-      </ConfirmSubmit>
+          Mark as checked
+        </ConfirmSubmit>
+        {showNote ? null : (
+          <button
+            type="button"
+            onClick={() => setNoteOpen(true)}
+            className="px-1 py-1.5 text-13 font-medium text-brand underline underline-offset-2 hover:decoration-2"
+          >
+            Add a note
+          </button>
+        )}
+      </FormActions>
+      <p className="text-12 text-muted" data-testid="mark-checked-hint">
+        {MARK_CHECKED_HINT}
+      </p>
     </form>
   );
 }
 
+/** Teacher+ mark a result conflict as checked (optional note, audited). */
 export function ResolveConflictForm({
   studentId,
   flagId,
@@ -131,30 +146,17 @@ export function ResolveConflictForm({
   flagId: string;
   displayNote: string;
 }) {
-  const [state, action] = useActionState(resolveConflictAction.bind(null, studentId), undefined as FormState);
-
   return (
-    <form action={action} className="space-y-2" data-testid="resolve-conflict-form">
-      <input type="hidden" name="flagId" value={flagId} />
-      <p className="text-brand">{displayNote}</p>
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
-      <Field label="Resolve note (optional)" hint="Short note for the audit trail.">
-        <textarea
-          name="resolveNote"
-          rows={2}
-          className={textareaClass}
-          defaultValue={state?.values?.resolveNote ?? ""}
-        />
-      </Field>
-      <ConfirmSubmit title="Resolve this conflict?" body={displayNote} confirmText="Resolve">
-        Resolve
-      </ConfirmSubmit>
-    </form>
+    <MarkCheckedForm
+      flagId={flagId}
+      submit={resolveConflictAction.bind(null, studentId)}
+      confirmTitle="Mark this result conflict as checked?"
+      confirmBody={displayNote}
+    />
   );
 }
 
-/** Admin+ resolve an "I already have a scholarship" flag (optional note, audited). */
+/** Admin+ mark an "I already have a scholarship" flag as checked (optional note, audited). */
 export function ResolveScholarshipClaimForm({
   studentId,
   flagId,
@@ -166,25 +168,13 @@ export function ResolveScholarshipClaimForm({
   label: string;
   detail: string;
 }) {
-  const [state, action] = useActionState(resolveScholarshipClaimAction.bind(null, studentId), undefined as FormState);
-
   return (
-    <form action={action} className="space-y-2" data-testid="resolve-scholarship-claim-form">
-      <input type="hidden" name="flagId" value={flagId} />
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
-      <Field label="Resolve note (optional)" hint="Short note for the audit trail.">
-        <textarea
-          name="resolveNote"
-          rows={2}
-          className={textareaClass}
-          defaultValue={state?.values?.resolveNote ?? ""}
-        />
-      </Field>
-      <ConfirmSubmit title="Resolve this scholarship claim?" body={`${label} (${detail}).`} confirmText="Resolve">
-        Resolve
-      </ConfirmSubmit>
-    </form>
+    <MarkCheckedForm
+      flagId={flagId}
+      submit={resolveScholarshipClaimAction.bind(null, studentId)}
+      confirmTitle="Mark this scholarship claim as checked?"
+      confirmBody={`${label} (${detail}).`}
+    />
   );
 }
 
@@ -207,11 +197,10 @@ export function ProfileEditForm({
 }) {
   const [state, action] = useActionState(updateProfileAction.bind(null, studentId), undefined as FormState);
   const value = (field: ProfileField) => state?.values?.[field] ?? initial[field];
+  const { success, onChange } = useSuccessUntilChange(state);
 
   return (
-    <form action={action} className="space-y-4" data-testid="profile-form">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-4" data-testid="profile-form">
       <div className="grid gap-3 sm:grid-cols-2">
         {PROFILE_FIELDS.map((field) => (
           <div key={field} className={LONG_PROFILE_FIELDS.includes(field) ? "sm:col-span-2" : undefined}>
@@ -248,7 +237,9 @@ export function ProfileEditForm({
           </button>
         </FormWarning>
       )}
-      <SubmitButton pendingText="Saving…">Save profile</SubmitButton>
+      <FormActions error={state?.error} success={success}>
+        <SubmitButton pendingText="Saving…">Save profile</SubmitButton>
+      </FormActions>
     </form>
   );
 }
@@ -270,56 +261,40 @@ export function AddHistoryForm({
   const termLabel = terms.find((term) => term.id === termId)?.label ?? "";
   const course = courses.find((item) => item.id === courseId);
   const resultLabel = COURSE_RESULT_OPTIONS.find((option) => option.value === result)?.label ?? result;
+  const { success, onChange } = useSuccessUntilChange(state);
 
   if (terms.length === 0 || courses.length === 0) {
     return <p className="text-muted">Add a term and a course under Terms and courses first.</p>;
   }
 
   return (
-    <form action={action} className="space-y-3" data-testid="add-history-form">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-3" data-testid="add-history-form">
       <div className="grid gap-3">
-        <Field label="Term">
-          <select name="termId" className={inputClass} value={termId} onChange={(event) => setTermId(event.target.value)}>
-            {terms.map((term) => (
-              <option key={term.id} value={term.id}>
-                {term.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Course">
-          <select
-            name="courseId"
-            className={inputClass}
-            value={courseId}
-            onChange={(event) => setCourseId(event.target.value)}
-          >
-            {courses.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nameEn} ({item.code})
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Result">
-          <select name="result" className={inputClass} value={result} onChange={(event) => setResult(event.target.value)}>
-            {COURSE_RESULT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <Dropdown
+          name="termId"
+          label="Term"
+          options={terms.map((term) => ({ value: term.id, label: term.label }))}
+          value={termId}
+          onChange={setTermId}
+        />
+        <Dropdown
+          name="courseId"
+          label="Course"
+          options={courses.map((item) => ({ value: item.id, label: `${item.nameEn} (${item.code})` }))}
+          value={courseId}
+          onChange={setCourseId}
+        />
+        <Dropdown name="result" label="Result" options={COURSE_RESULT_OPTIONS} value={result} onChange={setResult} />
       </div>
-      <ConfirmSubmit
-        title="Add course history?"
-        body={`Add ${course?.nameEn ?? "this course"} in ${termLabel} as ${resultLabel}?`}
-        confirmText="Add history"
-      >
-        Add history
-      </ConfirmSubmit>
+      <FormActions error={state?.error} success={success}>
+        <ConfirmSubmit
+          title="Add course history?"
+          body={`Add ${course?.nameEn ?? "this course"} in ${termLabel} as ${resultLabel}?`}
+          confirmText="Add history"
+        >
+          Add history
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }
@@ -336,19 +311,26 @@ export function DeleteHistoryForm({
   courseName: string;
   termLabel: string;
 }) {
-  const [state, action] = useActionState(deleteHistoryAction.bind(null, studentId), undefined as FormState);
+  // Once deleted, the row (and this form) is gone, so the success shows in the page's "history" slot.
+  const show = useShowMessage();
+  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
+    const result = await deleteHistoryAction(studentId, previous, formData);
+    if (result?.message) show("history", result);
+    return result;
+  }, undefined as FormState);
   return (
-    <form action={action} className="space-y-2" data-testid="delete-history-form">
+    <form action={action} data-testid="delete-history-form">
       <input type="hidden" name="registrationId" value={registrationId} />
-      <FormError message={state?.error} />
-      <ConfirmSubmit
-        variant="danger"
-        title="Delete this history row?"
-        body={`Delete ${courseName} (${termLabel}) from this student's history? This can't be undone.`}
-        confirmText="Delete row"
-      >
-        Delete row
-      </ConfirmSubmit>
+      <FormActions error={state?.error}>
+        <ConfirmSubmit
+          variant="danger"
+          title="Delete this history row?"
+          body={`Delete ${courseName} (${termLabel}) from this student's history? This can't be undone.`}
+          confirmText="Delete row"
+        >
+          Delete row
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }

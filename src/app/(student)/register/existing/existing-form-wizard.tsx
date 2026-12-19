@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Message } from "@/components/form-parts";
 import { studentLinkClass } from "@/components/styles";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { fillText, type Lang, type Messages } from "@/i18n";
@@ -80,8 +81,7 @@ function Wizard({
           <div className="space-y-1 rounded-md border border-line bg-canvas p-3" data-testid="registering-as">
             <p className="break-words text-14 font-medium text-foreground">
               {fillText(copy.picked.registeringAs, {
-                name: picked.student.fullName,
-                email: picked.student.email ?? "—",
+                student: [picked.student.fullName, picked.student.email?.trim()].filter(Boolean).join(" · "),
               })}
             </p>
             <button
@@ -102,9 +102,9 @@ function Wizard({
 
           {picked.kind === "blocked" ? (
             <div data-testid={`block-${picked.reason.toLowerCase().replace(/_/g, "-")}`}>
-              <p className="text-14 text-foreground" data-testid="block-message">
+              <Message type="info" size="student" testId="block-message">
                 {blockMessage(picked, lang, copy.blocks)}
-              </p>
+              </Message>
             </div>
           ) : (
             <ExistingSteps

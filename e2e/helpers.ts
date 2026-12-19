@@ -46,7 +46,7 @@ export async function findStaffByEmail(email: string) {
 export async function signIn(page: Page, email: string, password: string) {
   await page.goto("/");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
@@ -220,6 +220,7 @@ export async function expectFieldError(field: Locator, message: string) {
   const error = field.page().locator(`[id="${id}"]`);
   await expect(error).toBeVisible();
   await expect(error).toHaveText(message);
+  await expect(error.locator('svg[data-icon="error"]'), "field error has its icon").toHaveCount(1);
   const group = (await field.getAttribute("role")) === "radiogroup";
   await expect(group ? field.getByRole("radio").first() : field).toHaveCSS("border-top-color", "rgb(180, 35, 24)");
   expect((await error.boundingBox())!.y).toBeGreaterThanOrEqual((await field.boundingBox())!.y);
@@ -340,24 +341,182 @@ export async function keepThenCancel(page: Page, lang: "am" | "en", back: { name
 /** The day / month / year dropdowns of a staff date (decisions → D19), found by the date's label. */
 export function dateField(scope: Page | Locator, label: string) {
   const group = scope.getByRole("group", { name: label, exact: true });
-  return { group, day: group.getByLabel("Day"), month: group.getByLabel("Month"), year: group.getByLabel("Year") };
+  const part = (name: string) => group.getByRole("combobox", { name, exact: true });
+  return { group, day: part("Day"), month: part("Month"), year: part("Year") };
 }
 
 /** Picks a date (`YYYY-MM-DD`, or "" to clear it) in the staff date dropdowns. */
 export async function pickDate(scope: Page | Locator, label: string, iso: string) {
   const field = dateField(scope, label);
-  if (!iso) return field.day.selectOption("");
+  if (!iso) return pickOption(field.day, "");
   const [year, month, day] = iso.split("-");
-  await field.day.selectOption(day);
-  await field.month.selectOption(month);
-  await field.year.selectOption(year);
+  await pickOption(field.day, day);
+  await pickOption(field.month, month);
+  await pickOption(field.year, year);
 }
 
 /** The staff date dropdowns show this date (`YYYY-MM-DD`, or "" for none). */
 export async function expectDate(scope: Page | Locator, label: string, iso: string) {
   const field = dateField(scope, label);
   const [year = "", month = "", day = ""] = iso ? iso.split("-") : [];
-  await expect(field.day).toHaveValue(day);
-  await expect(field.month).toHaveValue(month);
-  await expect(field.year).toHaveValue(year);
+  await expectPicked(field.day, day);
+  await expectPicked(field.month, month);
+  await expectPicked(field.year, year);
+}
+
+/** The text of every choice in a dropdown's list (opened, read, closed again). */
+export async function dropdownChoices(box: Locator) {
+  const list = await openDropdown(box);
+  const texts = await list.getByRole("option").allTextContents();
+  await box.page().keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  return texts;
+}
+
+/**
+ * Measures the dropdown boxes inside `scope`: each shows its whole text (nothing cut off by
+ * the box) and no box covers another. Checking the value alone misses both.
+ */
+export async function expectBoxesFit(scope: Locator) {
+  const problems = await scope.evaluate((root) => {
+    const found: string[] = [];
+    const boxes = [...root.querySelectorAll<HTMLElement>("[data-dropdown]")].filter((box) => box.offsetParent);
+    const rects = boxes.map((box) => box.getBoundingClientRect());
+    const name = (box: HTMLElement) => `${box.getAttribute("aria-label") ?? box.dataset.dropdown}`;
+    boxes.forEach((box, i) => {
+      const text = box.querySelector("span")!;
+      if (text.scrollWidth > text.clientWidth + 0.5) found.push(`${name(box)}: "${text.textContent}" is cut off`);
+      if (text.getBoundingClientRect().right > rects[i].right + 0.5) found.push(`${name(box)}: text sticks out`);
+      for (let j = i + 1; j < boxes.length; j++) {
+        const [a, b] = [rects[i], rects[j]];
+        const cover = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        if (cover) found.push(`${name(box)} covers ${name(boxes[j])}`);
+      }
+    });
+    return found;
+  });
+  expect(problems).toEqual([]);
+}
+
+/** The widths every date is checked at: phone, the narrowest staff panels (next to the sidebar), desktop. */
+export const CHECK_WIDTHS = [360, 640, 768, 900, 1024, 1280];
+
+/**
+ * The message is on screen without scrolling (not under the top bar, not below the fold) and
+ * beside the button that was pressed: at most `maxGap` px of space between them, up or down
+ * (row messages sit under the whole row, so a tall row may pass a bigger gap).
+ */
+export async function expectBeside(message: Locator, button: Locator, maxGap = 48) {
+  await expect(message).toBeVisible();
+  // Both read at the same moment, retried while the page settles after the action.
+  const measure = async () => {
+    const pressed = await button.elementHandle();
+    return message.evaluate((el, other) => {
+      const box = el.getBoundingClientRect();
+      const btn = (other as Element).getBoundingClientRect();
+      const bar = document.querySelector("header")!.getBoundingClientRect().bottom;
+      return {
+        underBar: box.top < bar - 0.5,
+        belowScreen: box.bottom > window.innerHeight + 0.5,
+        gap: Math.max(0, box.top - btn.bottom, btn.top - box.bottom),
+      };
+    }, pressed);
+  };
+  await expect
+    .poll(measure, { message: "message is on screen and beside the button", timeout: 3000 })
+    .toMatchObject({ underBar: false, belowScreen: false });
+  expect((await measure()).gap, "message is beside the button").toBeLessThanOrEqual(maxGap);
+}
+
+/** One of the four message types, with its own icon, so colour is never the only signal. */
+export async function expectMessageType(message: Locator, type: "info" | "success" | "warning" | "error") {
+  await expect(message).toHaveAttribute("data-type", type);
+  await expect(message.locator(`svg[data-icon="${type}"]`)).toHaveCount(1);
+}
+
+/** One of our own dropdowns, found by the name of the field it sends. */
+export function dropdown(scope: Page | Locator, name: string) {
+  return scope.locator(`[data-dropdown="${name}"]`);
+}
+
+/** Opens a dropdown and returns its list. */
+export async function openDropdown(box: Locator) {
+  // Dropdowns opened earlier keep their closed list in the page, hidden.
+  const list = box.page().getByTestId("dropdown-list").filter({ visible: true });
+  // Retried: a click before the page is interactive does nothing.
+  await expect(async () => {
+    if ((await box.getAttribute("aria-expanded")) !== "true") await box.click();
+    await expect(list).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return list;
+}
+
+/** Picks a choice by its value ("" for a blank choice such as "Any status"), like a person: open, then click. */
+export async function pickOption(box: Locator, value: string) {
+  const list = await openDropdown(box);
+  await list.locator(`[role="option"][data-value="${value}"]`).click();
+  await expect(list).toBeHidden();
+  await expectPicked(box, value);
+}
+
+export async function expectPicked(box: Locator, value: string) {
+  await expect(box).toHaveAttribute("data-value", value);
+}
+
+/** The page's top bar (student BrandBar or staff StaffBar). */
+export function topBar(page: Page) {
+  return page.locator("body header").first();
+}
+
+/**
+ * The top bar stays put: it sticks to the top while the page scrolls, and pulling past the
+ * top or bottom of the page does nothing (no Apple bounce, no empty space). The bounce itself
+ * can't be seen in a test; this checks the setting that turns it off.
+ */
+export async function expectFixedBar(page: Page) {
+  const bar = topBar(page);
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS("position", "sticky");
+  await expect(bar).toHaveCSS("top", "0px");
+  for (const element of ["html", "body"]) {
+    await expect(page.locator(element)).toHaveCSS("overscroll-behavior-y", "none");
+  }
+  await scrollToEnd(page);
+  await expect.poll(() => bar.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+/** The focused field's label is on screen and not hidden under the fixed top bar. */
+export async function expectFocusedLabelBelowBar(page: Page) {
+  const barBottom = await topBar(page).evaluate((el) => el.getBoundingClientRect().bottom);
+  const label = await page.evaluate(() => {
+    const focused = document.activeElement as HTMLElement | null;
+    const owner = (focused?.closest("[aria-labelledby]") ?? focused) as HTMLElement | null;
+    const labelledBy = owner?.getAttribute("aria-labelledby");
+    const label =
+      (focused as HTMLInputElement | null)?.labels?.[0] ?? (labelledBy ? document.getElementById(labelledBy) : null);
+    if (!label) return null;
+    const box = label.getBoundingClientRect();
+    return { top: box.top, bottom: box.bottom, height: window.innerHeight };
+  });
+  expect(label, "focused field has a label").not.toBeNull();
+  expect(label!.top, "label top vs bar bottom").toBeGreaterThanOrEqual(barBottom - 0.5);
+  expect(label!.bottom).toBeLessThanOrEqual(label!.height);
+}
+
+/** While a popup or the phone menu is open, the page behind it can't scroll. */
+export async function expectPageBehindLocked(page: Page) {
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(5, 300);
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+}
+
+/** Course history: press "Save N results", then confirm in its popup. */
+export async function saveResults(page: Page, count = 1) {
+  const name = `Save ${count} result${count === 1 ? "" : "s"}`;
+  await page.getByTestId("save-results-form").getByRole("button", { name }).click();
+  await page.getByRole("dialog", { name: `${name}?` }).getByRole("button", { name }).click();
 }

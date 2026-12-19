@@ -38,6 +38,36 @@
   --focus: var(--brand);
 }
 
+/*
+ * The top bars stay still (UI fixes 06): no Apple bounce or pull past the top or bottom of the
+ * page, which also turns off pull-to-refresh on phones.
+ */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/*
+ * Height of the sticky top bar (a little over, for the gold rule), so scrolling to a field
+ * stops below it. Staff bar: h-14. Student bar: 76.5px in both languages, 360px and wider.
+ */
+:root:has(.staff-bar) {
+  --bar-height: 3.5rem;
+}
+
+:root:has(.brand-bar) {
+  --bar-height: 4.875rem;
+}
+
+html {
+  scroll-padding-top: var(--bar-height, 0px);
+}
+
+/* An open popup or the phone menu keeps the page behind it still. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 body {
   color: var(--foreground);
   background: var(--background);
@@ -54,6 +84,11 @@ body {
 [aria-invalid="true"],
 [aria-invalid="true"] > button {
   scroll-margin-block: 3rem;
+}
+
+/* Password fields have our own eye icon; Edge would add a second one. */
+input::-ms-reveal {
+  display: none;
 }
 
 .tabular {

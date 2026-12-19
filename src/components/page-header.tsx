@@ -23,29 +23,38 @@ export function PageHeader({
 }
 
 /**
- * A labelled settings block: explanation on the left, controls on the right.
- * `wide` puts the explanation on top and gives the content the full page width (tables).
+ * A labelled settings block: explanation on the left, controls on the right, from 1024px up
+ * (below that the explanation goes on top, so the controls keep the full width). `wide` puts the explanation on top and gives the content the full page width (tables).
+ * `actions` sit at the top right, across from the title (on their own line on phones).
  */
 export function SettingsSection({
   title,
   description,
   wide = false,
+  roomy = false,
+  actions,
   children,
 }: {
   title: string;
   description?: string;
   wide?: boolean;
+  /** A wider panel (32rem instead of 28rem), e.g. for a date and a time on one line. */
+  roomy?: boolean;
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section
-      className={`grid gap-x-10 gap-y-3 border-b border-line py-6 last:border-b-0 ${wide ? "" : "md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"}`}
+      className={`grid gap-x-10 gap-y-3 border-b border-line py-6 last:border-b-0 ${wide ? "" : "lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"}`}
     >
-      <div className="space-y-1">
-        <h2 className="font-semibold text-brand">{title}</h2>
-        {description && <p className="text-12 text-muted">{description}</p>}
+      <div className={actions ? "flex flex-wrap items-start justify-between gap-x-6 gap-y-3" : undefined}>
+        <div className={`space-y-1 ${actions ? "min-w-0 flex-[1_1_15rem]" : ""}`}>
+          <h2 className="font-semibold text-brand">{title}</h2>
+          {description && <p className="text-12 text-muted">{description}</p>}
+        </div>
+        {actions && <div className="ml-auto min-w-0">{actions}</div>}
       </div>
-      <div className={wide ? "min-w-0" : "min-w-0 max-w-md"}>{children}</div>
+      <div className={wide ? "min-w-0" : `min-w-0 ${roomy ? "max-w-lg" : "max-w-md"}`}>{children}</div>
     </section>
   );
 }

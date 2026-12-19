@@ -4,15 +4,16 @@ import { useActionState, useState } from "react";
 import {
   ConfirmSubmit,
   Field,
-  FormError,
-  FormSuccess,
+  FormActions,
   FormWarning,
   SubmitButton,
   buttonClass,
   checkboxClass,
   inputClass,
+  useSuccessUntilChange,
 } from "@/components/form-parts";
 import { DateSelect } from "@/components/date-select";
+import { Dropdown } from "@/components/dropdown";
 import { StaffLink } from "@/components/staff-link";
 import {
   HOURS,
@@ -80,11 +81,10 @@ export function TermForm({
   const values = (state?.values as TermValues | undefined) ?? initial;
   const chosen = new Set(state?.courseIds ?? initialCourseIds);
   const [label, setLabel] = useState(initial.label);
+  const { success, onChange } = useSuccessUntilChange(state);
 
   return (
-    <form action={action} className="space-y-4">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-4">
 
       <div className="space-y-1">
         <Field label="Term label (paste from Populi)">
@@ -108,9 +108,14 @@ export function TermForm({
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <DateSelect name="startsOn" label="Start date (optional)" years="term" defaultValue={values.startsOn} />
-        <DateSelect name="endsOn" label="End date (optional)" years="term" defaultValue={values.endsOn} />
+      {/* Side by side while both fit whole, otherwise one under the other. */}
+      <div className="flex flex-wrap gap-3">
+        <div className="min-w-[15rem] flex-1">
+          <DateSelect name="startsOn" label="Start date (optional)" years="term" defaultValue={values.startsOn} />
+        </div>
+        <div className="min-w-[15rem] flex-1">
+          <DateSelect name="endsOn" label="End date (optional)" years="term" defaultValue={values.endsOn} />
+        </div>
       </div>
 
       <Field
@@ -168,7 +173,7 @@ export function TermForm({
         </ul>
       </fieldset>
 
-      <div className="flex gap-2 pt-1">
+      <FormActions error={state?.error} success={success} className="pt-1">
         {termId ? (
           <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
         ) : (
@@ -179,7 +184,7 @@ export function TermForm({
             </StaffLink>
           </>
         )}
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -227,12 +232,11 @@ export function WindowPanel({
   );
   const scheduleState = schedule.state;
   const values = scheduleState?.window ?? initial;
+  const scheduleResult = useSuccessUntilChange(scheduleState);
 
   return (
     <div className="space-y-5">
       <form action={nowAction} className="space-y-3">
-        <FormError message={nowState?.error} />
-        <FormSuccess message={nowState?.message} />
         {nowState?.overlaps && (
           <FormWarning title="Another term is open for registration at the same time:">
             <OverlapList overlaps={nowState.overlaps} />
@@ -241,23 +245,28 @@ export function WindowPanel({
             </button>
           </FormWarning>
         )}
-        {isOpen ? (
-          <SubmitButton variant="secondary" pendingText="Closing…">
-            Close now
-          </SubmitButton>
-        ) : hasCourses ? (
-          <SubmitButton pendingText="Opening…">Open now</SubmitButton>
-        ) : (
-          <div className="space-y-1">
+        <FormActions error={nowState?.error} success={nowState?.message}>
+          {isOpen ? (
+            <SubmitButton variant="secondary" pendingText="Closing…">
+              Close now
+            </SubmitButton>
+          ) : hasCourses ? (
+            <SubmitButton pendingText="Opening…">Open now</SubmitButton>
+          ) : (
             <button type="button" disabled className={buttonClass("primary")}>
               Open now
             </button>
-            <p className="text-12 text-faint">Add at least one course to open this term.</p>
-          </div>
-        )}
+          )}
+        </FormActions>
+        {!isOpen && !hasCourses && <p className="text-12 text-faint">Add at least one course to open this term.</p>}
       </form>
 
-      <form key={`${schedule.round}:${JSON.stringify(initial)}`} action={saveSchedule} className="space-y-3 border-t border-line pt-4">
+      <form
+        key={`${schedule.round}:${JSON.stringify(initial)}`}
+        action={saveSchedule}
+        onChange={scheduleResult.onChange}
+        className="space-y-3 border-t border-line pt-4"
+      >
         <div>
           <h3 className="font-medium">Schedule</h3>
           <p className="text-12 text-muted">
@@ -265,8 +274,8 @@ export function WindowPanel({
             to remove the schedule.
           </p>
         </div>
-        <FormError message={scheduleState?.error} />
-        <FormSuccess message={scheduleState?.message} />
+        <TimeRow label="Opens" prefix="opens" what="opening" initial={values.opens} />
+        <TimeRow label="Closes" prefix="closes" what="closing" initial={values.closes} />
         {scheduleState?.overlaps && (
           <FormWarning title="This window overlaps another term's registration window:">
             <OverlapList overlaps={scheduleState.overlaps} />
@@ -275,17 +284,21 @@ export function WindowPanel({
             </button>
           </FormWarning>
         )}
-        <TimeRow label="Opens" prefix="opens" what="opening" initial={values.opens} />
-        <TimeRow label="Closes" prefix="closes" what="closing" initial={values.closes} />
-        <SubmitButton variant="secondary" pendingText="Saving…">
-          Save schedule
-        </SubmitButton>
+        <FormActions error={scheduleState?.error} success={scheduleResult.success}>
+          <SubmitButton variant="secondary" pendingText="Saving…">
+            Save schedule
+          </SubmitButton>
+        </FormActions>
       </form>
     </div>
   );
 }
 
-/** Date dropdowns plus hour / minutes / AM-PM dropdowns. The time is only sent while a full date is picked. */
+/**
+ * Date dropdowns plus hour / minutes / AM-PM dropdowns, on one line with the label. Where
+ * there's no room for both, the time moves under the date. The time is only sent while a full
+ * date is picked.
+ */
 function TimeRow({
   label,
   prefix,
@@ -308,70 +321,43 @@ function TimeRow({
         : { ...current, date },
     );
   }
-  const pick = (part: keyof Clock) => (event: React.ChangeEvent<HTMLSelectElement>) =>
-    setTime((current) => ({ ...current, [part]: event.target.value }));
+  const pick = (part: keyof Clock) => (picked: string) => setTime((current) => ({ ...current, [part]: picked }));
+  const timeBox = (part: keyof Clock, name: string, aria: string, choices: readonly string[]) => (
+    <Dropdown
+      name={name}
+      label={aria}
+      labelClassName="sr-only"
+      compact
+      placeholder="–"
+      options={choices.map((choice) => ({ value: choice, label: choice }))}
+      value={time[part]}
+      onChange={pick(part)}
+      disabled={noDate}
+    />
+  );
 
   return (
-    <fieldset className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-2">
+    <fieldset className="flex items-start gap-2">
       <legend className="sr-only">{label}</legend>
-      <span aria-hidden className="pt-1.5 text-12 font-medium">
+      {/* As tall as a box, so the word sits level with the boxes beside it. */}
+      <span aria-hidden data-testid="time-row-label" className="flex h-8 w-12 shrink-0 items-center text-12 font-medium">
         {label}
       </span>
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12.5rem]">
-        <DateSelect
-          name={`${prefix}Date`}
-          label={`${Name} date`}
-          hideLabel
-          years="term"
-          value={time.date}
-          onChange={pickDate}
-        />
-        <div className="grid grid-cols-3 gap-1.5">
-          <select
-            name={`${prefix}Hour`}
-            aria-label={`${Name} hour`}
-            value={time.hour}
-            onChange={pick("hour")}
-            disabled={noDate}
-            className={`${inputClass} tabular px-1.5`}
-          >
-            <option value="" disabled>
-              –
-            </option>
-            {HOURS.map((hour) => (
-              <option key={hour}>{hour}</option>
-            ))}
-          </select>
-          <select
-            name={`${prefix}Minute`}
-            aria-label={`${Name} minutes`}
-            value={time.minute}
-            onChange={pick("minute")}
-            disabled={noDate}
-            className={`${inputClass} tabular px-1.5`}
-          >
-            <option value="" disabled>
-              –
-            </option>
-            {minuteChoices(time.minute).map((minute) => (
-              <option key={minute}>{minute}</option>
-            ))}
-          </select>
-          <select
-            name={`${prefix}Period`}
-            aria-label={`${Name} AM or PM`}
-            value={time.period}
-            onChange={pick("period")}
-            disabled={noDate}
-            className={`${inputClass} px-1.5`}
-          >
-            <option value="" disabled>
-              –
-            </option>
-            {PERIODS.map((period) => (
-              <option key={period}>{period}</option>
-            ))}
-          </select>
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-2 gap-y-1.5">
+        <div className="min-w-[15rem] flex-1">
+          <DateSelect
+            name={`${prefix}Date`}
+            label={`${Name} date`}
+            hideLabel
+            years="term"
+            value={time.date}
+            onChange={pickDate}
+          />
+        </div>
+        <div data-time className="grid grid-cols-[3.25rem_3.25rem_3.5rem] gap-1.5">
+          {timeBox("hour", `${prefix}Hour`, `${Name} hour`, HOURS)}
+          {timeBox("minute", `${prefix}Minute`, `${Name} minutes`, minuteChoices(time.minute))}
+          {timeBox("period", `${prefix}Period`, `${Name} AM or PM`, PERIODS)}
         </div>
       </div>
     </fieldset>
@@ -381,16 +367,17 @@ function TimeRow({
 export function DeleteTermForm({ termId, label }: { termId: string; label: string }) {
   const [state, action] = useActionState<FormState, FormData>(() => deleteTermAction(termId), undefined);
   return (
-    <form action={action} className="space-y-3">
-      <FormError message={state?.error} />
-      <ConfirmSubmit
-        variant="danger"
-        title={`Delete ${label}?`}
-        body="The term and its course list are removed. This is possible only because nobody has registered in it yet."
-        confirmText="Delete term"
-      >
-        Delete term
-      </ConfirmSubmit>
+    <form action={action}>
+      <FormActions error={state?.error}>
+        <ConfirmSubmit
+          variant="danger"
+          title={`Delete ${label}?`}
+          body="The term and its course list are removed. This is possible only because nobody has registered in it yet."
+          confirmText="Delete term"
+        >
+          Delete term
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }

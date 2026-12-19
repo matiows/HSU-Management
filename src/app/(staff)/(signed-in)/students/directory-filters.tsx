@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
+import { Dropdown, type DropdownOption } from "@/components/dropdown";
 import { StaffLink } from "@/components/staff-link";
 import { buttonClass, inputClass } from "@/components/styles";
 import {
@@ -13,7 +14,6 @@ import {
 } from "@/lib/student-directory-rules";
 
 type FilterName = "status" | "courseId" | "termId" | "result";
-type Option = { value: string; label: string };
 
 /** Dropdowns apply as soon as they change; the search box waits for Enter or Apply. */
 export function DirectoryFilters({
@@ -22,8 +22,8 @@ export function DirectoryFilters({
   terms,
 }: {
   params: DirectoryParams;
-  courses: Option[];
-  terms: Option[];
+  courses: DropdownOption[];
+  terms: DropdownOption[];
 }) {
   const router = useRouter();
   // Shows the new choice while the list loads, then follows the address (also on Back).
@@ -47,24 +47,15 @@ export function DirectoryFilters({
     });
   }
 
-  function dropdown(name: FilterName, label: string, anyLabel: string, options: readonly Option[]) {
+  function dropdown(name: FilterName, label: string, anyLabel: string, options: readonly DropdownOption[]) {
     return (
-      <label className="block space-y-1">
-        <span className="block text-12 font-medium text-brand">{label}</span>
-        <select
-          name={name}
-          value={shown[name] ?? ""}
-          onChange={(event) => apply({ ...shown, [name]: event.target.value || undefined, page: 1 })}
-          className={inputClass}
-        >
-          <option value="">{anyLabel}</option>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Dropdown
+        name={name}
+        label={label}
+        options={[{ value: "", label: anyLabel }, ...options]}
+        value={shown[name] ?? ""}
+        onChange={(value) => apply({ ...shown, [name]: value || undefined, page: 1 })}
+      />
     );
   }
 

@@ -1,17 +1,27 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { addisYear } from "../src/lib/date-rules";
+import { PROFILE_FIELDS } from "../src/lib/student-profile-rules";
 import {
   createTestCourse,
   createTestStaff,
   createTestTerm,
+  CHECK_WIDTHS,
   dateField,
+  dropdown,
+  dropdownChoices,
+  expectBoxesFit,
   expectDate,
+  expectBeside,
+  expectMessageType,
   expectNoSidewaysScroll,
+  expectPicked,
   expectTapArea,
   openSidebar,
   pickDate,
+  pickOption,
   removeTestData,
+  saveResults,
   signInAndWait,
   signOut,
   testTag,
@@ -92,7 +102,7 @@ async function registerStudent(
 
 /** On phones the dropdowns are folded behind the Filters button. */
 async function openFilters(page: Page) {
-  const status = page.locator('select[name="status"]');
+  const status = dropdown(page, "status");
   const toggle = page.getByRole("button", { name: /^Filters/ });
   if (!(await toggle.isVisible())) return;
   // Retried: a tap before the page is interactive does nothing.
@@ -110,12 +120,12 @@ async function chooseFilter(
 ) {
   await openFilters(page);
   // By name: the batch bar has its own result dropdown.
-  const select = page.locator(`form[method="get"] select[name="${name}"]`);
+  const box = dropdown(page.locator('form[method="get"]'), name);
   await expect(async () => {
-    await select.selectOption(value);
+    await pickOption(box, value);
     await expect(page).toHaveURL((url) => (url.searchParams.get(name) ?? "") === value, { timeout: 2000 });
   }).toPass();
-  await expect(select).toHaveValue(value);
+  await expectPicked(box, value);
 }
 
 test.describe("student directory", () => {
@@ -237,7 +247,7 @@ test.describe("student directory", () => {
     // Back restores the list and the dropdown.
     await page.goBack();
     await expect(page).toHaveURL(`/students?q=Apply${tag}&page=2`);
-    await expect(page.locator('select[name="status"]')).toHaveValue("");
+    await expectPicked(dropdown(page, "status"), "");
 
     // Typed search text is not used until Enter.
     await page.getByLabel("Search").fill(`Grad`);
@@ -250,7 +260,7 @@ test.describe("student directory", () => {
     await page.getByRole("link", { name: "Clear" }).click();
     await expect(page).toHaveURL("/students");
     await expect(page.getByLabel("Search")).toHaveValue("");
-    await expect(page.locator('select[name="status"]')).toHaveValue("");
+    await expectPicked(dropdown(page, "status"), "");
   });
 
   test("1280px: status badge clears the latest course, whose term label shows in full", async ({ page, isMobile }) => {
@@ -304,12 +314,12 @@ test.describe("student directory", () => {
     await page.goto(`/students?status=ACTIVE&courseId=${course.id}`);
     const toggle = page.getByRole("button", { name: "Filters (2)", exact: true });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator('select[name="status"]')).toBeHidden();
+    await expect(dropdown(page, "status")).toBeHidden();
     await expect(firstRow).toBeInViewport({ ratio: 1 });
     await expectTapArea(toggle);
     await openFilters(page);
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator('select[name="status"]')).toHaveValue("ACTIVE");
+    await expectPicked(dropdown(page, "status"), "ACTIVE");
     await expectNoSidewaysScroll(page);
 
     // Course + term also shows the batch bar above the rows.
@@ -419,10 +429,10 @@ test.describe("student change history", () => {
     await signInAndWait(page, teacher);
     await page.goto(`/students/${student.id}`);
     const statusForm = page.getByTestId("status-form");
-    await statusForm.locator('select[name="status"]').selectOption("ACTIVE");
+    await pickOption(dropdown(statusForm, "status"), "ACTIVE");
     await statusForm.getByRole("button", { name: "Save status" }).click();
     await page.getByRole("dialog", { name: "Change status?" }).getByRole("button", { name: "Save status" }).click();
-    await expect(statusForm.locator('select[name="status"]')).toHaveValue("ACTIVE");
+    await expectPicked(dropdown(statusForm, "status"), "ACTIVE");
 
     await signOut(page);
     await signInAndWait(page, await createTestStaff("ASSISTANT"));
@@ -473,7 +483,7 @@ test.describe("batch pass/fail", () => {
     await expect(selectAll).not.toBeChecked();
     await checkboxes.nth(1).check();
     await expect(selectAll).toBeChecked();
-    await page.getByTestId("batch-result").selectOption("PASSED");
+    await pickOption(page.getByTestId("batch-result"), "PASSED");
     await batch.getByRole("button", { name: "Set result for 2 selected" }).click();
     const confirm = page.getByRole("dialog").filter({ hasText: "Batch set results?" });
     await expect(confirm).toBeVisible();
@@ -572,18 +582,17 @@ test.describe("student status and result", () => {
 
     const statusForm = page.getByTestId("status-form");
     await expect(statusForm).toBeVisible();
-    await statusForm.locator('select[name="status"]').selectOption("ACTIVE");
+    await pickOption(dropdown(statusForm, "status"), "ACTIVE");
     await statusForm.getByRole("button", { name: "Save status" }).click();
     await page.getByRole("dialog", { name: "Change status?" }).getByRole("button", { name: "Save status" }).click();
-    await expect(statusForm.locator('select[name="status"]')).toHaveValue("ACTIVE");
+    await expectPicked(dropdown(statusForm, "status"), "ACTIVE");
     await expect(page.getByTestId("student-page").getByText("Active").first()).toBeVisible();
 
-    const resultForm = page.getByTestId("result-form");
-    await resultForm.locator('select[name="result"]').selectOption("PASSED");
-    await resultForm.getByRole("button", { name: "Save result" }).click();
-    await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
-    await expect(page.getByTestId("result-form")).not.toContainText("was not found");
-    await expect(page.getByTestId("result-form").locator('select[name="result"]')).toHaveValue("PASSED");
+    const result = dropdown(page.getByTestId("history-row"), "result");
+    await pickOption(result, "PASSED");
+    await saveResults(page);
+    await expect(page.getByTestId("save-results-form").getByTestId("form-success")).toHaveText("1 result saved.");
+    await expectPicked(result, "PASSED");
 
     expect((await db.student.findUniqueOrThrow({ where: { id: student.id } })).status).toBe("ACTIVE");
     await expect
@@ -604,11 +613,29 @@ test.describe("student status and result", () => {
     await signInAndWait(page, await createTestStaff("ASSISTANT"));
     await page.goto(`/students/${student.id}`);
     await expect(page.getByTestId("status-form")).toHaveCount(0);
-    await expect(page.getByTestId("result-form")).toHaveCount(0);
+    await expect(page.getByTestId("save-results-form")).toHaveCount(0);
+    await expect(dropdown(page.getByTestId("history-row"), "result")).toHaveCount(0);
     await expect(page.getByTestId("history-row")).toContainText("Passed");
   });
 
-  test("Teacher sees a conflict flag after a contradictory result and can resolve it", async ({ page }) => {
+  test("Assistant sees a conflict warning without the Mark as checked button", async ({ page }) => {
+    const course = await createTestCourse(`${tag}A`, `Warn Bible ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}w`), [course.id]);
+    const student = await createDirectoryStudent({ firstName: "Warn", lastName: `Only${tag}`, status: "ACTIVE" });
+    const registration = await registerStudent(student.id, term.id, course.id, "FAILED");
+    await db.staffFlag.create({
+      data: { type: "RESULT_CONFLICT", registrationId: registration.id, note: `Later course no longer fits ${tag}` },
+    });
+
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students/${student.id}`);
+    const flag = page.getByTestId("conflict-flag");
+    await expectMessageType(flag, "warning");
+    await expect(flag).toContainText(`Later course no longer fits ${tag}`);
+    await expect(page.getByTestId("conflict-list").getByRole("button")).toHaveCount(0);
+  });
+
+  test("Teacher sees a conflict warning after a contradictory result and marks it as checked", async ({ page }) => {
     test.setTimeout(60_000);
     const bible = await createTestCourse(`${tag}B`, `Conflict Bible ${tag}`);
     const science = await createTestCourse(`${tag}S`, `Conflict Science ${tag}`);
@@ -638,23 +665,61 @@ test.describe("student status and result", () => {
     await page.goto(`/students/${student.id}`);
 
     const firstRow = page.getByTestId("history-row").filter({ hasText: `Conflict Bible ${tag}` });
-    await firstRow.locator('select[name="result"]').selectOption("FAILED");
-    await firstRow.getByRole("button", { name: "Save result" }).click();
-    await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
+    await pickOption(dropdown(firstRow, "result"), "FAILED");
+    await saveResults(page);
 
     await expect(page.getByTestId("conflict-list")).toBeVisible();
-    await expect(page.getByTestId("conflict-flag")).toContainText(`Conflict Science ${tag}`);
+    const flag = page.getByTestId("conflict-flag");
+    await expect(flag).toContainText(`Conflict Science ${tag}`);
+    await expectMessageType(flag, "warning");
     await expect(firstRow.getByTestId("history-conflict")).toContainText("result conflict");
 
-    const resolve = page.getByTestId("resolve-conflict-form");
-    await resolve.getByLabel("Resolve note (optional)").fill("Checked with registrar");
-    await resolve.getByRole("button", { name: "Resolve" }).click();
-    await page.getByRole("dialog", { name: "Resolve this conflict?" }).getByRole("button", { name: "Resolve" }).click();
+    const form = flag.getByTestId("mark-checked-form");
+    const button = form.getByRole("button", { name: "Mark as checked" });
+    await expectBeside(form.getByTestId("mark-checked-hint"), button);
+    await expect(form.getByTestId("mark-checked-hint")).toHaveText(
+      "This only removes the reminder. It doesn't change the registration or message the student.",
+    );
+    await expect(form.getByLabel("Note (optional)")).toHaveCount(0);
+    await form.getByRole("button", { name: "Add a note" }).click();
+    await form.getByLabel("Note (optional)").fill("Checked with registrar");
+    await button.click();
+    await page
+      .getByRole("dialog", { name: "Mark this result conflict as checked?" })
+      .getByRole("button", { name: "Mark as checked" })
+      .click();
     await expect(page.getByTestId("conflict-list")).toHaveCount(0);
+    // The flag is gone, so its message shows at the top of its section.
+    const resolved = page.getByTestId("flags-message").getByTestId("form-success");
+    await expect(resolved).toHaveText("Result conflict marked as checked.");
+    await expect(resolved).toBeInViewport();
+    const saved = await db.staffFlag.findFirstOrThrow({
+      where: { registration: { studentId: student.id }, type: "RESULT_CONFLICT" },
+    });
+    expect(saved).toMatchObject({ resolved: true, note: expect.stringContaining("Resolved: Checked with registrar") });
+    await page.reload();
+    await expect(page.getByTestId("change-history")).toContainText("Marked a result conflict as checked");
   });
 });
 
 test.describe("profile edit and past history", () => {
+  test("date of birth is fully readable at every width, blank or filled", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Checks every width itself, from 360px up.");
+    const student = await createDirectoryStudent({ firstName: "Born", lastName: `Wide${tag}`, phone: "0911000222" });
+    await signInAndWait(page, await createTestStaff("SUPER_ADMIN"));
+    await page.goto(`/students/${student.id}`);
+    await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
+    const form = page.getByTestId("profile-form");
+    for (const iso of ["", "1998-05-31"]) {
+      await pickDate(form, "Date of birth", iso);
+      for (const width of CHECK_WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectBoxesFit(form);
+        await expectNoSidewaysScroll(page);
+      }
+    }
+  });
+
   test("Super Admin edits the profile; source and application id stay read-only", async ({ page }) => {
     test.setTimeout(60_000);
     const student = await createDirectoryStudent({ firstName: "Edit", lastName: `Me${tag}`, phone: "0911000111" });
@@ -671,10 +736,11 @@ test.describe("profile edit and past history", () => {
     await expect(form.locator('input[type="date"]')).toHaveCount(0);
     // Years from 15 to 100 years ago, newest first.
     const thisYear = addisYear(new Date());
-    const birthYears = dateField(form, "Date of birth").year.locator("option");
-    await expect(birthYears).toHaveCount(87);
-    await expect(birthYears.nth(1)).toHaveText(String(thisYear - 15));
-    await expect(birthYears.last()).toHaveText(String(thisYear - 100));
+    await expect(form.locator("select")).toHaveCount(0);
+    const birthYears = await dropdownChoices(dateField(form, "Date of birth").year);
+    expect(birthYears).toHaveLength(87);
+    expect(birthYears[1]).toBe(String(thisYear - 15));
+    expect(birthYears.at(-1)).toBe(String(thisYear - 100));
 
     await form.locator('input[name="address"]').fill("Bole, Addis Ababa");
     await pickDate(form, "Date of birth", "1998-01-03");
@@ -703,7 +769,7 @@ test.describe("profile edit and past history", () => {
     // The blank choice clears it; a day the month doesn't have is refused.
     await pickDate(form, "Date of birth", "1998-02-30");
     await expect(form.getByTestId("date-problem")).toHaveText("30 Feb 1998 isn't a real date.");
-    await dateField(form, "Date of birth").day.selectOption("");
+    await pickOption(dateField(form, "Date of birth").day, "");
     await expectDate(form, "Date of birth", "");
     await form.getByRole("button", { name: "Save profile" }).click();
     await expect(form.getByTestId("form-success")).toHaveText(/Profile saved/);
@@ -770,8 +836,8 @@ test.describe("profile edit and past history", () => {
     const form = page.getByTestId("add-history-form");
 
     // Open term, course missing: blocked.
-    await form.locator('select[name="termId"]').selectOption(openTerm.id);
-    await form.locator('select[name="courseId"]').selectOption(missing.id);
+    await pickOption(dropdown(form, "termId"), openTerm.id);
+    await pickOption(dropdown(form, "courseId"), missing.id);
     await form.getByRole("button", { name: "Add history" }).click();
     await page.getByRole("dialog", { name: "Add course history?" }).getByRole("button", { name: "Add history" }).click();
     await expect(form.getByTestId("form-error")).toContainText(/open for registration/);
@@ -779,9 +845,9 @@ test.describe("profile edit and past history", () => {
     await expect(page.getByTestId("history-row")).toHaveCount(0);
 
     // Closed term, course missing: added to the term, then registered.
-    await form.locator('select[name="termId"]').selectOption(closedTerm.id);
-    await form.locator('select[name="courseId"]').selectOption(missing.id);
-    await form.locator('select[name="result"]').selectOption("PASSED");
+    await pickOption(dropdown(form, "termId"), closedTerm.id);
+    await pickOption(dropdown(form, "courseId"), missing.id);
+    await pickOption(dropdown(form, "result"), "PASSED");
     await form.getByRole("button", { name: "Add history" }).click();
     await page.getByRole("dialog", { name: "Add course history?" }).getByRole("button", { name: "Add history" }).click();
     await expect(page.getByTestId("history-row")).toHaveCount(1);
@@ -817,6 +883,10 @@ test.describe("profile edit and past history", () => {
     await expect(page.getByTestId("history-row")).toContainText(`Keep ${tag}`);
     await expect(page.getByTestId("delete-history-form")).toHaveCount(0);
     expect(await db.registration.count({ where: { studentId: student.id } })).toBe(1);
+    // The row is gone, so its message shows at the top of Course history.
+    const deleted = page.getByTestId("history-message").getByTestId("form-success");
+    await expect(deleted).toHaveText("History row deleted.");
+    await expect(deleted).toBeInViewport();
   });
 });
 
@@ -858,7 +928,7 @@ test.describe("student page layout", () => {
     });
   }
 
-  test("the header shows status, phone and email, or a dash", async ({ page, isMobile }) => {
+  test("the header shows status, phone and email, or Not on file", async ({ page, isMobile }) => {
     if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
     const email = `a-rather-long-address-for-a-phone-${tag}@test.local`;
     const { student } = await setup({ phone: "+251 911-234-567", email });
@@ -875,7 +945,60 @@ test.describe("student page layout", () => {
     await expectNoSidewaysScroll(page);
 
     await page.goto(`/students/${bare.id}`);
-    await expect(contact.locator("dd")).toHaveText(["—", "—"]);
+    await expect(contact.locator("dd")).toHaveText(["Not on file", "Not on file"]);
+  });
+
+  test("the profile shows only what is known; the edit form still has every field", async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
+    const bare = await createDirectoryStudent({ firstName: "Bare" });
+    // Blank text counts as empty too.
+    await db.student.update({ where: { id: bare.id }, data: { address: "  ", education: "BA" } });
+    await signInAndWait(page, await createTestStaff("SUPER_ADMIN"));
+    await page.goto(`/students/${bare.id}`);
+
+    const profile = page.getByTestId("student-profile");
+    await expect(profile.locator("dt")).toHaveText([
+      "First name",
+      "Last name",
+      "Phone",
+      "Email",
+      "Education",
+      "Status",
+      /^Source/,
+    ]);
+    await expect(profile.locator("dd")).toHaveText([
+      "Bare",
+      `Dir${tag}`,
+      "Not on file",
+      "Not on file",
+      "BA",
+      "Active",
+      "Staff",
+    ]);
+    await expect(page.getByTestId("student-page")).not.toContainText("—");
+
+    await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
+    const form = page.getByTestId("profile-form");
+    for (const field of PROFILE_FIELDS) await expect(form.locator(`[name="${field}"]`), field).toHaveCount(1);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the directory list says when a phone or email is not on file", async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
+    await createDirectoryStudent({ firstName: "Bare" });
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students?q=Dir${tag}`);
+    for (const [cell, label] of [
+      ["row-phone", "Phone"],
+      ["row-email", "Email"],
+    ]) {
+      // Phones have no column headers, so the row names the missing field.
+      await expect(page.getByTestId(cell)).toHaveText(`${label}: Not on file`);
+      const name = (await page.getByTestId(cell).getByText(`${label}:`).boundingBox())!;
+      if (isMobile) expect(name.width).toBeGreaterThan(10);
+      else expect(name.width).toBeLessThanOrEqual(1);
+    }
+    await expectNoSidewaysScroll(page);
   });
 
   test("1280px: course history is full width, with whole labels named once", async ({ page, isMobile }) => {
@@ -914,23 +1037,10 @@ test.describe("student page layout", () => {
       ["termId", term.id],
       ["courseId", course.id],
     ]) {
-      const select = form.locator(`select[name="${name}"]`);
-      await select.selectOption(value);
-      // scrollWidth can miss clipped text in a select, so the text is measured as well.
-      const size = await select.evaluate((el: HTMLSelectElement) => {
-        const style = getComputedStyle(el);
-        const context = document.createElement("canvas").getContext("2d")!;
-        context.font = style.font;
-        const arrow = 20;
-        return {
-          scrollWidth: el.scrollWidth,
-          clientWidth: el.clientWidth,
-          text: context.measureText(el.selectedOptions[0].text.trim()).width,
-          room: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - arrow,
-        };
-      });
-      expect(size.scrollWidth, name).toBeLessThanOrEqual(size.clientWidth);
-      expect(size.text, name).toBeLessThanOrEqual(size.room);
+      const box = dropdown(form, name);
+      await pickOption(box, value);
+      const text = box.locator("span").first();
+      expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
     }
   });
 

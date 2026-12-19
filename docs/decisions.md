@@ -636,7 +636,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   Teacher+ set Not set / Passed / Failed for the selected students' matching
   registration, with a confirm that shows the count. Student status is never
   batch-edited.
-- Student page — profile: show all imported Populi fields (name parts, phones,
+- Student page — profile (empty fields are hidden, see UI fixes, second
+  review): show all imported Populi fields (name parts, phones,
   emails, gender, date of birth, address, education, church role/parish,
   program, application term / id) plus status and source. Hide Telegram
   fields (Slice 10). Source and application id are read-only. Super Admin
@@ -934,3 +935,51 @@ order. Spec and tickets: `docs/slices/term-dates/`.
   4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·
   በ{date} ተጀምሯል. The date stays in English in both languages, e.g.
   በ4 Jan 2027 ይጀምራል (owner, 19 Dec 2026).
+
+## UI fixes, second review (owner, 19 Dec 2026)
+
+Spec and tickets: `docs/slices/ui-fixes/`. Built (all 10 tickets) in
+[PR #16](https://github.com/matiows/HSU-Management/pull/16), waiting for the
+owner to merge.
+
+- **Whole system:** a problem seen in one place is fixed everywhere it occurs.
+- **Messages:** one set of info, success, warning and error, each with its own
+  icon and colour, on the staff site and the student forms. Shown beside the
+  button or field; success stays until something changes. No pop-ups.
+- **Confirmation:** every important action clearly shows that it worked or
+  failed.
+- **When the button is gone** (owner, 19 Dec 2026): a popup that closes on
+  save shows its message beside the button that opened it ("Add course", or
+  that row's "Edit"); a flag or history row that disappears shows its
+  message where it was (under the page header for flags, top of Course
+  history for rows). Create / delete term show theirs on the page they go to.
+- **Dropdowns:** our own design everywhere, phones included; no glass look.
+  Built on the package Base UI (`@base-ui/react`); plain white list, chosen row
+  light blue and bold with a check mark (owner, 19 Dec 2026).
+- **Bars:** the top bar stays fixed on student pages too, and the Apple bounce
+  is turned off.
+- **Passwords:** every password field has a show / hide icon.
+- **Course history:** one "Save results" button at the top right, instead of
+  one per row. It always shows, and so does "Save status".
+- **Flag boxes:** warning style, "Mark as checked" instead of "Resolve", note
+  field hidden until asked for. Real actions are decided in Slices 7 and 8.
+- **Profile:** empty fields are hidden, without a list of them. Phone and email
+  always show, "Not on file" when empty. Replaces "show all imported Populi
+  fields" (Slice 4).
+- **Existing form without an email** (ticket 10, owner, 20 Dec 2026): a
+  missing email is left out: "Registering as {name}" without a dash, and no
+  Email line on the thank-you page.
+- **Thank-you Save** (ticket 02, owner, 19 Dec 2026): after saving an edit,
+  "Your changes were saved." · "ለውጦችዎ ተቀምጠዋል።" shows beside Edit
+  response.
+- **Room for dates** (ticket 05, owner, 20 Dec 2026): below 1024px every
+  settings section puts its title and description above the fields instead
+  of beside them, so fields get the full width (at 768px the panel was only
+  182px, too narrow for a whole date). The term page's Registration and
+  Details panels are wider (512px instead of 448px), so Opens / Closes fit on
+  one line on computers; where there is no room the time goes under the date.
+- **On hold** (ticket 09, owner, 20 Dec 2026): a scholarship claim box says
+  the registration is on hold exactly when no receipt came with it, matching
+  what the student was told ("stays on hold until you pay"). With a receipt:
+  "Receipt uploaded, waiting for review" and "Not on hold: they paid".
+- **Order:** these fixes are built before the Term dates slice.

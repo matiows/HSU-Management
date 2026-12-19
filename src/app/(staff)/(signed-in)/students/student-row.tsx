@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { StatusBadge } from "@/components/page-header";
-import { formatCourseResult } from "@/lib/student-directory-rules";
+import { contactOrNotOnFile, formatCourseResult } from "@/lib/student-directory-rules";
 import type { StudentDirectoryRow } from "@/lib/students";
 
 // One grid for the header and every row, in the normal list and in batch mode.
@@ -26,13 +26,23 @@ export function DirectoryColumns({ last, className = "" }: { last: string; class
   );
 }
 
+function ContactCell({ testId, label, value }: { testId: string; label: string; value: string | null }) {
+  return (
+    <span data-testid={testId} className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">
+      {/* Phones have no column headers, so a missing one is named. */}
+      {value?.trim() ? null : <span className="md:sr-only">{label}: </span>}
+      {contactOrNotOnFile(value)}
+    </span>
+  );
+}
+
 /** The cells of one student; `batch` shows the result in the filtered course and term instead of the latest course. */
 export function StudentRowCells({ row, batch = false }: { row: StudentDirectoryRow; batch?: boolean }) {
   return (
     <>
       <span className="truncate font-medium">{row.name}</span>
-      <span className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">{row.phone ?? "—"}</span>
-      <span className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">{row.email ?? "—"}</span>
+      <ContactCell testId="row-phone" label="Phone" value={row.phone} />
+      <ContactCell testId="row-email" label="Email" value={row.email} />
       <span className="col-start-2 row-start-1 justify-self-end md:col-start-auto md:row-start-auto md:justify-self-start">
         <StatusBadge tone="neutral" wrap>
           {row.statusLabel}

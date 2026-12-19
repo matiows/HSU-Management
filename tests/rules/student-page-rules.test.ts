@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  MARK_CHECKED_HINT,
   SCHOLARSHIP_CLAIM_LABEL,
+  claimPaymentLines,
   feedbackByAboutRegistration,
   formatFeedbackRating,
   noteAfterResolve,
@@ -84,7 +86,7 @@ describe("feedbackByAboutRegistration", () => {
 
 describe("scholarship claim flag", () => {
   it("has the staff label from the ticket", () => {
-    expect(SCHOLARSHIP_CLAIM_LABEL).toBe("Claims a scholarship: none on file");
+    expect(SCHOLARSHIP_CLAIM_LABEL).toBe("Says they have a scholarship, but none is on file");
   });
 
   it("appends an optional resolve note", () => {
@@ -92,5 +94,29 @@ describe("scholarship claim flag", () => {
     expect(noteAfterResolve(null, "  Grant checked  ")).toBe("Resolved: Grant checked");
     expect(noteAfterResolve("Old", "Done")).toBe("Old\nResolved: Done");
     expect(noteAfterResolve("Old", "   ")).toBe("Old");
+  });
+});
+
+describe("flag boxes (UI fixes 09)", () => {
+  it("says what Mark as checked does", () => {
+    expect(MARK_CHECKED_HINT).toBe(
+      "This only removes the reminder. It doesn't change the registration or message the student.",
+    );
+  });
+
+  it("a claim with no receipt is on hold until they pay or a scholarship is found", () => {
+    expect(claimPaymentLines(false)).toEqual({
+      receipt: "No receipt uploaded",
+      hold: "On hold until they pay or a scholarship is found",
+      onHold: true,
+    });
+  });
+
+  it("a claim with a receipt is not on hold", () => {
+    expect(claimPaymentLines(true)).toEqual({
+      receipt: "Receipt uploaded, waiting for review",
+      hold: "Not on hold: they paid",
+      onHold: false,
+    });
   });
 });
