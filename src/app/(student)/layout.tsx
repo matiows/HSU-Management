@@ -1,14 +1,9 @@
 import type { Metadata } from "next";
-import { Noto_Sans_Ethiopic } from "next/font/google";
 import "../globals.css";
 import { BrandBar } from "@/components/brand";
+import { ethiopic } from "@/components/fonts";
 import { LanguageSwitch } from "@/components/language-switch";
 import { getLangAndMessages } from "@/i18n/server";
-
-const ethiopic = Noto_Sans_Ethiopic({
-  subsets: ["ethiopic", "latin"],
-  display: "swap",
-});
 
 /** Tab title: "{page title} · {college name}", in the page's language. */
 export async function generateMetadata(): Promise<Metadata> {

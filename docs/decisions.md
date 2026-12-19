@@ -819,7 +819,8 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   college header, AM "ገጹ አልተገኘም።" + "የተሰጠዎትን አገናኝ ያረጋግጡ፣ ወይም
   ከታች ያሉትን መገኛዎች ይጠቀሙ።", EN "Page not found." + "Check the link you
   were given, or use the contacts below.", support contacts. Used for every
-  wrong address, staff included.
+  wrong address, staff included. The college name in the bar and the contacts
+  box are in English only (owner, 19 Dec 2026).
 - **D19 Staff date fields:** day / month / year dropdowns (month by name,
   e.g. "Jan") instead of the browser date picker, everywhere staff enter a
   date (term start / end, opening and closing dates, date of birth).

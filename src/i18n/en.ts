@@ -21,6 +21,10 @@ export const en: Messages = {
     phone: "Phone",
     telegram: "Telegram",
   },
+  notFoundPage: {
+    heading: "Page not found.",
+    body: "Check the link you were given, or use the contacts below.",
+  },
   newForm: {
     closed: {
       body: "Registration is not open for new students right now. If you need help, use the contacts below.",
