@@ -1,5 +1,5 @@
 # 06: Existing form: search, cards, contacts
-Status: todo
+Status: done (50d11d5)
 Blocked by: 01
 Type: AFK
 Findings: O9, O12, D6
@@ -10,18 +10,18 @@ doesn't repeat the error, and the support contacts move from the top of every
 step to the bottom of the page.
 
 ## Acceptance
-- [ ] O9, both languages, 360px + 1280px: each course card shows a radio mark;
+- [x] O9, both languages, 360px + 1280px: each course card shows a radio mark;
       the chosen card's mark is filled (not colour of the border alone).
       `aria-checked` unchanged. Browser test (`existing-form-wizard.spec.ts`).
-- [ ] O12: typing 2 letters and searching shows only the too-short message
+- [x] O12: typing 2 letters and searching shows only the too-short message
       under the box (the hint is hidden while it shows); typing again brings
       the hint back. Browser test (`existing-form-find.spec.ts`).
-- [ ] D6, both languages, 360px: after picking a student, the top box shows
+- [x] D6, both languages, 360px: after picking a student, the top box shows
       only "Registering as {name} · {email}", "Not you? Search again" and the
       change-details line; the support contacts appear once, at the bottom of
       the page, on every step and on the block screens. Browser test: the
       first course card is visible in the first 740px of the course step.
-- [ ] Existing tests still pass (update any that expect contacts in the top
+- [x] Existing tests still pass (update any that expect contacts in the top
       box).
 
 ## Notes
