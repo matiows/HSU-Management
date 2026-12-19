@@ -53,6 +53,18 @@ a slice may change them with a new migration.
   after every action, so fields use `defaultValue={state?.values?.x ?? initial}`.
   Controlled forms remount with a `key` after each result (see `WindowPanel`
   in `terms-courses/term-forms.tsx`).
+- **Staff messages** (`form-parts.tsx`): one `Message` with four types (info,
+  success, warning, error), each with its own icon. End a form with
+  `<FormActions error={…} success={…}>buttons</FormActions>` so the result
+  shows beside the button; `useSuccessUntilChange(state)` gives `success` and
+  an `onChange` for the `<form>` (success hides once a field changes). When
+  the button can't hold the message (list rows, popups that close, items that
+  disappear) wrap the page in `ActionMessages`, put a `MessageSlot` where it
+  should show, and call `useShowMessage()(slot, result)` inside the action
+  (`src/components/action-messages.tsx`). After a redirect, open the page with
+  `?done=…` and show `DoneNotice` (`src/components/done-notice.tsx`). Browser
+  tests: `expectBeside(message, button)` and `expectMessageType` in
+  `e2e/helpers.ts`.
 - **Student form errors**: `<Field error={…}>{(field) => <input {...field} />}</Field>`
   shows the message under the control and links it (`aria-invalid`,
   `aria-describedby`, red border). Buttons stay enabled except while sending

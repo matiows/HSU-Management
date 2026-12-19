@@ -2,18 +2,25 @@
 
 import { Plus } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Dialog, Field, FormError, SubmitButton, buttonClass, inputClass } from "@/components/form-parts";
+import { MessageSlot, useShowMessage } from "@/components/action-messages";
+import { Dialog, Field, FormActions, SubmitButton, buttonClass, inputClass } from "@/components/form-parts";
 import { createCourseAction, updateCourseAction } from "./actions";
 
 export type CourseRow = { id: string; code: string; nameAm: string; nameEn: string; used: boolean };
 
-/** "Add course" (no `course`) or "Edit" button that opens the course form in a dialog. */
+/**
+ * "Add course" (no `course`) or "Edit" button that opens the course form in a dialog. The dialog
+ * closes on save, so the result shows beside the button that opened it: "Add course" has its own
+ * slot, an Edit button uses its row's slot (the course id).
+ */
 export function CourseButton({ course }: { course?: CourseRow }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // A new key after closing gives the next open a fresh form.
   const [round, setRound] = useState(0);
+  const slot = course?.id ?? "add-course";
   return (
-    <div>
+    <div className={course ? undefined : "flex flex-wrap-reverse items-center justify-end gap-2"}>
+      {!course && <MessageSlot slot={slot} />}
       {course ? (
         <button
           type="button"
@@ -35,14 +42,20 @@ export function CourseButton({ course }: { course?: CourseRow }) {
         width="max-w-md"
         onClose={() => setRound((n) => n + 1)}
       >
-        <CourseForm key={round} course={course} onDone={() => dialog.current?.close()} />
+        <CourseForm key={round} course={course} slot={slot} onDone={() => dialog.current?.close()} />
       </Dialog>
     </div>
   );
 }
 
-function CourseForm({ course, onDone }: { course?: CourseRow; onDone: () => void }) {
-  const [state, action] = useActionState(course ? updateCourseAction.bind(null, course.id) : createCourseAction, undefined);
+function CourseForm({ course, slot, onDone }: { course?: CourseRow; slot: string; onDone: () => void }) {
+  const show = useShowMessage();
+  const save = course ? updateCourseAction.bind(null, course.id) : createCourseAction;
+  const [state, action] = useActionState<Awaited<ReturnType<typeof save>>, FormData>(async (previous, formData) => {
+    const result = await save(previous, formData);
+    if (result?.message) show(slot, result);
+    return result;
+  }, undefined);
   useEffect(() => {
     if (state?.message) onDone();
   }, [state, onDone]);
@@ -52,7 +65,6 @@ function CourseForm({ course, onDone }: { course?: CourseRow; onDone: () => void
   return (
     <form action={action} className="space-y-3">
       {!course && <p className="text-muted">New courses go at the end of the order. You can move them afterwards.</p>}
-      <FormError message={state?.error} />
       <Field
         label="Code"
         hint={codeLocked ? "Locked: students have registered for this course." : "Capital letters, digits and hyphens, e.g. HMA-ETHM-501."}
@@ -74,12 +86,12 @@ function CourseForm({ course, onDone }: { course?: CourseRow; onDone: () => void
       <Field label="English name">
         <input name="nameEn" required defaultValue={values?.nameEn} className={inputClass} />
       </Field>
-      <div className="flex justify-end gap-2 pt-1">
+      <FormActions error={state?.error} className="pt-1">
         <button type="button" onClick={onDone} className={buttonClass("secondary")}>
           Cancel
         </button>
         <SubmitButton pendingText="Saving…">{course ? "Save changes" : "Add course"}</SubmitButton>
-      </div>
+      </FormActions>
     </form>
   );
 }

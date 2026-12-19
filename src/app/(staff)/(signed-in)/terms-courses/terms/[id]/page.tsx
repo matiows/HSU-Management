@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { DoneNotice } from "@/components/done-notice";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection } from "@/components/page-header";
 import { addisInputs, dayInput, windowState } from "@/lib/catalog-rules";
@@ -9,10 +10,17 @@ import { getTerm } from "@/lib/terms";
 import { DeleteTermForm, TermForm, WindowPanel, type TermCourseOption } from "../../term-forms";
 import { TermStatus } from "../../term-status";
 
-export default async function TermPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TermPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ done?: string }>;
+}) {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "termsCourses")) return <NoAccess />;
   const { id } = await params;
+  const { done } = await searchParams;
   const term = await getTerm(id);
   if (!term) notFound();
 
@@ -44,6 +52,7 @@ export default async function TermPage({ params }: { params: Promise<{ id: strin
           </span>
         </div>
       </PageHeader>
+      <DoneNotice message={done === "created" ? "Term created." : undefined} className="pt-4" />
 
       <SettingsSection
         title="Registration"

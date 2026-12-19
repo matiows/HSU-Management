@@ -946,6 +946,11 @@ Spec and tickets: `docs/slices/ui-fixes/`. Not built yet.
   button or field; success stays until something changes. No pop-ups.
 - **Confirmation:** every important action clearly shows that it worked or
   failed.
+- **When the button is gone** (owner, 19 Dec 2026): a popup that closes on
+  save shows its message beside the button that opened it ("Add course", or
+  that row's "Edit"); a flag or history row that disappears shows its
+  message where it was (under the page header for flags, top of Course
+  history for rows). Create / delete term show theirs on the page they go to.
 - **Dropdowns:** our own design everywhere, phones included; no glass look.
 - **Bars:** the top bar stays fixed on student pages too, and the Apple bounce
   is turned off.

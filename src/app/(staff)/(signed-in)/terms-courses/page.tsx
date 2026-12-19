@@ -1,5 +1,6 @@
 import { ChevronRight, Plus } from "lucide-react";
 import { buttonClass } from "@/components/styles";
+import { DoneNotice } from "@/components/done-notice";
 import { NoAccess } from "@/components/no-access";
 import { StaffLink } from "@/components/staff-link";
 import { formatDay, windowState } from "@/lib/catalog-rules";
@@ -15,11 +16,12 @@ function dates(startsOn: Date | null, endsOn: Date | null) {
   return `${startsOn ? formatDay(startsOn) : "…"} – ${endsOn ? formatDay(endsOn) : "…"}`;
 }
 
-export default async function TermsPage() {
+export default async function TermsPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "termsCourses")) return <NoAccess />;
   const now = new Date();
   const terms = await listTerms(now);
+  const { done } = await searchParams;
 
   return (
     <div className="space-y-5">
@@ -32,6 +34,7 @@ export default async function TermsPage() {
           </StaffLink>
         }
       />
+      <DoneNotice message={done === "deleted" ? "Term deleted." : undefined} />
 
       <div className="overflow-hidden rounded-lg border border-line">
         <div

@@ -2,18 +2,33 @@
 
 import { Plus } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Dialog, Field, FormError, FormSuccess, SubmitButton, buttonClass, inputClass, textareaClass } from "@/components/form-parts";
+import { MessageSlot, useShowMessage } from "@/components/action-messages";
+import {
+  Dialog,
+  Field,
+  FormActions,
+  SubmitButton,
+  buttonClass,
+  inputClass,
+  textareaClass,
+  useSuccessUntilChange,
+} from "@/components/form-parts";
 import type { Contacts } from "@/lib/settings-rules";
 import { contactsAction, createBankAction, paymentNoteAction, updateBankAction } from "./actions";
 
 export type BankRow = { id: string; bankName: string; accountName: string; accountNumber: string };
 
-/** "Add bank account" (no `bank`) or "Edit" button that opens the bank form in a dialog. */
+/**
+ * "Add bank account" (no `bank`) or "Edit" button that opens the bank form in a dialog. The dialog
+ * closes on save, so the result shows beside the button that opened it (an Edit button uses its
+ * row's slot, the bank id).
+ */
 export function BankButton({ bank }: { bank?: BankRow }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [round, setRound] = useState(0);
+  const slot = bank?.id ?? "add-bank";
   return (
-    <div>
+    <div className={bank ? undefined : "flex flex-wrap items-center gap-x-3 gap-y-2"}>
       {bank ? (
         <button
           type="button"
@@ -35,21 +50,27 @@ export function BankButton({ bank }: { bank?: BankRow }) {
         width="max-w-md"
         onClose={() => setRound((n) => n + 1)}
       >
-        <BankForm key={round} bank={bank} onDone={() => dialog.current?.close()} />
+        <BankForm key={round} bank={bank} slot={slot} onDone={() => dialog.current?.close()} />
       </Dialog>
+      {!bank && <MessageSlot slot={slot} />}
     </div>
   );
 }
 
-function BankForm({ bank, onDone }: { bank?: BankRow; onDone: () => void }) {
-  const [state, action] = useActionState(bank ? updateBankAction.bind(null, bank.id) : createBankAction, undefined);
+function BankForm({ bank, slot, onDone }: { bank?: BankRow; slot: string; onDone: () => void }) {
+  const show = useShowMessage();
+  const save = bank ? updateBankAction.bind(null, bank.id) : createBankAction;
+  const [state, action] = useActionState<Awaited<ReturnType<typeof save>>, FormData>(async (previous, formData) => {
+    const result = await save(previous, formData);
+    if (result?.message) show(slot, result);
+    return result;
+  }, undefined);
   useEffect(() => {
     if (state?.message) onDone();
   }, [state, onDone]);
   const values = state?.values ?? bank;
   return (
     <form action={action} className="space-y-3">
-      <FormError message={state?.error} />
       <Field label="Bank name">
         <input name="bankName" required defaultValue={values?.bankName} placeholder="Commercial Bank of Ethiopia" className={inputClass} />
       </Field>
@@ -66,12 +87,12 @@ function BankForm({ bank, onDone }: { bank?: BankRow; onDone: () => void }) {
           className={`${inputClass} tabular`}
         />
       </Field>
-      <div className="flex justify-end gap-2 pt-1">
+      <FormActions error={state?.error} className="pt-1">
         <button type="button" onClick={onDone} className={buttonClass("secondary")}>
           Cancel
         </button>
         <SubmitButton pendingText="Saving…">{bank ? "Save changes" : "Add bank account"}</SubmitButton>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -79,17 +100,18 @@ function BankForm({ bank, onDone }: { bank?: BankRow; onDone: () => void }) {
 export function PaymentNoteForm({ initial }: { initial: { paymentNoteAm: string; paymentNoteEn: string } }) {
   const [state, action] = useActionState(paymentNoteAction, undefined);
   const values = state?.values ?? initial;
+  const { success, onChange } = useSuccessUntilChange(state);
   return (
-    <form action={action} className="space-y-3">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-3">
       <Field label="Amharic">
         <textarea name="paymentNoteAm" lang="am" rows={4} defaultValue={values.paymentNoteAm} className={textareaClass} />
       </Field>
       <Field label="English">
         <textarea name="paymentNoteEn" rows={4} defaultValue={values.paymentNoteEn} className={textareaClass} />
       </Field>
-      <SubmitButton pendingText="Saving…">Save note</SubmitButton>
+      <FormActions error={state?.error} success={success}>
+        <SubmitButton pendingText="Saving…">Save note</SubmitButton>
+      </FormActions>
     </form>
   );
 }
@@ -118,10 +140,9 @@ type ContactValues = { [K in keyof Contacts]: string };
 export function ContactsForm({ initial }: { initial: ContactValues }) {
   const [state, action] = useActionState(contactsAction, undefined);
   const values = (state?.values as ContactValues | undefined) ?? initial;
+  const { success, onChange } = useSuccessUntilChange(state);
   return (
-    <form action={action} className="space-y-3">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-3">
       <fieldset className="space-y-3">
         <legend className="mb-1 font-medium">Support</legend>
         <p className="text-12 text-muted">Shown to students who can&apos;t find themselves on the form.</p>
@@ -144,7 +165,9 @@ export function ContactsForm({ initial }: { initial: ContactValues }) {
         </Field>
       </fieldset>
       <p className="text-12 text-faint">All contacts are optional. Telegram usernames are 5–32 letters, digits or underscores.</p>
-      <SubmitButton pendingText="Saving…">Save contacts</SubmitButton>
+      <FormActions error={state?.error} success={success}>
+        <SubmitButton pendingText="Saving…">Save contacts</SubmitButton>
+      </FormActions>
     </form>
   );
 }

@@ -7,12 +7,12 @@ import {
   ConfirmSubmit,
   Dialog,
   Field,
-  FormError,
-  FormSuccess,
+  FormActions,
   SubmitButton,
   TemporaryPassword,
   buttonClass,
   inputClass,
+  useSuccessUntilChange,
 } from "@/components/form-parts";
 import { changeActive, createStaff, resetPassword, updateStaff } from "./actions";
 
@@ -56,7 +56,6 @@ function CreateStaffForm({ roles, onDone }: { roles: RoleOption[]; onDone: () =>
   return (
     <form action={action} className="space-y-3">
       <p className="text-muted">They&apos;ll get a temporary password and choose their own when they first sign in.</p>
-      <FormError message={state?.error} />
       <Field label="Name">
         <input name="name" required defaultValue={state?.values?.name} className={inputClass} />
       </Field>
@@ -75,12 +74,12 @@ function CreateStaffForm({ roles, onDone }: { roles: RoleOption[]; onDone: () =>
           ))}
         </select>
       </Field>
-      <div className="flex justify-end gap-2 pt-1">
+      <FormActions error={state?.error} className="pt-1">
         <button type="button" onClick={onDone} className={buttonClass("secondary")}>
           Cancel
         </button>
         <SubmitButton pendingText="Creating…">Create account</SubmitButton>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -98,10 +97,9 @@ export function EditStaffForm({
 }) {
   const [state, action] = useActionState(updateStaff.bind(null, staffId), undefined);
   const values = state?.values ?? initial;
+  const { success, onChange } = useSuccessUntilChange(state);
   return (
-    <form action={action} className="space-y-3">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-3">
       <Field label="Name">
         <input name="name" required defaultValue={values.name} className={inputClass} />
       </Field>
@@ -118,9 +116,9 @@ export function EditStaffForm({
           ))}
         </select>
       </Field>
-      <div className="pt-1">
+      <FormActions error={state?.error} success={success} className="pt-1">
         <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -128,23 +126,23 @@ export function EditStaffForm({
 export function ActiveSwitch({ staffId, name, active }: { staffId: string; name: string; active: boolean }) {
   const [state, action] = useActionState(changeActive.bind(null, staffId, !active), undefined);
   return (
-    <form action={action} className="space-y-3">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
-      {active ? (
-        <ConfirmSubmit
-          variant="danger"
-          title={`Deactivate ${name}?`}
-          body="They'll be signed out and can't sign in until a Super Admin reactivates the account. Their history is kept."
-          confirmText="Deactivate"
-        >
-          Deactivate account
-        </ConfirmSubmit>
-      ) : (
-        <SubmitButton variant="secondary" pendingText="Saving…">
-          Reactivate account
-        </SubmitButton>
-      )}
+    <form action={action}>
+      <FormActions error={state?.error} success={state?.message}>
+        {active ? (
+          <ConfirmSubmit
+            variant="danger"
+            title={`Deactivate ${name}?`}
+            body="They'll be signed out and can't sign in until a Super Admin reactivates the account. Their history is kept."
+            confirmText="Deactivate"
+          >
+            Deactivate account
+          </ConfirmSubmit>
+        ) : (
+          <SubmitButton variant="secondary" pendingText="Saving…">
+            Reactivate account
+          </SubmitButton>
+        )}
+      </FormActions>
     </form>
   );
 }
@@ -153,20 +151,21 @@ export function ResetPasswordForm({ staffId, name }: { staffId: string; name: st
   const [state, action] = useActionState(resetPassword.bind(null, staffId), undefined);
   return (
     <form action={action} className="space-y-3">
-      <FormError message={state?.error} />
+      <FormActions error={state?.error}>
+        <ConfirmSubmit
+          title={`Reset ${name}'s password?`}
+          body="Their current password stops working right away and they're signed out everywhere. You'll get a new temporary password to give them."
+          confirmText="Reset"
+        >
+          Reset password
+        </ConfirmSubmit>
+      </FormActions>
       {state?.temporaryPassword && (
         <TemporaryPassword
           intro={`New temporary password for ${name}. Their old password no longer works.`}
           password={state.temporaryPassword}
         />
       )}
-      <ConfirmSubmit
-        title={`Reset ${name}'s password?`}
-        body="Their current password stops working right away and they're signed out everywhere. You'll get a new temporary password to give them."
-        confirmText="Reset"
-      >
-        Reset password
-      </ConfirmSubmit>
     </form>
   );
 }

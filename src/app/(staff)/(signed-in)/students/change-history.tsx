@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { FormActions } from "@/components/form-parts";
 import { buttonClass } from "@/components/styles";
 import type { StudentChangeEntry } from "@/lib/students";
 import { loadMoreChangeHistoryAction } from "./actions";
@@ -51,21 +52,20 @@ export function ChangeHistoryPanel({
           ))}
         </ul>
       )}
-      {error ? (
-        <p role="alert" className="text-13 text-danger">
-          {error}
-        </p>
-      ) : null}
-      {hasMore ? (
-        <button
-          type="button"
-          className={buttonClass("secondary")}
-          disabled={pending}
-          onClick={showMore}
-          data-testid="change-history-more"
-        >
-          {pending ? "Loading…" : "Show more"}
-        </button>
+      {hasMore || error ? (
+        <FormActions error={error}>
+          {hasMore ? (
+            <button
+              type="button"
+              className={buttonClass("secondary")}
+              disabled={pending}
+              onClick={showMore}
+              data-testid="change-history-more"
+            >
+              {pending ? "Loading…" : "Show more"}
+            </button>
+          ) : null}
+        </FormActions>
       ) : null}
     </div>
   );

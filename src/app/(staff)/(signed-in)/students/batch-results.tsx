@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ConfirmSubmit, FormError, FormSuccess, inputClass } from "@/components/form-parts";
+import { ConfirmSubmit, FormError, FormSuccess, inputClass, useSuccessUntilChange } from "@/components/form-parts";
 import { StaffLink } from "@/components/staff-link";
 import { checkboxClass } from "@/components/styles";
 import { COURSE_RESULT_OPTIONS } from "@/lib/student-directory-rules";
@@ -32,6 +32,7 @@ export function BatchStudentList({
   // Only students still on the page count: the filters can change under the selection.
   const count = rows.filter((row) => selected.has(row.id)).length;
   const allSelected = rows.length > 0 && count === rows.length;
+  const { success, onChange } = useSuccessUntilChange(state);
 
   function toggle(id: string, checked: boolean) {
     const next = new Set(selected);
@@ -44,6 +45,7 @@ export function BatchStudentList({
     <div className="space-y-3" data-testid="batch-directory">
       <form
         action={action}
+        onChange={onChange}
         className="space-y-3"
         data-testid="batch-results"
       >
@@ -88,8 +90,9 @@ export function BatchStudentList({
           <p className="text-12 text-muted">
             Only this page · {courseLabel} · {termLabel}
           </p>
+          {/* Right under the bar with the button; the list below can be long. */}
           <FormError message={state?.error} />
-          <FormSuccess message={state?.message} />
+          <FormSuccess message={success} />
         </div>
 
         <div className="overflow-hidden rounded-lg border border-line">

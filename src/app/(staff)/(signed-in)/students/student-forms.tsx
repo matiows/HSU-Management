@@ -6,13 +6,14 @@ import {
   buttonClass,
   ConfirmSubmit,
   Field,
-  FormError,
-  FormSuccess,
+  FormActions,
   FormWarning,
   inputClass,
   SubmitButton,
   textareaClass,
+  useSuccessUntilChange,
 } from "@/components/form-parts";
+import { useShowMessage } from "@/components/action-messages";
 import {
   COURSE_RESULT_OPTIONS,
   STUDENT_STATUS_OPTIONS,
@@ -41,11 +42,10 @@ export function StatusForm({
   const [status, setStatus] = useState(state?.values?.status ?? currentStatus);
   const statusOption = STUDENT_STATUS_OPTIONS.find((option) => option.value === status);
   const label = statusOption?.label ?? status;
+  const { success, onChange } = useSuccessUntilChange(state);
 
   return (
-    <form action={action} className="space-y-3" data-testid="status-form">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-3" data-testid="status-form">
       <Field label="Status">
         <select
           id="status"
@@ -61,13 +61,15 @@ export function StatusForm({
           ))}
         </select>
       </Field>
-      <ConfirmSubmit
-        title="Change status?"
-        body={`Set this student's status to ${label}?`}
-        confirmText="Save status"
-      >
-        Save status
-      </ConfirmSubmit>
+      <FormActions error={state?.error} success={success}>
+        <ConfirmSubmit
+          title="Change status?"
+          body={`Set this student's status to ${label}?`}
+          confirmText="Save status"
+        >
+          Save status
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }
@@ -89,12 +91,11 @@ export function ResultForm({
   const [result, setResult] = useState(state?.values?.result ?? currentResult);
   const resultOption = COURSE_RESULT_OPTIONS.find((option) => option.value === result);
   const label = resultOption?.label ?? result;
+  const { success, onChange } = useSuccessUntilChange(state);
 
   return (
-    <form action={action} className="space-y-2" data-testid="result-form">
+    <form action={action} onChange={onChange} className="space-y-2" data-testid="result-form">
       <input type="hidden" name="registrationId" value={registrationId} />
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
       <label className="block space-y-1">
         <span className="text-12 text-muted lg:hidden">Result</span>
         <select
@@ -111,13 +112,15 @@ export function ResultForm({
           ))}
         </select>
       </label>
-      <ConfirmSubmit
-        title="Change result?"
-        body={`Set ${courseName} (${termLabel}) to ${label}?`}
-        confirmText="Save result"
-      >
-        Save result
-      </ConfirmSubmit>
+      <FormActions error={state?.error} success={success}>
+        <ConfirmSubmit
+          title="Change result?"
+          body={`Set ${courseName} (${termLabel}) to ${label}?`}
+          confirmText="Save result"
+        >
+          Save result
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }
@@ -131,14 +134,18 @@ export function ResolveConflictForm({
   flagId: string;
   displayNote: string;
 }) {
-  const [state, action] = useActionState(resolveConflictAction.bind(null, studentId), undefined as FormState);
+  // Once resolved, the flag (and this form) is gone, so the success shows in the page's "flags" slot.
+  const show = useShowMessage();
+  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
+    const result = await resolveConflictAction(studentId, previous, formData);
+    if (result?.message) show("flags", result);
+    return result;
+  }, undefined as FormState);
 
   return (
     <form action={action} className="space-y-2" data-testid="resolve-conflict-form">
       <input type="hidden" name="flagId" value={flagId} />
       <p className="text-brand">{displayNote}</p>
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
       <Field label="Resolve note (optional)" hint="Short note for the audit trail.">
         <textarea
           name="resolveNote"
@@ -147,9 +154,11 @@ export function ResolveConflictForm({
           defaultValue={state?.values?.resolveNote ?? ""}
         />
       </Field>
-      <ConfirmSubmit title="Resolve this conflict?" body={displayNote} confirmText="Resolve">
-        Resolve
-      </ConfirmSubmit>
+      <FormActions error={state?.error}>
+        <ConfirmSubmit title="Resolve this conflict?" body={displayNote} confirmText="Resolve">
+          Resolve
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }
@@ -166,13 +175,17 @@ export function ResolveScholarshipClaimForm({
   label: string;
   detail: string;
 }) {
-  const [state, action] = useActionState(resolveScholarshipClaimAction.bind(null, studentId), undefined as FormState);
+  // Once resolved, the flag (and this form) is gone, so the success shows in the page's "flags" slot.
+  const show = useShowMessage();
+  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
+    const result = await resolveScholarshipClaimAction(studentId, previous, formData);
+    if (result?.message) show("flags", result);
+    return result;
+  }, undefined as FormState);
 
   return (
     <form action={action} className="space-y-2" data-testid="resolve-scholarship-claim-form">
       <input type="hidden" name="flagId" value={flagId} />
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
       <Field label="Resolve note (optional)" hint="Short note for the audit trail.">
         <textarea
           name="resolveNote"
@@ -181,9 +194,11 @@ export function ResolveScholarshipClaimForm({
           defaultValue={state?.values?.resolveNote ?? ""}
         />
       </Field>
-      <ConfirmSubmit title="Resolve this scholarship claim?" body={`${label} (${detail}).`} confirmText="Resolve">
-        Resolve
-      </ConfirmSubmit>
+      <FormActions error={state?.error}>
+        <ConfirmSubmit title="Resolve this scholarship claim?" body={`${label} (${detail}).`} confirmText="Resolve">
+          Resolve
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }
@@ -207,11 +222,10 @@ export function ProfileEditForm({
 }) {
   const [state, action] = useActionState(updateProfileAction.bind(null, studentId), undefined as FormState);
   const value = (field: ProfileField) => state?.values?.[field] ?? initial[field];
+  const { success, onChange } = useSuccessUntilChange(state);
 
   return (
-    <form action={action} className="space-y-4" data-testid="profile-form">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-4" data-testid="profile-form">
       <div className="grid gap-3 sm:grid-cols-2">
         {PROFILE_FIELDS.map((field) => (
           <div key={field} className={LONG_PROFILE_FIELDS.includes(field) ? "sm:col-span-2" : undefined}>
@@ -248,7 +262,9 @@ export function ProfileEditForm({
           </button>
         </FormWarning>
       )}
-      <SubmitButton pendingText="Saving…">Save profile</SubmitButton>
+      <FormActions error={state?.error} success={success}>
+        <SubmitButton pendingText="Saving…">Save profile</SubmitButton>
+      </FormActions>
     </form>
   );
 }
@@ -270,15 +286,14 @@ export function AddHistoryForm({
   const termLabel = terms.find((term) => term.id === termId)?.label ?? "";
   const course = courses.find((item) => item.id === courseId);
   const resultLabel = COURSE_RESULT_OPTIONS.find((option) => option.value === result)?.label ?? result;
+  const { success, onChange } = useSuccessUntilChange(state);
 
   if (terms.length === 0 || courses.length === 0) {
     return <p className="text-muted">Add a term and a course under Terms and courses first.</p>;
   }
 
   return (
-    <form action={action} className="space-y-3" data-testid="add-history-form">
-      <FormError message={state?.error} />
-      <FormSuccess message={state?.message} />
+    <form action={action} onChange={onChange} className="space-y-3" data-testid="add-history-form">
       <div className="grid gap-3">
         <Field label="Term">
           <select name="termId" className={inputClass} value={termId} onChange={(event) => setTermId(event.target.value)}>
@@ -313,13 +328,15 @@ export function AddHistoryForm({
           </select>
         </Field>
       </div>
-      <ConfirmSubmit
-        title="Add course history?"
-        body={`Add ${course?.nameEn ?? "this course"} in ${termLabel} as ${resultLabel}?`}
-        confirmText="Add history"
-      >
-        Add history
-      </ConfirmSubmit>
+      <FormActions error={state?.error} success={success}>
+        <ConfirmSubmit
+          title="Add course history?"
+          body={`Add ${course?.nameEn ?? "this course"} in ${termLabel} as ${resultLabel}?`}
+          confirmText="Add history"
+        >
+          Add history
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }
@@ -336,19 +353,26 @@ export function DeleteHistoryForm({
   courseName: string;
   termLabel: string;
 }) {
-  const [state, action] = useActionState(deleteHistoryAction.bind(null, studentId), undefined as FormState);
+  // Once deleted, the row (and this form) is gone, so the success shows in the page's "history" slot.
+  const show = useShowMessage();
+  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
+    const result = await deleteHistoryAction(studentId, previous, formData);
+    if (result?.message) show("history", result);
+    return result;
+  }, undefined as FormState);
   return (
-    <form action={action} className="space-y-2" data-testid="delete-history-form">
+    <form action={action} data-testid="delete-history-form">
       <input type="hidden" name="registrationId" value={registrationId} />
-      <FormError message={state?.error} />
-      <ConfirmSubmit
-        variant="danger"
-        title="Delete this history row?"
-        body={`Delete ${courseName} (${termLabel}) from this student's history? This can't be undone.`}
-        confirmText="Delete row"
-      >
-        Delete row
-      </ConfirmSubmit>
+      <FormActions error={state?.error}>
+        <ConfirmSubmit
+          variant="danger"
+          title="Delete this history row?"
+          body={`Delete ${courseName} (${termLabel}) from this student's history? This can't be undone.`}
+          confirmText="Delete row"
+        >
+          Delete row
+        </ConfirmSubmit>
+      </FormActions>
     </form>
   );
 }

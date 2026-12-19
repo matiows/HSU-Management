@@ -651,6 +651,10 @@ test.describe("student status and result", () => {
     await resolve.getByRole("button", { name: "Resolve" }).click();
     await page.getByRole("dialog", { name: "Resolve this conflict?" }).getByRole("button", { name: "Resolve" }).click();
     await expect(page.getByTestId("conflict-list")).toHaveCount(0);
+    // The flag is gone, so its message shows at the top of its section.
+    const resolved = page.getByTestId("flags-message").getByTestId("form-success");
+    await expect(resolved).toHaveText("Conflict resolved.");
+    await expect(resolved).toBeInViewport();
   });
 });
 
@@ -817,6 +821,10 @@ test.describe("profile edit and past history", () => {
     await expect(page.getByTestId("history-row")).toContainText(`Keep ${tag}`);
     await expect(page.getByTestId("delete-history-form")).toHaveCount(0);
     expect(await db.registration.count({ where: { studentId: student.id } })).toBe(1);
+    // The row is gone, so its message shows at the top of Course history.
+    const deleted = page.getByTestId("history-message").getByTestId("form-success");
+    await expect(deleted).toHaveText("History row deleted.");
+    await expect(deleted).toBeInViewport();
   });
 });
 

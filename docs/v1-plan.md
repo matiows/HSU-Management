@@ -80,6 +80,7 @@ on `127.0.0.1` / `localhost`.
 - **Next:** UI fixes from the owner's second review (19 Dec 2026), 10 tickets
   in `docs/slices/ui-fixes/`, built on branch `ui-fixes-plan`
   ([PR #16](https://github.com/matiows/HSU-Management/pull/16)). No migrations.
+  Done: 01 (messages and save confirmations, staff site).
 - **After the UI fixes:** Term dates and order (owner, 19 Dec
   2026), 3 tickets in `docs/slices/term-dates/`: labels written by the site,
   required term dates, one term order everywhere, registration closes by

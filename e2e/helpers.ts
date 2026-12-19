@@ -361,3 +361,36 @@ export async function expectDate(scope: Page | Locator, label: string, iso: stri
   await expect(field.month).toHaveValue(month);
   await expect(field.year).toHaveValue(year);
 }
+
+/**
+ * The message is on screen without scrolling (not under the top bar, not below the fold) and
+ * beside the button that was pressed: at most `maxGap` px of space between them, up or down
+ * (row messages sit under the whole row, so a tall row may pass a bigger gap).
+ */
+export async function expectBeside(message: Locator, button: Locator, maxGap = 48) {
+  await expect(message).toBeVisible();
+  // Both read at the same moment, retried while the page settles after the action.
+  const measure = async () => {
+    const pressed = await button.elementHandle();
+    return message.evaluate((el, other) => {
+      const box = el.getBoundingClientRect();
+      const btn = (other as Element).getBoundingClientRect();
+      const bar = document.querySelector("header")!.getBoundingClientRect().bottom;
+      return {
+        underBar: box.top < bar - 0.5,
+        belowScreen: box.bottom > window.innerHeight + 0.5,
+        gap: Math.max(0, box.top - btn.bottom, btn.top - box.bottom),
+      };
+    }, pressed);
+  };
+  await expect
+    .poll(measure, { message: "message is on screen and beside the button", timeout: 3000 })
+    .toMatchObject({ underBar: false, belowScreen: false });
+  expect((await measure()).gap, "message is beside the button").toBeLessThanOrEqual(maxGap);
+}
+
+/** One of the four message types, with its own icon, so colour is never the only signal. */
+export async function expectMessageType(message: Locator, type: "info" | "success" | "warning" | "error") {
+  await expect(message).toHaveAttribute("data-type", type);
+  await expect(message.locator(`svg[data-icon="${type}"]`)).toHaveCount(1);
+}
