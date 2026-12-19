@@ -152,7 +152,7 @@ export function ConfirmSubmit({
 }: {
   children: React.ReactNode;
   title: string;
-  body: string;
+  body: React.ReactNode;
   confirmText: string;
   variant?: Variant;
   disabled?: boolean;
@@ -171,7 +171,7 @@ export function ConfirmSubmit({
         {pending ? "Saving…" : children}
       </button>
       <Dialog dialogRef={dialog} title={title}>
-        <p className="text-muted">{body}</p>
+        <div className="text-muted">{body}</div>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("secondary")}>
             Cancel

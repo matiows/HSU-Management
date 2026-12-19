@@ -7,13 +7,13 @@ import { SCHOLARSHIP_CLAIM_LABEL } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { directoryFilterOptions, getStudentPage, listStudentChangeHistory } from "@/lib/students";
 import { ChangeHistoryPanel } from "../change-history";
+import { HistoryRow, ResultChangedNote, ResultChangesProvider, ResultPicker, SaveResultsForm } from "../result-changes";
 import {
   AddHistoryForm,
   DeleteHistoryForm,
   ProfileEditForm,
   ResolveConflictForm,
   ResolveScholarshipClaimForm,
-  ResultForm,
   StatusForm,
 } from "../student-forms";
 
@@ -168,107 +168,114 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           </SettingsSection>
         ) : null}
 
-        <SettingsSection
-          wide
-          title="Course history"
-          description="Newest activity first. Payment and scholarship details come later."
-        >
-          {/* A deleted row disappears, so its message shows at the top of the history. */}
-          <MessageSlot slot="history" testId="history-message" className="mb-3" />
-          {history.length === 0 ? (
-            <p className="text-muted" data-testid="history-empty">
-              No course history yet.
-            </p>
-          ) : (
-            <div className="overflow-hidden rounded-lg border border-line" data-testid="course-history">
-              <div
-                aria-hidden
-                className={`hidden gap-3 border-b border-line bg-canvas px-3 py-2 text-12 font-medium text-muted lg:grid ${historyColumns}`}
-              >
-                <span>Term</span>
-                <span>Course</span>
-                <span>Result</span>
-                <span>Choice</span>
-              </div>
-              <ul>
-                {history.map((row) => (
-                  <li
-                    key={row.id}
-                    data-testid="history-row"
-                    className={`grid gap-1 border-b border-line px-3 py-3 last:border-b-0 lg:items-start lg:gap-3 ${historyColumns}`}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-12 text-muted lg:hidden">Term</p>
-                      <p className="break-words text-brand">{row.termLabel}</p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-12 text-muted lg:hidden">Course</p>
-                      <p className="break-words text-brand">{row.courseNameEn}</p>
-                      <p className="whitespace-nowrap text-12 text-faint">{row.courseCode}</p>
-                    </div>
-                    <div className="min-w-0">
-                      {canEditResults ? (
-                        <ResultForm
-                          studentId={student.id}
-                          registrationId={row.id}
-                          currentResult={row.result}
-                          courseName={row.courseNameEn}
-                          termLabel={row.termLabel}
-                        />
-                      ) : (
-                        <>
-                          <p className="text-12 text-muted lg:hidden">Result</p>
-                          <StatusBadge tone={resultTone(row.result)}>{row.resultLabel}</StatusBadge>
-                        </>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-12 text-muted lg:hidden">Choice</p>
-                      <p className="text-brand">{row.choiceLabel}</p>
-                      {row.unresolvedConflictCount > 0 ? (
-                        <p className="pt-1 text-12 text-danger" data-testid="history-conflict">
-                          {row.unresolvedConflictCount === 1
-                            ? "Has a result conflict"
-                            : `${row.unresolvedConflictCount} result conflicts`}
-                        </p>
-                      ) : null}
-                      {row.scholarshipClaimCount > 0 ? (
-                        <p className="pt-1 text-12 text-danger" data-testid="history-scholarship-claim">
-                          {SCHOLARSHIP_CLAIM_LABEL}
-                        </p>
-                      ) : null}
-                      {canEditResults && row.choice === "STAFF_SELECTED" ? (
-                        <div className="pt-2">
-                          <DeleteHistoryForm
-                            studentId={student.id}
-                            registrationId={row.id}
-                            courseName={row.courseNameEn}
-                            termLabel={row.termLabel}
-                          />
-                        </div>
-                      ) : null}
-                    </div>
-                    {row.feedback.map((item) => (
-                      <div
-                        key={item.fromRegistrationId}
-                        className="min-w-0 rounded-md bg-canvas px-3 py-2 lg:col-span-4"
-                        data-testid="history-feedback"
-                      >
-                        <p className="break-words text-12 text-muted">
-                          Student feedback, given with {item.fromCourseNameEn} · {item.fromTermLabel}
-                        </p>
-                        <p className="break-words text-brand">
-                          <span className="font-medium">{item.ratingLabel}</span>
-                          {item.comment ? <span className="whitespace-pre-line"> · {item.comment}</span> : null}
-                        </p>
+        <ResultChangesProvider studentId={student.id} rows={history}>
+          <SettingsSection
+            wide
+            title="Course history"
+            description="Newest activity first. Payment and scholarship details come later."
+            actions={canEditResults ? <SaveResultsForm /> : undefined}
+          >
+            {/* A deleted row disappears, so its message shows at the top of the history. */}
+            <MessageSlot slot="history" testId="history-message" className="mb-3" />
+            {history.length === 0 ? (
+              <p className="text-muted" data-testid="history-empty">
+                No course history yet.
+              </p>
+            ) : (
+              <div className="overflow-hidden rounded-lg border border-line" data-testid="course-history">
+                <div
+                  aria-hidden
+                  className={`hidden gap-3 border-b border-line bg-canvas px-3 py-2 text-12 font-medium text-muted lg:grid ${historyColumns}`}
+                >
+                  <span>Term</span>
+                  <span>Course</span>
+                  <span>Result</span>
+                  <span>Choice</span>
+                </div>
+                <ul>
+                  {history.map((row) => (
+                    <HistoryRow
+                      key={row.id}
+                      row={row}
+                      className={`grid gap-1 border-b border-line px-3 py-3 last:border-b-0 lg:items-baseline lg:gap-x-3 ${historyColumns}`}
+                    >
+                      {/* From lg up the cells dissolve into two shared lines, so each line sits level across the row. */}
+                      <div className="min-w-0 lg:contents">
+                        <p className="text-12 text-muted lg:hidden">Term</p>
+                        <p className="min-w-0 break-words text-brand lg:col-start-1 lg:row-start-1">{row.termLabel}</p>
                       </div>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </SettingsSection>
+                      <div className="min-w-0 lg:contents">
+                        <p className="text-12 text-muted lg:hidden">Course</p>
+                        <p className="min-w-0 break-words text-brand lg:col-start-2 lg:row-start-1">{row.courseNameEn}</p>
+                        <p className="whitespace-nowrap text-12 text-faint lg:col-start-2 lg:row-start-2">{row.courseCode}</p>
+                      </div>
+                      <div className="min-w-0 lg:contents">
+                        {canEditResults ? (
+                          <>
+                            <div className="min-w-0 lg:col-start-3 lg:row-start-1">
+                              <ResultPicker row={row} />
+                            </div>
+                            <ResultChangedNote row={row} className="pt-1 lg:col-start-3 lg:row-start-2 lg:pt-0" />
+                          </>
+                        ) : (
+                          <>
+                            <p className="text-12 text-muted lg:hidden">Result</p>
+                            <div className="lg:col-start-3 lg:row-start-1">
+                              <StatusBadge tone={resultTone(row.result)}>{row.resultLabel}</StatusBadge>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                      <div className="min-w-0 lg:contents">
+                        <p className="text-12 text-muted lg:hidden">Choice</p>
+                        <p className="min-w-0 text-brand lg:col-start-4 lg:row-start-1" data-testid="history-choice">
+                          {row.choiceLabel}
+                        </p>
+                        <div className="min-w-0 space-y-1 pt-1 empty:hidden lg:col-start-4 lg:row-start-2 lg:pt-0">
+                          {row.unresolvedConflictCount > 0 ? (
+                            <p className="text-12 text-danger" data-testid="history-conflict">
+                              {row.unresolvedConflictCount === 1
+                                ? "Has a result conflict"
+                                : `${row.unresolvedConflictCount} result conflicts`}
+                            </p>
+                          ) : null}
+                          {row.scholarshipClaimCount > 0 ? (
+                            <p className="text-12 text-danger" data-testid="history-scholarship-claim">
+                              {SCHOLARSHIP_CLAIM_LABEL}
+                            </p>
+                          ) : null}
+                          {canEditResults && row.choice === "STAFF_SELECTED" ? (
+                            <DeleteHistoryForm
+                              studentId={student.id}
+                              registrationId={row.id}
+                              courseName={row.courseNameEn}
+                              termLabel={row.termLabel}
+                            />
+                          ) : null}
+                        </div>
+                      </div>
+                      {row.feedback.map((item) => (
+                        <div
+                          key={item.fromRegistrationId}
+                          className="min-w-0 rounded-md bg-canvas px-3 py-2 lg:col-span-4"
+                          data-testid="history-feedback"
+                        >
+                          <p className="break-words text-12 text-muted">
+                            Student feedback, given with {item.fromCourseNameEn} · {item.fromTermLabel}
+                          </p>
+                          <p className="break-words text-brand">
+                            <span className="font-medium">{item.ratingLabel}</span>
+                            {item.comment ? <span className="whitespace-pre-line"> · {item.comment}</span> : null}
+                          </p>
+                        </div>
+                      ))}
+                    </HistoryRow>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </SettingsSection>
+        </ResultChangesProvider>
 
         {canEditResults ? (
           <SettingsSection

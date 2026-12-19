@@ -513,3 +513,10 @@ export async function expectPageBehindLocked(page: Page) {
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
 }
+
+/** Course history: press "Save N results", then confirm in its popup. */
+export async function saveResults(page: Page, count = 1) {
+  const name = `Save ${count} result${count === 1 ? "" : "s"}`;
+  await page.getByTestId("save-results-form").getByRole("button", { name }).click();
+  await page.getByRole("dialog", { name: `${name}?` }).getByRole("button", { name }).click();
+}

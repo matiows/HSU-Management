@@ -26,7 +26,6 @@ import {
   deleteHistoryAction,
   resolveConflictAction,
   resolveScholarshipClaimAction,
-  setResultAction,
   setStatusAction,
   updateProfileAction,
   type FormState,
@@ -53,52 +52,9 @@ export function StatusForm({
           title="Change status?"
           body={`Set this student's status to ${label}?`}
           confirmText="Save status"
+          disabled={status === currentStatus}
         >
           Save status
-        </ConfirmSubmit>
-      </FormActions>
-    </form>
-  );
-}
-
-export function ResultForm({
-  studentId,
-  registrationId,
-  currentResult,
-  courseName,
-  termLabel,
-}: {
-  studentId: string;
-  registrationId: string;
-  currentResult: string;
-  courseName: string;
-  termLabel: string;
-}) {
-  const [state, action] = useActionState(setResultAction.bind(null, studentId), undefined as FormState);
-  const [result, setResult] = useState(state?.values?.result ?? currentResult);
-  const resultOption = COURSE_RESULT_OPTIONS.find((option) => option.value === result);
-  const label = resultOption?.label ?? result;
-  const { success, onChange } = useSuccessUntilChange(state);
-
-  return (
-    <form action={action} onChange={onChange} className="space-y-2" data-testid="result-form">
-      <input type="hidden" name="registrationId" value={registrationId} />
-      <Dropdown
-        name="result"
-        label="Result"
-        ariaLabel={`Result for ${courseName}`}
-        labelClassName="block text-12 text-muted lg:hidden"
-        options={COURSE_RESULT_OPTIONS}
-        value={result}
-        onChange={setResult}
-      />
-      <FormActions error={state?.error} success={success}>
-        <ConfirmSubmit
-          title="Change result?"
-          body={`Set ${courseName} (${termLabel}) to ${label}?`}
-          confirmText="Save result"
-        >
-          Save result
         </ConfirmSubmit>
       </FormActions>
     </form>

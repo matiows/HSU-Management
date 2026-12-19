@@ -11,6 +11,7 @@ import {
   pickOption,
   registerTestStudent,
   removeTestData,
+  saveResults,
   signInAndWait,
   testTag,
   testTermLabel,
@@ -223,20 +224,23 @@ test.describe("student page", () => {
     await expect(success).toBeVisible();
   });
 
-  test("Save result keeps its message after the saved result changes", async ({ page }) => {
+  test("Save results keeps its message beside the button after the saved result changes", async ({ page }) => {
     const course = await createTestCourse(tag, `Result ${tag}`);
     const term = await createTestTerm(testTermLabel(tag), [course.id]);
     const registration = await registerTestStudent(term.id, course.id);
     await signInAndWait(page, await createTestStaff("TEACHER"));
     await page.goto(`/students/${registration.studentId}`);
 
-    const form = page.getByTestId("result-form");
-    await pickOption(dropdown(form, "result"), "PASSED");
-    const save = form.getByRole("button", { name: "Save result" });
-    await save.click();
-    await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
-    await expectBeside(form.getByTestId("form-success").filter({ hasText: "Result updated." }), save);
+    const box = dropdown(page.getByTestId("history-row"), "result");
+    await pickOption(box, "PASSED");
+    await saveResults(page);
+    const form = page.getByTestId("save-results-form");
+    const success = form.getByTestId("form-success").filter({ hasText: "1 result saved." });
+    await expectBeside(success, form.getByRole("button", { name: "Save results" }));
+    await expectMessageType(success, "success");
     await page.waitForTimeout(1500);
-    await expect(form.getByTestId("form-success")).toBeVisible();
+    await expect(success).toBeVisible();
+    await pickOption(box, "FAILED");
+    await expect(success).toHaveCount(0);
   });
 });

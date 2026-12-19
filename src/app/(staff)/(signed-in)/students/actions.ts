@@ -11,7 +11,7 @@ import {
   listStudentChangeHistory,
   resolveResultConflict,
   resolveScholarshipClaim,
-  setRegistrationResult,
+  saveStudentResults,
   setStudentStatus,
   updateStudentProfile,
   type StudentChangeEntry,
@@ -55,15 +55,20 @@ export async function setStatusAction(
   return { message: "Status updated." };
 }
 
-export async function setResultAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
+/** Course history → Save results: `registrationId` and `result` come in pairs, one per changed row. */
+export async function saveResultsAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireResultsEditor();
   if (!actor) return { error: NO_ACCESS };
-  const registrationId = text(formData, "registrationId");
-  const resultValue = text(formData, "result");
-  const result = await setRegistrationResult(actor.id, registrationId, resultValue);
-  if (!result.ok) return { error: result.error, values: { result: resultValue } };
+  const results = formData.getAll("result").map(String);
+  const changes = formData.getAll("registrationId").map((id, index) => ({
+    registrationId: String(id),
+    result: results[index] ?? "",
+  }));
+  const result = await saveStudentResults(actor.id, studentId, changes);
+  if (!result.ok) return { error: result.error };
   refreshStudent(studentId);
-  return { message: "Result updated." };
+  const { saved } = result.value;
+  return { message: `${saved} result${saved === 1 ? "" : "s"} saved.` };
 }
 
 export async function resolveConflictAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {

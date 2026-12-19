@@ -18,6 +18,7 @@ import {
   pickDate,
   pickOption,
   removeTestData,
+  saveResults,
   signInAndWait,
   signOut,
   testTag,
@@ -584,12 +585,11 @@ test.describe("student status and result", () => {
     await expectPicked(dropdown(statusForm, "status"), "ACTIVE");
     await expect(page.getByTestId("student-page").getByText("Active").first()).toBeVisible();
 
-    const resultForm = page.getByTestId("result-form");
-    await pickOption(dropdown(resultForm, "result"), "PASSED");
-    await resultForm.getByRole("button", { name: "Save result" }).click();
-    await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
-    await expect(page.getByTestId("result-form")).not.toContainText("was not found");
-    await expectPicked(dropdown(page.getByTestId("result-form"), "result"), "PASSED");
+    const result = dropdown(page.getByTestId("history-row"), "result");
+    await pickOption(result, "PASSED");
+    await saveResults(page);
+    await expect(page.getByTestId("save-results-form").getByTestId("form-success")).toHaveText("1 result saved.");
+    await expectPicked(result, "PASSED");
 
     expect((await db.student.findUniqueOrThrow({ where: { id: student.id } })).status).toBe("ACTIVE");
     await expect
@@ -610,7 +610,8 @@ test.describe("student status and result", () => {
     await signInAndWait(page, await createTestStaff("ASSISTANT"));
     await page.goto(`/students/${student.id}`);
     await expect(page.getByTestId("status-form")).toHaveCount(0);
-    await expect(page.getByTestId("result-form")).toHaveCount(0);
+    await expect(page.getByTestId("save-results-form")).toHaveCount(0);
+    await expect(dropdown(page.getByTestId("history-row"), "result")).toHaveCount(0);
     await expect(page.getByTestId("history-row")).toContainText("Passed");
   });
 
@@ -645,8 +646,7 @@ test.describe("student status and result", () => {
 
     const firstRow = page.getByTestId("history-row").filter({ hasText: `Conflict Bible ${tag}` });
     await pickOption(dropdown(firstRow, "result"), "FAILED");
-    await firstRow.getByRole("button", { name: "Save result" }).click();
-    await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
+    await saveResults(page);
 
     await expect(page.getByTestId("conflict-list")).toBeVisible();
     await expect(page.getByTestId("conflict-flag")).toContainText(`Conflict Science ${tag}`);

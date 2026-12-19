@@ -65,6 +65,13 @@ a slice may change them with a new migration.
   `?done=…` and show `DoneNotice` (`src/components/done-notice.tsx`). Browser
   tests: `expectBeside(message, button)` and `expectMessageType` in
   `e2e/helpers.ts`.
+- **One save button for many rows** (Course history, `students/result-changes.tsx`):
+  a provider holds the picked values, rows with their own forms read it, and one
+  form outside the table (`SettingsSection actions={…}`, top right) saves them
+  with `saveStudentResults` (all or none). Every way of setting a result goes
+  through `setResultIn` in `students.ts` (audit row + conflict check). Browser
+  tests: `saveResults(page, count)`. Rows line up from 1024px because their
+  cells are `lg:contents` with the text in two shared, baseline-aligned lines.
 - **Dropdowns**: `<Dropdown name label options …>`
   (`src/components/dropdown.tsx`, on Base UI's Select), never `<select>`.
   Works like one in a form: sends `name`, fires the form's `onChange`, follows
