@@ -849,6 +849,13 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
 - **D19 Staff date fields:** day / month / year dropdowns (month by name,
   e.g. "Jan") instead of the browser date picker, everywhere staff enter a
   date (term start / end, opening and closing dates, date of birth).
+  Years offered (ticket 12, 19 Dec 2026), counted from the current year in
+  Addis Ababa: term dates and opening / closing dates 2024 to this year + 2,
+  oldest first (2024–2028 in 2026); date of birth 100 years ago to 15 years
+  ago, newest first (2011 down to 1926 in 2026). A saved date outside the
+  range still shows its own year. Optional dates have a blank choice ("Day",
+  "Month", "Year"); picking it in any of the three clears the whole date. A
+  day that doesn't exist (e.g. 31 Feb) is refused under the date.
 - **Unanswered scholarship question** (ticket 02, 19 Dec 2026): each one shows
   EN "Answer this question." · AM "ይህን ጥያቄ ይመልሱ።" under it.
 - **Next course by course order** (ticket 13, 19 Dec 2026): the Existing form

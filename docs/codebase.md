@@ -65,6 +65,12 @@ a slice may change them with a new migration.
   file; put shared class helpers in `src/components/styles.ts`.
 - Times: Addis Ababa (UTC+3), shown on the 12-hour clock; helpers in
   `catalog-rules.ts` (`formatAddis`, `parseAddisTime`).
+- Staff dates: `<DateSelect>` (`src/components/date-select.tsx`): day / month
+  / year dropdowns sent as one `YYYY-MM-DD` field, so the server reads one
+  value. `years="term"` or `"birth"`, `required` for no blank choice,
+  `defaultValue` (follows the form's reset) or `value` + `onChange`. Each is
+  its own named group, so several fit on one page. Rules in `date-rules.ts`;
+  browser tests use `pickDate` / `expectDate` / `dateField` (`e2e/helpers.ts`).
 
 ## Tests
 

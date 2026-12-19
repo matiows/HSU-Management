@@ -104,7 +104,7 @@ export async function createTestCourse(tag: string, nameEn = `Course ${tag}`) {
 export async function createTestTerm(
   label: string,
   courseIds: string[],
-  window: { opensAt?: Date; startsOn?: Date; fee?: number } = {},
+  window: { opensAt?: Date; startsOn?: Date; endsOn?: Date; fee?: number } = {},
 ) {
   return db.term.create({
     data: {
@@ -115,6 +115,7 @@ export async function createTestTerm(
       fee: window.fee ?? 1600,
       opensAt: window.opensAt,
       startsOn: window.startsOn,
+      endsOn: window.endsOn,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },
     },
   });
@@ -334,4 +335,29 @@ export async function keepThenCancel(page: Page, lang: "am" | "en", back: { name
   await expectNoSidewaysScroll(page);
   await link.click();
   await expect(page).toHaveURL(new RegExp(`${back.href}$`));
+}
+
+/** The day / month / year dropdowns of a staff date (decisions → D19), found by the date's label. */
+export function dateField(scope: Page | Locator, label: string) {
+  const group = scope.getByRole("group", { name: label, exact: true });
+  return { group, day: group.getByLabel("Day"), month: group.getByLabel("Month"), year: group.getByLabel("Year") };
+}
+
+/** Picks a date (`YYYY-MM-DD`, or "" to clear it) in the staff date dropdowns. */
+export async function pickDate(scope: Page | Locator, label: string, iso: string) {
+  const field = dateField(scope, label);
+  if (!iso) return field.day.selectOption("");
+  const [year, month, day] = iso.split("-");
+  await field.day.selectOption(day);
+  await field.month.selectOption(month);
+  await field.year.selectOption(year);
+}
+
+/** The staff date dropdowns show this date (`YYYY-MM-DD`, or "" for none). */
+export async function expectDate(scope: Page | Locator, label: string, iso: string) {
+  const field = dateField(scope, label);
+  const [year = "", month = "", day = ""] = iso ? iso.split("-") : [];
+  await expect(field.day).toHaveValue(day);
+  await expect(field.month).toHaveValue(month);
+  await expect(field.year).toHaveValue(year);
 }

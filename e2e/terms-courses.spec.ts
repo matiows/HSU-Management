@@ -1,14 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { addisInputs } from "../src/lib/catalog-rules";
+import { addisYear } from "../src/lib/date-rules";
 import {
   createTestCourse,
   createTestCourses,
   createTestStaff,
   createTestTerm,
+  dateField,
+  expectDate,
   expectNoSidewaysScroll,
   expectTapArea,
   findTermByLabel,
   openSidebar,
+  pickDate,
   registerTestStudent,
   removeTestData,
   signInAndWait,
@@ -204,7 +208,7 @@ test.describe("terms", () => {
     for (const other of await page.locator("label").filter({ has: page.getByRole("checkbox") }).filter({ hasNotText: tag }).all()) {
       await other.getByRole("checkbox").uncheck();
     }
-    await page.getByLabel("Start date (optional)").fill("2026-11-02");
+    await pickDate(page, "Start date (optional)", "2026-11-02");
     await page.getByLabel("Fee (birr)").fill("1650");
     await page.getByRole("button", { name: "Create term" }).click();
 
@@ -215,6 +219,9 @@ test.describe("terms", () => {
     const saved = await findTermByLabel(label);
     expect(saved).toMatchObject({ fee: 1650, season: "Fall", seasonNumber: 3, startsOn: new Date("2026-11-02T00:00:00Z") });
     expect(saved.termCourses.map((tc) => tc.courseId)).toEqual([course.id]);
+    await page.reload();
+    await expectDate(page, "Start date (optional)", "2026-11-02");
+    await expectDate(page, "End date (optional)", "");
 
     await page.goto("/terms-courses");
     await expect(page.getByTestId("term-row").filter({ hasText: label })).toContainText("Closed");
@@ -267,10 +274,86 @@ test.describe("terms", () => {
     await expect(registeredBox).toBeChecked();
 
     await page.getByLabel("Fee (birr)").fill("1750");
-    await page.getByLabel("End date (optional)").fill("2026-12-27");
+    await pickDate(page, "End date (optional)", "2026-12-27");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Changes saved.")).toBeVisible();
+    await expectDate(page, "End date (optional)", "2026-12-27");
     expect(await findTermByLabel(label)).toMatchObject({ fee: 1750, endsOn: new Date("2026-12-27T00:00:00Z") });
+    await page.reload();
+    await expectDate(page, "End date (optional)", "2026-12-27");
+  });
+});
+
+test.describe("term date dropdowns", () => {
+  test("day, month by name and year; years 2024 to this year + 2", async ({ page }) => {
+    await signInAdmin(page, "/terms-courses/terms/new");
+    await expect(page.locator('input[type="date"]')).toHaveCount(0);
+    const start = dateField(page, "Start date (optional)");
+    await expect(start.day.locator("option")).toHaveText(["Day", ...Array.from({ length: 31 }, (_, i) => String(i + 1))]);
+    await expect(start.month.locator("option")).toHaveText([
+      "Month", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ]);
+    const thisYear = addisYear(new Date());
+    const years = Array.from({ length: thisYear + 3 - 2024 }, (_, i) => String(2024 + i));
+    await expect(start.year.locator("option")).toHaveText(["Year", ...years]);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("a day the month doesn't have, or a half-picked date, is refused under the date", async ({ page }) => {
+    const label = testTermLabel(tag);
+    await signInAdmin(page, "/terms-courses/terms/new");
+    await page.getByLabel("Term label (paste from Populi)").fill(label);
+    for (const other of await page.locator("label").filter({ has: page.getByRole("checkbox") }).all()) {
+      await other.getByRole("checkbox").uncheck();
+    }
+    const start = dateField(page, "Start date (optional)");
+    const end = dateField(page, "End date (optional)");
+    await pickDate(page, "Start date (optional)", "2027-02-31");
+    await expect(start.group.getByTestId("date-problem")).toHaveText("31 Feb 2027 isn't a real date.");
+    await page.getByRole("button", { name: "Create term" }).click();
+    await expect(page).toHaveURL("/terms-courses/terms/new");
+
+    await start.day.selectOption("28");
+    await expect(start.group.getByTestId("date-problem")).toHaveCount(0);
+    await end.day.selectOption("30");
+    await expect(end.group.getByTestId("date-problem")).toHaveCount(0);
+    await page.getByRole("button", { name: "Create term" }).click();
+    await expect(end.group.getByTestId("date-problem")).toHaveText("Pick the day, month and year.");
+    await expect(page).toHaveURL("/terms-courses/terms/new");
+    expect(await findTermByLabel(label).catch(() => null)).toBeNull();
+
+    await end.month.selectOption("04");
+    await end.year.selectOption("2027");
+    await page.getByRole("button", { name: "Create term" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
+    expect(await findTermByLabel(label)).toMatchObject({
+      startsOn: new Date("2027-02-28T00:00:00Z"),
+      endsOn: new Date("2027-04-30T00:00:00Z"),
+    });
+    await page.reload();
+    await expectDate(page, "Start date (optional)", "2027-02-28");
+    await expectDate(page, "End date (optional)", "2027-04-30");
+    await expect(start.month.locator("option:checked")).toHaveText("Feb");
+  });
+
+  test("the blank choice clears a saved date; a saved year outside the range is kept", async ({ page }) => {
+    const term = await createTestTerm(testTermLabel(tag), [], {
+      startsOn: new Date("2102-11-01T00:00:00Z"),
+      endsOn: new Date("2102-12-20T00:00:00Z"),
+    });
+    await signInAdmin(page, `/terms-courses/terms/${term.id}`);
+    await expectDate(page, "Start date (optional)", "2102-11-01");
+    await expectDate(page, "End date (optional)", "2102-12-20");
+
+    await dateField(page, "End date (optional)").year.selectOption("");
+    await expectDate(page, "End date (optional)", "");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Changes saved.")).toBeVisible();
+    expect(await findTermByLabel(term.label)).toMatchObject({ startsOn: new Date("2102-11-01T00:00:00Z"), endsOn: null });
+    await page.reload();
+    await expectDate(page, "Start date (optional)", "2102-11-01");
+    await expectDate(page, "End date (optional)", "");
+    await expectNoSidewaysScroll(page);
   });
 });
 
@@ -306,7 +389,7 @@ test.describe("opening registration", () => {
     await continuePastOverlap(page, "Open anyway");
     await expect(page.getByTestId("term-status")).toHaveText("Open");
     const opened = addisInputs((await findTermByLabel(term.label)).opensAt);
-    await expect(page.getByLabel("Opening date")).toHaveValue(opened.date);
+    await expectDate(page, "Opening date", opened.date);
     await expect(page.getByLabel("Opening minutes")).toHaveValue(opened.minute);
     await page.getByRole("button", { name: "Close now" }).click();
     await expect(page.getByTestId("term-status")).toHaveText("Closed");
@@ -317,22 +400,37 @@ test.describe("opening registration", () => {
     const term = await createTestTerm(testTermLabel(tag), [course.id]);
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
     await expect(page.getByText("All times are Addis Ababa time.")).toBeVisible();
-    await page.getByLabel("Opening date").fill("2030-12-15");
+    await pickDate(page, "Opening date", "2028-12-15");
     await page.getByLabel("Opening hour").selectOption("9");
     await page.getByLabel("Opening minutes").selectOption("15");
     await page.getByLabel("Opening AM or PM").selectOption("AM");
-    await page.getByLabel("Closing date").fill("2030-12-31");
+    await pickDate(page, "Closing date", "2028-12-31");
     await page.getByLabel("Closing hour").selectOption("6");
     await page.getByLabel("Closing minutes").selectOption("00");
     await page.getByLabel("Closing AM or PM").selectOption("PM");
     await page.getByRole("button", { name: "Save schedule" }).click();
     await continuePastOverlap(page, "Save anyway");
-    await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2030, 9:15 AM, closes 31 Dec 2030, 6:00 PM");
+    await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2028, 9:15 AM, closes 31 Dec 2028, 6:00 PM");
     const saved = await findTermByLabel(term.label);
-    expect(saved.opensAt).toEqual(new Date("2030-12-15T06:15:00Z"));
-    expect(saved.closesAt).toEqual(new Date("2030-12-31T15:00:00Z"));
+    expect(saved.opensAt).toEqual(new Date("2028-12-15T06:15:00Z"));
+    expect(saved.closesAt).toEqual(new Date("2028-12-31T15:00:00Z"));
     await expect(page.getByLabel("Opening minutes")).toHaveValue("15");
     await expect(page.getByLabel("Closing AM or PM")).toHaveValue("PM");
+    await page.reload();
+    await expectDate(page, "Opening date", "2028-12-15");
+    await expectDate(page, "Closing date", "2028-12-31");
+    await expect(page.getByLabel("Opening hour")).toHaveValue("9");
+
+    // The blank choice clears the closing date: registration then stays open until closed.
+    await dateField(page, "Closing date").month.selectOption("");
+    await expectDate(page, "Closing date", "");
+    await expect(page.getByLabel("Closing hour")).toBeDisabled();
+    await page.getByRole("button", { name: "Save schedule" }).click();
+    await continuePastOverlap(page, "Save anyway");
+    await expect.poll(async () => (await findTermByLabel(term.label)).closesAt).toBeNull();
+    await page.reload();
+    await expectDate(page, "Closing date", "");
+    await expectDate(page, "Opening date", "2028-12-15");
   });
 
   test("a date without a time fills in the start and the end of that day", async ({ page }) => {
@@ -340,17 +438,21 @@ test.describe("opening registration", () => {
     const term = await createTestTerm(testTermLabel(tag), [course.id]);
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
     await expect(page.getByLabel("Opening hour")).toBeDisabled();
-    await page.getByLabel("Opening date").fill("2030-12-15");
+    // Only a full date fills the time.
+    await dateField(page, "Opening date").day.selectOption("15");
+    await dateField(page, "Opening date").month.selectOption("12");
+    await expect(page.getByLabel("Opening hour")).toBeDisabled();
+    await dateField(page, "Opening date").year.selectOption("2028");
     await expect(page.getByLabel("Opening hour")).toHaveValue("12");
     await expect(page.getByLabel("Opening minutes")).toHaveValue("00");
     await expect(page.getByLabel("Opening AM or PM")).toHaveValue("AM");
-    await page.getByLabel("Closing date").fill("2030-12-31");
+    await pickDate(page, "Closing date", "2028-12-31");
     await expect(page.getByLabel("Closing hour")).toHaveValue("11");
     await expect(page.getByLabel("Closing minutes")).toHaveValue("59");
     await expect(page.getByLabel("Closing AM or PM")).toHaveValue("PM");
     await page.getByRole("button", { name: "Save schedule" }).click();
     await continuePastOverlap(page, "Save anyway");
-    await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2030, 12:00 AM, closes 31 Dec 2030, 11:59 PM");
+    await expect(page.getByTestId("term-status")).toHaveText("Opens on 15 Dec 2028, 12:00 AM, closes 31 Dec 2028, 11:59 PM");
   });
 
   test("a term without courses can't be opened", async ({ page }) => {

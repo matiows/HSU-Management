@@ -1,12 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { addisYear } from "../src/lib/date-rules";
 import {
   createTestCourse,
   createTestStaff,
   createTestTerm,
+  dateField,
+  expectDate,
   expectNoSidewaysScroll,
   expectTapArea,
   openSidebar,
+  pickDate,
   removeTestData,
   signInAndWait,
   signOut,
@@ -664,10 +668,16 @@ test.describe("profile edit and past history", () => {
     await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
     const form = page.getByTestId("profile-form");
     await expect(form.locator('[name="source"], [name="applicationId"], [name*="telegram" i]')).toHaveCount(0);
-    await expect(form.locator('input[name="dateOfBirth"]')).toHaveAttribute("type", "date");
+    await expect(form.locator('input[type="date"]')).toHaveCount(0);
+    // Years from 15 to 100 years ago, newest first.
+    const thisYear = addisYear(new Date());
+    const birthYears = dateField(form, "Date of birth").year.locator("option");
+    await expect(birthYears).toHaveCount(87);
+    await expect(birthYears.nth(1)).toHaveText(String(thisYear - 15));
+    await expect(birthYears.last()).toHaveText(String(thisYear - 100));
 
     await form.locator('input[name="address"]').fill("Bole, Addis Ababa");
-    await form.locator('input[name="dateOfBirth"]').fill("1998-01-03");
+    await pickDate(form, "Date of birth", "1998-01-03");
     await form.locator('input[name="firstName"]').fill("");
     await form.getByRole("button", { name: "Save profile" }).click();
     // The browser blocks an empty required first name.
@@ -679,9 +689,28 @@ test.describe("profile edit and past history", () => {
     await expect(page.getByTestId("student-profile")).toContainText("Bole, Addis Ababa");
     await expect(page.getByTestId("student-profile")).toContainText("3 Jan 1998");
     await expect(page.getByTestId("student-profile")).toContainText("Edited");
+    await expectDate(form, "Date of birth", "1998-01-03");
 
     const saved = await db.student.findUniqueOrThrow({ where: { id: student.id } });
     expect(saved).toMatchObject({ firstName: "Edited", source: "CSV_IMPORT", applicationId: `APP-${tag}`, telegramChatId: `tg-${tag}` });
+    expect(saved.dateOfBirth).toEqual(new Date("1998-01-03T00:00:00Z"));
+
+    await page.reload();
+    await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
+    await expectDate(form, "Date of birth", "1998-01-03");
+    await expectNoSidewaysScroll(page);
+
+    // The blank choice clears it; a day the month doesn't have is refused.
+    await pickDate(form, "Date of birth", "1998-02-30");
+    await expect(form.getByTestId("date-problem")).toHaveText("30 Feb 1998 isn't a real date.");
+    await dateField(form, "Date of birth").day.selectOption("");
+    await expectDate(form, "Date of birth", "");
+    await form.getByRole("button", { name: "Save profile" }).click();
+    await expect(form.getByTestId("form-success")).toHaveText(/Profile saved/);
+    await expect.poll(() => db.student.findUniqueOrThrow({ where: { id: student.id } }).then((s) => s.dateOfBirth)).toBeNull();
+    await page.reload();
+    await page.getByTestId("profile-edit").getByText("Edit profile fields").click();
+    await expectDate(form, "Date of birth", "");
   });
 
   test("a phone another student has is warned about by name, and saves after Save anyway", async ({ page }) => {
