@@ -95,7 +95,7 @@ export function ResultForm({
       <FormError message={state?.error} />
       <FormSuccess message={state?.message} />
       <label className="block space-y-1">
-        <span className="text-12 text-muted">Result</span>
+        <span className="text-12 text-muted lg:hidden">Result</span>
         <select
           name="result"
           aria-label={`Result for ${courseName}`}
@@ -274,7 +274,7 @@ export function AddHistoryForm({
     <form action={action} className="space-y-3" data-testid="add-history-form">
       <FormError message={state?.error} />
       <FormSuccess message={state?.message} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3">
         <Field label="Term">
           <select name="termId" className={inputClass} value={termId} onChange={(event) => setTermId(event.target.value)}>
             {terms.map((term) => (

@@ -790,3 +790,130 @@ test.describe("profile edit and past history", () => {
     expect(await db.registration.count({ where: { studentId: student.id } })).toBe(1);
   });
 });
+
+test.describe("student page layout", () => {
+  /** A student with a real-looking term and course, and one flag of each kind. */
+  async function setup(contact: { phone?: string; email?: string } = {}) {
+    const course = await createTestCourse(`${tag}-ETHM-502`, `Science and Religion ${tag}`);
+    const term = await createTestTerm(testTermLabel(tag, "Spring"), [course.id]);
+    const student = await createDirectoryStudent({ firstName: "Layout", ...contact });
+    const registration = await registerStudent(student.id, term.id, course.id, "PASSED");
+    await db.staffFlag.createMany({
+      data: [
+        { type: "RESULT_CONFLICT", registrationId: registration.id },
+        { type: "SPONSORSHIP_CLAIM_MISMATCH", registrationId: registration.id },
+      ],
+    });
+    return { course, term, student };
+  }
+
+  for (const role of ["TEACHER", "SUPER_ADMIN"] as const) {
+    test(`${role} sees the sections with the daily work first, and no "Teacher+"`, async ({ page }) => {
+      const { student } = await setup();
+      await signInAndWait(page, await createTestStaff(role));
+      await page.goto(`/students/${student.id}`);
+      const studentPage = page.getByTestId("student-page");
+      await expect(studentPage.getByRole("heading", { level: 2 })).toHaveText([
+        "Result conflicts",
+        "Scholarship claims",
+        "Course history",
+        "Status",
+        "Add past course history",
+        "Profile",
+        ...(role === "SUPER_ADMIN" ? ["Edit profile"] : []),
+        "Change history",
+      ]);
+      await expect(studentPage).not.toContainText("Teacher+");
+      await expect(studentPage.getByText(/^Teachers, Admins and Super Admins can/)).toHaveCount(2);
+      await expectNoSidewaysScroll(page);
+    });
+  }
+
+  test("the header shows status, phone and email, or a dash", async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
+    const email = `a-rather-long-address-for-a-phone-${tag}@test.local`;
+    const { student } = await setup({ phone: "+251 911-234-567", email });
+    const bare = await createDirectoryStudent({ firstName: "Bare" });
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+
+    await page.goto(`/students/${student.id}`);
+    const contact = page.getByTestId("student-contact");
+    await expect(contact.locator("dd")).toHaveText(["+251 911-234-567", email]);
+    await expect(contact).toBeInViewport({ ratio: 1 });
+    const status = page.getByTestId("student-page").getByText("Active", { exact: true }).first();
+    await expect(status).toBeInViewport({ ratio: 1 });
+    expect((await status.boundingBox())!.y).toBeLessThan((await contact.boundingBox())!.y);
+    await expectNoSidewaysScroll(page);
+
+    await page.goto(`/students/${bare.id}`);
+    await expect(contact.locator("dd")).toHaveText(["—", "—"]);
+  });
+
+  test("1280px: course history is full width, with whole labels named once", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop layout only");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const { course, term, student } = await setup();
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+    await page.goto(`/students/${student.id}`);
+
+    const table = page.getByTestId("course-history");
+    const row = page.getByTestId("history-row");
+    // The column header names the field; the rows don't repeat it.
+    await expect(row.getByRole("combobox", { name: `Result for ${course.nameEn}` })).toBeVisible();
+    await expect(table.getByText("Result", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await expect(row.getByText("Result", { exact: true }).filter({ visible: true })).toHaveCount(0);
+
+    const content = (await page.getByTestId("student-page").boundingBox())!;
+    expect(Math.abs((await table.boundingBox())!.width - content.width)).toBeLessThanOrEqual(1);
+    for (const text of [term.label, course.code]) {
+      const line = row.getByText(text, { exact: true });
+      expect((await line.boundingBox())!.height, text).toBeLessThanOrEqual(20);
+      expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth), text).toBe(true);
+    }
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("1280px: Add past course history shows the chosen term and course in full", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop layout only");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const { course, term, student } = await setup();
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+    await page.goto(`/students/${student.id}`);
+
+    const form = page.getByTestId("add-history-form");
+    for (const [name, value] of [
+      ["termId", term.id],
+      ["courseId", course.id],
+    ]) {
+      const select = form.locator(`select[name="${name}"]`);
+      await select.selectOption(value);
+      // scrollWidth can miss clipped text in a select, so the text is measured as well.
+      const size = await select.evaluate((el: HTMLSelectElement) => {
+        const style = getComputedStyle(el);
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.font = style.font;
+        const arrow = 20;
+        return {
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          text: context.measureText(el.selectedOptions[0].text.trim()).width,
+          room: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - arrow,
+        };
+      });
+      expect(size.scrollWidth, name).toBeLessThanOrEqual(size.clientWidth);
+      expect(size.text, name).toBeLessThanOrEqual(size.room);
+    }
+  });
+
+  test("360px: every history row labels its fields", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout only");
+    const { student } = await setup();
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+    await page.goto(`/students/${student.id}`);
+    const row = page.getByTestId("history-row");
+    for (const label of ["Term", "Course", "Result", "Choice"]) {
+      await expect(row.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expectNoSidewaysScroll(page);
+  });
+});

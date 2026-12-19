@@ -46,6 +46,15 @@ function ProfileField({ label, value, readOnly = false }: { label: string; value
   );
 }
 
+function HeaderContact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 gap-1.5">
+      <dt className="text-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-brand">{value}</dd>
+    </div>
+  );
+}
+
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "studentDirectory")) return <NoAccess />;
@@ -72,9 +81,10 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       field === "dateOfBirth" ? dateToInputValue(profile.dateOfBirth) : (profile[field] ?? ""),
     ]),
   ) as Record<ProfileField, string>;
+  // Below lg the rows stack and each field carries its own label.
   const historyColumns = canEditResults
-    ? "md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,11rem)_minmax(0,1fr)]"
-    : "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1fr)]";
+    ? "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_11rem_minmax(0,1fr)]"
+    : "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_6.5rem_minmax(0,1fr)]";
 
   return (
     <div className="space-y-5" data-testid="student-page">
@@ -93,6 +103,10 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             </StatusBadge>
           ) : null}
         </div>
+        <dl className="flex flex-wrap gap-x-5 gap-y-0.5 pt-1" data-testid="student-contact">
+          <HeaderContact label="Phone" value={display(profile.phone)} />
+          <HeaderContact label="Email" value={display(profile.email)} />
+        </dl>
       </PageHeader>
 
       {conflicts.length > 0 ? (
@@ -150,60 +164,11 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         </SettingsSection>
       ) : null}
 
-      <SettingsSection title="Profile" description="Imported Populi fields. Messaging fields are not shown here.">
-        <dl data-testid="student-profile">
-          <ProfileField label="Title" value={display(profile.title)} />
-          <ProfileField label="First name" value={profile.firstName} />
-          <ProfileField label="Middle name" value={display(profile.middleName)} />
-          <ProfileField label="Last name" value={profile.lastName} />
-          <ProfileField label="Phone" value={display(profile.phone)} />
-          <ProfileField label="Secondary phone" value={display(profile.secondaryPhone)} />
-          <ProfileField label="Email" value={display(profile.email)} />
-          <ProfileField label="Secondary email" value={display(profile.secondaryEmail)} />
-          <ProfileField label="Gender" value={display(profile.gender)} />
-          <ProfileField label="Date of birth" value={profile.dateOfBirthLabel} />
-          <ProfileField label="Address" value={display(profile.address)} />
-          <ProfileField label="Education" value={display(profile.education)} />
-          <ProfileField label="Church role" value={display(profile.churchServiceRole)} />
-          <ProfileField label="Church parish" value={display(profile.churchParish)} />
-          <ProfileField label="Program" value={display(profile.program)} />
-          <ProfileField label="Application term" value={display(profile.applicationTerm)} />
-          <ProfileField label="Application id" value={display(profile.applicationId)} readOnly />
-          <ProfileField label="Status" value={profile.statusLabel} />
-          <ProfileField label="Source" value={profile.sourceLabel} readOnly />
-        </dl>
-      </SettingsSection>
-
-      {canEditProfile ? (
-        <SettingsSection
-          title="Edit profile"
-          description="Super Admin only. Source and application id can't be changed; use Status below for status."
-        >
-          <details data-testid="profile-edit">
-            <summary className="cursor-pointer max-md:py-1.5 text-13 font-medium text-brand">Edit profile fields</summary>
-            <div className="pt-3">
-              <ProfileEditForm studentId={student.id} initial={profileInitial} />
-            </div>
-          </details>
-        </SettingsSection>
-      ) : null}
-
-      {canEditResults ? (
-        <SettingsSection title="Status" description="Teacher+ can change the student's status. Confirm before saving.">
-          <StatusForm key={profile.status} studentId={student.id} currentStatus={profile.status} />
-        </SettingsSection>
-      ) : null}
-
-      {canEditResults && historyOptions ? (
-        <SettingsSection
-          title="Add past course history"
-          description="Teacher+ can add a past course for any existing term. If the course is not on a closed term yet, it is added to the term."
-        >
-          <AddHistoryForm studentId={student.id} terms={historyOptions.terms} courses={historyOptions.courses} />
-        </SettingsSection>
-      ) : null}
-
-      <SettingsSection title="Course history" description="Newest activity first. Payment and scholarship details come later.">
+      <SettingsSection
+        wide
+        title="Course history"
+        description="Newest activity first. Payment and scholarship details come later."
+      >
         {history.length === 0 ? (
           <p className="text-muted" data-testid="history-empty">
             No course history yet.
@@ -212,7 +177,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <div className="overflow-hidden rounded-lg border border-line" data-testid="course-history">
             <div
               aria-hidden
-              className={`hidden gap-3 border-b border-line bg-canvas px-3 py-2 text-12 font-medium text-muted md:grid ${historyColumns}`}
+              className={`hidden gap-3 border-b border-line bg-canvas px-3 py-2 text-12 font-medium text-muted lg:grid ${historyColumns}`}
             >
               <span>Term</span>
               <span>Course</span>
@@ -224,16 +189,16 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                 <li
                   key={row.id}
                   data-testid="history-row"
-                  className={`grid gap-1 border-b border-line px-3 py-3 last:border-b-0 md:items-start md:gap-3 ${historyColumns} md:grid`}
+                  className={`grid gap-1 border-b border-line px-3 py-3 last:border-b-0 lg:items-start lg:gap-3 ${historyColumns}`}
                 >
                   <div className="min-w-0">
-                    <p className="text-12 text-muted md:hidden">Term</p>
+                    <p className="text-12 text-muted lg:hidden">Term</p>
                     <p className="break-words text-brand">{row.termLabel}</p>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-12 text-muted md:hidden">Course</p>
+                    <p className="text-12 text-muted lg:hidden">Course</p>
                     <p className="break-words text-brand">{row.courseNameEn}</p>
-                    <p className="text-12 text-faint">{row.courseCode}</p>
+                    <p className="whitespace-nowrap text-12 text-faint">{row.courseCode}</p>
                   </div>
                   <div className="min-w-0">
                     {canEditResults ? (
@@ -247,13 +212,13 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                       />
                     ) : (
                       <>
-                        <p className="text-12 text-muted md:hidden">Result</p>
+                        <p className="text-12 text-muted lg:hidden">Result</p>
                         <StatusBadge tone={resultTone(row.result)}>{row.resultLabel}</StatusBadge>
                       </>
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-12 text-muted md:hidden">Choice</p>
+                    <p className="text-12 text-muted lg:hidden">Choice</p>
                     <p className="text-brand">{row.choiceLabel}</p>
                     {row.unresolvedConflictCount > 0 ? (
                       <p className="pt-1 text-12 text-danger" data-testid="history-conflict">
@@ -281,7 +246,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                   {row.feedback.map((item) => (
                     <div
                       key={item.fromRegistrationId}
-                      className="min-w-0 rounded-md bg-canvas px-3 py-2 md:col-span-4"
+                      className="min-w-0 rounded-md bg-canvas px-3 py-2 lg:col-span-4"
                       data-testid="history-feedback"
                     >
                       <p className="break-words text-12 text-muted">
@@ -299,6 +264,62 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           </div>
         )}
       </SettingsSection>
+
+      {canEditResults ? (
+        <SettingsSection
+          title="Status"
+          description="Teachers, Admins and Super Admins can change the student's status. Confirm before saving."
+        >
+          <StatusForm key={profile.status} studentId={student.id} currentStatus={profile.status} />
+        </SettingsSection>
+      ) : null}
+
+      {canEditResults && historyOptions ? (
+        <SettingsSection
+          title="Add past course history"
+          description="Teachers, Admins and Super Admins can add a past course for any existing term. If the course is not on a closed term yet, it is added to the term."
+        >
+          <AddHistoryForm studentId={student.id} terms={historyOptions.terms} courses={historyOptions.courses} />
+        </SettingsSection>
+      ) : null}
+
+      <SettingsSection title="Profile" description="Imported Populi fields. Messaging fields are not shown here.">
+        <dl data-testid="student-profile">
+          <ProfileField label="Title" value={display(profile.title)} />
+          <ProfileField label="First name" value={profile.firstName} />
+          <ProfileField label="Middle name" value={display(profile.middleName)} />
+          <ProfileField label="Last name" value={profile.lastName} />
+          <ProfileField label="Phone" value={display(profile.phone)} />
+          <ProfileField label="Secondary phone" value={display(profile.secondaryPhone)} />
+          <ProfileField label="Email" value={display(profile.email)} />
+          <ProfileField label="Secondary email" value={display(profile.secondaryEmail)} />
+          <ProfileField label="Gender" value={display(profile.gender)} />
+          <ProfileField label="Date of birth" value={profile.dateOfBirthLabel} />
+          <ProfileField label="Address" value={display(profile.address)} />
+          <ProfileField label="Education" value={display(profile.education)} />
+          <ProfileField label="Church role" value={display(profile.churchServiceRole)} />
+          <ProfileField label="Church parish" value={display(profile.churchParish)} />
+          <ProfileField label="Program" value={display(profile.program)} />
+          <ProfileField label="Application term" value={display(profile.applicationTerm)} />
+          <ProfileField label="Application id" value={display(profile.applicationId)} readOnly />
+          <ProfileField label="Status" value={profile.statusLabel} />
+          <ProfileField label="Source" value={profile.sourceLabel} readOnly />
+        </dl>
+      </SettingsSection>
+
+      {canEditProfile ? (
+        <SettingsSection
+          title="Edit profile"
+          description="Super Admin only. Source and application id can't be changed; use Status above for status."
+        >
+          <details data-testid="profile-edit">
+            <summary className="cursor-pointer max-md:py-1.5 text-13 font-medium text-brand">Edit profile fields</summary>
+            <div className="pt-3">
+              <ProfileEditForm studentId={student.id} initial={profileInitial} />
+            </div>
+          </details>
+        </SettingsSection>
+      ) : null}
 
       <SettingsSection
         title="Change history"
