@@ -1,5 +1,5 @@
 # 06: Fixed bars, no bounce
-Status: todo
+Status: done (bae241e, PR #16)
 Blocked by: none
 Type: AFK
 Problems: 5, 6
