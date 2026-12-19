@@ -1,5 +1,5 @@
 # 05: Date and time boxes
-Status: todo
+Status: done (commit ae90884, PR #16)
 Blocked by: 03
 Type: AFK
 Problems: 2, 3
