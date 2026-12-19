@@ -31,5 +31,8 @@ current and which is upcoming.
   it the term's dates rather than adding checks around it.
 - The date stays in English inside the Amharic text: በ4 Jan 2027 ይጀምራል.
 - Student text in `src/i18n/am.ts` and `en.ts` only.
+- `scripts/seed-local-half-students.ts` opens Fall 3 2026 "now"; after this
+  ticket that term is past halfway (2 Dec 2026), so the script must open a
+  term whose halfway day is still ahead.
 - Test terms opened in the past need dates whose halfway day is still ahead.
 - Before release: see "Order and release" in `spec.md`.

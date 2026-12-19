@@ -7,6 +7,25 @@ export const SEED_COURSES = [
   { code: "HMA-ETHM-503", nameAm: "ዕቅበተ እምነት", nameEn: "Apologetics", sequence: 3 },
 ] as const;
 
+const WEDNESDAY = 3;
+
+/**
+ * Learning dates for sample terms, from the months in the label: the first
+ * Wednesday of the first month to the last Wednesday of the last month
+ * (owner, 19 Dec 2026). The days until the next term are for grading and
+ * registration. Sample data only: real dates come from an Admin.
+ */
+export function sampleTermDates(label: string): { startsOn: Date; endsOn: Date } {
+  const months = /\((\d{1,2})-(\d{1,2})\/(\d{4})\)$/.exec(label);
+  if (!months) throw new Error(`No months in the term label: ${label}`);
+  const [first, last, year] = months.slice(1).map(Number);
+  const startsOn = new Date(Date.UTC(year, first - 1, 1));
+  startsOn.setUTCDate(1 + ((WEDNESDAY - startsOn.getUTCDay() + 7) % 7));
+  const endsOn = new Date(Date.UTC(year, last, 0));
+  endsOn.setUTCDate(endsOn.getUTCDate() - ((endsOn.getUTCDay() - WEDNESDAY + 7) % 7));
+  return { startsOn, endsOn };
+}
+
 export const SEED_TERM = {
   label: "2026-2027: Fall 3 (11-12/2026)",
   academicYear: "2026-2027",
@@ -28,10 +47,11 @@ export async function seed(db: PrismaClient) {
     );
   }
 
+  const dates = sampleTermDates(SEED_TERM.label);
   const term = await db.term.upsert({
     where: { label: SEED_TERM.label },
-    update: {},
-    create: SEED_TERM,
+    update: dates,
+    create: { ...SEED_TERM, ...dates },
   });
 
   for (const course of courses) {

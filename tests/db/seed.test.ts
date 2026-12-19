@@ -23,7 +23,12 @@ describe("seed script (local test data)", () => {
   it("loads one sample term containing all 3 courses, with the fee at 1600", async () => {
     const terms = await db.term.findMany({ include: { termCourses: true } });
     expect(terms).toHaveLength(1);
-    expect(terms[0]).toMatchObject({ label: SEED_TERM.label, fee: 1600 });
+    expect(terms[0]).toMatchObject({
+      label: SEED_TERM.label,
+      fee: 1600,
+      startsOn: new Date("2026-11-04"),
+      endsOn: new Date("2026-12-30"),
+    });
     expect(terms[0].termCourses).toHaveLength(3);
   });
 

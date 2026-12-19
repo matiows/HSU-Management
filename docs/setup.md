@@ -110,6 +110,17 @@ Local Supabase: API `http://127.0.0.1:54321`, database port `54322`,
 dashboard (Studio) `http://127.0.0.1:54323`. `supabase status -o env` prints
 the local keys.
 
+### Sample students (optional)
+
+`npx tsx scripts/seed-local-half-students.ts` **replaces all local students**
+with half of `.research/students_confirmed.json` and gives them made-up course
+history (passed, failed, graduated …) to try the staff pages with. Local
+database only. The file holds real student data and is not in git, so the
+script only works on a Mac that has it.
+
+Sample terms run from the first Wednesday of their first month to the last
+Wednesday of their last month (`sampleTermDates` in `prisma/seed-data.ts`).
+
 ## Changing the database
 
 1. Edit `prisma/schema.prisma`.
