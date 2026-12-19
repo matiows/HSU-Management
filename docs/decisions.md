@@ -36,6 +36,10 @@ ask, don't assume. When a new decision is made, add it here.
 
 ### Terms (Slice 2)
 
+> **Changing in the Term dates slice** (owner, 19 Dec 2026; not built yet): see
+> **Term dates and order** at the end of this file. Until its tickets are
+> built, the text below describes the live behaviour.
+
 - The Admin pastes the label from Populi. The site checks only its shape
   (consecutive years, colon, any season word, a number, months in brackets),
   shows the year / season / number it read, and refuses a duplicate.
@@ -55,6 +59,10 @@ ask, don't assume. When a new decision is made, add it here.
   fee); it's in the audit history.
 
 ### Opening registration (Slice 2)
+
+> **Changing in the Term dates slice** (owner, 19 Dec 2026; not built yet): see
+> **Term dates and order** at the end of this file. Until its tickets are
+> built, the text below describes the live behaviour.
 
 - Each term has an optional opening window: "opens at" and "closes at"
   (Gregorian calendar, Addis Ababa time). Open whenever now is inside the
@@ -848,3 +856,66 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   The owner will redesign the student forms in a separate chat; that work is
   not part of this pass.
 
+## Term dates and order (owner, 19 Dec 2026)
+
+Why: term dates were optional, so the site couldn't reliably say which term
+came after which. Accepting that was a design mistake. From now on every term
+has a start and an end date, and those dates are the only source of term
+order. Spec and tickets: `docs/slices/term-dates/`.
+
+**Dates**
+
+- Start and end date are required: by the form, the server and the database.
+- They are the **learning** dates of the term. Registration opening and
+  closing times stay separate.
+- Months aren't stored separately; they are worked out from the dates (one
+  fact in one place).
+- The dates come from the Admin. HSU's dates aren't exact calendar months, so
+  nothing is pre-filled. The owner will give the real dates; if they show a
+  clear pattern, pre-filling may be proposed then.
+- Terms may not overlap; gaps between terms are fine.
+- Dates must include at least some of the months in the term's label;
+  otherwise they are refused (catches a wrong year).
+- Admins may change dates at any time. If the change moves the date
+  registration closes, the site shows the new closing date and asks to
+  confirm. Audited.
+
+**Creating terms**
+
+- The label is written by the system, never pasted: the Admin picks the
+  academic year and one of six terms: Fall 1 (9-10), Fall 3 (11-12), Spring 1
+  (1-2), Spring 3 (3-4), Summer 1 (5-6), Summer 3 (7-8). Same text as Populi,
+  e.g. `2026-2027: Fall 3 (11-12/2026)`; Spring and Summer use the second year
+  of the academic year.
+- Only these six. A new kind of term is a code change.
+- New term opens with the next missing term chosen. "Add another term" adds
+  the following one on the same page. One Save stores them all; each needs its
+  own dates.
+
+**Order of terms**
+
+- Current = start and end dates include today (Addis Ababa, both days
+  included). Upcoming = not started. Past = ended. Open = registration is
+  open. A term that is open and current shows once, under open.
+- Terms tab: open → current → upcoming (soonest first) → past (newest first).
+- Directory Term filter: open → current → past (newest first) → upcoming.
+- Add past course history: current → past (newest first). A term that hasn't
+  started isn't offered, and the server refuses it.
+- Student forms: open terms only, soonest start first.
+- Course history on the student page, "latest course" in the directory,
+  result-conflict warnings ("later" course) and the feedback question: by the
+  term's start date, newest first. Not by when a row was added or edited. A
+  registration for an upcoming term counts as the latest.
+- The next course offered stays by course order (UI pass ticket 13).
+
+**Registration closes by halfway**
+
+- A term takes no registrations past the middle of its learning dates, even
+  with no closing time or a later one, whether or not another term is open.
+  Admins can close earlier. Staff see the real closing date.
+- The last day is start + half the number of days, rounded down, until 11:59
+  PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec).
+- When students can choose between several terms, each shows a tag and its
+  start date: "Current" · በመካሄድ ላይ, "Upcoming" · ቀጣይ, e.g. "Upcoming, starts
+  4 Jan 2027". Amharic for "starts" / "started" is still to be approved
+  (ticket 03).

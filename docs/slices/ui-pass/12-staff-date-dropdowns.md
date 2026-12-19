@@ -26,5 +26,7 @@ date can be read the wrong way round.
 ## Notes
 - Native date inputs today: `terms-courses/term-forms.tsx` (lines with
   `type="date"`), `students/student-forms.tsx` (date of birth).
+- The Term dates slice (`docs/slices/term-dates/`) builds on this control: it
+  makes term start / end required and lists several terms on one page.
 - Not decided yet: which years each year dropdown offers (date of birth,
   term dates). Ask the owner before building.
