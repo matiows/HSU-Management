@@ -952,6 +952,8 @@ Spec and tickets: `docs/slices/ui-fixes/`. Not built yet.
   message where it was (under the page header for flags, top of Course
   history for rows). Create / delete term show theirs on the page they go to.
 - **Dropdowns:** our own design everywhere, phones included; no glass look.
+  Built on the package Base UI (`@base-ui/react`); plain white list, chosen row
+  light blue and bold with a check mark (owner, 19 Dec 2026).
 - **Bars:** the top bar stays fixed on student pages too, and the Apple bounce
   is turned off.
 - **Passwords:** every password field has a show / hide icon.

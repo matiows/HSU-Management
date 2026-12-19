@@ -2,10 +2,12 @@ import type { StaffRole } from "@prisma/client";
 import { expect, test, type Browser } from "@playwright/test";
 import {
   createTestStaff,
+  dropdown,
   expectNoSidewaysScroll,
   findStaffByEmail,
   openAccountMenu,
   openSidebar,
+  pickOption,
   signIn,
   signInAndWait,
   signOut,
@@ -265,7 +267,7 @@ test.describe("staff accounts (Super Admin)", () => {
     await expect(page.getByRole("dialog", { name: "New staff account" })).toBeVisible();
     await page.getByLabel("Name").fill("Selam Tesfaye");
     await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Role").selectOption("TEACHER");
+    await pickOption(dropdown(page, "role"), "TEACHER");
     await page.getByRole("button", { name: "Create account" }).click();
 
     const temporary = page.getByTestId("temporary-password");
@@ -299,7 +301,7 @@ test.describe("staff accounts (Super Admin)", () => {
     await page.getByRole("button", { name: "New account" }).click();
     await page.getByLabel("Name").fill("Copy Cat");
     await page.getByLabel("Email").fill(owner.email);
-    await page.getByLabel("Role").selectOption("ADMIN");
+    await pickOption(dropdown(page, "role"), "ADMIN");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByTestId("form-error")).toHaveText("A staff account with this email already exists.");
   });
@@ -311,7 +313,7 @@ test.describe("staff accounts (Super Admin)", () => {
 
     await page.getByLabel("Name").fill("Renamed Person");
     await page.getByLabel("Email").fill(newEmail);
-    await page.getByLabel("Role").selectOption("ASSISTANT");
+    await pickOption(dropdown(page, "role"), "ASSISTANT");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByTestId("form-success")).toHaveText("Changes saved.");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Renamed Person");

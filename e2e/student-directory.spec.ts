@@ -6,11 +6,14 @@ import {
   createTestStaff,
   createTestTerm,
   dateField,
+  dropdown,
   expectDate,
   expectNoSidewaysScroll,
+  expectPicked,
   expectTapArea,
   openSidebar,
   pickDate,
+  pickOption,
   removeTestData,
   signInAndWait,
   signOut,
@@ -92,7 +95,7 @@ async function registerStudent(
 
 /** On phones the dropdowns are folded behind the Filters button. */
 async function openFilters(page: Page) {
-  const status = page.locator('select[name="status"]');
+  const status = dropdown(page, "status");
   const toggle = page.getByRole("button", { name: /^Filters/ });
   if (!(await toggle.isVisible())) return;
   // Retried: a tap before the page is interactive does nothing.
@@ -110,12 +113,12 @@ async function chooseFilter(
 ) {
   await openFilters(page);
   // By name: the batch bar has its own result dropdown.
-  const select = page.locator(`form[method="get"] select[name="${name}"]`);
+  const box = dropdown(page.locator('form[method="get"]'), name);
   await expect(async () => {
-    await select.selectOption(value);
+    await pickOption(box, value);
     await expect(page).toHaveURL((url) => (url.searchParams.get(name) ?? "") === value, { timeout: 2000 });
   }).toPass();
-  await expect(select).toHaveValue(value);
+  await expectPicked(box, value);
 }
 
 test.describe("student directory", () => {
@@ -237,7 +240,7 @@ test.describe("student directory", () => {
     // Back restores the list and the dropdown.
     await page.goBack();
     await expect(page).toHaveURL(`/students?q=Apply${tag}&page=2`);
-    await expect(page.locator('select[name="status"]')).toHaveValue("");
+    await expectPicked(dropdown(page, "status"), "");
 
     // Typed search text is not used until Enter.
     await page.getByLabel("Search").fill(`Grad`);
@@ -250,7 +253,7 @@ test.describe("student directory", () => {
     await page.getByRole("link", { name: "Clear" }).click();
     await expect(page).toHaveURL("/students");
     await expect(page.getByLabel("Search")).toHaveValue("");
-    await expect(page.locator('select[name="status"]')).toHaveValue("");
+    await expectPicked(dropdown(page, "status"), "");
   });
 
   test("1280px: status badge clears the latest course, whose term label shows in full", async ({ page, isMobile }) => {
@@ -304,12 +307,12 @@ test.describe("student directory", () => {
     await page.goto(`/students?status=ACTIVE&courseId=${course.id}`);
     const toggle = page.getByRole("button", { name: "Filters (2)", exact: true });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator('select[name="status"]')).toBeHidden();
+    await expect(dropdown(page, "status")).toBeHidden();
     await expect(firstRow).toBeInViewport({ ratio: 1 });
     await expectTapArea(toggle);
     await openFilters(page);
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator('select[name="status"]')).toHaveValue("ACTIVE");
+    await expectPicked(dropdown(page, "status"), "ACTIVE");
     await expectNoSidewaysScroll(page);
 
     // Course + term also shows the batch bar above the rows.
@@ -419,10 +422,10 @@ test.describe("student change history", () => {
     await signInAndWait(page, teacher);
     await page.goto(`/students/${student.id}`);
     const statusForm = page.getByTestId("status-form");
-    await statusForm.locator('select[name="status"]').selectOption("ACTIVE");
+    await pickOption(dropdown(statusForm, "status"), "ACTIVE");
     await statusForm.getByRole("button", { name: "Save status" }).click();
     await page.getByRole("dialog", { name: "Change status?" }).getByRole("button", { name: "Save status" }).click();
-    await expect(statusForm.locator('select[name="status"]')).toHaveValue("ACTIVE");
+    await expectPicked(dropdown(statusForm, "status"), "ACTIVE");
 
     await signOut(page);
     await signInAndWait(page, await createTestStaff("ASSISTANT"));
@@ -473,7 +476,7 @@ test.describe("batch pass/fail", () => {
     await expect(selectAll).not.toBeChecked();
     await checkboxes.nth(1).check();
     await expect(selectAll).toBeChecked();
-    await page.getByTestId("batch-result").selectOption("PASSED");
+    await pickOption(page.getByTestId("batch-result"), "PASSED");
     await batch.getByRole("button", { name: "Set result for 2 selected" }).click();
     const confirm = page.getByRole("dialog").filter({ hasText: "Batch set results?" });
     await expect(confirm).toBeVisible();
@@ -572,18 +575,18 @@ test.describe("student status and result", () => {
 
     const statusForm = page.getByTestId("status-form");
     await expect(statusForm).toBeVisible();
-    await statusForm.locator('select[name="status"]').selectOption("ACTIVE");
+    await pickOption(dropdown(statusForm, "status"), "ACTIVE");
     await statusForm.getByRole("button", { name: "Save status" }).click();
     await page.getByRole("dialog", { name: "Change status?" }).getByRole("button", { name: "Save status" }).click();
-    await expect(statusForm.locator('select[name="status"]')).toHaveValue("ACTIVE");
+    await expectPicked(dropdown(statusForm, "status"), "ACTIVE");
     await expect(page.getByTestId("student-page").getByText("Active").first()).toBeVisible();
 
     const resultForm = page.getByTestId("result-form");
-    await resultForm.locator('select[name="result"]').selectOption("PASSED");
+    await pickOption(dropdown(resultForm, "result"), "PASSED");
     await resultForm.getByRole("button", { name: "Save result" }).click();
     await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
     await expect(page.getByTestId("result-form")).not.toContainText("was not found");
-    await expect(page.getByTestId("result-form").locator('select[name="result"]')).toHaveValue("PASSED");
+    await expectPicked(dropdown(page.getByTestId("result-form"), "result"), "PASSED");
 
     expect((await db.student.findUniqueOrThrow({ where: { id: student.id } })).status).toBe("ACTIVE");
     await expect
@@ -638,7 +641,7 @@ test.describe("student status and result", () => {
     await page.goto(`/students/${student.id}`);
 
     const firstRow = page.getByTestId("history-row").filter({ hasText: `Conflict Bible ${tag}` });
-    await firstRow.locator('select[name="result"]').selectOption("FAILED");
+    await pickOption(dropdown(firstRow, "result"), "FAILED");
     await firstRow.getByRole("button", { name: "Save result" }).click();
     await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
 
@@ -774,8 +777,8 @@ test.describe("profile edit and past history", () => {
     const form = page.getByTestId("add-history-form");
 
     // Open term, course missing: blocked.
-    await form.locator('select[name="termId"]').selectOption(openTerm.id);
-    await form.locator('select[name="courseId"]').selectOption(missing.id);
+    await pickOption(dropdown(form, "termId"), openTerm.id);
+    await pickOption(dropdown(form, "courseId"), missing.id);
     await form.getByRole("button", { name: "Add history" }).click();
     await page.getByRole("dialog", { name: "Add course history?" }).getByRole("button", { name: "Add history" }).click();
     await expect(form.getByTestId("form-error")).toContainText(/open for registration/);
@@ -783,9 +786,9 @@ test.describe("profile edit and past history", () => {
     await expect(page.getByTestId("history-row")).toHaveCount(0);
 
     // Closed term, course missing: added to the term, then registered.
-    await form.locator('select[name="termId"]').selectOption(closedTerm.id);
-    await form.locator('select[name="courseId"]').selectOption(missing.id);
-    await form.locator('select[name="result"]').selectOption("PASSED");
+    await pickOption(dropdown(form, "termId"), closedTerm.id);
+    await pickOption(dropdown(form, "courseId"), missing.id);
+    await pickOption(dropdown(form, "result"), "PASSED");
     await form.getByRole("button", { name: "Add history" }).click();
     await page.getByRole("dialog", { name: "Add course history?" }).getByRole("button", { name: "Add history" }).click();
     await expect(page.getByTestId("history-row")).toHaveCount(1);
@@ -922,23 +925,10 @@ test.describe("student page layout", () => {
       ["termId", term.id],
       ["courseId", course.id],
     ]) {
-      const select = form.locator(`select[name="${name}"]`);
-      await select.selectOption(value);
-      // scrollWidth can miss clipped text in a select, so the text is measured as well.
-      const size = await select.evaluate((el: HTMLSelectElement) => {
-        const style = getComputedStyle(el);
-        const context = document.createElement("canvas").getContext("2d")!;
-        context.font = style.font;
-        const arrow = 20;
-        return {
-          scrollWidth: el.scrollWidth,
-          clientWidth: el.clientWidth,
-          text: context.measureText(el.selectedOptions[0].text.trim()).width,
-          room: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - arrow,
-        };
-      });
-      expect(size.scrollWidth, name).toBeLessThanOrEqual(size.clientWidth);
-      expect(size.text, name).toBeLessThanOrEqual(size.room);
+      const box = dropdown(form, name);
+      await pickOption(box, value);
+      const text = box.locator("span").first();
+      expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
     }
   });
 

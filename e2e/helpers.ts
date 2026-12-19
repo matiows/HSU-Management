@@ -394,3 +394,32 @@ export async function expectMessageType(message: Locator, type: "info" | "succes
   await expect(message).toHaveAttribute("data-type", type);
   await expect(message.locator(`svg[data-icon="${type}"]`)).toHaveCount(1);
 }
+
+/** One of our own dropdowns, found by the name of the field it sends. */
+export function dropdown(scope: Page | Locator, name: string) {
+  return scope.locator(`[data-dropdown="${name}"]`);
+}
+
+/** Opens a dropdown and returns its list. */
+export async function openDropdown(box: Locator) {
+  // Dropdowns opened earlier keep their closed list in the page, hidden.
+  const list = box.page().getByTestId("dropdown-list").filter({ visible: true });
+  // Retried: a click before the page is interactive does nothing.
+  await expect(async () => {
+    if ((await box.getAttribute("aria-expanded")) !== "true") await box.click();
+    await expect(list).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return list;
+}
+
+/** Picks a choice by its value ("" for a blank choice such as "Any status"), like a person: open, then click. */
+export async function pickOption(box: Locator, value: string) {
+  const list = await openDropdown(box);
+  await list.locator(`[role="option"][data-value="${value}"]`).click();
+  await expect(list).toBeHidden();
+  await expectPicked(box, value);
+}
+
+export async function expectPicked(box: Locator, value: string) {
+  await expect(box).toHaveAttribute("data-value", value);
+}

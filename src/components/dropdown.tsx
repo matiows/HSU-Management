@@ -1,0 +1,203 @@
+"use client";
+
+import { Select } from "@base-ui/react/select";
+import { Check, ChevronDown } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { inputClass } from "./styles";
+
+export type DropdownOption = { value: string; label: string };
+
+/** Sets the input as if the person had typed it, so `onChange` runs here and on the `<form>`. */
+function enterValue(input: HTMLInputElement, value: string) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/**
+ * The staff site's dropdown, in our own design instead of the browser's list.
+ * Keyboard, type-to-find and screen reader behaviour come from Base UI.
+ *
+ * In a form it works like a `<select>`: it sends its value as `name`, a change
+ * reaches the form's `onChange`, and `required` stops the form and explains
+ * itself under the box. Uncontrolled with `defaultValue` (follows the form's
+ * reset), or controlled with `value` + `onChange`. A blank choice such as "Any
+ * status" is an option with the value ""; `placeholder` shows while nothing is
+ * chosen and can't be picked.
+ */
+export function Dropdown({
+  name,
+  label,
+  ariaLabel,
+  hint,
+  labelClassName = "block text-12 font-medium text-brand",
+  layout = "stacked",
+  options,
+  placeholder = "Choose…",
+  required = false,
+  requiredMessage = "Choose one from the list.",
+  disabled = false,
+  value,
+  defaultValue = "",
+  onChange,
+  testId,
+}: {
+  name: string;
+  label: string;
+  /** A fuller name for screen readers, when the visible label isn't enough (e.g. in table rows). */
+  ariaLabel?: string;
+  hint?: string;
+  labelClassName?: string;
+  layout?: "stacked" | "inline";
+  options: readonly DropdownOption[];
+  placeholder?: string;
+  required?: boolean;
+  requiredMessage?: string;
+  disabled?: boolean;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  testId?: string;
+}) {
+  const controlled = value !== undefined;
+  const [own, setOwn] = useState(defaultValue);
+  const [triedToSave, setTriedToSave] = useState(false);
+  // A native popup shows above the rest of the page, so inside one the list must be part of it.
+  const [popup, setPopup] = useState<HTMLElement>();
+  const current = controlled ? value : own;
+  const chosen = options.find((option) => option.value === current);
+  const problem = required && !current && triedToSave ? requiredMessage : null;
+  const labelId = useId();
+  const problemId = useId();
+  const hintId = useId();
+
+  const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const latestDefault = useRef(defaultValue);
+  useLayoutEffect(() => {
+    latestDefault.current = defaultValue;
+  });
+
+  // A new saved value (e.g. after Save) replaces what was picked.
+  useEffect(() => {
+    if (!controlled) setOwn(defaultValue);
+  }, [controlled, defaultValue]);
+
+  // React resets a form after its action; the dropdown goes back to the saved value with it.
+  useEffect(() => {
+    const form = input.current?.form;
+    if (!form) return;
+    const onReset = () =>
+      queueMicrotask(() => {
+        if (!controlled) setOwn(latestDefault.current);
+        setTriedToSave(false);
+      });
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, [controlled]);
+
+  function pick(next: string) {
+    if (!controlled) setOwn(next);
+    onChange?.(next);
+  }
+
+  function explainMissing(event: React.FormEvent<HTMLInputElement>) {
+    // Our message replaces the browser's bubble, so moving to the first wrong field is up to us.
+    event.preventDefault();
+    setTriedToSave(true);
+    const controls = [...(event.currentTarget.form?.elements ?? [])] as HTMLInputElement[];
+    const firstWrong = controls.find((el) => el.tagName !== "FIELDSET" && el.willValidate && !el.validity.valid);
+    if (firstWrong === event.currentTarget) trigger.current?.focus();
+  }
+
+  return (
+    <div className={layout === "inline" ? "flex items-center gap-2" : "min-w-0 space-y-1"}>
+      <Select.Root
+        items={options}
+        value={chosen ? chosen.value : null}
+        onValueChange={(next) => next !== null && input.current && enterValue(input.current, next)}
+        onOpenChange={(open) => open && setPopup(trigger.current?.closest("dialog") ?? undefined)}
+        disabled={disabled}
+        modal={false}
+      >
+        {/* Linked by hand: Base UI's own label only gets linked once the page's scripts run. */}
+        <span id={labelId} aria-hidden={ariaLabel ? true : undefined} onClick={() => trigger.current?.focus()} className={labelClassName}>
+          {label}
+        </span>
+        <Select.Trigger
+          ref={trigger}
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabel ? undefined : labelId}
+          // Not `required` on Select.Root: its own hidden field would show a second, browser message.
+          aria-required={required || undefined}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={[problem && problemId, hint && hintId].filter(Boolean).join(" ") || undefined}
+          data-testid={testId}
+          data-dropdown={name}
+          data-value={current}
+          className={`${inputClass} flex items-center justify-between gap-2 text-left aria-[invalid=true]:border-danger data-[popup-open]:border-brand`}
+        >
+          <span className={`min-w-0 truncate ${chosen ? "" : "text-faint"}`}>{chosen?.label ?? placeholder}</span>
+          {/* The icon has empty space inside it; pulling it out lines the arrow up with the padding. */}
+          <ChevronDown aria-hidden className="-mr-1 size-4 shrink-0 text-muted" />
+        </Select.Trigger>
+        <Select.Portal container={popup}>
+          <Select.Positioner
+            alignItemWithTrigger={false}
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
+            positionMethod="fixed"
+            className="on-light z-50 outline-none"
+          >
+            <Select.Popup
+              data-testid="dropdown-list"
+              className="max-h-[min(20rem,var(--available-height))] min-w-[var(--anchor-width)] max-w-[min(24rem,var(--available-width))] overflow-y-auto overscroll-contain rounded-md border border-border bg-white p-1 text-13 text-brand shadow-lg outline-none"
+            >
+              <Select.List className="outline-none">
+                {options.map((option) => (
+                  <Select.Item
+                    key={option.value}
+                    value={option.value}
+                    data-value={option.value}
+                    className="flex min-h-8 cursor-default select-none items-center justify-between gap-3 rounded px-2 py-1 focus-visible:-outline-offset-2 data-[highlighted]:bg-hover data-[selected]:bg-[#dfe5f1] data-[selected]:font-semibold max-md:min-h-11"
+                  >
+                    <Select.ItemText className="min-w-0 break-words">{option.label}</Select.ItemText>
+                    <span className="flex size-4 shrink-0 items-center">
+                      <Select.ItemIndicator>
+                        <Check aria-hidden className="size-4" strokeWidth={2.5} />
+                      </Select.ItemIndicator>
+                    </span>
+                  </Select.Item>
+                ))}
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+      <input
+        ref={input}
+        name={name}
+        value={current}
+        required={required}
+        disabled={disabled}
+        onChange={(event) => pick(event.target.value)}
+        onInvalid={explainMissing}
+        onFocus={() => trigger.current?.focus()}
+        tabIndex={-1}
+        aria-hidden
+        autoComplete="off"
+        className="sr-only"
+      />
+      {problem && (
+        <p id={problemId} role="alert" data-testid="field-error" className="text-12 text-danger">
+          {problem}
+        </p>
+      )}
+      {hint && (
+        <p id={hintId} className="text-12 text-faint">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}

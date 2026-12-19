@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ConfirmSubmit, FormError, FormSuccess, inputClass, useSuccessUntilChange } from "@/components/form-parts";
+import { ConfirmSubmit, FormError, FormSuccess, useSuccessUntilChange } from "@/components/form-parts";
+import { Dropdown } from "@/components/dropdown";
 import { StaffLink } from "@/components/staff-link";
 import { checkboxClass } from "@/components/styles";
 import { COURSE_RESULT_OPTIONS } from "@/lib/student-directory-rules";
@@ -68,16 +69,15 @@ export function BatchStudentList({
               />
               Select all on this page ({rows.length})
             </label>
-            <label className="flex h-8 items-center gap-2">
-              <span className="whitespace-nowrap text-12 font-medium text-brand">Batch result</span>
-              <select name="result" className={inputClass} defaultValue="PASSED" data-testid="batch-result">
-                {COURSE_RESULT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Dropdown
+              name="result"
+              label="Batch result"
+              layout="inline"
+              labelClassName="whitespace-nowrap text-12 font-medium text-brand"
+              options={COURSE_RESULT_OPTIONS}
+              defaultValue="PASSED"
+              testId="batch-result"
+            />
             <ConfirmSubmit
               title="Batch set results?"
               body={`Set ${count} selected ${count === 1 ? "student" : "students"} on this page to the chosen result for ${courseLabel} · ${termLabel}?`}

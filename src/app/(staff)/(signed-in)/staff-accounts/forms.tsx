@@ -14,6 +14,7 @@ import {
   inputClass,
   useSuccessUntilChange,
 } from "@/components/form-parts";
+import { Dropdown } from "@/components/dropdown";
 import { changeActive, createStaff, resetPassword, updateStaff } from "./actions";
 
 type RoleOption = { value: StaffRole; label: string };
@@ -62,18 +63,14 @@ function CreateStaffForm({ roles, onDone }: { roles: RoleOption[]; onDone: () =>
       <Field label="Email">
         <input name="email" type="email" required defaultValue={state?.values?.email} className={inputClass} />
       </Field>
-      <Field label="Role">
-        <select name="role" required defaultValue={state?.values?.role ?? ""} className={inputClass}>
-          <option value="" disabled>
-            Choose…
-          </option>
-          {roles.map((role) => (
-            <option key={role.value} value={role.value}>
-              {role.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Dropdown
+        name="role"
+        label="Role"
+        options={roles}
+        required
+        requiredMessage="Choose a role."
+        defaultValue={state?.values?.role ?? ""}
+      />
       <FormActions error={state?.error} className="pt-1">
         <button type="button" onClick={onDone} className={buttonClass("secondary")}>
           Cancel
@@ -106,16 +103,15 @@ export function EditStaffForm({
       <Field label="Email" hint="They sign in with this address.">
         <input name="email" type="email" required defaultValue={values.email} className={inputClass} />
       </Field>
-      <Field label="Role" hint={isSelf ? "You can't change your own role. Ask another Super Admin." : undefined}>
-        {isSelf && <input type="hidden" name="role" value={initial.role} />}
-        <select name="role" defaultValue={values.role} disabled={isSelf} className={inputClass}>
-          {roles.map((role) => (
-            <option key={role.value} value={role.value}>
-              {role.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Dropdown
+        name="role"
+        label="Role"
+        hint={isSelf ? "You can't change your own role. Ask another Super Admin." : undefined}
+        options={roles}
+        defaultValue={values.role}
+        disabled={isSelf}
+      />
+      {isSelf && <input type="hidden" name="role" value={initial.role} />}
       <FormActions error={state?.error} success={success} className="pt-1">
         <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
       </FormActions>

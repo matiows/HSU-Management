@@ -19,6 +19,7 @@ import {
   STUDENT_STATUS_OPTIONS,
 } from "@/lib/student-directory-rules";
 import { DateSelect } from "@/components/date-select";
+import { Dropdown } from "@/components/dropdown";
 import { PROFILE_FIELD_LABELS, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import {
   addHistoryAction,
@@ -46,21 +47,7 @@ export function StatusForm({
 
   return (
     <form action={action} onChange={onChange} className="space-y-3" data-testid="status-form">
-      <Field label="Status">
-        <select
-          id="status"
-          name="status"
-          className={inputClass}
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
-        >
-          {STUDENT_STATUS_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Dropdown name="status" label="Status" options={STUDENT_STATUS_OPTIONS} value={status} onChange={setStatus} />
       <FormActions error={state?.error} success={success}>
         <ConfirmSubmit
           title="Change status?"
@@ -96,22 +83,15 @@ export function ResultForm({
   return (
     <form action={action} onChange={onChange} className="space-y-2" data-testid="result-form">
       <input type="hidden" name="registrationId" value={registrationId} />
-      <label className="block space-y-1">
-        <span className="text-12 text-muted lg:hidden">Result</span>
-        <select
-          name="result"
-          aria-label={`Result for ${courseName}`}
-          className={inputClass}
-          value={result}
-          onChange={(event) => setResult(event.target.value)}
-        >
-          {COURSE_RESULT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Dropdown
+        name="result"
+        label="Result"
+        ariaLabel={`Result for ${courseName}`}
+        labelClassName="block text-12 text-muted lg:hidden"
+        options={COURSE_RESULT_OPTIONS}
+        value={result}
+        onChange={setResult}
+      />
       <FormActions error={state?.error} success={success}>
         <ConfirmSubmit
           title="Change result?"
@@ -295,38 +275,21 @@ export function AddHistoryForm({
   return (
     <form action={action} onChange={onChange} className="space-y-3" data-testid="add-history-form">
       <div className="grid gap-3">
-        <Field label="Term">
-          <select name="termId" className={inputClass} value={termId} onChange={(event) => setTermId(event.target.value)}>
-            {terms.map((term) => (
-              <option key={term.id} value={term.id}>
-                {term.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Course">
-          <select
-            name="courseId"
-            className={inputClass}
-            value={courseId}
-            onChange={(event) => setCourseId(event.target.value)}
-          >
-            {courses.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nameEn} ({item.code})
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Result">
-          <select name="result" className={inputClass} value={result} onChange={(event) => setResult(event.target.value)}>
-            {COURSE_RESULT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <Dropdown
+          name="termId"
+          label="Term"
+          options={terms.map((term) => ({ value: term.id, label: term.label }))}
+          value={termId}
+          onChange={setTermId}
+        />
+        <Dropdown
+          name="courseId"
+          label="Course"
+          options={courses.map((item) => ({ value: item.id, label: `${item.nameEn} (${item.code})` }))}
+          value={courseId}
+          onChange={setCourseId}
+        />
+        <Dropdown name="result" label="Result" options={COURSE_RESULT_OPTIONS} value={result} onChange={setResult} />
       </div>
       <FormActions error={state?.error} success={success}>
         <ConfirmSubmit

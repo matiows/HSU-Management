@@ -4,9 +4,11 @@ import {
   createTestCourses,
   createTestStaff,
   createTestTerm,
+  dropdown,
   expectBeside,
   expectMessageType,
   findTermByLabel,
+  pickOption,
   registerTestStudent,
   removeTestData,
   signInAndWait,
@@ -211,7 +213,7 @@ test.describe("student page", () => {
     await page.goto(`/students/${registration.studentId}`);
 
     const form = page.getByTestId("status-form");
-    await form.locator('select[name="status"]').selectOption("GRADUATED");
+    await pickOption(dropdown(form, "status"), "GRADUATED");
     const save = form.getByRole("button", { name: "Save status" });
     await save.click();
     await page.getByRole("dialog", { name: "Change status?" }).getByRole("button", { name: "Save status" }).click();
@@ -229,7 +231,7 @@ test.describe("student page", () => {
     await page.goto(`/students/${registration.studentId}`);
 
     const form = page.getByTestId("result-form");
-    await form.locator('select[name="result"]').selectOption("PASSED");
+    await pickOption(dropdown(form, "result"), "PASSED");
     const save = form.getByRole("button", { name: "Save result" });
     await save.click();
     await page.getByRole("dialog", { name: "Change result?" }).getByRole("button", { name: "Save result" }).click();
