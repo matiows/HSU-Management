@@ -1,5 +1,5 @@
 # 02: Messages on the student forms
-Status: done (commit COMMIT, PR #16)
+Status: done (commit b419591, PR #16)
 Blocked by: 01
 Type: AFK
 Problems: 9
