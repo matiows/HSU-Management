@@ -9,6 +9,7 @@ import {
   expectFixedBar,
   expectFocusedLabelBelowBar,
   expectPageBehindLocked,
+  pickOption,
   removeTestData,
   scrollToEnd,
   signInAndWait,
@@ -63,7 +64,7 @@ test.describe("student pages", () => {
       await page.getByTestId("continue-basic").click();
       await expect(page.getByTestId("course-confirm")).toBeVisible();
       const picker = page.getByTestId("term-picker");
-      if (await picker.isVisible().catch(() => false)) await picker.selectOption(term.id);
+      if (await picker.isVisible().catch(() => false)) await pickOption(picker, term.id);
       const barBottom = (await topBar(page).boundingBox())!.height;
       const heading = page.getByRole("main").getByRole("heading").first();
       expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(barBottom);

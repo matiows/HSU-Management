@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Dialog, Field, FormActions, Message } from "@/components/form-parts";
+import { Dropdown } from "@/components/dropdown";
+import { Dialog, FormActions, Message } from "@/components/form-parts";
 import { SupportContacts } from "@/components/support-contacts";
-import { studentButtonClass, studentInputClass } from "@/components/styles";
+import { studentButtonClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import type { ExistingEditChoices, ExistingThankYouView } from "@/lib/existing-student-edit";
 import { selectedCardAfterTermChange, type ExistingThanksLine } from "@/lib/existing-student-rules";
@@ -271,20 +272,15 @@ function EditableBlock({
         <div ref={scope} className="space-y-4 rounded-md border border-line p-3" data-testid="edit-form">
           <h2 className="text-lg font-semibold text-brand">{copy.editHeading}</h2>
           {edit.terms.length > 1 && term ? (
-            <Field size="student" label={t.newForm.courseStep.termLabel}>
-              <select
-                className={studentInputClass}
-                value={termId}
-                onChange={(e) => chooseTerm(e.target.value)}
-                data-testid="edit-term"
-              >
-                {edit.terms.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <Dropdown
+              size="student"
+              name="termId"
+              label={t.newForm.courseStep.termLabel}
+              options={edit.terms.map((x) => ({ value: x.id, label: x.label }))}
+              value={termId}
+              onChange={chooseTerm}
+              testId="edit-term"
+            />
           ) : null}
 
           {term && (

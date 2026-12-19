@@ -65,12 +65,13 @@ a slice may change them with a new migration.
   `?done=…` and show `DoneNotice` (`src/components/done-notice.tsx`). Browser
   tests: `expectBeside(message, button)` and `expectMessageType` in
   `e2e/helpers.ts`.
-- **Staff dropdowns**: `<Dropdown name label options …>`
+- **Dropdowns**: `<Dropdown name label options …>`
   (`src/components/dropdown.tsx`, on Base UI's Select), never `<select>`.
   Works like one in a form: sends `name`, fires the form's `onChange`, follows
   its reset; `defaultValue`, or `value` + `onChange`. A blank choice is an
   option with the value `""`; `placeholder` can't be picked. `required` +
-  `requiredMessage` explain a missing choice under the box. Browser tests:
+  `requiredMessage` explain a missing choice under the box. Student pages:
+  `size="student"` and `error={…}` (no `<Field>` around it). Browser tests:
   `dropdown(scope, name)`, `pickOption(box, value)`, `expectPicked`,
   `openDropdown` (`e2e/helpers.ts`), never `selectOption`.
 - **Passwords**: `<PasswordField name label autoComplete>`

@@ -6,6 +6,8 @@ import {
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
+  expectPicked,
+  pickOption,
   removeTestData,
   testTag,
   testTermLabel,
@@ -45,7 +47,7 @@ async function reachPayment(page: Page, termId: string, termLabel: string) {
   await expect(page.getByTestId("course-confirm")).toBeVisible();
   const picker = page.getByTestId("term-picker");
   if (await picker.isVisible().catch(() => false)) {
-    await picker.selectOption(termId);
+    await pickOption(picker, termId);
   } else {
     await expect(page.getByTestId("term-confirm")).toContainText(termLabel);
   }
@@ -84,8 +86,8 @@ test.describe("new form scholarship step", () => {
       await expectFieldError(page.getByTestId("scholarship-situation"), "Answer this question.");
       await expect(page.getByTestId("scholarship-step")).toBeVisible();
 
-      await page.getByTestId("scholarship-situation").selectOption("employed");
-      await page.getByTestId("scholarship-can-pay").selectOption("no");
+      await pickOption(page.getByTestId("scholarship-situation"), "employed");
+      await pickOption(page.getByTestId("scholarship-can-pay"), "no");
       await page.getByTestId("scholarship-need-reason").fill("Need help with the fee.");
       await page.getByTestId("scholarship-course-help").fill("Want to study carefully.");
       await page.getByTestId("scholarship-other").fill("Nothing else.");
@@ -97,7 +99,7 @@ test.describe("new form scholarship step", () => {
       await page.getByTestId("scholarship-confirm-yes").click();
       await page.getByTestId("continue-to-scholarship").click();
       // Answers stay in client state after untick/retick (same tab).
-      await expect(page.getByTestId("scholarship-situation")).toHaveValue("employed");
+      await expectPicked(page.getByTestId("scholarship-situation"), "employed");
       await expect(page.getByTestId("scholarship-need-reason")).toHaveValue("Need help with the fee.");
       await expectNoSidewaysScroll(page);
 
@@ -135,8 +137,8 @@ test.describe("new form scholarship step", () => {
       await page.getByTestId("scholarship-checkbox").click();
       await page.getByTestId("scholarship-confirm-yes").click();
       await page.getByTestId("continue-to-scholarship").click();
-      await page.getByTestId("scholarship-situation").selectOption("employed");
-      await page.getByTestId("scholarship-can-pay").selectOption("no");
+      await pickOption(page.getByTestId("scholarship-situation"), "employed");
+      await pickOption(page.getByTestId("scholarship-can-pay"), "no");
       await page.getByTestId("scholarship-need-reason").fill("Need help with the fee.");
       await page.getByTestId("scholarship-course-help").fill("Want to study carefully.");
       await page.getByTestId("scholarship-other").fill("Nothing else.");
@@ -161,7 +163,7 @@ test.describe("new form scholarship step", () => {
         await page.getByTestId("scholarship-checkbox").click();
         await page.getByTestId("scholarship-confirm-yes").click();
         await page.getByTestId("continue-to-scholarship").click();
-        await page.getByTestId("scholarship-can-pay").selectOption("no");
+        await pickOption(page.getByTestId("scholarship-can-pay"), "no");
         await page.getByTestId("submit-new-form").click();
 
         const message = copy.newForm.errors.answerQuestion;
@@ -172,7 +174,7 @@ test.describe("new form scholarship step", () => {
         await expect(page.getByTestId("scholarship-situation")).toBeFocused();
         await expect(page.getByTestId("submit-new-form")).toBeEnabled();
 
-        await page.getByTestId("scholarship-situation").selectOption("employed");
+        await pickOption(page.getByTestId("scholarship-situation"), "employed");
         await expectNoFieldError(page.getByTestId("scholarship-situation"));
         await page.getByTestId("submit-new-form").click();
         await expect(page.getByTestId("scholarship-need-reason")).toBeFocused();

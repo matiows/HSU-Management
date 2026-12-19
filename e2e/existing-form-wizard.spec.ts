@@ -17,7 +17,10 @@ import {
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
+  expectPicked,
   expectReceiptReplaceAndRemove,
+  openDropdown,
+  pickOption,
   removeTestData,
   scrollToEnd,
   testTag,
@@ -190,17 +193,18 @@ test.describe("existing form: wizard", () => {
     const step = page.getByTestId("course-step");
     const picker = step.getByTestId("term-picker");
     await expect(picker).toBeVisible();
-    await expect(picker.locator("option", { hasText: both.label })).toHaveCount(1);
-    await expect(picker.locator("option", { hasText: onlyNext.label })).toHaveCount(1);
+    const termList = await openDropdown(picker);
+    await expect(termList.getByRole("option", { name: both.label, exact: true })).toHaveCount(1);
+    await expect(termList.getByRole("option", { name: onlyNext.label, exact: true })).toHaveCount(1);
 
-    await picker.selectOption(onlyNext.id);
+    await pickOption(picker, onlyNext.id);
     const cards = step.getByTestId("course-card");
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toHaveAttribute("aria-checked", "true");
     await expect(cards.first()).toContainText("በፕሮግራሙ ውስጥ ቀጣዩ ኮርስ");
     await expect(step.getByTestId("fee-display")).toContainText("2,000 ብር");
 
-    await picker.selectOption(both.id);
+    await pickOption(picker, both.id);
     await expect(cards).toHaveCount(2);
     await expect(step.getByTestId("fee-display")).toContainText("1,600 ብር");
     const again = cards.filter({ hasText: "ይህን ኮርስ እንደገና ይውሰዱ" });
@@ -215,7 +219,7 @@ test.describe("existing form: wizard", () => {
     await expect(feedback.getByTestId("feedback-comment")).toHaveValue("");
     await expect(feedback.getByTestId("feedback-rating-2")).toHaveAttribute("aria-checked", "false");
     await feedback.getByTestId("feedback-skip").click();
-    await expect(step.getByTestId("term-picker")).toHaveValue(both.id);
+    await expectPicked(step.getByTestId("term-picker"), both.id);
     await expect(again).toHaveAttribute("aria-checked", "true");
 
     await uploadReceipt(page);
@@ -308,8 +312,8 @@ test.describe("existing form: wizard", () => {
 
     const questions = page.getByTestId("scholarship-step");
     await expect(questions.getByTestId("scholarship-intro")).toContainText("ስኮላርሺፑን በፍትሃዊ መንገድ");
-    await questions.getByTestId("scholarship-situation").selectOption("not_employed");
-    await questions.getByTestId("scholarship-can-pay").selectOption("no");
+    await pickOption(questions.getByTestId("scholarship-situation"), "not_employed");
+    await pickOption(questions.getByTestId("scholarship-can-pay"), "no");
     await questions.getByTestId("scholarship-need-reason").fill("No income now.");
     await questions.getByTestId("scholarship-course-help").fill("To serve my church.");
     await expectNoSidewaysScroll(page);
@@ -346,7 +350,7 @@ test.describe("existing form: wizard", () => {
 
     const step = page.getByTestId("course-step");
     const picker = step.getByTestId("term-picker");
-    if (await picker.isVisible()) await picker.selectOption(term.id);
+    if (await picker.isVisible()) await pickOption(picker, term.id);
     const cards = step.getByTestId("course-card");
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toHaveAttribute("aria-checked", "true");

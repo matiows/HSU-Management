@@ -2,6 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useRef, useState } from "react";
+import { Dropdown } from "@/components/dropdown";
 import { Dialog, Field, Message, PoliteRegion } from "@/components/form-parts";
 import { studentButtonClass, studentCheckboxClass, studentInputClass, studentTextareaClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
@@ -242,22 +243,18 @@ export function PaymentBlock({
           <>
             <p className="text-14 text-muted">{copy.banksHint}</p>
             <BankBlocks copy={copy} banks={banks} />
-            <Field size="student" label={copy.bankOptional}>
-              <select
-                className={studentInputClass}
-                name="bankAccountId"
-                value={bankAccountId}
-                onChange={(e) => onBankChange(e.target.value)}
-                data-testid="bank-picker"
-              >
-                <option value="">{copy.bankNone}</option>
-                {banks.map((bank) => (
-                  <option key={bank.id} value={bank.id}>
-                    {bank.bankName}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <Dropdown
+              size="student"
+              name="bankAccountId"
+              label={copy.bankOptional}
+              options={[
+                { value: "", label: copy.bankNone },
+                ...banks.map((bank) => ({ value: bank.id, label: bank.bankName })),
+              ]}
+              value={bankAccountId}
+              onChange={onBankChange}
+              testId="bank-picker"
+            />
           </>
         )}
       </div>
@@ -471,43 +468,33 @@ export function ScholarshipQuestions({
         {copy.intro}
       </p>
 
-      <Field size="student" label={copy.situation} error={errors.situation}>
-        {(field) => (
-          <select
-            {...field}
-            className={studentInputClass}
-            value={answers.situation}
-            onChange={(e) => onChange("situation", e.target.value as ScholarshipAnswersDraft["situation"])}
-            data-testid="scholarship-situation"
-          >
-            <option value="">—</option>
-            {SITUATION_VALUES.map((value) => (
-              <option key={value} value={value}>
-                {copy.situationOptions[value]}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <Dropdown
+        size="student"
+        name="situation"
+        label={copy.situation}
+        error={errors.situation}
+        options={[
+          { value: "", label: "—" },
+          ...SITUATION_VALUES.map((value) => ({ value, label: copy.situationOptions[value] })),
+        ]}
+        value={answers.situation}
+        onChange={(value) => onChange("situation", value as ScholarshipAnswersDraft["situation"])}
+        testId="scholarship-situation"
+      />
 
-      <Field size="student" label={copy.canPay} error={errors.canPay}>
-        {(field) => (
-          <select
-            {...field}
-            className={studentInputClass}
-            value={answers.canPay}
-            onChange={(e) => onChange("canPay", e.target.value as ScholarshipAnswersDraft["canPay"])}
-            data-testid="scholarship-can-pay"
-          >
-            <option value="">—</option>
-            {CAN_PAY_VALUES.map((value) => (
-              <option key={value} value={value}>
-                {copy.canPayOptions[value]}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <Dropdown
+        size="student"
+        name="canPay"
+        label={copy.canPay}
+        error={errors.canPay}
+        options={[
+          { value: "", label: "—" },
+          ...CAN_PAY_VALUES.map((value) => ({ value, label: copy.canPayOptions[value] })),
+        ]}
+        value={answers.canPay}
+        onChange={(value) => onChange("canPay", value as ScholarshipAnswersDraft["canPay"])}
+        testId="scholarship-can-pay"
+      />
 
       {paragraphField("needReason", copy.needReason, "scholarship-need-reason")}
       {paragraphField("courseHelp", copy.courseHelp, "scholarship-course-help")}

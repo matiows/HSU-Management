@@ -4,7 +4,7 @@ import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { FieldErrorText } from "./form-parts";
-import { inputClass } from "./styles";
+import { inputClass, studentInputClass } from "./styles";
 
 export type DropdownOption = { value: string; label: string };
 
@@ -15,7 +15,7 @@ function enterValue(input: HTMLInputElement, value: string) {
 }
 
 /**
- * The staff site's dropdown, in our own design instead of the browser's list.
+ * The site's dropdown, in our own design instead of the browser's list.
  * Keyboard, type-to-find and screen reader behaviour come from Base UI.
  *
  * In a form it works like a `<select>`: it sends its value as `name`, a change
@@ -24,18 +24,23 @@ function enterValue(input: HTMLInputElement, value: string) {
  * reset), or controlled with `value` + `onChange`. A blank choice such as "Any
  * status" is an option with the value ""; `placeholder` shows while nothing is
  * chosen and can't be picked.
+ *
+ * Student pages use `size="student"` (bigger text and rows, long text wraps
+ * instead of being cut off) and pass their own message as `error`.
  */
 export function Dropdown({
   name,
   label,
   ariaLabel,
   hint,
-  labelClassName = "block text-12 font-medium text-brand",
+  size = "staff",
+  labelClassName = `block font-medium text-brand ${size === "student" ? "text-14" : "text-12"}`,
   layout = "stacked",
   options,
   placeholder = "Choose…",
   required = false,
   requiredMessage = "Choose one from the list.",
+  error,
   disabled = false,
   value,
   defaultValue = "",
@@ -47,12 +52,15 @@ export function Dropdown({
   /** A fuller name for screen readers, when the visible label isn't enough (e.g. in table rows). */
   ariaLabel?: string;
   hint?: string;
+  size?: "staff" | "student";
   labelClassName?: string;
   layout?: "stacked" | "inline";
   options: readonly DropdownOption[];
   placeholder?: string;
   required?: boolean;
   requiredMessage?: string;
+  /** A message decided by the form, shown under the box (`required` has its own). */
+  error?: string | null;
   disabled?: boolean;
   value?: string;
   defaultValue?: string;
@@ -66,7 +74,8 @@ export function Dropdown({
   const [popup, setPopup] = useState<HTMLElement>();
   const current = controlled ? value : own;
   const chosen = options.find((option) => option.value === current);
-  const problem = required && !current && triedToSave ? requiredMessage : null;
+  const problem = error || (required && !current && triedToSave ? requiredMessage : null);
+  const student = size === "student";
   const labelId = useId();
   const problemId = useId();
   const hintId = useId();
@@ -135,9 +144,9 @@ export function Dropdown({
           data-testid={testId}
           data-dropdown={name}
           data-value={current}
-          className={`${inputClass} flex items-center justify-between gap-2 text-left aria-[invalid=true]:border-danger data-[popup-open]:border-brand`}
+          className={`${student ? `${studentInputClass} py-2 sm:py-1.5` : inputClass} flex items-center justify-between gap-2 text-left aria-[invalid=true]:border-danger data-[popup-open]:border-brand`}
         >
-          <span className={`min-w-0 truncate ${chosen ? "" : "text-faint"}`}>{chosen?.label ?? placeholder}</span>
+          <span className={`min-w-0 ${student ? "break-words" : "truncate"} ${chosen ? "" : "text-faint"}`}>{chosen?.label ?? placeholder}</span>
           {/* The icon has empty space inside it; pulling it out lines the arrow up with the padding. */}
           <ChevronDown aria-hidden className="-mr-1 size-4 shrink-0 text-muted" />
         </Select.Trigger>
@@ -152,7 +161,7 @@ export function Dropdown({
           >
             <Select.Popup
               data-testid="dropdown-list"
-              className="max-h-[min(20rem,var(--available-height))] min-w-[var(--anchor-width)] max-w-[min(24rem,var(--available-width))] overflow-y-auto overscroll-contain rounded-md border border-border bg-white p-1 text-13 text-brand shadow-lg outline-none"
+              className={`max-h-[min(20rem,var(--available-height))] min-w-[var(--anchor-width)] max-w-[min(24rem,var(--available-width))] overflow-y-auto overscroll-contain rounded-md border border-border bg-white p-1 ${student ? "text-base" : "text-13"} text-brand shadow-lg outline-none`}
             >
               <Select.List className="outline-none">
                 {options.map((option) => (
@@ -160,7 +169,7 @@ export function Dropdown({
                     key={option.value}
                     value={option.value}
                     data-value={option.value}
-                    className="flex min-h-8 cursor-default select-none items-center justify-between gap-3 rounded px-2 py-1 focus-visible:-outline-offset-2 data-[highlighted]:bg-hover data-[selected]:bg-[#dfe5f1] data-[selected]:font-semibold max-md:min-h-11"
+                    className={`flex cursor-default select-none items-center justify-between gap-3 rounded py-1 focus-visible:-outline-offset-2 data-[highlighted]:bg-hover data-[selected]:bg-[#dfe5f1] data-[selected]:font-semibold max-md:min-h-11 ${student ? "min-h-10 px-2.5" : "min-h-8 px-2"}`}
                   >
                     <Select.ItemText className="min-w-0 break-words">{option.label}</Select.ItemText>
                     <span className="flex size-4 shrink-0 items-center">
@@ -189,9 +198,9 @@ export function Dropdown({
         autoComplete="off"
         className="sr-only"
       />
-      {problem && <FieldErrorText id={problemId} message={problem} />}
+      {problem && <FieldErrorText id={problemId} message={problem} size={size} />}
       {hint && (
-        <p id={hintId} className="text-12 text-faint">
+        <p id={hintId} className={student ? "text-13 text-muted" : "text-12 text-faint"}>
           {hint}
         </p>
       )}

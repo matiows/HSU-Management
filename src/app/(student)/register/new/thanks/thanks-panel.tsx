@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { Dropdown } from "@/components/dropdown";
 import { Dialog, Field, FormActions, Message } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { studentButtonClass, studentInputClass } from "@/components/styles";
@@ -312,21 +313,18 @@ function EditableBlock({
             )}
           </Field>
           {eligibleTerms.length > 0 && (
-            <Field size="student" label={t.newForm.courseStep.termLabel}>
-              <select
-                className={studentInputClass}
-                value={eligibleTerms.some((term) => term.id === termId) ? termId : ""}
-                onChange={(e) => setTermId(e.target.value)}
-                data-testid="edit-term"
-              >
-                {!termStillListed && <option value="">— {summary.termLabel}</option>}
-                {eligibleTerms.map((term) => (
-                  <option key={term.id} value={term.id}>
-                    {term.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <Dropdown
+              size="student"
+              name="termId"
+              label={t.newForm.courseStep.termLabel}
+              options={[
+                ...(termStillListed ? [] : [{ value: "", label: `— ${summary.termLabel}` }]),
+                ...eligibleTerms.map((term) => ({ value: term.id, label: term.label })),
+              ]}
+              value={eligibleTerms.some((term) => term.id === termId) ? termId : ""}
+              onChange={setTermId}
+              testId="edit-term"
+            />
           )}
           <FormActions size="student" error={error} errorTestId="edit-error">
             <button type="button" className={studentButtonClass("primary")} disabled={pending} onClick={save} data-testid="save-edit">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
+import { Dropdown } from "@/components/dropdown";
 import { Field, FormActions, Message } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { studentButtonClass, studentInputClass, studentLinkClass } from "@/components/styles";
@@ -430,32 +431,19 @@ function WizardSteps({
               <p className="text-14 text-muted">{copy.courseStep.termConfirm}</p>
             </div>
           ) : (
-            <Field
+            <Dropdown
               size="student"
+              name="termId"
               label={copy.courseStep.pickTerm}
               error={attempted && !termId ? copy.errors.term : null}
-            >
-              {(field) => (
-                <select
-                  {...field}
-                  className={studentInputClass}
-                  name="termId"
-                  value={termId}
-                  onChange={(e) => {
-                    setTermId(e.target.value);
-                    clearSubmitError();
-                  }}
-                  data-testid="term-picker"
-                >
-                  <option value="">—</option>
-                  {terms.map((term) => (
-                    <option key={term.id} value={term.id}>
-                      {term.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
+              options={[{ value: "", label: "—" }, ...terms.map((term) => ({ value: term.id, label: term.label }))]}
+              value={termId}
+              onChange={(id) => {
+                setTermId(id);
+                clearSubmitError();
+              }}
+              testId="term-picker"
+            />
           )}
 
           {/* Order: fee → note → banks → receipt → scholarship */}

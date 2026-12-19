@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useImperativeHandle, useRef, useState, useTransition, type Ref } from "react";
+import { Dropdown } from "@/components/dropdown";
 import { Field, FormActions } from "@/components/form-parts";
-import { studentButtonClass, studentInputClass, studentTextareaClass } from "@/components/styles";
+import { studentButtonClass, studentTextareaClass } from "@/components/styles";
 import { fillText, type Lang, type Messages } from "@/i18n";
 import type { ExistingPickState } from "@/lib/existing-student";
 import {
@@ -310,29 +311,16 @@ export function ExistingSteps({
               <p className="text-14 text-muted">{newCopy.courseStep.termConfirm}</p>
             </div>
           ) : (
-            <Field
+            <Dropdown
               size="student"
+              name="termId"
               label={newCopy.courseStep.pickTerm}
               error={attempted && !term ? newCopy.errors.term : null}
-            >
-              {(field) => (
-                <select
-                  {...field}
-                  className={studentInputClass}
-                  name="termId"
-                  value={termId}
-                  onChange={(e) => chooseTerm(e.target.value)}
-                  data-testid="term-picker"
-                >
-                  <option value="">—</option>
-                  {terms.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
+              options={[{ value: "", label: "—" }, ...terms.map((x) => ({ value: x.id, label: x.label }))]}
+              value={termId}
+              onChange={chooseTerm}
+              testId="term-picker"
+            />
           )}
 
           {term && (

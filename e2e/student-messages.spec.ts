@@ -16,6 +16,7 @@ import {
   expectFieldError,
   expectMessageType,
   expectNoSidewaysScroll,
+  pickOption,
   removeTestData,
   testTag,
   testTermLabel,
@@ -73,8 +74,8 @@ async function newFormRegistration(tag: string) {
 }
 
 async function fillScholarship(page: Page) {
-  await page.getByTestId("scholarship-situation").selectOption("not_employed");
-  await page.getByTestId("scholarship-can-pay").selectOption("hardship");
+  await pickOption(page.getByTestId("scholarship-situation"), "not_employed");
+  await pickOption(page.getByTestId("scholarship-can-pay"), "hardship");
   await page.getByTestId("scholarship-need-reason").fill("Cannot cover the fee alone.");
   await page.getByTestId("scholarship-course-help").fill("Called to study.");
   await page.getByTestId("scholarship-other").fill("Thank you.");
@@ -125,7 +126,7 @@ for (const lang of ["am", "en"] as const) {
         await page.getByTestId("continue-basic").click();
         await expect(page.getByTestId("course-confirm")).toBeVisible();
         const picker = page.getByTestId("term-picker");
-        if (await picker.isVisible().catch(() => false)) await picker.selectOption(term.id);
+        if (await picker.isVisible().catch(() => false)) await pickOption(picker, term.id);
         await page.getByTestId("scholarship-checkbox").click();
         await page.getByTestId("scholarship-confirm-yes").click();
         await page.getByTestId("continue-to-scholarship").click();
@@ -265,14 +266,14 @@ for (const lang of ["am", "en"] as const) {
       await page.goto(`/register/existing?lang=${lang}`);
       await findAndPick(page, `existing${tag}`);
       await page.getByTestId("feedback-skip").click();
-      await page.getByTestId("term-picker").selectOption(first.id);
+      await pickOption(page.getByTestId("term-picker"), first.id);
       await page.getByTestId("has-scholarship-checkbox").click();
       await page.getByTestId("has-scholarship-confirm-yes").click();
       await page.getByTestId("submit-existing-form").click();
       await expect(page.getByTestId("existing-form-thanks")).toBeVisible({ timeout: 15_000 });
 
       await page.getByTestId("edit-response").click();
-      await page.getByTestId("edit-term").selectOption(second.id);
+      await pickOption(page.getByTestId("edit-term"), second.id);
       await page.getByTestId("save-edit").click();
       const saved = page.getByTestId("edit-saved");
       await expect(saved).toHaveText(copy.newForm.thanks.saved);
