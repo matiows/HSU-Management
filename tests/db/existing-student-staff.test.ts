@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { submitExistingStudentForm, type ExistingFormSubmitInput } from "@/lib/existing-student";
 import {
@@ -32,7 +33,8 @@ async function claimedScholarship(
   feedback: ExistingFormSubmitInput["feedback"] = { rating: "4", comment: "More examples" },
   extra: Partial<ExistingFormSubmitInput> = {},
 ) {
-  const student = await createStudent({ firstName: "Selam", lastName: "Tesfaye" });
+  // A unique name keeps the receipt path unique: storage is not wiped between runs.
+  const student = await createStudent({ firstName: `Selam${randomUUID().slice(0, 6)}`, lastName: "Tesfaye" });
   const previous = await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");
   const term = await createTermWith([courses.science.id], { open: true, label: "2026-2027: Fall 3 (staff-06)" });
   const submitted = await submitExistingStudentForm(

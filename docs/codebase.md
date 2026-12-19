@@ -18,7 +18,7 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page) |
 | Staff layout, sidebar, breadcrumbs | `src/components/staff-shell.tsx` (`TRAILS` for breadcrumbs) |
 | Roles and sidebar sections | `src/lib/permissions.ts` (`canAccess(role, section)`; `studentDirectory` for all roles; one-off helpers such as `canEditStudentProfile`, `canResolveScholarshipClaim`), server-side actor checks in `src/lib/admin-actor.ts` |
-| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`); list UI in `students/`: `directory-filters.tsx` (dropdowns apply on change, fold on phones; address from `directoryHref`), `student-row.tsx` (columns and cells shared by the normal list and `batch-results.tsx`); `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; "Claims a scholarship: none on file" flag). Flags: warning boxes with "Mark as checked" (`MarkCheckedForm` in `student-forms.tsx`, note behind "Add a note"); `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+) share `resolveFlag` in `students.ts` |
+| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`); list UI in `students/`: `directory-filters.tsx` (dropdowns apply on change, fold on phones; address from `directoryHref`), `student-row.tsx` (columns and cells shared by the normal list and `batch-results.tsx`); `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; scholarship-claim flag: "Says they have a scholarship, but none is on file"). Flags: warning boxes with "Mark as checked" (`MarkCheckedForm` in `student-forms.tsx`, note behind "Add a note"); `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+) share `resolveFlag` in `students.ts` |
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
@@ -35,7 +35,8 @@ note, contacts), Slice 4 (student directory), Slice 5 (New form: register,
 payment, scholarship step, thank-you / edit / cancel, private Storage),
 Slice 6 (Existing form: find yourself, feedback, course cards, payment and
 the "I already have a scholarship" tick, thank-you / edit / cancel; staff see
-feedback and resolve the scholarship-claim flag). The schema still has draft tables for later slices
+feedback and resolve the scholarship-claim flag), the UI/UX pass and the UI
+fixes (shared messages, dropdowns, dates, password field, fixed bars). The schema still has draft tables for later slices
 (`PaymentSubmission`, `Scholarship*`, `LateSubmission`, `StoredFile`, …);
 a slice may change them with a new migration.
 
