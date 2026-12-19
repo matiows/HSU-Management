@@ -1,5 +1,5 @@
 # 03: Our own dropdown, staff site
-Status: done (commit COMMIT, PR #16)
+Status: done (commit f9f6948, PR #16)
 Blocked by: none
 Type: AFK
 Problems: 7, 8
