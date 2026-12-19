@@ -189,6 +189,50 @@ describe("listDirectory", () => {
     expect(courseRow.latestCourseLabel).toBe("Apologetics · 2025-2026: Fall 3 (dir-row) · Failed");
   });
 
+  it("splits the latest course into the course and its term · result", async () => {
+    await student({ firstName: "Bare", lastName: "Student" });
+    const withCourse = await student({ firstName: "Has", lastName: "Course" });
+    const c = await course("HMA-ETHM-503", "Apologetics", 1);
+    const t = await term("2025-2026: Fall 3 (dir-split)", [c.id]);
+    await register(withCourse.id, t, c.id, "FAILED");
+
+    const rows = (await listDirectory({})).rows;
+    expect(rows.find((r) => r.id === withCourse.id)?.latestCourse).toEqual({
+      course: "Apologetics",
+      termResult: "2025-2026: Fall 3 (dir-split) · Failed",
+    });
+    expect(rows.find((r) => r.id !== withCourse.id)?.latestCourse).toBeNull();
+  });
+
+  it("gives each row's result in the filtered course and term, not the latest one", async () => {
+    const bible = await course("HMA-ETHM-501", "Bible Study", 1);
+    const science = await course("HMA-ETHM-502", "Science and Religion", 2);
+    const fall = await term("2026-2027: Fall 3 (dir-result)", [bible.id, science.id]);
+    const spring = await term("2026-2027: Spring 1 (dir-result)", [bible.id, science.id]);
+
+    const passed = await student({ firstName: "Passed", lastName: "Fall" });
+    const failed = await student({ firstName: "Failed", lastName: "Fall" });
+    const unset = await student({ firstName: "Unset", lastName: "Fall" });
+    await register(passed.id, fall, bible.id, "PASSED", { updatedAt: new Date("2026-01-01T00:00:00Z") });
+    await register(passed.id, spring, science.id, "FAILED");
+    await register(failed.id, fall, bible.id, "FAILED");
+    await register(unset.id, fall, bible.id, "UNSET");
+
+    const both = (await listDirectory({ courseId: bible.id, termId: fall.id })).rows;
+    expect(Object.fromEntries(both.map((r) => [r.id, r.filteredResult]))).toEqual({
+      [passed.id]: "PASSED",
+      [failed.id]: "FAILED",
+      [unset.id]: "UNSET",
+    });
+    expect(both.find((r) => r.id === passed.id)?.latestCourse?.course).toBe("Science and Religion");
+
+    for (const filters of [{}, { courseId: bible.id }, { termId: fall.id }]) {
+      const rows = (await listDirectory(filters)).rows;
+      expect(rows).toHaveLength(3);
+      expect(rows.every((r) => r.filteredResult === null)).toBe(true);
+    }
+  });
+
   it("paginates at 50 per page", async () => {
     for (let i = 0; i < 51; i++) {
       await student({

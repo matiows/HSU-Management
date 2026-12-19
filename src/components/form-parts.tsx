@@ -119,12 +119,14 @@ export function ConfirmSubmit({
   body,
   confirmText,
   variant = "secondary",
+  disabled = false,
 }: {
   children: React.ReactNode;
   title: string;
   body: string;
   confirmText: string;
   variant?: Variant;
+  disabled?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { pending } = useFormStatus();
@@ -133,7 +135,7 @@ export function ConfirmSubmit({
     <div>
       <button
         type="button"
-        disabled={pending}
+        disabled={pending || disabled}
         onClick={() => dialog.current?.showModal()}
         className={buttonClass(variant)}
       >

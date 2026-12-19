@@ -21,6 +21,8 @@ import {
   formatCourseResult,
   formatDateOfBirth,
   formatLatestCourseCell,
+  latestCourseLines,
+  type LatestCourseLines,
   formatRegistrationChoice,
   formatStudentName,
   formatStudentSource,
@@ -66,6 +68,9 @@ export type StudentDirectoryRow = {
   status: StudentStatus;
   statusLabel: string;
   latestCourseLabel: string;
+  latestCourse: LatestCourseLines | null;
+  /** Result in the filtered course and term; null unless both filters are set. */
+  filteredResult: CourseResult | null;
 };
 
 export type DirectoryList = {
@@ -138,6 +143,12 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
           result: reg.result,
         })),
       );
+      const filtered =
+        filters.courseId && filters.termId
+          ? student.registrations.find(
+              (reg) => reg.termId === filters.termId && reg.termCourse.course.id === filters.courseId,
+            )
+          : undefined;
       return {
         id: student.id,
         name: formatStudentName(student),
@@ -146,6 +157,8 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
         status: student.status,
         statusLabel: formatStudentStatus(student.status),
         latestCourseLabel: formatLatestCourseCell(latest),
+        latestCourse: latestCourseLines(latest),
+        filteredResult: filtered?.result ?? null,
         activityAt: studentActivityAt(student.updatedAt, student.registrations),
       };
     })
@@ -163,6 +176,8 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
     status: row.status,
     statusLabel: row.statusLabel,
     latestCourseLabel: row.latestCourseLabel,
+    latestCourse: row.latestCourse,
+    filteredResult: row.filteredResult,
   }));
 
   return { rows, total, page: safePage, pageSize: DIRECTORY_PAGE_SIZE, pageCount };

@@ -1,25 +1,13 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
-import { useActionState, useId, useRef } from "react";
+import { useActionState, useState } from "react";
 import { ConfirmSubmit, FormError, FormSuccess, inputClass } from "@/components/form-parts";
-import { StatusBadge } from "@/components/page-header";
 import { StaffLink } from "@/components/staff-link";
 import { checkboxClass } from "@/components/styles";
 import { COURSE_RESULT_OPTIONS } from "@/lib/student-directory-rules";
+import type { StudentDirectoryRow } from "@/lib/students";
 import { batchSetResultsAction, type FormState } from "./actions";
-
-export type BatchRow = {
-  id: string;
-  name: string;
-  phone: string | null;
-  email: string | null;
-  statusLabel: string;
-  latestCourseLabel: string;
-};
-
-const rowGrid =
-  "md:grid-cols-[2rem_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_7rem_minmax(0,1.6fr)_1rem]";
+import { DirectoryColumns, StudentRowCells, studentRowClass } from "./student-row";
 
 export function BatchStudentList({
   courseId,
@@ -32,24 +20,29 @@ export function BatchStudentList({
   termId: string;
   courseLabel: string;
   termLabel: string;
-  rows: BatchRow[];
+  rows: StudentDirectoryRow[];
 }) {
-  const [state, action] = useActionState(batchSetResultsAction, undefined as FormState);
-  const formRef = useRef<HTMLFormElement>(null);
-  const selectAllId = useId();
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
+    const result = await batchSetResultsAction(previous, formData);
+    // React resets the form after each save, which empties the tick boxes.
+    setSelected(new Set());
+    return result;
+  }, undefined as FormState);
+  // Only students still on the page count: the filters can change under the selection.
+  const count = rows.filter((row) => selected.has(row.id)).length;
+  const allSelected = rows.length > 0 && count === rows.length;
 
-  function setAll(checked: boolean) {
-    const form = formRef.current;
-    if (!form) return;
-    for (const input of form.querySelectorAll<HTMLInputElement>('input[name="studentIds"]')) {
-      input.checked = checked;
-    }
+  function toggle(id: string, checked: boolean) {
+    const next = new Set(selected);
+    if (checked) next.add(id);
+    else next.delete(id);
+    setSelected(next);
   }
 
   return (
     <div className="space-y-3" data-testid="batch-directory">
       <form
-        ref={formRef}
         action={action}
         className="space-y-3"
         data-testid="batch-results"
@@ -58,24 +51,23 @@ export function BatchStudentList({
         <input type="hidden" name="termId" value={termId} />
 
         <div className="space-y-3 rounded-lg border border-line bg-canvas p-3 md:p-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <button
-              type="button"
-              id={selectAllId}
-              className="text-13 text-brand underline-offset-2 hover:underline"
-              data-testid="batch-select-all"
-              onClick={() => {
-                const form = formRef.current;
-                if (!form) return;
-                const boxes = [...form.querySelectorAll<HTMLInputElement>('input[name="studentIds"]')];
-                const next = !boxes.every((box) => box.checked);
-                setAll(next);
-              }}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label
+              className="flex h-8 items-center gap-2 text-13 text-brand"
+              data-testid="batch-select-all-control"
             >
+              <input
+                type="checkbox"
+                checked={allSelected}
+                disabled={rows.length === 0}
+                onChange={(event) => setSelected(new Set(event.target.checked ? rows.map((row) => row.id) : []))}
+                className={checkboxClass}
+                data-testid="batch-select-all"
+              />
               Select all on this page ({rows.length})
-            </button>
-            <label className="block space-y-1">
-              <span className="block text-12 font-medium text-brand">Batch result</span>
+            </label>
+            <label className="flex h-8 items-center gap-2">
+              <span className="whitespace-nowrap text-12 font-medium text-brand">Batch result</span>
               <select name="result" className={inputClass} defaultValue="PASSED" data-testid="batch-result">
                 {COURSE_RESULT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -86,10 +78,11 @@ export function BatchStudentList({
             </label>
             <ConfirmSubmit
               title="Batch set results?"
-              body={`Set the selected students on this page to the chosen result for ${courseLabel} · ${termLabel}?`}
+              body={`Set ${count} selected ${count === 1 ? "student" : "students"} on this page to the chosen result for ${courseLabel} · ${termLabel}?`}
               confirmText="Save results"
+              disabled={count === 0}
             >
-              Set result for selected
+              {count === 0 ? "Select students first" : `Set result for ${count} selected`}
             </ConfirmSubmit>
           </div>
           <p className="text-12 text-muted">
@@ -100,53 +93,30 @@ export function BatchStudentList({
         </div>
 
         <div className="overflow-hidden rounded-lg border border-line">
-          <div
-            aria-hidden
-            className={`hidden gap-4 border-b border-line bg-canvas px-4 py-2 text-12 font-medium text-muted md:grid ${rowGrid}`}
-          >
-            <span />
-            <span>Name</span>
-            <span>Phone</span>
-            <span>Email</span>
-            <span>Status</span>
-            <span>Latest course</span>
-            <span />
+          <div className="hidden grid-cols-[2rem_minmax(0,1fr)] gap-4 border-b border-line bg-canvas px-4 py-2 md:grid">
+            <DirectoryColumns last={`Result in ${courseLabel} · ${termLabel}`} className="col-start-2" />
           </div>
           <ul className="divide-y divide-line" aria-label="Students">
             {rows.map((row) => (
               <li
                 key={row.id}
                 data-testid="student-row"
-                className={`grid grid-cols-[2rem_minmax(0,1fr)] items-center md:gap-4 md:px-4 ${rowGrid}`}
+                className="grid grid-cols-[2rem_minmax(0,1fr)] items-center md:gap-4 md:px-4"
               >
                 <div className="flex items-center justify-center py-2.5 pl-2 md:pl-0">
                   <input
                     type="checkbox"
                     name="studentIds"
                     value={row.id}
+                    checked={selected.has(row.id)}
+                    onChange={(event) => toggle(row.id, event.target.checked)}
                     className={checkboxClass}
                     aria-label={`Select ${row.name}`}
                     data-testid="batch-student-checkbox"
                   />
                 </div>
-                <StaffLink
-                  href={`/students/${row.id}`}
-                  className="group col-span-1 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-2.5 pr-4 transition-colors hover:bg-canvas md:col-span-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_7rem_minmax(0,1.6fr)_1rem] md:gap-4 md:pr-0"
-                >
-                  <span className="truncate font-medium">{row.name}</span>
-                  <span className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">
-                    {row.phone ?? "—"}
-                  </span>
-                  <span className="col-start-1 truncate text-12 text-muted md:col-start-auto md:text-13">
-                    {row.email ?? "—"}
-                  </span>
-                  <span className="col-start-2 row-start-1 justify-self-end md:col-start-auto md:row-start-auto md:justify-self-start">
-                    <StatusBadge tone="neutral">{row.statusLabel}</StatusBadge>
-                  </span>
-                  <span className="col-span-2 truncate text-12 text-muted md:col-span-1 md:text-13 md:text-brand">
-                    {row.latestCourseLabel}
-                  </span>
-                  <ChevronRight aria-hidden className="hidden size-3.5 text-faint group-hover:text-brand md:block" />
+                <StaffLink href={`/students/${row.id}`} className={`min-w-0 py-2.5 pr-4 md:pr-0 ${studentRowClass}`}>
+                  <StudentRowCells row={row} batch />
                 </StaffLink>
               </li>
             ))}

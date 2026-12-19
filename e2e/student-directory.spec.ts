@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import {
   createTestCourse,
@@ -50,7 +50,7 @@ async function createDirectoryStudent(data: {
   title?: string;
   phone?: string;
   email?: string;
-  status?: "ACTIVE" | "GRADUATED" | "PROSPECTIVE";
+  status?: "ACTIVE" | "GRADUATED" | "PROSPECTIVE" | "WITHDRAWAL_SUBMITTED";
 }) {
   return db.student.create({
     data: {
@@ -84,6 +84,34 @@ async function registerStudent(
       amountDue: 1600,
     },
   });
+}
+
+/** On phones the dropdowns are folded behind the Filters button. */
+async function openFilters(page: Page) {
+  const status = page.locator('select[name="status"]');
+  const toggle = page.getByRole("button", { name: /^Filters/ });
+  if (!(await toggle.isVisible())) return;
+  // Retried: a tap before the page is interactive does nothing.
+  await expect(async () => {
+    if (!(await status.isVisible())) await toggle.click();
+    await expect(status).toBeVisible({ timeout: 500 });
+  }).toPass();
+}
+
+/** Changes one filter dropdown and waits for the address to follow, without clicking Apply. */
+async function chooseFilter(
+  page: Page,
+  name: "status" | "courseId" | "termId" | "result",
+  value: string,
+) {
+  await openFilters(page);
+  // By name: the batch bar has its own result dropdown.
+  const select = page.locator(`form[method="get"] select[name="${name}"]`);
+  await expect(async () => {
+    await select.selectOption(value);
+    await expect(page).toHaveURL((url) => (url.searchParams.get(name) ?? "") === value, { timeout: 2000 });
+  }).toPass();
+  await expect(select).toHaveValue(value);
 }
 
 test.describe("student directory", () => {
@@ -168,18 +196,123 @@ test.describe("student directory", () => {
     await expect(rows.filter({ hasText: `Ayele${tag}` })).toHaveCount(1);
 
     await page.getByLabel("Search").fill("");
-    await page.getByLabel("Status").selectOption("ACTIVE");
-    await page.getByLabel("Course").selectOption({ label: `Bible ${tag}` });
-    await page.getByLabel("Term").selectOption({ label: term.label });
-    // By name: the Course filter's options may hold a course called "Result …" from a parallel test.
-    await page.locator('select[name="result"]').selectOption("PASSED");
     await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL("/students");
+    await chooseFilter(page, "status", "ACTIVE");
+    await chooseFilter(page, "courseId", course.id);
+    await chooseFilter(page, "termId", term.id);
+    await chooseFilter(page, "result", "PASSED");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(`Dn. Mulu Kassa Ayele${tag}`);
 
     await rows.first().click();
     await expect(page).toHaveURL(`/students/${target.id}`);
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Student directory");
+  });
+
+  test("dropdown filters apply on change, from page 1; search waits for Enter", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop check");
+    await db.student.createMany({
+      data: Array.from({ length: 51 }, (_, i) => ({
+        firstName: `Auto${i}`,
+        lastName: `Apply${tag}`,
+        status: "ACTIVE" as const,
+        source: "STAFF" as const,
+      })),
+    });
+    await createDirectoryStudent({ firstName: "Grad", lastName: `Apply${tag}`, status: "GRADUATED" });
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students?q=Apply${tag}&page=2`);
+    const rows = page.getByTestId("student-row");
+    await expect(rows).toHaveCount(2);
+
+    await chooseFilter(page, "status", "GRADUATED");
+    await expect(page).toHaveURL(`/students?q=Apply${tag}&status=GRADUATED`);
+    await expect(rows).toHaveCount(1);
+
+    // Back restores the list and the dropdown.
+    await page.goBack();
+    await expect(page).toHaveURL(`/students?q=Apply${tag}&page=2`);
+    await expect(page.locator('select[name="status"]')).toHaveValue("");
+
+    // Typed search text is not used until Enter.
+    await page.getByLabel("Search").fill(`Grad`);
+    await chooseFilter(page, "status", "GRADUATED");
+    await expect(page).toHaveURL(`/students?q=Apply${tag}&status=GRADUATED`);
+    await expect(page.getByLabel("Search")).toHaveValue("Grad");
+    await page.getByLabel("Search").press("Enter");
+    await expect(page).toHaveURL("/students?q=Grad&status=GRADUATED");
+
+    await page.getByRole("link", { name: "Clear" }).click();
+    await expect(page).toHaveURL("/students");
+    await expect(page.getByLabel("Search")).toHaveValue("");
+    await expect(page.locator('select[name="status"]')).toHaveValue("");
+  });
+
+  test("1280px: status badge clears the latest course, whose term label shows in full", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop layout only");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const course = await createTestCourse(`${tag}W`, `Science and Religion ${tag}`);
+    // As long as a real label, e.g. "2026-2027: Spring 3 (11-12/2026)".
+    const term = await createTestTerm(testTermLabel(tag, "Spring"), [course.id]);
+    const student = await createDirectoryStudent({
+      firstName: "Withdrawn",
+      status: "WITHDRAWAL_SUBMITTED",
+      phone: "+251 911-234-567",
+      email: `a-rather-long-address-${tag}@test.local`,
+    });
+    await registerStudent(student.id, term.id, course.id, "PASSED");
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students?q=Dir${tag}`);
+
+    const row = page.getByTestId("student-row");
+    await expect(row).toHaveCount(1);
+    const badge = (await row.getByText("Withdrawal submitted").boundingBox())!;
+    const cell = (await row.getByTestId("latest-course").boundingBox())!;
+    expect(badge.x + badge.width).toBeLessThanOrEqual(cell.x);
+
+    const courseLine = row.getByTestId("latest-course-name");
+    const termLine = row.getByTestId("latest-course-term");
+    await expect(courseLine).toHaveText(`Science and Religion ${tag}`);
+    await expect(termLine).toHaveText(`${term.label} · Passed`);
+    const courseBox = (await courseLine.boundingBox())!;
+    const termBox = (await termLine.boundingBox())!;
+    expect(termBox.y).toBeGreaterThanOrEqual(courseBox.y + courseBox.height);
+    expect(courseBox.height).toBeLessThanOrEqual(20);
+    expect(termBox.height).toBeLessThanOrEqual(20);
+    expect(await termLine.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("360px: filters fold behind a button that counts them", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout only");
+    const course = await createTestCourse(`${tag}F`, `Fold ${tag}`);
+    const term = await createTestTerm(testTermLabel(tag), [course.id]);
+    const student = await createDirectoryStudent({ firstName: "Fold" });
+    await registerStudent(student.id, term.id, course.id);
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+
+    const firstRow = page.getByTestId("student-row").first();
+    await page.goto("/students");
+    await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
+    await expect(firstRow).toBeInViewport({ ratio: 1 });
+
+    await page.goto(`/students?status=ACTIVE&courseId=${course.id}`);
+    const toggle = page.getByRole("button", { name: "Filters (2)", exact: true });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('select[name="status"]')).toBeHidden();
+    await expect(firstRow).toBeInViewport({ ratio: 1 });
+    await expectTapArea(toggle);
+    await openFilters(page);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator('select[name="status"]')).toHaveValue("ACTIVE");
+    await expectNoSidewaysScroll(page);
+
+    // Course + term also shows the batch bar above the rows.
+    await page.goto(`/students?courseId=${course.id}&termId=${term.id}`);
+    await expect(page.getByTestId("batch-results")).toBeVisible();
+    await expect(firstRow).toBeInViewport({ ratio: 1 });
+    await expectNoSidewaysScroll(page);
   });
 
   test("fits a small phone without sideways scrolling", async ({ page }) => {
@@ -315,29 +448,83 @@ test.describe("batch pass/fail", () => {
     await page.goto("/students");
     await expect(page.getByTestId("batch-results")).toHaveCount(0);
 
-    await page.getByLabel("Course").selectOption({ label: `Batch Bible ${tag}` });
-    await page.getByLabel("Term").selectOption({ label: term.label });
-    await page.getByRole("button", { name: "Apply" }).click();
+    await chooseFilter(page, "courseId", course.id);
+    await chooseFilter(page, "termId", term.id);
 
     const batch = page.getByTestId("batch-results");
     await expect(batch).toBeVisible();
     const checkboxes = page.getByTestId("batch-student-checkbox");
     await expect(checkboxes).toHaveCount(2);
+    const selectFirst = batch.getByRole("button", { name: "Select students first" });
+    await expect(selectFirst).toBeDisabled();
     await checkboxes.nth(0).check();
-    await checkboxes.nth(1).check();
+    await expect(batch.getByRole("button", { name: "Set result for 1 selected" })).toBeEnabled();
+    await checkboxes.nth(0).uncheck();
+    await expect(selectFirst).toBeDisabled();
+    const selectAll = page.getByTestId("batch-select-all");
+    await selectAll.check();
     await expect(checkboxes.nth(0)).toBeChecked();
     await expect(checkboxes.nth(1)).toBeChecked();
+    await checkboxes.nth(1).uncheck();
+    await expect(selectAll).not.toBeChecked();
+    await checkboxes.nth(1).check();
+    await expect(selectAll).toBeChecked();
     await page.getByTestId("batch-result").selectOption("PASSED");
-    await batch.getByRole("button", { name: "Set result for selected" }).click();
+    await batch.getByRole("button", { name: "Set result for 2 selected" }).click();
     const confirm = page.getByRole("dialog").filter({ hasText: "Batch set results?" });
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(`Batch Bible ${tag}`);
+    await expect(confirm).toContainText("2 selected students");
     await confirm.getByRole("button", { name: "Save results" }).click();
     await expect(batch.getByTestId("form-success")).toContainText("Updated 2");
+    await expect(page.getByTestId("row-result")).toHaveText([/Passed$/, /Passed$/]);
+    await expect(selectFirst).toBeDisabled();
 
     expect((await db.registration.findFirstOrThrow({ where: { studentId: a.id } })).result).toBe("PASSED");
     expect((await db.registration.findFirstOrThrow({ where: { studentId: b.id } })).result).toBe("PASSED");
     expect((await db.registration.findFirstOrThrow({ where: { studentId: skip.id } })).result).toBe("UNSET");
+  });
+
+  test("batch mode shows the result in the filtered course and term, on one aligned bar", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop layout only");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const course = await createTestCourse(`${tag}Col`, `Column Bible ${tag}`);
+    const later = await createTestCourse(`${tag}Lat`, `Later ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}col`), [course.id]);
+    const laterTerm = await createTestTerm(testTermLabel(`${tag}lat`, "Spring"), [later.id]);
+    const results = { Ann: "UNSET", Ben: "PASSED", Cal: "FAILED" } as const;
+    for (const [firstName, result] of Object.entries(results)) {
+      const student = await createDirectoryStudent({ firstName });
+      await registerStudent(student.id, term.id, course.id, result);
+      await registerStudent(student.id, laterTerm.id, later.id);
+    }
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+
+    const header = page.getByTestId("directory-columns");
+    await page.goto(`/students?courseId=${course.id}`);
+    await expect(page.getByTestId("student-row")).toHaveCount(3);
+    await expect(header).toContainText("Latest course");
+    await expect(page.getByTestId("latest-course").first()).toContainText(`Later ${tag}`);
+
+    await chooseFilter(page, "termId", term.id);
+    await expect(header).toContainText(`Result in Column Bible ${tag} · ${term.label}`);
+    await expect(header).not.toContainText("Latest course");
+    const resultOf = (name: string) =>
+      page.getByTestId("student-row").filter({ hasText: `${name} Dir${tag}` }).getByTestId("row-result");
+    await expect(resultOf("Ann")).toHaveText(/Not set$/);
+    await expect(resultOf("Ben")).toHaveText(/Passed$/);
+    await expect(resultOf("Cal")).toHaveText(/Failed$/);
+
+    const bar = page.getByTestId("batch-results");
+    const tick = (await page.getByTestId("batch-select-all").boundingBox())!;
+    const boxes = [
+      (await page.getByTestId("batch-select-all-control").boundingBox())!,
+      (await page.getByTestId("batch-result").boundingBox())!,
+      (await bar.getByRole("button", { name: "Select students first" }).boundingBox())!,
+    ];
+    const tops = boxes.map((box) => box.y);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(4);
+    expect(Math.abs(tick.y + tick.height / 2 - (boxes[1].y + boxes[1].height / 2))).toBeLessThanOrEqual(4);
   });
 
   test("Assistant does not see batch controls even with course and term filters", async ({ page }) => {
@@ -347,9 +534,8 @@ test.describe("batch pass/fail", () => {
     await registerStudent(student.id, term.id, course.id, "UNSET");
     await signInAndWait(page, await createTestStaff("ASSISTANT"));
     await page.goto("/students");
-    await page.getByLabel("Course").selectOption({ label: `Assist Batch ${tag}` });
-    await page.getByLabel("Term").selectOption({ label: term.label });
-    await page.getByRole("button", { name: "Apply" }).click();
+    await chooseFilter(page, "courseId", course.id);
+    await chooseFilter(page, "termId", term.id);
     await expect(page.getByTestId("batch-results")).toHaveCount(0);
     await expect(page.getByTestId("student-row").first()).toBeVisible();
   });

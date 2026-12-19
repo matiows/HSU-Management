@@ -3,6 +3,7 @@ import {
   DIRECTORY_PAGE_SIZE,
   digitsOnly,
   formatDateOfBirth,
+  directoryHref,
   formatLatestCourseCell,
   formatRegistrationChoice,
   formatStudentName,
@@ -155,6 +156,14 @@ describe("list labels and latest course", () => {
         result: "UNSET",
       }),
     ).toBe("Bible Study · Term A · Not set");
+  });
+
+  it("builds the list address from the filters, leaving out empty ones and page 1", () => {
+    expect(directoryHref(parseDirectoryParams({}))).toBe("/students");
+    const params = { q: "Abebe K", status: "ACTIVE", courseId: "c1", termId: "t1", result: "UNSET", page: "3" };
+    const href = directoryHref(parseDirectoryParams(params));
+    expect(Object.fromEntries(new URL(href, "http://x").searchParams)).toEqual(params);
+    expect(directoryHref(parseDirectoryParams({ status: "ACTIVE", page: "1" }))).toBe("/students?status=ACTIVE");
   });
 
   it("activity is the newer of student updatedAt and latest registration activity", () => {
