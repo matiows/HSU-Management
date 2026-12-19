@@ -866,13 +866,17 @@ order. Spec and tickets: `docs/slices/term-dates/`.
 **Dates**
 
 - Start and end date are required: by the form, the server and the database.
+- The 18 terms on the live site (dates were whole calendar months, not the
+  real ones; no registrations) were deleted on 19 Dec 2026 at the owner's
+  request, so every term is created again with real dates. Students, courses,
+  the bank account and staff stayed.
 - They are the **learning** dates of the term. Registration opening and
   closing times stay separate.
 - Months aren't stored separately; they are worked out from the dates (one
   fact in one place).
 - The dates come from the Admin. HSU's dates aren't exact calendar months, so
-  nothing is pre-filled. The owner will give the real dates; if they show a
-  clear pattern, pre-filling may be proposed then.
+  nothing is pre-filled. If the real dates show a clear pattern, pre-filling
+  may be proposed then.
 - Terms may not overlap; gaps between terms are fine.
 - Dates must include at least some of the months in the term's label;
   otherwise they are refused (catches a wrong year).
@@ -917,5 +921,6 @@ order. Spec and tickets: `docs/slices/term-dates/`.
   PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec).
 - When students can choose between several terms, each shows a tag and its
   start date: "Current" · በመካሄድ ላይ, "Upcoming" · ቀጣይ, e.g. "Upcoming, starts
-  4 Jan 2027". Amharic for "starts" / "started" is still to be approved
-  (ticket 03).
+  4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·
+  በ{date} ተጀምሯል, with Gregorian month names in Amharic letters, e.g.
+  በጃንዋሪ 4፣ 2027 ይጀምራል (the owner left this wording to the agent).

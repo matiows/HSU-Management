@@ -23,7 +23,7 @@ and "latest course by last edit" (student directory).
   shows the real order of their courses, whatever was edited last.
 - Registration for a term closes by its halfway day, and staff see that date.
 - With two terms open, students see which is current and which is upcoming.
-- The database refuses a term without dates.
+- The database refuses a term without dates (from ticket 01 on).
 
 ## Out of scope
 
@@ -37,20 +37,22 @@ and "latest course by last edit" (student directory).
 |---|--------|------------|------|
 | 01 | [Create terms by picking](01-create-terms-by-picking.md) | UI pass 12 | AFK |
 | 02 | [One source of term order](02-term-order.md) | 01 | AFK |
-| 03 | [Registration closes by halfway](03-registration-closes-halfway.md) | 01 | HITL (Amharic wording; live terms) |
-| 04 | [Dates required in the database](04-dates-required-in-database.md) | 01, 02, 03 live | HITL (real dates, production) |
+| 03 | [Registration closes by halfway](03-registration-closes-halfway.md) | 01 | AFK |
 
 ## Order and release
 
 After the UI pass is merged, before Slice 7. Branch `term-dates`, one fresh
-chat per ticket. 01–03 go live in one merge; 04 comes afterwards, because the
-old live code can still save a term without dates.
+chat per ticket, one merge.
 
-**Before 01–03 go live, check the live terms with the owner.** A term already
-past halfway closes to students the moment this is deployed: with dates 1 Nov
-– 31 Dec 2026, Fall 3 closes after 1 Dec 2026. The next term must be open
-first, or students will see "registration is closed".
+**The live site has no terms** since 19 Dec 2026 (deleted at the owner's
+request; backup on the owner's Mac in `.research/backups/`). Until an Admin
+adds and opens a term, students see "registration is closed".
+
+**If terms are added on the live site before this slice is merged,** check
+them with the owner first: a term past its halfway day closes to students the
+moment ticket 03 is deployed.
 
 ## Status
 
-Planned 19 Dec 2026; all tickets todo.
+Planned 19 Dec 2026; all tickets todo. The database rule was first a
+fourth ticket; it moved into 01 once the live terms were deleted.

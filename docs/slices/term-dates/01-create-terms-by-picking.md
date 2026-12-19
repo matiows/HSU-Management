@@ -5,9 +5,16 @@ Type: AFK
 
 ## What it delivers
 An Admin adds one or several terms on one page by picking the academic year
-and term and entering the dates. The site writes the Populi label.
+and term and entering the dates. The site writes the Populi label, and the
+database refuses a term without dates.
 
 ## Acceptance
+- [ ] Migration, first: `startsOn` and `endsOn` NOT NULL, plus a check that
+      the end isn't before the start. It fails and changes nothing if a term
+      has no date; it never fills in a guess. Database test.
+- [ ] "No date" handling is gone from the code, and the seed data, test
+      helpers and scripts always give dates. `scripts/seed-terms.ts` is
+      deleted: it would load whole-month dates again.
 - [ ] Rule tests: the label for each of the six terms matches Populi exactly
       (e.g. 2026-2027 + Spring 1 → `2026-2027: Spring 1 (1-2/2027)`); the next
       missing term after the newest one, also across academic years.
@@ -22,8 +29,7 @@ and term and entering the dates. The site writes the Populi label.
 - [ ] Each row has its fee (pre-filled as today) and courses (every active
       course ticked).
 - [ ] Term page: year and term can change until the first student registers,
-      then are locked. Dates stay editable with the same checks. An old term
-      without dates must get them before anything on that form saves.
+      then are locked. Dates stay editable with the same checks.
 - [ ] The server enforces all of this. Teacher and Assistant are refused.
 - [ ] Rule, database and browser tests (`terms-courses.spec.ts`), 1280px and
       360px.
@@ -35,4 +41,10 @@ and term and entering the dates. The site writes the Populi label.
 - Browser test terms use invented labels (`testTermLabel`) written straight to
   the database. Tests that create a term through the page must now pick one of
   the six; use a far-future academic year so parallel tests don't collide.
-- No database change in this ticket.
+- Production: the owner asked for required dates and had the live terms
+  deleted for it (19 Dec 2026), so this migration may go to production once
+  the ticket passes. First check that no live term lacks a date; if one does,
+  stop and ask. Until the merge, the old live form shows an error if an Admin
+  saves a term without dates.
+- Local terms without dates block the migration: empty the local copy first
+  (test data only).

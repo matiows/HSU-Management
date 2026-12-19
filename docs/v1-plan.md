@@ -76,10 +76,11 @@ on `127.0.0.1` / `localhost`.
   in `docs/slices/ui-pass/`; decisions in `docs/decisions.md` → UI/UX pass.
   One ticket per chat (08 + 11 may share one). The student-form redesign
   (D20) runs in a separate owner chat.
-- **After the UI pass:** Term dates and order (owner, 19 Dec 2026), 4 tickets
+- **After the UI pass:** Term dates and order (owner, 19 Dec 2026), 3 tickets
   in `docs/slices/term-dates/`: labels written by the site, required term
   dates, one term order everywhere, registration closes by halfway.
-  Waiting on the owner: the real start and end date of each term.
+  The live site has no terms since 19 Dec 2026 (deleted at the owner's
+  request); an Admin adds them with their real dates.
 - **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
   January.
 - **Waiting on the owner:** `SEARCH_LIMIT_SECRET` in Vercel, then merging

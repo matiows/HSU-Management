@@ -1,7 +1,7 @@
 # 03: Registration closes by halfway
 Status: todo
 Blocked by: 01
-Type: HITL (Amharic wording; check the live terms before release)
+Type: AFK
 
 ## What it delivers
 A term takes no registrations past the middle of its learning dates, staff
@@ -21,16 +21,17 @@ current and which is upcoming.
 - [ ] Changing a term's dates so that its closing date moves shows the new
       date and asks to confirm; Cancel saves nothing.
 - [ ] Student forms with two or more terms to choose from: each shows
-      "Current" · በመካሄድ ላይ or "Upcoming" · ቀጣይ with its start date. With one
-      term nothing extra shows. Amharic and English, 360px.
+      "Current" · በመካሄድ ላይ or "Upcoming" · ቀጣይ with its start date:
+      "starts {date}" · በ{date} ይጀምራል, "started {date}" · በ{date} ተጀምሯል. With
+      one term nothing extra shows. Amharic and English, 360px.
 - [ ] Rule, database and browser tests.
-
-## Ask the owner first
-- The Amharic for the date part: "starts 4 Jan 2027" / "started 1 Nov 2026".
 
 ## Notes
 - `windowState` in `catalog-rules.ts` is the one place "open" is decided; give
   it the term's dates rather than adding checks around it.
+- Amharic dates: Gregorian months in Amharic letters (ጃንዋሪ, ፌብሩዋሪ, ማርች,
+  ኤፕሪል, ሜይ, ጁን, ጁላይ, ኦገስት, ሴፕቴምበር, ኦክቶበር, ኖቬምበር, ዲሴምበር), e.g.
+  በጃንዋሪ 4፣ 2027 ይጀምራል.
 - Student text in `src/i18n/am.ts` and `en.ts` only.
 - Test terms opened in the past need dates whose halfway day is still ahead.
 - Before release: see "Order and release" in `spec.md`.

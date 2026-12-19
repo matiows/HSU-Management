@@ -32,7 +32,6 @@ job.
   `addPastHistory`), `student-directory-rules.ts` (`latestRegistration` by
   edit time), `existing-student-rules.ts`, `existing-student.ts`,
   `new-student.ts`.
-- Until ticket 04, a term may still lack dates: use its label's months, from
-  one helper that ticket 04 deletes.
+- Every term has dates (ticket 01), so there is no fallback to the label.
 - Existing conflict flags aren't recalculated; they change when a result is
   next saved, as today.
