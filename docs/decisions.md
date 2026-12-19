@@ -964,4 +964,7 @@ Spec and tickets: `docs/slices/ui-fixes/`. Not built yet.
 - **Profile:** empty fields are hidden, without a list of them. Phone and email
   always show, "Not on file" when empty. Replaces "show all imported Populi
   fields" (Slice 4).
+- **Thank-you Save** (ticket 02, owner, 19 Dec 2026): after saving an edit,
+  "Your changes were saved." · "ለውጦችዎ ተቀምጠዋል።" shows beside Edit
+  response.
 - **Order:** these fixes are built before the Term dates slice.

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Field } from "@/components/form-parts";
+import { Field, FormActions, Message } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { studentButtonClass, studentInputClass, studentLinkClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
@@ -22,7 +22,6 @@ import {
   type ScholarshipAnswersDraft,
 } from "@/lib/scholarship-rules";
 import {
-  FormErrorLine,
   scholarshipErrorTexts,
   useFocusFirstError,
   useShowOnAppear,
@@ -308,12 +307,8 @@ function WizardSteps({
     clearSubmitError();
   }
 
-  const submitErrorBlock = submitError && (
-    <div className="space-y-3">
-      <FormErrorLine message={submitError} testId="submit-error" />
-      {closed && <SupportContacts contacts={shownContacts} t={t.support} />}
-    </div>
-  );
+  /** Shown under a refused submit when the form has closed, so the student can ask for help. */
+  const closedContacts = submitError && closed && <SupportContacts contacts={shownContacts} t={t.support} />;
 
   return (
     <section ref={scope} className="space-y-5" data-testid="new-form-wizard">
@@ -392,22 +387,18 @@ function WizardSteps({
           </Field>
 
           {duplicate && (
-            <div
-              ref={duplicateNotice}
-              className="space-y-3 rounded-md border border-danger/30 bg-red-50 p-3"
-              data-testid="duplicate-block"
-            >
-              <p role="alert" className="text-14 text-danger">
-                {copy.duplicate.message}
-              </p>
-              <Link
-                href="/register/existing"
-                className={`inline-flex min-h-11 items-center text-14 font-medium sm:min-h-10 ${studentLinkClass}`}
-                data-testid="existing-form-link"
-              >
-                {copy.duplicate.existingLink}
-              </Link>
-              <SupportContacts contacts={shownContacts} t={t.support} />
+            <div ref={duplicateNotice} className="scroll-mt-20 scroll-mb-4">
+              <Message type="error" size="student" testId="duplicate-block">
+                <p role="alert">{copy.duplicate.message}</p>
+                <Link
+                  href="/register/existing"
+                  className={`inline-flex min-h-11 items-center font-medium sm:min-h-10 ${studentLinkClass}`}
+                  data-testid="existing-form-link"
+                >
+                  {copy.duplicate.existingLink}
+                </Link>
+                <SupportContacts contacts={shownContacts} t={t.support} />
+              </Message>
             </div>
           )}
 
@@ -487,9 +478,7 @@ function WizardSteps({
             testId="scholarship-checkbox"
           />
 
-          {submitErrorBlock}
-
-          <div className="flex flex-wrap gap-2">
+          <FormActions size="student" error={submitError} errorTestId="submit-error">
             <button
               type="button"
               className={studentButtonClass("secondary")}
@@ -511,7 +500,8 @@ function WizardSteps({
                   ? copy.actions.submitting
                   : copy.actions.submit}
             </button>
-          </div>
+          </FormActions>
+          {closedContacts}
         </div>
       )}
 
@@ -524,9 +514,7 @@ function WizardSteps({
             errors={attempted ? scholarshipErrorTexts(scholarshipAnswers, copy.errors) : undefined}
           />
 
-          {submitErrorBlock}
-
-          <div className="flex flex-wrap gap-2">
+          <FormActions size="student" error={submitError} errorTestId="submit-error">
             <button
               type="button"
               className={studentButtonClass("secondary")}
@@ -544,7 +532,8 @@ function WizardSteps({
             >
               {busy ? copy.actions.submitting : copy.actions.submit}
             </button>
-          </div>
+          </FormActions>
+          {closedContacts}
         </div>
       )}
 

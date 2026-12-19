@@ -2,7 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useRef, useState } from "react";
-import { Dialog, Field } from "@/components/form-parts";
+import { Dialog, Field, Message, PoliteRegion } from "@/components/form-parts";
 import { studentButtonClass, studentCheckboxClass, studentInputClass, studentTextareaClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
 import { validateReceiptFile } from "@/lib/payment-display-rules";
@@ -288,35 +288,43 @@ export function PaymentBlock({
             />
           )}
         </Field>
-        {receipt.uploading && (
-          <p className="text-14 text-muted" data-testid="receipt-uploading">
-            {copy.receiptUploading}
-          </p>
-        )}
-        {uploaded && (
-          <div className="flex flex-wrap items-center gap-2" data-testid="receipt-ready">
-            <p className="text-14 text-foreground">
-              {copy.receiptReady}
-              {receipt.receiptName ? ` (${receipt.receiptName})` : ""}
-            </p>
-            <button
-              type="button"
-              className={studentButtonClass("secondary")}
-              onClick={() => receiptInput.current?.click()}
-              data-testid="receipt-replace"
-            >
-              {copy.receiptReplace}
-            </button>
-            <button
-              type="button"
-              className={studentButtonClass("secondary")}
-              onClick={receipt.clear}
-              data-testid="receipt-remove"
-            >
-              {copy.receiptRemove}
-            </button>
-          </div>
-        )}
+        {/* Says politely when the upload starts and when it is done. */}
+        <div className="flex flex-wrap items-center gap-2" data-testid={uploaded ? "receipt-ready" : undefined}>
+          <PoliteRegion shown={receipt.uploading ? "uploading" : uploaded ? receipt.tempPath : null}>
+            {receipt.uploading ? (
+              <Message type="info" size="student" testId="receipt-uploading">
+                {copy.receiptUploading}
+              </Message>
+            ) : uploaded ? (
+              <Message type="success" size="student" testId="receipt-ready-message">
+                <p className="break-all">
+                  {copy.receiptReady}
+                  {receipt.receiptName ? ` (${receipt.receiptName})` : ""}
+                </p>
+              </Message>
+            ) : null}
+          </PoliteRegion>
+          {uploaded && (
+            <>
+              <button
+                type="button"
+                className={studentButtonClass("secondary")}
+                onClick={() => receiptInput.current?.click()}
+                data-testid="receipt-replace"
+              >
+                {copy.receiptReplace}
+              </button>
+              <button
+                type="button"
+                className={studentButtonClass("secondary")}
+                onClick={receipt.clear}
+                data-testid="receipt-remove"
+              >
+                {copy.receiptRemove}
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </>
   );

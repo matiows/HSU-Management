@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FormError } from "@/components/form-parts";
 import type { Messages } from "@/i18n";
 import { scholarshipAnswerErrors, type ScholarshipAnswersDraft } from "@/lib/scholarship-rules";
 
@@ -45,15 +46,9 @@ export function useShowOnAppear<T extends HTMLElement>(shown: unknown) {
   return ref;
 }
 
-/** An error about the whole form (not one field), next to its buttons. */
+/** An error about the whole form (not one field), in the shared style, next to its buttons. */
 export function FormErrorLine({ message, testId }: { message: string | null; testId: string }) {
-  const ref = useShowOnAppear<HTMLParagraphElement>(message);
-  if (!message) return null;
-  return (
-    <p ref={ref} role="alert" className="text-14 text-danger" data-testid={testId}>
-      {message}
-    </p>
-  );
+  return <FormError message={message} size="student" testId={testId} />;
 }
 
 export type ScholarshipErrorTexts = Partial<Record<keyof ScholarshipAnswersDraft, string>>;

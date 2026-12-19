@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Message } from "@/components/form-parts";
 import { studentLinkClass } from "@/components/styles";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { fillText, type Lang, type Messages } from "@/i18n";
@@ -102,9 +103,9 @@ function Wizard({
 
           {picked.kind === "blocked" ? (
             <div data-testid={`block-${picked.reason.toLowerCase().replace(/_/g, "-")}`}>
-              <p className="text-14 text-foreground" data-testid="block-message">
+              <Message type="info" size="student" testId="block-message">
                 {blockMessage(picked, lang, copy.blocks)}
-              </p>
+              </Message>
             </div>
           ) : (
             <ExistingSteps

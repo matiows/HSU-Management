@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { fieldErrorProps } from "@/components/form-parts";
+import { FieldErrorText, fieldErrorProps } from "@/components/form-parts";
 import type { Lang, Messages } from "@/i18n";
 import type { ExistingCardOption } from "@/lib/existing-student";
 
@@ -74,11 +74,7 @@ export function CourseCards({
           );
         })}
       </div>
-      {error && (
-        <p id={errorId} role="alert" className="text-14 text-danger" data-testid="field-error">
-          {error}
-        </p>
-      )}
+      {error && <FieldErrorText id={errorId} message={error} size="student" />}
     </div>
   );
 }

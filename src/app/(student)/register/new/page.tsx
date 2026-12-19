@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Message } from "@/components/form-parts";
 import { SupportContacts } from "@/components/support-contacts";
 import { getLangAndMessages } from "@/i18n/server";
 import { getNewFormEligibility } from "@/lib/new-student";
@@ -28,7 +29,9 @@ export default async function NewStudentRegistrationPage() {
     return (
       <section className="space-y-4" data-testid="new-form-closed">
         <h1 className="text-2xl font-semibold text-brand">{t.pages.registerNew.title}</h1>
-        <p className="text-15 text-muted">{t.newForm.closed.body}</p>
+        <Message type="info" size="student" testId="new-form-closed-message">
+          {t.newForm.closed.body}
+        </Message>
         <SupportContacts contacts={contacts} t={t.support} />
       </section>
     );

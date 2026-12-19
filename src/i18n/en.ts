@@ -137,6 +137,7 @@ export const en: Messages = {
       close: "Close",
       save: "Save",
       saving: "Saving…",
+      saved: "Your changes were saved.",
       cancel: "Cancel registration",
       cancelConfirmTitle: "Cancel this registration?",
       cancelConfirmBody: "This registration will be removed. You can register again later if you need to.",

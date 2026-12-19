@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useImperativeHandle, useRef, useState, useTransition, type Ref } from "react";
-import { Field } from "@/components/form-parts";
+import { Field, FormActions } from "@/components/form-parts";
 import { studentButtonClass, studentInputClass, studentTextareaClass } from "@/components/styles";
 import { fillText, type Lang, type Messages } from "@/i18n";
 import type { ExistingPickState } from "@/lib/existing-student";
@@ -19,7 +19,6 @@ import {
   type ScholarshipAnswersDraft,
 } from "@/lib/scholarship-rules";
 import {
-  FormErrorLine,
   scholarshipErrorTexts,
   useFocusFirstError,
   useTopOnChange,
@@ -225,8 +224,6 @@ export function ExistingSteps({
     setSubmitError(null);
   }
 
-  const errorLine = <FormErrorLine message={submitError} testId="submit-error" />;
-
   return (
     <div ref={scope} className="space-y-4">
       <p className="text-14 text-muted" data-testid="existing-step-label">
@@ -389,9 +386,7 @@ export function ExistingSteps({
             testId="scholarship-checkbox"
           />
 
-          {errorLine}
-
-          <div className="flex flex-wrap gap-2">
+          <FormActions size="student" error={submitError} errorTestId="submit-error">
             {previous && (
               <button
                 type="button"
@@ -411,7 +406,7 @@ export function ExistingSteps({
             >
               {considerMe ? newCopy.actions.continue : busy ? newCopy.actions.submitting : newCopy.actions.submit}
             </button>
-          </div>
+          </FormActions>
         </div>
       )}
 
@@ -423,8 +418,7 @@ export function ExistingSteps({
             onChange={setAnswer}
             errors={attempted ? scholarshipErrorTexts(answers, newCopy.errors) : undefined}
           />
-          {errorLine}
-          <div className="flex flex-wrap gap-2">
+          <FormActions size="student" error={submitError} errorTestId="submit-error">
             <button
               type="button"
               className={studentButtonClass("secondary")}
@@ -442,7 +436,7 @@ export function ExistingSteps({
             >
               {busy ? newCopy.actions.submitting : newCopy.actions.submit}
             </button>
-          </div>
+          </FormActions>
         </div>
       )}
 

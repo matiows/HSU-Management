@@ -220,6 +220,7 @@ export async function expectFieldError(field: Locator, message: string) {
   const error = field.page().locator(`[id="${id}"]`);
   await expect(error).toBeVisible();
   await expect(error).toHaveText(message);
+  await expect(error.locator('svg[data-icon="error"]'), "field error has its icon").toHaveCount(1);
   const group = (await field.getAttribute("role")) === "radiogroup";
   await expect(group ? field.getByRole("radio").first() : field).toHaveCSS("border-top-color", "rgb(180, 35, 24)");
   expect((await error.boundingBox())!.y).toBeGreaterThanOrEqual((await field.boundingBox())!.y);

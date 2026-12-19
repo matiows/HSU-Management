@@ -84,6 +84,12 @@ a slice may change them with a new migration.
   if a bar's height changes), and locks the page behind any open `<dialog>`
   (`showModal`). Scrolling panels get `overscroll-contain`. Browser tests:
   `expectFixedBar`, `expectFocusedLabelBelowBar`, `expectPageBehindLocked`.
+- **Student messages**: the same `Message` / `FormActions` / `FormError` /
+  `FormSuccess` with `size="student"`; field errors with `<Field size="student"
+  error>` or `FieldErrorText` (icon included). Thank-you pages keep Save /
+  Cancel results in the panel (`ThanksNotice`, `ThanksButtons`,
+  `ThanksLeftoverError` in `register/shared/thanks-parts.tsx`), since saving
+  rebuilds the edit block.
 - **Student form errors**: `<Field error={…}>{(field) => <input {...field} />}</Field>`
   shows the message under the control and links it (`aria-invalid`,
   `aria-describedby`, red border). Buttons stay enabled except while sending

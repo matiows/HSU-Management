@@ -14,6 +14,7 @@ import {
   type DateParts,
   type YearRange,
 } from "@/lib/date-rules";
+import { FieldErrorText } from "./form-parts";
 import { inputClass } from "./styles";
 
 const PARTS: DatePart[] = ["day", "month", "year"];
@@ -133,11 +134,7 @@ export function DateSelect({
           </select>
         ))}
       </div>
-      {showProblem && (
-        <p id={messageId} data-testid="date-problem" className="text-12 text-danger">
-          {showProblem}
-        </p>
-      )}
+      {showProblem && <FieldErrorText id={messageId} message={showProblem} testId="date-problem" role={null} />}
     </fieldset>
   );
 }

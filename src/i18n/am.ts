@@ -136,6 +136,7 @@ export const am = {
       close: "ዝጋ",
       save: "አስቀምጥ",
       saving: "በማስቀመጥ ላይ…",
+      saved: "ለውጦችዎ ተቀምጠዋል።",
       cancel: "ምዝገባ ሰርዝ",
       cancelConfirmTitle: "ምዝገባው ይሰረዝ?",
       cancelConfirmBody: "ይህ ምዝገባ ይሰረዛል። ከፈለጉ በኋላ እንደገና መመዝገብ ይችላሉ።",

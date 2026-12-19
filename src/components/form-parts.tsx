@@ -42,18 +42,47 @@ export function Field({
         <span className={`block font-medium text-brand ${student ? "text-14" : "text-12"}`}>{label}</span>
         {typeof children === "function" ? children(fieldErrorProps(error, errorId)) : children}
       </label>
-      {error && (
-        <p
-          id={errorId}
-          role="alert"
-          className={`${student ? "text-14" : "text-12"} text-danger`}
-          data-testid={errorTestId}
-        >
-          {error}
-        </p>
-      )}
+      {error && <FieldErrorText id={errorId} message={error} size={size} testId={errorTestId} />}
       {hint && <p className={student ? "text-13 text-muted" : "text-12 text-faint"}>{hint}</p>}
     </div>
+  );
+}
+
+export type MessageSize = "staff" | "student";
+
+/**
+ * The message under one field, with the error icon. Give the control `aria-describedby={id}` (see
+ * `fieldErrorProps`). `role="alert"` unless the control announces it some other way.
+ */
+export function FieldErrorText({
+  id,
+  message,
+  size = "staff",
+  testId = "field-error",
+  role = "alert",
+}: {
+  id: string;
+  message: string;
+  size?: MessageSize;
+  testId?: string;
+  role?: "alert" | null;
+}) {
+  const student = size === "student";
+  return (
+    <p
+      id={id}
+      role={role ?? undefined}
+      className={`flex items-start gap-1.5 text-danger ${student ? "text-14" : "text-12"}`}
+      data-testid={testId}
+    >
+      <CircleAlert
+        aria-hidden
+        data-icon="error"
+        className={`shrink-0 ${student ? "mt-[3px] size-4" : "mt-[2px] size-3.5"}`}
+        strokeWidth={2.25}
+      />
+      <span className="min-w-0">{message}</span>
+    </p>
   );
 }
 
@@ -180,17 +209,31 @@ export function Message({
   children,
   testId,
   role,
+  size = "staff",
 }: {
   type: MessageType;
   title?: string;
   children?: React.ReactNode;
   testId?: string;
   role?: "alert";
+  /** `student`: the student forms' text size, a little roomier. */
+  size?: MessageSize;
 }) {
   const { Icon, box, icon } = MESSAGE_LOOK[type];
+  const student = size === "student";
   return (
-    <div role={role} data-type={type} data-testid={testId} className={`flex min-w-0 items-start gap-2 rounded-md border px-3 py-1.5 text-13 ${box}`}>
-      <Icon aria-hidden data-icon={type} className={`mt-[3px] size-3.5 shrink-0 ${icon}`} strokeWidth={2.25} />
+    <div
+      role={role}
+      data-type={type}
+      data-testid={testId}
+      className={`flex min-w-0 items-start gap-2 rounded-md border ${student ? "px-3 py-2 text-14" : "px-3 py-1.5 text-13"} ${box}`}
+    >
+      <Icon
+        aria-hidden
+        data-icon={type}
+        className={`shrink-0 ${student ? "mt-[3px] size-4" : "mt-[3px] size-3.5"} ${icon}`}
+        strokeWidth={2.25}
+      />
       <div className="min-w-0 space-y-2">
         {title && <p className="font-medium">{title}</p>}
         {children}
@@ -217,12 +260,20 @@ export function useBringOnScreen<T extends HTMLElement>(shown: unknown) {
 const ON_SCREEN_MARGINS = "scroll-mt-20 scroll-mb-4";
 
 /** A whole-form error. Screen readers read it out at once; it stays until the next try. */
-export function FormError({ message }: { message?: string }) {
+export function FormError({
+  message,
+  size,
+  testId = "form-error",
+}: {
+  message?: string | null;
+  size?: MessageSize;
+  testId?: string;
+}) {
   const ref = useBringOnScreen<HTMLDivElement>(message);
   if (!message) return null;
   return (
     <div ref={ref} className={`min-w-0 ${ON_SCREEN_MARGINS}`}>
-      <Message type="error" role="alert" testId="form-error">
+      <Message type="error" role="alert" testId={testId} size={size}>
         {message}
       </Message>
     </div>
@@ -262,11 +313,19 @@ export function PoliteRegion({
   );
 }
 
-export function FormSuccess({ message }: { message?: string }) {
+export function FormSuccess({
+  message,
+  size,
+  testId = "form-success",
+}: {
+  message?: string | null;
+  size?: MessageSize;
+  testId?: string;
+}) {
   return (
     <PoliteRegion shown={message}>
       {message ? (
-        <Message type="success" testId="form-success">
+        <Message type="success" testId={testId} size={size}>
           {message}
         </Message>
       ) : null}
@@ -295,17 +354,23 @@ export function FormActions({
   error,
   success,
   className = "",
+  size,
+  errorTestId,
+  successTestId,
 }: {
   children: React.ReactNode;
-  error?: string;
-  success?: string;
+  error?: string | null;
+  success?: string | null;
   className?: string;
+  size?: MessageSize;
+  errorTestId?: string;
+  successTestId?: string;
 }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
-      <FormError message={error} />
-      <FormSuccess message={success} />
+      <div className={`flex flex-wrap items-center ${size === "student" ? "gap-3" : "gap-2"}`}>{children}</div>
+      <FormError message={error} size={size} testId={errorTestId} />
+      <FormSuccess message={success} size={size} testId={successTestId} />
     </div>
   );
 }

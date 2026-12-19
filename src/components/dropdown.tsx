@@ -3,6 +3,7 @@
 import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { FieldErrorText } from "./form-parts";
 import { inputClass } from "./styles";
 
 export type DropdownOption = { value: string; label: string };
@@ -188,11 +189,7 @@ export function Dropdown({
         autoComplete="off"
         className="sr-only"
       />
-      {problem && (
-        <p id={problemId} role="alert" data-testid="field-error" className="text-12 text-danger">
-          {problem}
-        </p>
-      )}
+      {problem && <FieldErrorText id={problemId} message={problem} />}
       {hint && (
         <p id={hintId} className="text-12 text-faint">
           {hint}
