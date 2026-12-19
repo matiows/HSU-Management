@@ -1,9 +1,11 @@
 import { ActionMessages, MessageSlot } from "@/components/action-messages";
+import { TriangleAlert } from "lucide-react";
+import { Message } from "@/components/form-parts";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
 import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
-import { SCHOLARSHIP_CLAIM_LABEL } from "@/lib/student-page-rules";
+import { SCHOLARSHIP_CLAIM_LABEL, claimPaymentLines } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { directoryFilterOptions, getStudentPage, listStudentChangeHistory } from "@/lib/students";
 import { ChangeHistoryPanel } from "../change-history";
@@ -53,6 +55,16 @@ function HeaderContact({ label, value }: { label: string; value: string }) {
       <dt className="text-muted">{label}</dt>
       <dd className="min-w-0 break-words text-brand">{value}</dd>
     </div>
+  );
+}
+
+/** A flag on its history row, in the warning colour of the flag boxes above. */
+function FlagLine({ testId, children }: { testId: string; children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-1 text-12 font-medium text-[#8a6a00]" data-testid={testId}>
+      <TriangleAlert aria-hidden className="mt-[2px] size-3 shrink-0" strokeWidth={2.25} />
+      <span className="min-w-0">{children}</span>
+    </p>
   );
 }
 
@@ -116,20 +128,25 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         {conflicts.length > 0 ? (
           <SettingsSection
             title="Result conflicts"
-            description="A saved result no longer fits a later course choice. Resolve after checking."
+            description={
+              canEditResults
+                ? "A saved result no longer fits a later course choice. Check it, then mark it as checked."
+                : "A saved result no longer fits a later course choice. A Teacher or Admin checks it."
+            }
           >
-            <ul className="space-y-4" data-testid="conflict-list">
+            <ul className="space-y-3" data-testid="conflict-list">
               {conflicts.map((flag) => (
-                <li key={flag.id} className="rounded-md border border-line p-3" data-testid="conflict-flag">
-                  {canEditResults ? (
-                    <ResolveConflictForm
-                      studentId={student.id}
-                      flagId={flag.id}
-                      displayNote={flag.displayNote}
-                    />
-                  ) : (
-                    <p className="text-brand">{flag.displayNote}</p>
-                  )}
+                <li key={flag.id}>
+                  <Message type="warning" title="Result conflict" testId="conflict-flag">
+                    <p className="whitespace-pre-line break-words">{flag.displayNote}</p>
+                    {canEditResults ? (
+                      <ResolveConflictForm
+                        studentId={student.id}
+                        flagId={flag.id}
+                        displayNote={flag.displayNote}
+                      />
+                    ) : null}
+                  </Message>
                 </li>
               ))}
             </ul>
@@ -141,29 +158,35 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             title="Scholarship claims"
             description={
               canResolveClaims
-                ? "The student ticked “I already have a scholarship” on the Existing student form. Check the scholarship, then resolve."
-                : "The student ticked “I already have a scholarship” on the Existing student form. An Admin checks and resolves it."
+                ? "The student ticked “I already have a scholarship” on the Existing student form. Check the scholarship, then mark it as checked."
+                : "The student ticked “I already have a scholarship” on the Existing student form. An Admin checks it."
             }
           >
-            <ul className="space-y-4" data-testid="scholarship-claim-list">
-              {scholarshipClaims.map((claim) => (
-                <li key={claim.id} className="space-y-2 rounded-md border border-line p-3" data-testid="scholarship-claim-flag">
-                  <div>
-                    <p className="font-medium text-brand">{claim.label}</p>
-                    <p className="break-words text-12 text-muted">
-                      {claim.courseNameEn} · {claim.termLabel}
-                    </p>
-                  </div>
-                  {canResolveClaims ? (
-                    <ResolveScholarshipClaimForm
-                      studentId={student.id}
-                      flagId={claim.id}
-                      label={claim.label}
-                      detail={`${claim.courseNameEn} · ${claim.termLabel}`}
-                    />
-                  ) : null}
-                </li>
-              ))}
+            <ul className="space-y-3" data-testid="scholarship-claim-list">
+              {scholarshipClaims.map((claim) => {
+                const payment = claimPaymentLines(claim.hasReceipt);
+                return (
+                  <li key={claim.id}>
+                    <Message type="warning" title={claim.label} testId="scholarship-claim-flag">
+                      <p className="break-words">
+                        {claim.courseNameEn} · {claim.termLabel}
+                      </p>
+                      <ul className="space-y-0.5" data-testid="scholarship-claim-payment">
+                        <li>{payment.receipt}</li>
+                        <li className={payment.onHold ? "font-medium" : undefined}>{payment.hold}</li>
+                      </ul>
+                      {canResolveClaims ? (
+                        <ResolveScholarshipClaimForm
+                          studentId={student.id}
+                          flagId={claim.id}
+                          label={claim.label}
+                          detail={`${claim.courseNameEn} · ${claim.termLabel}`}
+                        />
+                      ) : null}
+                    </Message>
+                  </li>
+                );
+              })}
             </ul>
           </SettingsSection>
         ) : null}
@@ -233,16 +256,14 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                         </p>
                         <div className="min-w-0 space-y-1 pt-1 empty:hidden lg:col-start-4 lg:row-start-2 lg:pt-0">
                           {row.unresolvedConflictCount > 0 ? (
-                            <p className="text-12 text-danger" data-testid="history-conflict">
+                            <FlagLine testId="history-conflict">
                               {row.unresolvedConflictCount === 1
                                 ? "Has a result conflict"
                                 : `${row.unresolvedConflictCount} result conflicts`}
-                            </p>
+                            </FlagLine>
                           ) : null}
                           {row.scholarshipClaimCount > 0 ? (
-                            <p className="text-12 text-danger" data-testid="history-scholarship-claim">
-                              {SCHOLARSHIP_CLAIM_LABEL}
-                            </p>
+                            <FlagLine testId="history-scholarship-claim">{SCHOLARSHIP_CLAIM_LABEL}</FlagLine>
                           ) : null}
                           {canEditResults && row.choice === "STAFF_SELECTED" ? (
                             <DeleteHistoryForm

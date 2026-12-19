@@ -252,6 +252,8 @@ export type StudentScholarshipClaim = {
   label: string;
   termLabel: string;
   courseNameEn: string;
+  /** A receipt came with the registration (no receipt → on hold until they pay). */
+  hasReceipt: boolean;
 };
 
 export type StudentPage = {
@@ -539,6 +541,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
             select: { id: true, type: true, note: true, registrationId: true },
             orderBy: { createdAt: "asc" },
           },
+          _count: { select: { payments: true } },
         },
       },
     },
@@ -579,18 +582,19 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
       scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
       feedback: feedback.get(reg.id) ?? [],
     }));
-  const scholarshipClaims: StudentScholarshipClaim[] = history.flatMap((row) =>
-    student.registrations
-      .find((reg) => reg.id === row.id)!
-      .flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH")
+  const scholarshipClaims: StudentScholarshipClaim[] = history.flatMap((row) => {
+    const reg = student.registrations.find((r) => r.id === row.id)!;
+    return reg.flags
+      .filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH")
       .map((flag) => ({
         id: flag.id,
         registrationId: row.id,
         label: SCHOLARSHIP_CLAIM_LABEL,
         termLabel: row.termLabel,
         courseNameEn: row.courseNameEn,
-      })),
-  );
+        hasReceipt: reg._count.payments > 0,
+      }));
+  });
 
   return {
     id: student.id,

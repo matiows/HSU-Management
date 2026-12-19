@@ -7,7 +7,15 @@ import {
   resolveScholarshipClaim,
 } from "@/lib/students";
 import { createStaff, db, resetDatabase } from "./helpers";
-import { NOW, addHistory, createCatalog, createStudent, createTermWith, type Courses } from "./existing-helpers";
+import {
+  NOW,
+  addHistory,
+  createCatalog,
+  createStudent,
+  createTermWith,
+  receipt,
+  type Courses,
+} from "./existing-helpers";
 
 /** Slice 6 ticket 06: staff side of the Existing form (feedback on history, scholarship claim flag). */
 
@@ -20,12 +28,15 @@ function input(
 }
 
 /** A student who passed Bible Study, then used the Existing form with the tick and feedback. */
-async function claimedScholarship(feedback: ExistingFormSubmitInput["feedback"] = { rating: "4", comment: "More examples" }) {
+async function claimedScholarship(
+  feedback: ExistingFormSubmitInput["feedback"] = { rating: "4", comment: "More examples" },
+  extra: Partial<ExistingFormSubmitInput> = {},
+) {
   const student = await createStudent({ firstName: "Selam", lastName: "Tesfaye" });
   const previous = await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");
   const term = await createTermWith([courses.science.id], { open: true, label: "2026-2027: Fall 3 (staff-06)" });
   const submitted = await submitExistingStudentForm(
-    input({ studentId: student.id, termId: term.id, courseId: courses.science.id, hasScholarship: true, feedback }),
+    input({ studentId: student.id, termId: term.id, courseId: courses.science.id, hasScholarship: true, feedback, ...extra }),
     NOW,
   );
   if (!submitted.ok) throw new Error(`submit failed: ${submitted.error}`);
@@ -83,9 +94,10 @@ describe("student page: \"I already have a scholarship\" flag", () => {
       {
         id: flag.id,
         registrationId,
-        label: "Claims a scholarship: none on file",
+        label: "Says they have a scholarship, but none is on file",
         termLabel: "2026-2027: Fall 3 (staff-06)",
         courseNameEn: "Science and Religion",
+        hasReceipt: false,
       },
     ]);
     const row = page!.history.find((r) => r.id === registrationId)!;
@@ -94,6 +106,12 @@ describe("student page: \"I already have a scholarship\" flag", () => {
     // Not mixed into the result conflicts.
     expect(page!.conflicts).toEqual([]);
     expect(row.unresolvedConflictCount).toBe(0);
+  });
+
+  it("says whether a receipt came with the claim", async () => {
+    const { student } = await claimedScholarship(null, await receipt());
+    const page = await getStudentPage(student.id);
+    expect(page!.scholarshipClaims).toMatchObject([{ hasReceipt: true }]);
   });
 
   it("hides a flag once it is resolved (e.g. the student unticked on the edit link)", async () => {
@@ -129,7 +147,7 @@ describe("resolveScholarshipClaim", () => {
       });
 
       const history = await listStudentChangeHistory(student.id);
-      expect(history.entries.map((e) => e.summary)).toContain("Resolved a scholarship claim");
+      expect(history.entries.map((e) => e.summary)).toContain("Marked a scholarship claim as checked");
       expect((await getStudentPage(student.id))!.scholarshipClaims).toEqual([]);
     });
   }
@@ -151,7 +169,7 @@ describe("resolveScholarshipClaim", () => {
       const result = await resolveScholarshipClaim(actor.id, flag.id, "Trying");
       expect(result).toEqual({
         ok: false,
-        error: "Only Admins and Super Admins can resolve scholarship claims.",
+        error: "Only Admins and Super Admins can mark scholarship claims as checked.",
       });
       expect(await db.staffFlag.findUniqueOrThrow({ where: { id: flag.id } })).toMatchObject({
         resolved: false,

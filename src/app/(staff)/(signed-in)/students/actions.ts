@@ -79,7 +79,7 @@ export async function resolveConflictAction(studentId: string, _state: FormState
   const result = await resolveResultConflict(actor.id, flagId, note);
   if (!result.ok) return { error: result.error, values: { resolveNote: note } };
   refreshStudent(studentId);
-  return { message: "Conflict resolved." };
+  return { message: "Result conflict marked as checked." };
 }
 
 export async function resolveScholarshipClaimAction(
@@ -94,7 +94,7 @@ export async function resolveScholarshipClaimAction(
   const result = await resolveScholarshipClaim(staff.id, flagId, note);
   if (!result.ok) return { error: result.error, values: { resolveNote: note } };
   refreshStudent(studentId);
-  return { message: "Scholarship claim resolved." };
+  return { message: "Scholarship claim marked as checked." };
 }
 
 export async function batchSetResultsAction(_state: FormState, formData: FormData): Promise<FormState> {

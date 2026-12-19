@@ -11,6 +11,8 @@ import {
   dropdownChoices,
   expectBoxesFit,
   expectDate,
+  expectBeside,
+  expectMessageType,
   expectNoSidewaysScroll,
   expectPicked,
   expectTapArea,
@@ -615,7 +617,24 @@ test.describe("student status and result", () => {
     await expect(page.getByTestId("history-row")).toContainText("Passed");
   });
 
-  test("Teacher sees a conflict flag after a contradictory result and can resolve it", async ({ page }) => {
+  test("Assistant sees a conflict warning without the Mark as checked button", async ({ page }) => {
+    const course = await createTestCourse(`${tag}A`, `Warn Bible ${tag}`);
+    const term = await createTestTerm(testTermLabel(`${tag}w`), [course.id]);
+    const student = await createDirectoryStudent({ firstName: "Warn", lastName: `Only${tag}`, status: "ACTIVE" });
+    const registration = await registerStudent(student.id, term.id, course.id, "FAILED");
+    await db.staffFlag.create({
+      data: { type: "RESULT_CONFLICT", registrationId: registration.id, note: `Later course no longer fits ${tag}` },
+    });
+
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/students/${student.id}`);
+    const flag = page.getByTestId("conflict-flag");
+    await expectMessageType(flag, "warning");
+    await expect(flag).toContainText(`Later course no longer fits ${tag}`);
+    await expect(page.getByTestId("conflict-list").getByRole("button")).toHaveCount(0);
+  });
+
+  test("Teacher sees a conflict warning after a contradictory result and marks it as checked", async ({ page }) => {
     test.setTimeout(60_000);
     const bible = await createTestCourse(`${tag}B`, `Conflict Bible ${tag}`);
     const science = await createTestCourse(`${tag}S`, `Conflict Science ${tag}`);
@@ -649,18 +668,36 @@ test.describe("student status and result", () => {
     await saveResults(page);
 
     await expect(page.getByTestId("conflict-list")).toBeVisible();
-    await expect(page.getByTestId("conflict-flag")).toContainText(`Conflict Science ${tag}`);
+    const flag = page.getByTestId("conflict-flag");
+    await expect(flag).toContainText(`Conflict Science ${tag}`);
+    await expectMessageType(flag, "warning");
     await expect(firstRow.getByTestId("history-conflict")).toContainText("result conflict");
 
-    const resolve = page.getByTestId("resolve-conflict-form");
-    await resolve.getByLabel("Resolve note (optional)").fill("Checked with registrar");
-    await resolve.getByRole("button", { name: "Resolve" }).click();
-    await page.getByRole("dialog", { name: "Resolve this conflict?" }).getByRole("button", { name: "Resolve" }).click();
+    const form = flag.getByTestId("mark-checked-form");
+    const button = form.getByRole("button", { name: "Mark as checked" });
+    await expectBeside(form.getByTestId("mark-checked-hint"), button);
+    await expect(form.getByTestId("mark-checked-hint")).toHaveText(
+      "This only removes the reminder. It doesn't change the registration or message the student.",
+    );
+    await expect(form.getByLabel("Note (optional)")).toHaveCount(0);
+    await form.getByRole("button", { name: "Add a note" }).click();
+    await form.getByLabel("Note (optional)").fill("Checked with registrar");
+    await button.click();
+    await page
+      .getByRole("dialog", { name: "Mark this result conflict as checked?" })
+      .getByRole("button", { name: "Mark as checked" })
+      .click();
     await expect(page.getByTestId("conflict-list")).toHaveCount(0);
     // The flag is gone, so its message shows at the top of its section.
     const resolved = page.getByTestId("flags-message").getByTestId("form-success");
-    await expect(resolved).toHaveText("Conflict resolved.");
+    await expect(resolved).toHaveText("Result conflict marked as checked.");
     await expect(resolved).toBeInViewport();
+    const saved = await db.staffFlag.findFirstOrThrow({
+      where: { registration: { studentId: student.id }, type: "RESULT_CONFLICT" },
+    });
+    expect(saved).toMatchObject({ resolved: true, note: expect.stringContaining("Resolved: Checked with registrar") });
+    await page.reload();
+    await expect(page.getByTestId("change-history")).toContainText("Marked a result conflict as checked");
   });
 });
 

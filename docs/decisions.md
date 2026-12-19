@@ -973,4 +973,8 @@ Spec and tickets: `docs/slices/ui-fixes/`. Not built yet.
   182px, too narrow for a whole date). The term page's Registration and
   Details panels are wider (512px instead of 448px), so Opens / Closes fit on
   one line on computers; where there is no room the time goes under the date.
+- **On hold** (ticket 09, owner, 20 Dec 2026): a scholarship claim box says
+  the registration is on hold exactly when no receipt came with it, matching
+  what the student was told ("stays on hold until you pay"). With a receipt:
+  "Receipt uploaded, waiting for review" and "Not on hold: they paid".
 - **Order:** these fixes are built before the Term dates slice.

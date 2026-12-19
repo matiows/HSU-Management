@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   buttonClass,
@@ -21,6 +21,7 @@ import {
 import { DateSelect } from "@/components/date-select";
 import { Dropdown } from "@/components/dropdown";
 import { PROFILE_FIELD_LABELS, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
+import { MARK_CHECKED_HINT } from "@/lib/student-page-rules";
 import {
   addHistoryAction,
   deleteHistoryAction,
@@ -61,6 +62,81 @@ export function StatusForm({
   );
 }
 
+/**
+ * "Mark as checked" on a flag box (UI fixes 09): it only hides the flag. The optional note opens
+ * from "Add a note". Once checked, the box (and this form) is gone, so the success shows in the
+ * page's "flags" slot.
+ */
+function MarkCheckedForm({
+  flagId,
+  submit,
+  confirmTitle,
+  confirmBody,
+}: {
+  flagId: string;
+  submit: (previous: FormState, formData: FormData) => Promise<FormState>;
+  confirmTitle: string;
+  confirmBody: string;
+}) {
+  const show = useShowMessage();
+  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
+    const result = await submit(previous, formData);
+    if (result?.message) show("flags", result);
+    return result;
+  }, undefined as FormState);
+  const keptNote = state?.values?.resolveNote ?? "";
+  const [noteOpen, setNoteOpen] = useState(false);
+  const showNote = noteOpen || keptNote !== "";
+  const note = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (noteOpen) note.current?.focus();
+  }, [noteOpen]);
+
+  return (
+    <form action={action} className="space-y-2 pt-1" data-testid="mark-checked-form">
+      <input type="hidden" name="flagId" value={flagId} />
+      {showNote ? (
+        <Field label="Note (optional)" hint="Saved with the change history.">
+          <textarea
+            name="resolveNote"
+            rows={2}
+            ref={note}
+            className={`${textareaClass} bg-white`}
+            defaultValue={keptNote}
+          />
+        </Field>
+      ) : null}
+      <FormActions error={state?.error}>
+        <ConfirmSubmit
+          title={confirmTitle}
+          body={
+            <>
+              <p>{confirmBody}</p>
+              <p className="pt-2">{MARK_CHECKED_HINT}</p>
+            </>
+          }
+          confirmText="Mark as checked"
+        >
+          Mark as checked
+        </ConfirmSubmit>
+        {showNote ? null : (
+          <button
+            type="button"
+            onClick={() => setNoteOpen(true)}
+            className="px-1 py-1.5 text-13 font-medium text-brand underline underline-offset-2 hover:decoration-2"
+          >
+            Add a note
+          </button>
+        )}
+      </FormActions>
+      <p className="text-12 text-muted" data-testid="mark-checked-hint">
+        {MARK_CHECKED_HINT}
+      </p>
+    </form>
+  );
+}
+
+/** Teacher+ mark a result conflict as checked (optional note, audited). */
 export function ResolveConflictForm({
   studentId,
   flagId,
@@ -70,36 +146,17 @@ export function ResolveConflictForm({
   flagId: string;
   displayNote: string;
 }) {
-  // Once resolved, the flag (and this form) is gone, so the success shows in the page's "flags" slot.
-  const show = useShowMessage();
-  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
-    const result = await resolveConflictAction(studentId, previous, formData);
-    if (result?.message) show("flags", result);
-    return result;
-  }, undefined as FormState);
-
   return (
-    <form action={action} className="space-y-2" data-testid="resolve-conflict-form">
-      <input type="hidden" name="flagId" value={flagId} />
-      <p className="text-brand">{displayNote}</p>
-      <Field label="Resolve note (optional)" hint="Short note for the audit trail.">
-        <textarea
-          name="resolveNote"
-          rows={2}
-          className={textareaClass}
-          defaultValue={state?.values?.resolveNote ?? ""}
-        />
-      </Field>
-      <FormActions error={state?.error}>
-        <ConfirmSubmit title="Resolve this conflict?" body={displayNote} confirmText="Resolve">
-          Resolve
-        </ConfirmSubmit>
-      </FormActions>
-    </form>
+    <MarkCheckedForm
+      flagId={flagId}
+      submit={resolveConflictAction.bind(null, studentId)}
+      confirmTitle="Mark this result conflict as checked?"
+      confirmBody={displayNote}
+    />
   );
 }
 
-/** Admin+ resolve an "I already have a scholarship" flag (optional note, audited). */
+/** Admin+ mark an "I already have a scholarship" flag as checked (optional note, audited). */
 export function ResolveScholarshipClaimForm({
   studentId,
   flagId,
@@ -111,31 +168,13 @@ export function ResolveScholarshipClaimForm({
   label: string;
   detail: string;
 }) {
-  // Once resolved, the flag (and this form) is gone, so the success shows in the page's "flags" slot.
-  const show = useShowMessage();
-  const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
-    const result = await resolveScholarshipClaimAction(studentId, previous, formData);
-    if (result?.message) show("flags", result);
-    return result;
-  }, undefined as FormState);
-
   return (
-    <form action={action} className="space-y-2" data-testid="resolve-scholarship-claim-form">
-      <input type="hidden" name="flagId" value={flagId} />
-      <Field label="Resolve note (optional)" hint="Short note for the audit trail.">
-        <textarea
-          name="resolveNote"
-          rows={2}
-          className={textareaClass}
-          defaultValue={state?.values?.resolveNote ?? ""}
-        />
-      </Field>
-      <FormActions error={state?.error}>
-        <ConfirmSubmit title="Resolve this scholarship claim?" body={`${label} (${detail}).`} confirmText="Resolve">
-          Resolve
-        </ConfirmSubmit>
-      </FormActions>
-    </form>
+    <MarkCheckedForm
+      flagId={flagId}
+      submit={resolveScholarshipClaimAction.bind(null, studentId)}
+      confirmTitle="Mark this scholarship claim as checked?"
+      confirmBody={`${label} (${detail}).`}
+    />
   );
 }
 
