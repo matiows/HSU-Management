@@ -288,8 +288,11 @@ export function PaymentBlock({
             />
           )}
         </Field>
-        {/* Says politely when the upload starts and when it is done. */}
-        <div className="flex flex-wrap items-center gap-2" data-testid={uploaded ? "receipt-ready" : undefined}>
+        {/* Says politely when the upload starts and when it is done. Takes no room (or spacing) while idle. */}
+        <div
+          className={receipt.uploading || uploaded ? "flex flex-wrap items-center gap-2" : "contents"}
+          data-testid={uploaded ? "receipt-ready" : undefined}
+        >
           <PoliteRegion shown={receipt.uploading ? "uploading" : uploaded ? receipt.tempPath : null}>
             {receipt.uploading ? (
               <Message type="info" size="student" testId="receipt-uploading">

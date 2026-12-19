@@ -251,7 +251,7 @@ for (const lang of ["am", "en"] as const) {
       await expectStudentSize(block);
     });
 
-    test("thank-you: Save says so beside Edit response; course cards error has the icon", async ({ page }) => {
+    test("thank-you: Save says so beside Edit response", async ({ page }) => {
       const [courseA, courseB] = await createTestCourses([
         { tag: `${tag}A`, nameEn: `Course A ${tag}` },
         { tag: `${tag}B`, nameEn: `Course B ${tag}` },
@@ -288,7 +288,7 @@ for (const lang of ["am", "en"] as const) {
         { tag: `${tag}B`, nameEn: `Course B ${tag}` },
       ]);
       const student = await createExistingStudent(tag);
-      const past = await addPastRegistration(tag, student.id, courseA.id, "PASSED");
+      await addPastRegistration(tag, student.id, courseA.id, "PASSED");
       const term = await createTestTerm(testTermLabel(tag), [courseB.id], { opensAt: new Date(Date.now() - 60_000) });
       const termCourse = await db.termCourse.findFirstOrThrow({ where: { termId: term.id } });
       const token = `e2e-${randomUUID()}`;
@@ -318,7 +318,6 @@ for (const lang of ["am", "en"] as const) {
       await expectMessageType(error, "error");
       await expect(page.getByTestId("cancel-registration")).toHaveCount(0);
       await expect(error).toBeInViewport({ ratio: 1 });
-      expect(past).toBeTruthy();
     });
   });
 }
