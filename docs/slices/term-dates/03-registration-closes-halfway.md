@@ -10,8 +10,9 @@ current and which is upcoming.
 
 ## Acceptance
 - [ ] Rule tests: last day = start + half the days rounded down, until 11:59
-      PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec); the earlier of that and
-      the Admin's closing time wins.
+      PM Addis Ababa time, counting both the first and the last day (1 Nov –
+      31 Dec → 1 Dec; 4 Jan – 28 Feb → 1 Feb); the earlier of that and the
+      Admin's closing time wins.
 - [ ] It applies everywhere "open" is checked: both student forms, submit on
       the server, edit links, staff lists, overlap warnings.
 - [ ] With no closing time set, the Terms tab and term page show "Open until
@@ -20,6 +21,9 @@ current and which is upcoming.
       message naming the last day. A closing time after halfway is refused.
 - [ ] Changing a term's dates so that its closing date moves shows the new
       date and asks to confirm; Cancel saves nothing.
+- [ ] A date change that would leave a scheduled opening after the new closing
+      date is refused, with a message to move the opening time first. Nothing
+      is saved.
 - [ ] Student forms with two or more terms to choose from: each shows
       "Current" · በመካሄድ ላይ or "Upcoming" · ቀጣይ with its start date:
       "starts {date}" · በ{date} ይጀምራል, "started {date}" · በ{date} ተጀምሯል. With

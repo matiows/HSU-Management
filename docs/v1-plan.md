@@ -77,16 +77,16 @@ on `127.0.0.1` / `localhost`.
   offers the next course by course order. Spec, findings and tickets in
   `docs/slices/ui-pass/`; decisions in `docs/decisions.md` → UI/UX pass.
   The student-form redesign (D20) runs in a separate owner chat.
-- **Done, waiting for the owner to merge:** UI fixes from the owner's second
-  review (19 Dec 2026), all 10 tickets, on branch `ui-fixes-plan`
-  ([PR #16](https://github.com/matiows/HSU-Management/pull/16)). No
+- **Done:** UI fixes from the owner's second review (19 Dec 2026), all 10
+  tickets, merged in
+  [PR #16](https://github.com/matiows/HSU-Management/pull/16). No
   migrations and no new settings. All 12 problems checked in a browser at
   360px and 1280px (20 Dec 2026). Spec and tickets in `docs/slices/ui-fixes/`;
   decisions in `docs/decisions.md` → UI fixes, second review.
 - **Next:** Term dates and order (owner, 19 Dec 2026), 3 tickets in
   `docs/slices/term-dates/`: labels written by the site, required term dates,
-  one term order everywhere, registration closes by halfway. Starts after
-  PR #16 is merged.
+  one term order everywhere, registration closes by halfway. Ready to start
+  (PR #16 is merged); branch `term-dates`, all 3 tickets todo (26 Dec 2026).
   The live site has no terms since 19 Dec 2026 (deleted at the owner's
   request); an Admin adds them with their real dates.
 - **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for

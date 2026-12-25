@@ -22,7 +22,9 @@ job.
       students in the directory stays by last activity, as today.
 - [ ] Result-conflict warnings: "later" = later term, not added later.
       Database test: history added in the wrong order.
-- [ ] Feedback question uses the same order (replaces `compareTermsNewer`).
+- [ ] Feedback question uses the same order (replaces `compareTermsNewer`), but
+      only among terms that have started: never about a course that hasn't
+      begun. No started term: no feedback step. Rule and database tests.
 - [ ] Student forms list open terms by start date, soonest first.
 - [ ] Existing tests pass; update those that assert an old order.
 
@@ -33,5 +35,8 @@ job.
   edit time), `existing-student-rules.ts`, `existing-student.ts`,
   `new-student.ts`.
 - Every term has dates (ticket 01), so there is no fallback to the label.
+- "Only started terms" is for the feedback question alone. `furthestCourse`
+  also calls `latestRegistration` (newest attempt at a course) and keeps
+  counting upcoming terms.
 - Existing conflict flags aren't recalculated; they change when a result is
   next saved, as today.

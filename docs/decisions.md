@@ -344,6 +344,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 
 **Feedback (optional step 2)**
 
+> **Changing in the Term dates slice** (owner, 26 Dec 2026; not built yet): only
+> about a term that has already started. See **Term dates and order**.
+
 - Shown whenever the student has a previous registration, whatever its
   result. "How was {course}?" 1–5 rating + "Anything we could improve?" (max
   1000 characters). Both optional; Skip moves on.
@@ -906,6 +909,11 @@ order. Spec and tickets: `docs/slices/term-dates/`.
 - New term opens with the next missing term chosen. "Add another term" adds
   the following one on the same page. One Save stores them all; each needs its
   own dates.
+- With no terms on the site, New term opens with the term whose label months
+  include today, or the one after it when today is past the halfway day of
+  those months (owner, 26 Dec 2026: on that day it is Spring 1 (1-2/2027)).
+- Academic years offered: 2024-2025 to the one starting next year (2027-2028
+  in 2026), so one is added each year (owner, 26 Dec 2026).
 
 **Order of terms**
 
@@ -920,7 +928,11 @@ order. Spec and tickets: `docs/slices/term-dates/`.
 - Course history on the student page, "latest course" in the directory,
   result-conflict warnings ("later" course) and the feedback question: by the
   term's start date, newest first. Not by when a row was added or edited. A
-  registration for an upcoming term counts as the latest.
+  registration for an upcoming term counts as the latest, except for the
+  feedback question.
+- Feedback question: about the newest term that has already started (Addis
+  Ababa time), so it never asks about a course that hasn't begun. No started
+  term: no feedback step (owner, 26 Dec 2026).
 - The next course offered stays by course order (UI pass ticket 13).
 
 **Registration closes by halfway**
@@ -929,7 +941,13 @@ order. Spec and tickets: `docs/slices/term-dates/`.
   with no closing time or a later one, whether or not another term is open.
   Admins can close earlier. Staff see the real closing date.
 - The last day is start + half the number of days, rounded down, until 11:59
-  PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec).
+  PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec). The number of days counts both
+  the first and the last day: 4 Jan – 28 Feb is 56 days → 1 Feb (owner,
+  26 Dec 2026).
+- A date change is refused when it would leave a scheduled opening after the
+  new closing date; the message asks the Admin to move the opening time first
+  (owner, 26 Dec 2026). Otherwise staff would see "Opens on …" for a term that
+  never opens.
 - When students can choose between several terms, each shows a tag and its
   start date: "Current" · በመካሄድ ላይ, "Upcoming" · ቀጣይ, e.g. "Upcoming, starts
   4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·

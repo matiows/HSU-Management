@@ -21,6 +21,11 @@ database refuses a term without dates.
 - [ ] New term opens with the next missing term chosen. "Add another term"
       adds the following one; an extra row can be removed. Terms that already
       exist can't be picked.
+- [ ] With no terms at all, New term opens with the term whose label months
+      include today, or the one after it when today is past the halfway day of
+      those months. Rule test: 26 Dec 2026 → Spring 1 (1-2/2027).
+- [ ] Academic years offered: 2024-2025 to the one starting next year
+      (2027-2028 in 2026). Rule test, also in January.
 - [ ] Start and end date are required for each term. Refused with a message on
       the right row: missing date, end before start, overlap with a saved term
       or another row (the message names that term), dates that include none of
@@ -31,16 +36,19 @@ database refuses a term without dates.
 - [ ] Term page: year and term can change until the first student registers,
       then are locked. Dates stay editable with the same checks.
 - [ ] The server enforces all of this. Teacher and Assistant are refused.
-- [ ] Rule, database and browser tests (`terms-courses.spec.ts`), 1280px and
-      360px.
+- [ ] Rule, database and browser tests, 1280px and 360px.
 
 ## Notes
 - `catalog-rules.ts` (`parseTermLabel`, `termDatesProblem`), `terms.ts`
   (`createTerm`, `updateTerm`), `terms-courses/term-forms.tsx`, `actions.ts`,
   `terms/new`, `terms/[id]`.
 - Browser test terms use invented labels (`testTermLabel`) written straight to
-  the database. Tests that create a term through the page must now pick one of
-  the six; use a far-future academic year so parallel tests don't collide.
+  the database. Tests that create a term through the page must now pick a real
+  term from the years offered, so in parallel they would collide on the label
+  and the overlap check. Put them in a `*.global.spec.ts` file (runs alone,
+  desktop size only: set 360px in the test) and delete the terms they create;
+  `removeTestData` won't find them, since their labels have no test tag. Today
+  they are in `terms-courses.spec.ts` and `staff-messages.spec.ts`.
 - Production: the owner asked for required dates and had the live terms
   deleted for it (19 Dec 2026), so this migration may go to production once
   the ticket passes. First check that no live term lacks a date; if one does,
