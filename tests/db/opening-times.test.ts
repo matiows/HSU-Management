@@ -19,7 +19,7 @@ import {
   type WindowInput,
 } from "@/lib/terms";
 import { createCatalog, createStudent } from "./existing-helpers";
-import { createStaff, db, makeTerm, resetDatabase, termRow } from "./helpers";
+import { createStaff, db, makeTerm, registerStudent, resetDatabase, termRow } from "./helpers";
 
 // Next term opens automatically (owner, 26 Dec 2026), with the real dates of 2027.
 
@@ -242,17 +242,20 @@ describe("what a closed form says about the next opening", () => {
   });
 
   it("only a term with a course for them: the starter course, or a card", async () => {
-    const [bible, science] = courseIds;
-    await term(SPRING_1, { automatic: false });
+    const [bible, science, apologetics] = courseIds;
+    const spring1 = await term(SPRING_1, { automatic: false });
     const spring3 = await term(SPRING_3, { courseIds: [science] });
     await term(SUMMER_1, { courseIds: [bible] });
-    // New students, and existing ones without history, start with the first course.
-    const student = await createStudent();
+    // New students start with the first course. Existing ones without history choose any course.
+    const noHistory = await createStudent();
+    const { studentId: inApologetics } = await registerStudent(spring1, apologetics);
     expect(await newForm(JAN_10)).toEqual({ label: SUMMER_1, opensOn: "2027-03-30" });
-    expect(await existingForm(student.id, JAN_10)).toEqual(["NO_OPEN_TERM", { label: SUMMER_1, opensOn: "2027-04-26" }]);
+    expect(await existingForm(noHistory.id, JAN_10)).toEqual(["NO_OPEN_TERM", FIRST]);
+    expect(await existingForm(inApologetics, JAN_10)).toEqual(["NO_OPEN_TERM", null]);
     await updateTerm(adminId, spring3, row(SPRING_3), false, JAN_10);
     expect(await newForm(JAN_10)).toEqual({ label: SPRING_3, opensOn: "2027-02-02" });
-    expect(await existingForm(student.id, JAN_10)).toEqual(["NO_OPEN_TERM", FIRST]);
+    expect(await existingForm(noHistory.id, JAN_10)).toEqual(["NO_OPEN_TERM", FIRST]);
+    expect(await existingForm(inApologetics, JAN_10)).toEqual(["NO_OPEN_TERM", FIRST]);
   });
 
   it("the date only for a time an Admin set, and nothing after Close now", async () => {

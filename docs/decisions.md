@@ -185,8 +185,11 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   later, if wrong-person picks become a problem). If not found: support
   contacts plus a New-form link (Slice 6). Search details under **Existing
   student form (Slice 6)**.
-- Course choice rules: new (or no history) → first active catalog course (by
-  Admin order); passed → next course (after the furthest one taken);
+- Course choice rules: New form → first active catalog course (by Admin
+  order); existing student with no course on file → any active course of the
+  term, they choose (owner, 26 Dec 2026: most of the 117 have no past courses
+  on file, and being offered only the first course was wrong for them);
+  passed → next course (after the furthest one taken);
   failed → retake or continue to next;
   result not set → same course again or next. Earlier failed courses never
   passed since can also be retaken. Shown as course cards (Slice 6).
@@ -389,7 +392,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   again" / "The first course in the program".
 - Recorded choice: next after Passed → `NEXT_COURSE`; next after Not set →
   `NEXT_COURSE`; next after Failed → `CONTINUE_AFTER_FAIL`; same or earlier
-  course again → `RETAKE`; no history → `NEW_STUDENT`. Existing
+  course again → `RETAKE`; no history → `NEW_STUDENT` for the first course,
+  `NEXT_COURSE` for another one (its card has no second line). Existing
   result-conflict flags handle later contradictions.
 - Repeating a passed course is not allowed in V1 (after V1: "retake any
   course").
