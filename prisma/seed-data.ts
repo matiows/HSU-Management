@@ -1,5 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { addisToday, halfwayDay } from "../src/lib/date-rules";
 import { DEFAULT_PAYMENT_NOTE_AM, DEFAULT_PAYMENT_NOTE_EN } from "../src/lib/payment-note-defaults";
+import { TERM_CHOICES, academicYears, pickedTerm } from "../src/lib/term-rules";
 
 export const SEED_COURSES = [
   { code: "HMA-ETHM-501", nameAm: "መጽሐፍ ቅዱስ ጥናት", nameEn: "Bible Study", sequence: 1 },
@@ -26,6 +28,23 @@ export function sampleTermDates(label: string): { startsOn: Date; endsOn: Date }
   return { startsOn, endsOn };
 }
 
+/**
+ * The four terms of the optional student scenarios, oldest first. The last one is to be opened:
+ * the first term whose halfway day is still ahead, since registration ends on that day. The others
+ * are the term just before it and two from about a year earlier.
+ */
+export function sampleTerms(now: Date) {
+  const terms = academicYears(now).flatMap((academicYear) =>
+    TERM_CHOICES.map(({ value: term }) => {
+      const { label, season, seasonNumber } = pickedTerm({ academicYear, term })!;
+      return { label, academicYear, season, seasonNumber, ...sampleTermDates(label) };
+    }),
+  );
+  const open = terms.findIndex((term) => halfwayDay(term.startsOn, term.endsOn) > addisToday(now));
+  return [terms[open - 7], terms[open - 6], terms[open - 1], terms[open]];
+}
+
+/** Not opened by the seed, so its dates can stay fixed. */
 export const SEED_TERM = {
   label: "2026-2027: Fall 3 (11-12/2026)",
   academicYear: "2026-2027",

@@ -8,6 +8,7 @@ import {
   expectBeside,
   expectMessageType,
   findTermByLabel,
+  pickDate,
   pickOption,
   registerTestStudent,
   removeTestData,
@@ -56,16 +57,14 @@ test.describe("term details: the owner's report", () => {
   });
 
   test("a refusal shows beside the button, as an error, and stays", async ({ page }) => {
-    const existing = testTermLabel(tag);
-    await createTestTerm(existing, []);
-    const term = await createTestTerm(testTermLabel(tag, "Spring", 1), []);
+    const term = await createTestTerm(testTermLabel(tag), []);
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
 
-    await page.getByLabel("Term label (paste from Populi)").fill(existing);
+    await pickDate(page, "End date", `${term.label.slice(0, 4)}-10-31`);
     const save = page.getByRole("button", { name: "Save changes" });
     await save.click();
     const error = page.getByTestId("form-error");
-    await expect(error).toHaveText("A term with this label already exists.");
+    await expect(error).toHaveText("The end date can't be before the start date.");
     await expectBeside(error, save);
     await expectMessageType(error, "error");
     await expect(error).toHaveAttribute("role", "alert");
@@ -93,33 +92,6 @@ test.describe("term details: the owner's report", () => {
       await warning.getByRole("button", { name: "Open anyway" }).click();
     }
     await expectBeside(opened, page.getByRole("button", { name: "Close now" }));
-  });
-});
-
-test.describe("actions that move to another page", () => {
-  test("create term says so on the new term's page; delete term says so on the list", async ({ page }) => {
-    const label = testTermLabel(tag);
-    await signInAdmin(page, "/terms-courses/terms/new");
-    await page.getByLabel("Term label (paste from Populi)").fill(label);
-    await expect(page.getByTestId("label-preview")).toBeVisible();
-    // Other tests retire their own courses meanwhile; leave every course out.
-    for (const box of await page.getByRole("checkbox").all()) await box.uncheck();
-    await page.getByRole("button", { name: "Create term" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
-    const created = page.getByTestId("form-success").filter({ hasText: "Term created." });
-    await expect(created).toBeInViewport();
-    await expectMessageType(created, "success");
-    // Reloading doesn't repeat it.
-    await page.reload();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
-    await expect(created).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Delete term" }).click();
-    await page.getByRole("dialog", { name: `Delete ${label}?` }).getByRole("button", { name: "Delete term" }).click();
-    await expect(page).toHaveURL("/terms-courses");
-    const deleted = page.getByTestId("form-success").filter({ hasText: "Term deleted." });
-    await expectMessageType(deleted, "success");
-    await expect(deleted).toBeInViewport();
   });
 });
 

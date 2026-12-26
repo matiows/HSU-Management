@@ -7,7 +7,7 @@ import {
   existingRegistrationBlock,
   existingThanksStatus,
   feedbackCounterVisible,
-  latestRegistration,
+  feedbackRegistration,
   matchesExistingSearch,
   parseExistingEdit,
   parseExistingPayment,
@@ -16,7 +16,6 @@ import {
   selectedCardAfterTermChange,
   type CardRegistration,
   type ExistingTermRef,
-  type TermOrderRef,
 } from "@/lib/existing-student-rules";
 
 const now = new Date("2026-11-15T12:00:00.000Z");
@@ -28,16 +27,6 @@ const catalog = [
   { id: "c3", sequence: 3, active: true },
 ];
 const allCourseIds = ["c1", "c2", "c3"];
-
-function term(over: Partial<TermOrderRef> & { id?: string } = {}): TermOrderRef {
-  return {
-    startsOn: null,
-    academicYear: "2025-2026",
-    seasonNumber: 1,
-    createdAt: new Date("2025-01-01T00:00:00.000Z"),
-    ...over,
-  };
-}
 
 let regSeq = 0;
 function reg(
@@ -52,7 +41,7 @@ function reg(
     courseId,
     result,
     termId,
-    term: term({ startsOn: new Date(startsOn) }),
+    term: { startsOn: new Date(startsOn) },
   };
 }
 
@@ -130,28 +119,25 @@ describe("capSearchResults", () => {
   });
 });
 
-describe("latestRegistration", () => {
-  it("picks the newest term by start date", () => {
-    const a = reg("c1", "PASSED", "2026-01-05");
-    const b = reg("c2", "UNSET", "2026-09-01");
-    const c = reg("c1", "FAILED", "2025-09-01");
-    expect(latestRegistration([a, b, c])?.id).toBe(b.id);
+describe("feedbackRegistration", () => {
+  const past = reg("c1", "PASSED", "2026-01-05");
+  const current = reg("c2", "UNSET", "2026-11-04");
+  const upcoming = reg("c3", "UNSET", "2027-01-06");
+
+  it("is the newest term that has started, never one that hasn't begun", () => {
+    expect(feedbackRegistration([past, upcoming, current], now)?.id).toBe(current.id);
+    expect(feedbackRegistration([upcoming, past], now)?.id).toBe(past.id);
   });
 
-  it("orders terms without a start date by academic year, season number, then created", () => {
-    const base = { courseId: "c1", result: "UNSET" as const };
-    const r1 = { ...base, id: "y1", termId: "t1", term: term({ academicYear: "2025-2026", seasonNumber: 3 }) };
-    const r2 = { ...base, id: "y2", termId: "t2", term: term({ academicYear: "2026-2027", seasonNumber: 1 }) };
-    const r3 = { ...base, id: "y3", termId: "t3", term: term({ academicYear: "2026-2027", seasonNumber: 2 }) };
-    expect(latestRegistration([r1, r3, r2])?.id).toBe("y3");
-
-    const early = { ...base, id: "e", termId: "t4", term: term({ academicYear: "2026-2027", seasonNumber: 2, createdAt: new Date("2026-01-01") }) };
-    const late = { ...base, id: "l", termId: "t5", term: term({ academicYear: "2026-2027", seasonNumber: 2, createdAt: new Date("2026-02-01") }) };
-    expect(latestRegistration([late, early])?.id).toBe("l");
+  it("counts a term from its first day in Addis Ababa", () => {
+    // 6 Jan 2027 starts at 21:00 UTC on 5 Jan.
+    expect(feedbackRegistration([past, upcoming], new Date("2027-01-05T20:59:59Z"))?.id).toBe(past.id);
+    expect(feedbackRegistration([past, upcoming], new Date("2027-01-05T21:00:00Z"))?.id).toBe(upcoming.id);
   });
 
-  it("returns null with no registrations", () => {
-    expect(latestRegistration([])).toBeNull();
+  it("is null when no term has started, so there is no feedback step", () => {
+    expect(feedbackRegistration([upcoming], now)).toBeNull();
+    expect(feedbackRegistration([], now)).toBeNull();
   });
 });
 
@@ -238,11 +224,11 @@ describe("courseCardsForTerm", () => {
     expect(cards(history)).toEqual([["c3", "next", "NEXT_COURSE"]]);
   });
 
-  it("goes on from the furthest course whatever the terms say (no start dates, label numbers out of order)", () => {
-    const fall3 = { ...reg("c1", "PASSED", "2026-01-01"), term: term({ academicYear: "2026-2027", seasonNumber: 3 }) };
-    const spring1 = { ...reg("c2", "PASSED", "2026-01-02"), term: term({ academicYear: "2026-2027", seasonNumber: 1 }) };
-    expect(cards([fall3, spring1])).toEqual([["c3", "next", "NEXT_COURSE"]]);
-    expect(cards([spring1, fall3])).toEqual([["c3", "next", "NEXT_COURSE"]]);
+  it("goes on from the furthest course whichever term came first", () => {
+    const later = reg("c1", "PASSED", "2026-11-04");
+    const earlier = reg("c2", "PASSED", "2026-01-07");
+    expect(cards([later, earlier])).toEqual([["c3", "next", "NEXT_COURSE"]]);
+    expect(cards([earlier, later])).toEqual([["c3", "next", "NEXT_COURSE"]]);
   });
 
   it("a failed furthest course can be continued past or retaken, also when an earlier course came later", () => {
@@ -268,10 +254,12 @@ describe("courseCardsForTerm", () => {
 });
 
 describe("existingRegistrationBlock", () => {
-  const openTerm = (id: string, courseIds = allCourseIds): ExistingTermRef => ({ id, opensAt: opened, closesAt: null, courseIds });
-  const closedTerm = (id: string): ExistingTermRef => ({ id, opensAt: opened, closesAt: new Date("2026-11-10T00:00:00.000Z"), courseIds: allCourseIds });
-  const block = (registrations: CardRegistration[], terms: ExistingTermRef[], cat = catalog) =>
-    existingRegistrationBlock({ catalog: cat, registrations, terms, now });
+  /** 1 Nov – 31 Dec 2026: registration ends on 1 Dec at the latest. */
+  const dates = { startsOn: new Date("2026-11-01"), endsOn: new Date("2026-12-31") };
+  const openTerm = (id: string, courseIds = allCourseIds): ExistingTermRef => ({ id, ...dates, opensAt: opened, closesAt: null, courseIds });
+  const closedTerm = (id: string): ExistingTermRef => ({ ...openTerm(id), closesAt: new Date("2026-11-10T00:00:00.000Z") });
+  const block = (registrations: CardRegistration[], terms: ExistingTermRef[], cat = catalog, at = now) =>
+    existingRegistrationBlock({ catalog: cat, registrations, terms, now: at });
 
   it("is FINISHED when the last course is passed and nothing is left to retake", () => {
     expect(block([reg("c3", "PASSED", "2026-01-01")], [openTerm("open")])).toEqual({ state: "FINISHED" });
@@ -296,6 +284,13 @@ describe("existingRegistrationBlock", () => {
   it("is NO_OPEN_TERM when no term is open", () => {
     expect(block([reg("c1", "PASSED", "2026-01-01")], [closedTerm("closed")])).toEqual({ state: "NO_OPEN_TERM" });
     expect(block([], [openTerm("empty", [])])).toEqual({ state: "NO_OPEN_TERM" });
+  });
+
+  it("is NO_OPEN_TERM once the only term is past its halfway day, even with no closing time or a later one", () => {
+    const terms = [openTerm("a"), { ...openTerm("b"), closesAt: new Date("2026-12-20T00:00:00Z") }];
+    const on = (moment: string) => block([reg("c1", "PASSED", "2026-01-01")], terms, catalog, new Date(moment));
+    expect(on("2026-12-01T20:59:59Z")).toEqual({ state: "OK", termIds: ["a", "b"] });
+    expect(on("2026-12-01T21:00:00Z")).toEqual({ state: "NO_OPEN_TERM" });
   });
 
   it("is ALREADY_REGISTERED when every open term already has a registration", () => {

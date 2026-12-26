@@ -1,29 +1,38 @@
 import type { Prisma } from "@prisma/client";
-import { isUniqueViolation, termsCoursesActor } from "@/lib/admin-actor";
-import { auditedChange } from "@/lib/audit";
+import { termsCoursesActor } from "@/lib/admin-actor";
+import { auditedChange, auditedChangeIn } from "@/lib/audit";
 import {
   DEFAULT_FEE,
   closeNowWindow,
+  closingChange,
   describeWindow,
+  halfwayProblem,
+  openNowProblem,
   openNowWindow,
+  openingAfterClosing,
   parseAddisTime,
-  parseDate,
-  parseFee,
-  parseTermLabel,
-  sortTermsForList,
-  termDatesProblem,
   windowProblem,
   windowState,
   windowsOverlap,
-  type TermLabel,
+  type ClosingChange,
+  type TermWindow,
   type TimeInput,
   type Window,
 } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
 import { fail, ok, type Result } from "@/lib/result";
+import {
+  academicYears,
+  checkTermRows,
+  pickedTerm,
+  suggestedTerm,
+  termName,
+  termsTabOrder,
+  type SavedTerm,
+  type TermRowInput,
+} from "@/lib/term-rules";
 
-const DUPLICATE_LABEL = "A term with this label already exists.";
-export const LABEL_LOCKED = "The label can't change: students have registered in this term.";
+export const LABEL_LOCKED = "The year and term can't change: students have registered in this term.";
 const DELETE_LOCKED = "This term can't be deleted: students have registered in it.";
 const NEEDS_COURSE = "Add at least one course to this term before opening or scheduling it.";
 
@@ -53,126 +62,158 @@ function findTerm(termId: string, client: Prisma.TransactionClient = db) {
   return client.term.findUnique({ where: { id: termId }, include: termInclude });
 }
 
-/** Every term in the order of the Terms tab (`sortTermsForList`). */
+/** Every term in the order of the Terms tab. */
 export async function listTerms(now = new Date()) {
-  return sortTermsForList(await db.term.findMany({ include: termInclude }), now);
+  return termsTabOrder(await db.term.findMany({ include: termInclude }), now);
 }
 
 export { findTerm as getTerm };
 
-/** Starting values for a new term: the last added term's fee, every active course ticked. */
-export async function newTermDefaults() {
-  const [last, courses] = await Promise.all([
-    db.term.findFirst({ orderBy: { createdAt: "desc" }, select: { fee: true } }),
-    db.course.findMany({ where: { active: true }, orderBy: { sequence: "asc" } }),
-  ]);
-  return { fee: last?.fee ?? DEFAULT_FEE, courses };
+/** Labels and dates of the saved terms, oldest first, to check new dates against. */
+function savedTerms(client: Prisma.TransactionClient, exceptId?: string): Promise<SavedTerm[]> {
+  return client.term.findMany({
+    where: { id: { not: exceptId } },
+    select: { label: true, startsOn: true, endsOn: true },
+    orderBy: { startsOn: "asc" },
+  });
 }
 
-export type TermInput = { label: string; startsOn: string; endsOn: string; fee: string; courseIds: string[] };
-type CleanTerm = { label: TermLabel; startsOn: Date | null; endsOn: Date | null; fee: number };
+/** What the New term page starts from: the suggested term, the last added term's fee, every active course. */
+export async function newTermDefaults(now = new Date()) {
+  const [last, courses, terms] = await Promise.all([
+    // Terms saved together can share a millisecond; then the later term counts as the last added.
+    db.term.findFirst({ orderBy: [{ createdAt: "desc" }, { startsOn: "desc" }], select: { fee: true } }),
+    db.course.findMany({ where: { active: true }, orderBy: { sequence: "asc" } }),
+    savedTerms(db),
+  ]);
+  const taken = terms.map((term) => term.label);
+  return { fee: last?.fee ?? DEFAULT_FEE, courses, taken, years: academicYears(now), suggested: suggestedTerm(taken, now) };
+}
 
-function cleanTerm(input: TermInput): Result<CleanTerm> {
-  const label = parseTermLabel(input.label);
-  if (!label.ok) return label;
-  const startsOn = parseDate(input.startsOn, "start date");
-  if (!startsOn.ok) return startsOn;
-  const endsOn = parseDate(input.endsOn, "end date");
-  if (!endsOn.ok) return endsOn;
-  const datesProblem = termDatesProblem(startsOn.value, endsOn.value);
-  if (datesProblem) return fail(datesProblem);
-  const fee = parseFee(input.fee);
-  if (!fee.ok) return fee;
-  return ok({ label: label.value, startsOn: startsOn.value, endsOn: endsOn.value, fee: fee.value });
+/** Labels that a term on its own page can't change into. */
+export async function otherTermLabels(termId: string): Promise<string[]> {
+  return (await savedTerms(db, termId)).map((term) => term.label);
 }
 
 /** The chosen courses that aren't in the term yet must exist and not be retired. */
-async function checkAddedCourses(courseIds: string[]): Promise<Result> {
-  if (courseIds.length === 0) return ok(undefined);
-  const courses = await db.course.findMany({ where: { id: { in: courseIds } } });
-  if (courses.length !== courseIds.length) return fail("One of the chosen courses doesn't exist.");
+async function addedCoursesProblem(courseIds: string[], client: Prisma.TransactionClient): Promise<string | null> {
+  if (courseIds.length === 0) return null;
+  const courses = await client.course.findMany({ where: { id: { in: courseIds } } });
+  if (courses.length !== courseIds.length) return "One of the chosen courses doesn't exist.";
   const retired = courses.find((course) => !course.active);
-  if (retired) return fail(`${retired.nameEn} is retired and can't be added to a term.`);
-  return ok(undefined);
+  return retired ? `${retired.nameEn} is retired and can't be added to a term.` : null;
 }
 
 const sameMoment = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
 
-export async function createTerm(actorId: string, input: TermInput): Promise<Result<{ termId: string }>> {
-  const actor = await termsCoursesActor(actorId);
-  if (!actor.ok) return actor;
-  const clean = cleanTerm(input);
-  if (!clean.ok) return clean;
-  const { label, startsOn, endsOn, fee } = clean.value;
-  if (await db.term.findUnique({ where: { label: label.label } })) return fail(DUPLICATE_LABEL);
-  const courseIds = [...new Set(input.courseIds)];
-  const courses = await checkAddedCourses(courseIds);
-  if (!courses.ok) return courses;
-
-  try {
-    const term = await auditedChange(
-      { staffUserId: actor.value.id, action: "term.create", entityType: "Term" },
-      async (tx) => {
-        const created = await tx.term.create({
-          data: { ...label, startsOn, endsOn, fee, termCourses: { create: courseIds.map((courseId) => ({ courseId })) } },
-        });
-        const full = (await findTerm(created.id, tx))!;
-        return { before: null, after: snapshot(full), result: created, entityId: created.id };
-      },
-    );
-    return ok({ termId: term.id });
-  } catch (error) {
-    if (isUniqueViolation(error)) return fail(DUPLICATE_LABEL);
-    throw error;
-  }
+/**
+ * Lets one change to terms, their dates or their opening times run at a time, so two Admins can't
+ * save terms that overlap, or an opening time after the halfway day of dates changed meanwhile.
+ */
+function lockTerms(tx: Prisma.TransactionClient) {
+  return tx.$executeRaw`select pg_advisory_xact_lock(hashtext('term_dates'))`;
 }
 
-export async function updateTerm(actorId: string, termId: string, input: TermInput): Promise<Result> {
+export type CreateTermsResult =
+  | { ok: true; value: { termIds: string[] } }
+  /** `problems`: one message or null for each term sent. */
+  | { ok: false; error: string; problems?: (string | null)[] };
+
+/** Stores every term on the New term page, or none of them when one has a problem. */
+export async function createTerms(actorId: string, rows: TermRowInput[], now = new Date()): Promise<CreateTermsResult> {
   const actor = await termsCoursesActor(actorId);
   if (!actor.ok) return actor;
-  const term = await findTerm(termId);
-  if (!term) return fail("That term doesn't exist.");
-  const clean = cleanTerm(input);
-  if (!clean.ok) return clean;
-  const { label, startsOn, endsOn, fee } = clean.value;
+  if (rows.length === 0) return fail("Add at least one term.");
 
-  const labelChanges = label.label !== term.label;
-  if (labelChanges && term._count.registrations > 0) return fail(LABEL_LOCKED);
-  if (labelChanges && (await db.term.findUnique({ where: { label: label.label } }))) return fail(DUPLICATE_LABEL);
+  return db.$transaction(async (tx) => {
+    await lockTerms(tx);
+    const { problems, terms } = checkTermRows(rows, await savedTerms(tx), academicYears(now));
+    const courseIds = rows.map((row) => [...new Set(row.courseIds)]);
+    for (const [index, ids] of courseIds.entries()) problems[index] ??= await addedCoursesProblem(ids, tx);
+    if (problems.some(Boolean)) {
+      const names = rows.flatMap((row, index) =>
+        problems[index] ? [pickedTerm(row)?.label ?? `term ${index + 1} on the page`] : [],
+      );
+      return { ok: false, error: `Nothing was saved. See the message under ${names.join(" and ")}.`, problems };
+    }
 
-  const wanted = new Set(input.courseIds);
-  const removed = term.termCourses.filter((tc) => !wanted.has(tc.courseId));
-  const used = removed.find((tc) => tc._count.registrations > 0);
-  if (used) return fail(`${used.course.nameEn} can't be removed: students have registered for it in this term.`);
-  const current = new Set(term.termCourses.map((tc) => tc.courseId));
-  const added = [...wanted].filter((courseId) => !current.has(courseId));
-  const courses = await checkAddedCourses(added);
-  if (!courses.ok) return courses;
-  if (wanted.size === 0 && windowState(term, new Date()).state !== "closed") {
-    return fail("A term that's open or scheduled needs at least one course.");
-  }
+    const termIds: string[] = [];
+    for (const [index, term] of terms.entries()) {
+      const change = { staffUserId: actor.value.id, action: "term.create", entityType: "Term" };
+      const termId = await auditedChangeIn(tx, change, async () => {
+        const { id } = await tx.term.create({
+          data: { ...term, termCourses: { create: courseIds[index].map((courseId) => ({ courseId })) } },
+        });
+        const created = (await findTerm(id, tx))!;
+        return { before: null, after: snapshot(created), result: id, entityId: id };
+      });
+      termIds.push(termId);
+    }
+    return { ok: true, value: { termIds } };
+  });
+}
 
-  const unchanged =
-    !labelChanges && sameMoment(startsOn, term.startsOn) && sameMoment(endsOn, term.endsOn) && fee === term.fee &&
-    removed.length === 0 && added.length === 0;
-  if (unchanged) return ok(undefined);
+export type Overlap = { label: string; description: string };
+/** What the Admin is asked before new dates move the closing date; `overlaps`: terms that would now be open at the same time. */
+export type ClosingQuestion = ClosingChange & { overlaps: Overlap[] };
+/** Not saved yet when the closing date would move: the Admin sees the new date and confirms. */
+export type UpdateOutcome = { saved: true } | { saved: false; closing: ClosingQuestion };
 
-  try {
-    await auditedChange(
-      { staffUserId: actor.value.id, action: "term.update", entityType: "Term", entityId: term.id },
-      async (tx) => {
-        await tx.termCourse.deleteMany({ where: { termId: term.id, id: { in: removed.map((tc) => tc.id) } } });
-        await tx.termCourse.createMany({ data: added.map((courseId) => ({ termId: term.id, courseId })) });
-        await tx.term.update({ where: { id: term.id }, data: { ...label, startsOn, endsOn, fee } });
-        const updated = (await findTerm(term.id, tx))!;
-        return { before: snapshot(term), after: snapshot(updated), result: undefined };
-      },
-    );
-  } catch (error) {
-    if (isUniqueViolation(error)) return fail(DUPLICATE_LABEL);
-    throw error;
-  }
-  return ok(undefined);
+export async function updateTerm(
+  actorId: string,
+  termId: string,
+  input: TermRowInput,
+  confirmed = false,
+  now = new Date(),
+): Promise<Result<UpdateOutcome>> {
+  const actor = await termsCoursesActor(actorId);
+  if (!actor.ok) return actor;
+
+  return db.$transaction(async (tx) => {
+    await lockTerms(tx);
+    const term = await findTerm(termId, tx);
+    if (!term) return fail("That term doesn't exist.");
+    const pickChanges = input.academicYear !== term.academicYear || input.term !== termName(term);
+    if (pickChanges && term._count.registrations > 0) return fail(LABEL_LOCKED);
+    const { problems, terms } = checkTermRows([input], await savedTerms(tx, term.id), academicYears(now, term.academicYear));
+    if (problems[0]) return fail(problems[0]);
+    const { startsOn, endsOn, fee, ...label } = terms[0];
+
+    const wanted = new Set(input.courseIds);
+    const removed = term.termCourses.filter((tc) => !wanted.has(tc.courseId));
+    const used = removed.find((tc) => tc._count.registrations > 0);
+    if (used) return fail(`${used.course.nameEn} can't be removed: students have registered for it in this term.`);
+    const current = new Set(term.termCourses.map((tc) => tc.courseId));
+    const added = [...wanted].filter((courseId) => !current.has(courseId));
+    const coursesProblem = await addedCoursesProblem(added, tx);
+    if (coursesProblem) return fail(coursesProblem);
+    const datesChange = !sameMoment(startsOn, term.startsOn) || !sameMoment(endsOn, term.endsOn);
+    const withNewDates = { ...term, startsOn, endsOn };
+    if (wanted.size === 0 && windowState(withNewDates, now).state !== "closed") {
+      return fail("A term that's open or scheduled needs at least one course.");
+    }
+    const tooEarly = datesChange ? openingAfterClosing(withNewDates, now) : null;
+    if (tooEarly) return fail(tooEarly);
+
+    const unchanged = !pickChanges && !datesChange && fee === term.fee && removed.length === 0 && added.length === 0;
+    if (unchanged) return ok({ saved: true });
+    const closing = confirmed ? null : closingChange(term, withNewDates, now);
+    if (closing) {
+      const already = (await overlapsWith(tx, term.id, term, now)).map((overlap) => overlap.label);
+      const overlaps = (await overlapsWith(tx, term.id, withNewDates, now)).filter(({ label }) => !already.includes(label));
+      return ok({ saved: false, closing: { ...closing, overlaps } });
+    }
+
+    const change = { staffUserId: actor.value.id, action: "term.update", entityType: "Term", entityId: term.id };
+    await auditedChangeIn(tx, change, async () => {
+      await tx.termCourse.deleteMany({ where: { termId: term.id, id: { in: removed.map((tc) => tc.id) } } });
+      await tx.termCourse.createMany({ data: added.map((courseId) => ({ termId: term.id, courseId })) });
+      await tx.term.update({ where: { id: term.id }, data: { ...(pickChanges ? label : {}), startsOn, endsOn, fee } });
+      const updated = (await findTerm(term.id, tx))!;
+      return { before: snapshot(term), after: snapshot(updated), result: undefined };
+    });
+    return ok({ saved: true });
+  });
 }
 
 export async function deleteTerm(actorId: string, termId: string): Promise<Result> {
@@ -195,12 +236,11 @@ export async function deleteTerm(actorId: string, termId: string): Promise<Resul
 
 // ---------- Opening window ----------
 
-export type Overlap = { label: string; description: string };
 /** Not saved yet when other terms' windows overlap: the Admin sees a warning and may save anyway. */
 export type WindowOutcome = { saved: true } | { saved: false; overlaps: Overlap[] };
 
-async function overlapsWith(termId: string, window: Window, now: Date): Promise<Overlap[]> {
-  const others = await db.term.findMany({
+async function overlapsWith(tx: Prisma.TransactionClient, termId: string, window: TermWindow, now: Date): Promise<Overlap[]> {
+  const others = await tx.term.findMany({
     where: { id: { not: termId }, opensAt: { not: null } },
     orderBy: { opensAt: "asc" },
   });
@@ -209,19 +249,30 @@ async function overlapsWith(termId: string, window: Window, now: Date): Promise<
     .map((other) => ({ label: other.label, description: describeWindow(windowState(other, now)) }));
 }
 
-async function saveWindow(
+/** Runs one change to a term's opening window: Admins only, one at a time (see `lockTerms`). */
+async function changeWindow<T>(
   actorId: string,
+  termId: string,
+  change: (tx: Prisma.TransactionClient, term: TermWithCourses, staffUserId: string) => Promise<Result<T>>,
+): Promise<Result<T>> {
+  const actor = await termsCoursesActor(actorId);
+  if (!actor.ok) return actor;
+  return db.$transaction(async (tx) => {
+    await lockTerms(tx);
+    const term = await findTerm(termId, tx);
+    return term ? change(tx, term, actor.value.id) : fail("That term doesn't exist.");
+  });
+}
+
+/** Saves the window with its audit entry. */
+async function saveWindow(
+  tx: Prisma.TransactionClient,
+  staffUserId: string,
   term: TermWithCourses,
   action: string,
   window: Window,
-  confirmed: boolean,
-  now: Date,
-): Promise<Result<WindowOutcome>> {
-  if (!confirmed) {
-    const overlaps = await overlapsWith(term.id, window, now);
-    if (overlaps.length > 0) return ok({ saved: false, overlaps });
-  }
-  await auditedChange({ staffUserId: actorId, action, entityType: "Term", entityId: term.id }, async (tx) => {
+) {
+  await auditedChangeIn(tx, { staffUserId, action, entityType: "Term", entityId: term.id }, async () => {
     await tx.term.update({ where: { id: term.id }, data: window });
     return {
       before: { opensAt: term.opensAt, closesAt: term.closesAt },
@@ -229,7 +280,6 @@ async function saveWindow(
       result: undefined,
     };
   });
-  return ok({ saved: true });
 }
 
 export type WindowInput = { opens: TimeInput; closes: TimeInput };
@@ -247,23 +297,27 @@ export async function setTermWindow(
   confirmed: boolean,
   now = new Date(),
 ): Promise<Result<WindowOutcome>> {
-  const actor = await termsCoursesActor(actorId);
-  if (!actor.ok) return actor;
-  const term = await findTerm(termId);
-  if (!term) return fail("That term doesn't exist.");
-  const opensAt = parseAddisTime(input.opens, "opening");
-  if (!opensAt.ok) return opensAt;
-  const closesAt = parseAddisTime(input.closes, "closing");
-  if (!closesAt.ok) return closesAt;
-  const window = {
-    opensAt: keepSavedMinute(opensAt.value, term.opensAt),
-    closesAt: keepSavedMinute(closesAt.value, term.closesAt),
-  };
-  const problem = windowProblem(window);
-  if (problem) return fail(problem);
-  if (sameMoment(window.opensAt, term.opensAt) && sameMoment(window.closesAt, term.closesAt)) return ok({ saved: true });
-  if (window.opensAt && term.termCourses.length === 0) return fail(NEEDS_COURSE);
-  return saveWindow(actor.value.id, term, "term.schedule", window, confirmed, now);
+  return changeWindow<WindowOutcome>(actorId, termId, async (tx, term, staffUserId) => {
+    const opensAt = parseAddisTime(input.opens, "opening");
+    if (!opensAt.ok) return opensAt;
+    const closesAt = parseAddisTime(input.closes, "closing");
+    if (!closesAt.ok) return closesAt;
+    const window = {
+      opensAt: keepSavedMinute(opensAt.value, term.opensAt),
+      closesAt: keepSavedMinute(closesAt.value, term.closesAt),
+    };
+    const problem = windowProblem(window);
+    if (problem) return fail(problem);
+    if (sameMoment(window.opensAt, term.opensAt) && sameMoment(window.closesAt, term.closesAt)) return ok({ saved: true });
+    const planned = { ...term, ...window };
+    const tooLate = halfwayProblem(planned);
+    if (tooLate) return fail(tooLate);
+    if (window.opensAt && term.termCourses.length === 0) return fail(NEEDS_COURSE);
+    const overlaps = confirmed ? [] : await overlapsWith(tx, term.id, planned, now);
+    if (overlaps.length > 0) return ok({ saved: false, overlaps });
+    await saveWindow(tx, staffUserId, term, "term.schedule", window);
+    return ok({ saved: true });
+  });
 }
 
 export async function openTermNow(
@@ -272,21 +326,23 @@ export async function openTermNow(
   confirmed: boolean,
   now = new Date(),
 ): Promise<Result<WindowOutcome>> {
-  const actor = await termsCoursesActor(actorId);
-  if (!actor.ok) return actor;
-  const term = await findTerm(termId);
-  if (!term) return fail("That term doesn't exist.");
-  if (windowState(term, now).state === "open") return fail("This term is already open.");
-  if (term.termCourses.length === 0) return fail(NEEDS_COURSE);
-  return saveWindow(actor.value.id, term, "term.open_now", openNowWindow(term, now), confirmed, now);
+  return changeWindow<WindowOutcome>(actorId, termId, async (tx, term, staffUserId) => {
+    if (windowState(term, now).state === "open") return fail("This term is already open.");
+    const tooLate = openNowProblem(term, now);
+    if (tooLate) return fail(tooLate);
+    if (term.termCourses.length === 0) return fail(NEEDS_COURSE);
+    const window = openNowWindow(term, now);
+    const overlaps = confirmed ? [] : await overlapsWith(tx, term.id, { ...term, ...window }, now);
+    if (overlaps.length > 0) return ok({ saved: false, overlaps });
+    await saveWindow(tx, staffUserId, term, "term.open_now", window);
+    return ok({ saved: true });
+  });
 }
 
 export async function closeTermNow(actorId: string, termId: string, now = new Date()): Promise<Result> {
-  const actor = await termsCoursesActor(actorId);
-  if (!actor.ok) return actor;
-  const term = await findTerm(termId);
-  if (!term) return fail("That term doesn't exist.");
-  if (windowState(term, now).state !== "open") return fail("This term isn't open right now.");
-  const result = await saveWindow(actor.value.id, term, "term.close_now", closeNowWindow(term, now), true, now);
-  return result.ok ? ok(undefined) : result;
+  return changeWindow(actorId, termId, async (tx, term, staffUserId) => {
+    if (windowState(term, now).state !== "open") return fail("This term isn't open right now.");
+    await saveWindow(tx, staffUserId, term, "term.close_now", closeNowWindow(term, now));
+    return ok(undefined);
+  });
 }

@@ -1,7 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { seedLocalStudents, SCENARIO_CYCLE } from "../../scripts/local-student-seed";
-import { db } from "./helpers";
+import { createStaff, db, resetDatabase } from "./helpers";
+import { windowState } from "@/lib/catalog-rules";
 import { courseCardsForTerm, existingRegistrationBlock } from "@/lib/existing-student-rules";
+
+// Whatever ran before may have left courses in the positions the sample needs.
+beforeAll(async () => {
+  await resetDatabase();
+  await createStaff("ADMIN");
+});
 
 describe("local student scenarios", () => {
   it("replaces students twice, preserves staff and creates consistent linked examples", async () => {
@@ -63,6 +70,8 @@ describe("local student scenarios", () => {
     expect(existingRegistrationBlock({ catalog: courses, terms: [], now: new Date(),
       registrations: byScenario("graduated").registrations.map((r) => ({ ...r, courseId: r.termCourse.courseId })),
     }).state).toBe("FINISHED");
+    const terms = await db.term.findMany();
+    expect(terms.filter((term) => windowState(term, new Date()).state === "open")).toHaveLength(1);
     const { createAdminClient } = await import("@/lib/supabase");
     for (const file of files) {
       const downloaded = await createAdminClient().storage.from(file.bucket).download(file.path);

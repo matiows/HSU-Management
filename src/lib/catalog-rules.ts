@@ -1,3 +1,4 @@
+import { halfwayDay } from "@/lib/date-rules";
 import { fail, ok, type Result } from "@/lib/result";
 
 /** Fee for the very first term; later terms start from the last term's fee. */
@@ -5,6 +6,8 @@ export const DEFAULT_FEE = 1600;
 const MAX_FEE = 1_000_000;
 // Addis Ababa is UTC+3 all year (no daylight saving).
 const ADDIS_OFFSET_MS = 3 * 60 * 60 * 1000;
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 const collapse = (text: string) => text.trim().replace(/\s+/g, " ");
 
@@ -29,28 +32,7 @@ export function cleanCourse(input: CourseInput): Result<CourseInput> {
   return ok({ code, nameAm, nameEn });
 }
 
-// ---------- Terms ----------
-
-export type TermLabel = { label: string; academicYear: string; season: string; seasonNumber: number };
-
-const LABEL_SHAPE = /^(\d{4})-(\d{4}): (\p{L}+) (\d{1,2}) \(([^()]+)\)$/u;
-
-/** Checks the shape of a label pasted from Populi, e.g. "2026-2027: Fall 3 (11-12/2026)". */
-export function parseTermLabel(raw: string): Result<TermLabel> {
-  const label = collapse(raw);
-  if (!label) return fail("Paste the term label from Populi.");
-  const match = LABEL_SHAPE.exec(label);
-  if (!match) {
-    return fail(
-      'That doesn\'t look like a Populi term label. Copy it exactly as Populi shows it, e.g. "2026-2027: Fall 3 (11-12/2026)".',
-    );
-  }
-  const [, from, to, season, number] = match;
-  if (Number(to) !== Number(from) + 1) return fail("The two years must follow each other, e.g. 2026-2027.");
-  const seasonNumber = Number(number);
-  if (seasonNumber < 1) return fail("The number after the season must be 1 or more.");
-  return ok({ label, academicYear: `${from}-${to}`, season, seasonNumber });
-}
+// ---------- Fee and dates (which term a term is, and the order of terms: term-rules.ts) ----------
 
 export function parseFee(raw: string): Result<number> {
   const text = raw.trim();
@@ -69,26 +51,27 @@ function parseDay(text: string): Date | null {
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
 }
 
-/** A calendar date from a date field (blank = none). */
-export function parseDate(raw: string, what: string): Result<Date | null> {
+/** A required calendar date from a date field, e.g. `what` = "start date". */
+export function parseDate(raw: string, what: string): Result<Date> {
   const text = raw.trim();
-  if (!text) return ok(null);
+  if (!text) return fail(`Enter the ${what}.`);
   const date = parseDay(text);
   return date ? ok(date) : fail(`Enter a valid ${what}.`);
 }
 
-export function termDatesProblem(startsOn: Date | null, endsOn: Date | null): string | null {
-  if (startsOn && endsOn && endsOn < startsOn) return "The end date can't be before the start date.";
-  return null;
-}
-
 // ---------- Opening window ----------
 
+/** The opening and closing time an Admin has set. */
 export type Window = { opensAt: Date | null; closesAt: Date | null };
+/** First and last day of learning, as calendar dates. */
+export type TermDates = { startsOn: Date; endsOn: Date };
+/** Everything that decides whether a term is open: the Admin's times and the halfway day of its dates. */
+export type TermWindow = Window & TermDates;
 
+/** `closesAt` is when registration really closes, not only what an Admin set. */
 export type WindowState =
-  | { state: "open"; closesAt: Date | null }
-  | { state: "scheduled"; opensAt: Date; closesAt: Date | null }
+  | { state: "open"; closesAt: Date }
+  | { state: "scheduled"; opensAt: Date; closesAt: Date }
   | { state: "closed" };
 
 export type Clock = { hour: string; minute: string; period: string };
@@ -125,8 +108,13 @@ export function parseAddisTime(input: TimeInput, what: "opening" | "closing"): R
   if (!day) return fail(`Enter a valid ${what} date.`);
   const minutes = minutesOfDay(clockGiven ? clock : defaultClock(what));
   if (minutes === null) return fail(`Choose the hour, minutes and AM or PM for the ${what} time.`);
-  return ok(new Date(day.getTime() + minutes * 60_000 - ADDIS_OFFSET_MS));
+  // Closing at 11:59 PM means the end of the day, so the last minute still counts (as on the halfway day).
+  if (what === "closing" && (minutes + 1) * MINUTE_MS === DAY_MS) return ok(endOfDay(day));
+  return ok(new Date(day.getTime() + minutes * MINUTE_MS - ADDIS_OFFSET_MS));
 }
+
+/** The last moment of a calendar date in Addis Ababa; shown as 11:59 PM. */
+const endOfDay = (day: Date) => new Date(day.getTime() + DAY_MS - 1 - ADDIS_OFFSET_MS);
 
 export function windowProblem({ opensAt, closesAt }: Window): string | null {
   if (closesAt && !opensAt) return "Set an opening time before setting a closing time.";
@@ -134,18 +122,63 @@ export function windowProblem({ opensAt, closesAt }: Window): string | null {
   return null;
 }
 
-export function windowState({ opensAt, closesAt }: Window, now: Date): WindowState {
-  if (!opensAt || (closesAt && closesAt <= now)) return { state: "closed" };
+/** The last moment to register: the end of the halfway day of the term's dates. */
+export const halfwayClosing = ({ startsOn, endsOn }: TermDates): Date => endOfDay(halfwayDay(startsOn, endsOn));
+
+/** When registration really closes: the Admin's closing time or the halfway day, whichever is earlier. */
+function closingMoment(term: TermWindow): Date {
+  const halfway = halfwayClosing(term);
+  return term.closesAt && term.closesAt < halfway ? term.closesAt : halfway;
+}
+
+export function windowState(term: TermWindow, now: Date): WindowState {
+  const { opensAt } = term;
+  const closesAt = closingMoment(term);
+  if (!opensAt || closesAt <= now || closesAt <= opensAt) return { state: "closed" };
   if (opensAt > now) return { state: "scheduled", opensAt, closesAt };
   return { state: "open", closesAt };
 }
 
-/** Whether two opening windows share any moment. A term without an opening time has no window. */
-export function windowsOverlap(a: Window, b: Window): boolean {
-  if (!a.opensAt || !b.opensAt) return false;
-  const aEnd = a.closesAt?.getTime() ?? Infinity;
-  const bEnd = b.closesAt?.getTime() ?? Infinity;
-  return a.opensAt.getTime() < bEnd && b.opensAt.getTime() < aEnd;
+const lastDayText = ({ startsOn, endsOn }: TermDates) => `${formatDay(halfwayDay(startsOn, endsOn))}, halfway through the term`;
+
+/** Why a term can't be opened now, or null: its halfway day has passed. */
+export function openNowProblem(term: TermDates, now: Date): string | null {
+  return halfwayClosing(term) <= now ? `This term can't open any more: the last day to register was ${lastDayText(term)}.` : null;
+}
+
+/** What's wrong with an opening or closing time after the halfway day, or null. */
+export function halfwayProblem(term: TermWindow): string | null {
+  const halfway = halfwayClosing(term);
+  const late = term.opensAt && term.opensAt >= halfway ? "opening" : term.closesAt && term.closesAt > halfway ? "closing" : null;
+  return late && `The ${late} time is too late: the last day to register is ${lastDayText(term)}.`;
+}
+
+/** New dates that end registration before a scheduled opening: the message that refuses them, or null. */
+export function openingAfterClosing(term: TermWindow, now: Date): string | null {
+  const { opensAt } = term;
+  const closesAt = closingMoment(term);
+  if (!opensAt || opensAt <= now || opensAt < closesAt) return null;
+  return `With these dates, registration closes on ${formatAddis(closesAt)}, before its scheduled opening on ${formatAddis(opensAt)}. Move the opening time first, then change the dates.`;
+}
+
+/** What new dates do to registration. `from` / `to`: when it closes with the old and the new dates. */
+export type ClosingChange = { effect: "moves" | "closes" | "opens" | "stays_closed"; from: Date; to: Date };
+
+/** How new dates move the real closing date; null when it stays the same or the term was never opened or scheduled. */
+export function closingChange(before: TermWindow, after: TermWindow, now: Date): ClosingChange | null {
+  const [from, to] = [closingMoment(before), closingMoment(after)];
+  if (!after.opensAt || from.getTime() === to.getTime()) return null;
+  const wasClosed = windowState(before, now).state === "closed";
+  const { state } = windowState(after, now);
+  if (state === "closed") return { effect: wasClosed ? "stays_closed" : "closes", from, to };
+  return { effect: wasClosed && state === "open" ? "opens" : "moves", from, to };
+}
+
+/** Whether two terms take registrations at the same moment. A term that never opens has no window. */
+export function windowsOverlap(a: TermWindow, b: TermWindow): boolean {
+  const [aEnd, bEnd] = [closingMoment(a), closingMoment(b)];
+  if (!a.opensAt || !b.opensAt || a.opensAt >= aEnd || b.opensAt >= bEnd) return false;
+  return a.opensAt < bEnd && b.opensAt < aEnd;
 }
 
 /** "Open now": opens at this moment; a closing time still ahead is kept. */
@@ -155,45 +188,6 @@ export function openNowWindow(window: Window, now: Date): Window {
 
 export function closeNowWindow(window: Window, now: Date): Window {
   return { opensAt: window.opensAt, closesAt: now };
-}
-
-// ---------- Terms list order ----------
-
-type ListedTerm = Window & Omit<TermLabel, "label"> & { startsOn: Date | null; createdAt: Date };
-
-/** Seasons in the order they run inside one academic year; an unknown one goes before them. */
-const SEASONS = ["fall", "spring", "summer"];
-const seasonRank = (term: ListedTerm) => SEASONS.indexOf(term.season.toLowerCase());
-
-/** Negative when the label of `a` is newer: year, season, number, then newest added. */
-function newerLabelFirst(a: ListedTerm, b: ListedTerm): number {
-  if (a.academicYear !== b.academicYear) return a.academicYear > b.academicYear ? -1 : 1;
-  return (
-    seasonRank(b) - seasonRank(a) || b.seasonNumber - a.seasonNumber || b.createdAt.getTime() - a.createdAt.getTime()
-  );
-}
-
-/**
- * Terms with a start date go by that date, terms without one by their label.
- * The two sorted lists are then merged by label: comparing pairs by date or
- * label in one sort could contradict itself (a before b before c before a).
- */
-function newestFirst<T extends ListedTerm>(terms: T[]): T[] {
-  const dated = terms
-    .filter((term) => term.startsOn)
-    .sort((a, b) => b.startsOn!.getTime() - a.startsOn!.getTime() || newerLabelFirst(a, b));
-  const undated = terms.filter((term) => !term.startsOn).sort(newerLabelFirst);
-  const merged: T[] = [];
-  while (dated.length > 0 && undated.length > 0) {
-    merged.push((newerLabelFirst(dated[0], undated[0]) < 0 ? dated : undated).shift()!);
-  }
-  return [...merged, ...dated, ...undated];
-}
-
-/** Open terms first, then scheduled ones, then the rest; each group newest first. */
-export function sortTermsForList<T extends ListedTerm>(terms: T[], now: Date): T[] {
-  const inState = (state: WindowState["state"]) => terms.filter((term) => windowState(term, now).state === state);
-  return [...newestFirst(inState("open")), ...newestFirst(inState("scheduled")), ...newestFirst(inState("closed"))];
 }
 
 // ---------- Display ----------
@@ -217,11 +211,8 @@ export function formatDay(date: Date): string {
 }
 
 export function describeWindow(state: WindowState): string {
-  if (state.state === "open") return state.closesAt ? `Open until ${formatAddis(state.closesAt)}` : "Open";
-  if (state.state === "scheduled") {
-    const closes = state.closesAt ? `, closes ${formatAddis(state.closesAt)}` : "";
-    return `Opens on ${formatAddis(state.opensAt)}${closes}`;
-  }
+  if (state.state === "open") return `Open until ${formatAddis(state.closesAt)}`;
+  if (state.state === "scheduled") return `Opens on ${formatAddis(state.opensAt)}, closes ${formatAddis(state.closesAt)}`;
   return "Closed";
 }
 
@@ -238,6 +229,7 @@ export function addisInputs(date: Date | null): TimeInput {
   };
 }
 
-export function dayInput(date: Date | null): string {
-  return date ? date.toISOString().slice(0, 10) : "";
+/** A calendar date as a date field's value. */
+export function dayInput(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }

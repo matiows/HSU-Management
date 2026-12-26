@@ -10,8 +10,10 @@ import type { Lang, Messages } from "@/i18n";
 import { newFormErrorText } from "@/lib/new-form-messages";
 import { basicInfoErrors, type BasicInfoField } from "@/lib/new-student-rules";
 import { formatStudentName } from "@/lib/student-directory-rules";
+import type { TermStartInfo } from "@/lib/term-rules";
 import { useFocusFirstError } from "../../shared/form-errors";
 import { clearSavedForm } from "../../shared/saved-form";
+import { termOptions } from "../../shared/term-options";
 import {
   CancelledPage,
   ThanksButtons,
@@ -32,7 +34,7 @@ export type ThanksSummary = {
   courseNameEn: string;
 };
 
-export type ThanksTerm = { id: string; label: string };
+export type ThanksTerm = TermStartInfo & { id: string; label: string };
 
 export function ThanksPanel({
   lang,
@@ -319,7 +321,7 @@ function EditableBlock({
               label={t.newForm.courseStep.termLabel}
               options={[
                 ...(termStillListed ? [] : [{ value: "", label: `— ${summary.termLabel}` }]),
-                ...eligibleTerms.map((term) => ({ value: term.id, label: term.label })),
+                ...termOptions(eligibleTerms, t.newForm.courseStep),
               ]}
               value={eligibleTerms.some((term) => term.id === termId) ? termId : ""}
               onChange={setTermId}

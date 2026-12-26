@@ -159,6 +159,20 @@ describe("getExistingThankYouByToken", () => {
     expect(closed.status).toBe("readonly");
   });
 
+  it("is read-only once the term is past its halfway day, with no edit and no cancel", async () => {
+    const { student } = await setup();
+    // 21 Oct – 15 Dec 2026 is 56 days: the last day is 18 Nov.
+    const term = await createTermWith([courses.science.id], { open: true, startsOn: "2026-10-21" });
+    const { editToken } = await submit({ studentId: student.id, termId: term.id, courseId: courses.science.id, hasScholarship: true });
+    await db.registration.updateMany({ where: { editToken }, data: { editTokenExpiresAt: new Date("2026-11-20T00:00:00Z") } });
+    const [lastMinute, midnight] = [new Date("2026-11-18T20:59:30Z"), new Date("2026-11-18T21:00:00Z")];
+
+    expect((await getExistingThankYouByToken(editToken, lastMinute)).status).toBe("editable");
+    expect((await getExistingThankYouByToken(editToken, midnight)).status).toBe("readonly");
+    expect(await edit(editToken, { termId: term.id, courseId: courses.science.id, hasScholarship: true }, midnight)).toMatchObject({ code: "EXPIRED" });
+    expect(await cancelExistingFormByToken(editToken, midnight)).toMatchObject({ ok: false, code: "EXPIRED" });
+  });
+
   it("is read-only once the receipt is approved", async () => {
     const { student, termA } = await setup();
     const { editToken, registrationId } = await submit({

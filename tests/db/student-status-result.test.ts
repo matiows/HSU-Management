@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, createStaff, resetDatabase } from "./helpers";
+import { createStaff, db, resetDatabase, termDates } from "./helpers";
 import { laterRegistrationIdFromNote } from "@/lib/result-conflict-rules";
 import { saveStudentResults, setRegistrationResult, setStudentStatus } from "@/lib/students";
 
@@ -15,6 +15,7 @@ async function term(label: string, courseId: string) {
       academicYear: label.slice(0, 9),
       season: "Fall",
       seasonNumber: 3,
+      ...termDates(label),
       fee: 1600,
       termCourses: { create: [{ courseId }] },
     },

@@ -2,31 +2,23 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createCourse, setCourseActive } from "@/lib/courses";
 import { getNewFormEligibility, primaryContactTaken, submitNewStudentForm } from "@/lib/new-student";
 import { updateContacts } from "@/lib/settings";
-import { createTerm, openTermNow, type TermInput } from "@/lib/terms";
-import { createStaff, db, resetDatabase } from "./helpers";
+import type { TermRowInput } from "@/lib/term-rules";
+import { openTermNow } from "@/lib/terms";
+import { createStaff, db, makeTerm, resetDatabase } from "./helpers";
 
 const FALL_3 = "2026-2027: Fall 3 (11-12/2026)";
-const SPRING_1 = "2027-2028: Spring 1 (1-2/2027)";
+const SPRING_1 = "2026-2027: Spring 1 (1-2/2027)";
+const SPRING_3 = "2026-2027: Spring 3 (3-4/2027)";
 const now = new Date("2026-11-15T12:00:00.000Z");
 
 let adminId: string;
 let courseIds: string[];
 
-const termInput = (overrides: Partial<TermInput> = {}): TermInput => ({
-  label: FALL_3,
-  startsOn: "",
-  endsOn: "",
-  fee: "1600",
-  courseIds,
-  ...overrides,
-});
-
-async function makeOpenTerm(overrides: Partial<TermInput> = {}) {
-  const result = await createTerm(adminId, termInput(overrides));
-  if (!result.ok) throw new Error(result.error);
-  const opened = await openTermNow(adminId, result.value.termId, true, now);
+async function makeOpenTerm({ label = FALL_3, ...overrides }: Partial<TermRowInput> & { label?: string } = {}) {
+  const termId = await makeTerm(adminId, label, { courseIds, ...overrides });
+  const opened = await openTermNow(adminId, termId, true, now);
   if (!opened.ok) throw new Error(opened.error);
-  return result.value.termId;
+  return termId;
 }
 
 const scholarshipAnswers = {
@@ -85,6 +77,22 @@ describe("getNewFormEligibility", () => {
     const { starter, eligibleTerms } = await getNewFormEligibility(now);
     expect(starter?.id).toBe(courseIds[0]);
     expect(eligibleTerms.map((t) => t.id)).toEqual([termId]);
+  });
+
+  it("lists the open terms by start date, soonest first", async () => {
+    const [spring3, fall3, spring1] = [
+      await makeOpenTerm({ label: SPRING_3, courseIds: [courseIds[0]] }),
+      await makeOpenTerm({ courseIds: [courseIds[0]] }),
+      await makeOpenTerm({ label: SPRING_1, courseIds: [courseIds[0]] }),
+    ];
+    const { eligibleTerms } = await getNewFormEligibility(now);
+    expect(eligibleTerms.map((t) => t.id)).toEqual([fall3, spring1, spring3]);
+    // For the "Current" / "Upcoming" tag.
+    expect(eligibleTerms.map(({ startsOn, started }) => [startsOn, started])).toEqual([
+      ["2026-11-01", true],
+      ["2027-01-01", false],
+      ["2027-03-01", false],
+    ]);
   });
 
   it("skips a retired first course and uses the next active one", async () => {
@@ -182,6 +190,19 @@ describe("submitNewStudentForm", () => {
       contacts: { supportTelegram: "hsu_help" },
     });
     expect(await db.student.count()).toBe(0);
+  });
+
+  it("takes registrations until the end of the term's halfway day, then refuses, though nobody closed the term", async () => {
+    const termId = await makeOpenTerm(); // 1 Nov – 31 Dec 2026: the last day is 1 Dec
+    const late = await submitNewStudentForm(basic({ termId }), new Date("2026-12-01T21:00:00Z"));
+    expect(late).toMatchObject({ ok: false, code: "UNAVAILABLE" });
+    // With another term open, the message is about the chosen term.
+    await makeOpenTerm({ label: SPRING_1 });
+    const other = await submitNewStudentForm(basic({ termId }), new Date("2026-12-01T21:00:00Z"));
+    expect(other).toMatchObject({ ok: false, code: "INELIGIBLE_TERM" });
+    expect(await db.registration.count()).toBe(0);
+
+    expect(await submitNewStudentForm(basic({ termId }), new Date("2026-12-01T20:59:30Z"))).toMatchObject({ ok: true });
   });
 
   it("rejects a term that is open but does not include the starter course", async () => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { sampleTermDates } from "../../prisma/seed-data";
+import { windowState } from "@/lib/catalog-rules";
+import { termState } from "@/lib/term-rules";
+import { sampleTermDates, sampleTerms } from "../../prisma/seed-data";
 
 const days = (label: string) => {
   const { startsOn, endsOn } = sampleTermDates(label);
@@ -14,6 +16,30 @@ describe("sample term dates", () => {
 
   it("work when the month starts or ends on a Wednesday", () => {
     expect(days("2025-2026: Spring 3 (4-9/2026)")).toEqual(["2026-04-01", "2026-09-30"]);
+  });
+
+  it("open a term whose halfway day is still ahead, whatever day the sample is loaded", () => {
+    const labels = (iso: string) => sampleTerms(new Date(iso)).map((term) => term.label);
+    expect(labels("2026-12-26T09:00:00Z")).toEqual([
+      "2025-2026: Fall 3 (11-12/2025)",
+      "2025-2026: Spring 1 (1-2/2026)",
+      "2026-2027: Fall 3 (11-12/2026)",
+      "2026-2027: Spring 1 (1-2/2027)",
+    ]);
+    // Spring 1 2027 (6 Jan – 24 Feb) takes registrations until 31 Jan.
+    expect(labels("2027-01-30T09:00:00Z")[3]).toBe("2026-2027: Spring 1 (1-2/2027)");
+    expect(labels("2027-01-31T09:00:00Z")[3]).toBe("2026-2027: Spring 3 (3-4/2027)");
+
+    for (let day = 0; day < 730; day += 1) {
+      const now = new Date(Date.UTC(2026, 11, 26 + day, 9));
+      const [past, mid, recent, open] = sampleTerms(now);
+      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      const opened = { ...open, opensAt: now, closesAt: null };
+      expect(windowState(opened, tomorrow).state, now.toISOString()).toBe("open");
+      const closed = [past, mid].map((term) => termState({ ...term, opensAt: null, closesAt: null }, now));
+      expect(closed, now.toISOString()).toEqual(["past", "past"]);
+      expect(recent.endsOn < open.startsOn).toBe(true);
+    }
   });
 
   it("refuse a label without months", () => {

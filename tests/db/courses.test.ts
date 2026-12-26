@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SEED_COURSES } from "../../prisma/seed-data";
 import { CODE_LOCKED, createCourse, listCourses, moveCourse, setCourseActive, updateCourse } from "@/lib/courses";
-import { createTerm } from "@/lib/terms";
-import { createStaff, db, registerStudent, resetDatabase } from "./helpers";
+import { createTerms } from "@/lib/terms";
+import { createStaff, db, makeTerm, registerStudent, resetDatabase, termRow } from "./helpers";
 
 const course = (code: string, nameEn = code) => ({ code, nameAm: `ኮርስ ${code}`, nameEn });
 
@@ -70,9 +70,8 @@ describe("adding and editing courses", () => {
     const id = await addCourse(admin.id, "HMA-ETHM-501");
     expect(await updateCourse(admin.id, id, course("HMA-ETHM-511"))).toEqual({ ok: true, value: undefined });
 
-    const term = await createTerm(admin.id, { label: "2026-2027: Fall 3 (11-12/2026)", startsOn: "", endsOn: "", fee: "1600", courseIds: [id] });
-    if (!term.ok) throw new Error(term.error);
-    await registerStudent(term.value.termId, id);
+    const termId = await makeTerm(admin.id, "2026-2027: Fall 3 (11-12/2026)", { courseIds: [id] });
+    await registerStudent(termId, id);
 
     expect((await listCourses())[0].used).toBe(true);
     expect(await updateCourse(admin.id, id, { code: "HMA-ETHM-511", nameAm: "አዲስ ስም", nameEn: "New name" })).toMatchObject({ ok: true });
@@ -123,14 +122,13 @@ describe("retiring courses", () => {
   it("a retired course can't be added to a term, but terms that have it keep it", async () => {
     const admin = await createStaff("ADMIN");
     const id = await addCourse(admin.id, "A-1");
-    const term = await createTerm(admin.id, { label: "2026-2027: Fall 3 (11-12/2026)", startsOn: "", endsOn: "", fee: "1600", courseIds: [id] });
-    if (!term.ok) throw new Error(term.error);
+    const termId = await makeTerm(admin.id, "2026-2027: Fall 3 (11-12/2026)", { courseIds: [id] });
     await setCourseActive(admin.id, id, false);
 
-    expect(await db.termCourse.count({ where: { termId: term.value.termId } })).toBe(1);
-    expect(await createTerm(admin.id, { label: "2026-2027: Spring 1 (1-2/2027)", startsOn: "", endsOn: "", fee: "1600", courseIds: [id] })).toEqual({
+    expect(await db.termCourse.count({ where: { termId: termId } })).toBe(1);
+    expect(await createTerms(admin.id, [termRow("2026-2027: Spring 1 (1-2/2027)", { courseIds: [id] })])).toMatchObject({
       ok: false,
-      error: "A-1 is retired and can't be added to a term.",
+      problems: ["A-1 is retired and can't be added to a term."],
     });
   });
 });

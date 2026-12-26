@@ -132,9 +132,10 @@ each registration owns a separate object in private local Storage. The unpaid
 open-term and feedback examples use `NOT_SUBMITTED` for testing legacy unpaid
 rows. Review queues, grants and late submissions wait for their feature slices.
 
-The January 2027 term is open with all three courses, fee 1600; the three
-earlier sample terms are closed. These dates are fixed sample data for the
-December 2026 / January 2027 development period. If other local terms already
+The open term is the first one whose halfway day is still ahead on the day you
+run it (registration ends on that day), with all three courses, fee 1600; the
+three earlier sample terms are closed (`sampleTerms` in `prisma/seed-data.ts`).
+Run it again when the open term has closed. If other local terms already
 exist, they are kept. `npm run db:seed` stays the small courses/term/settings
 seed used by tests; this optional script adds the student scenarios.
 

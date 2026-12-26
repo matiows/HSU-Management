@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_DATE,
   MONTH_NAMES,
+  addisToday,
   addisYear,
   dateProblem,
+  halfwayDay,
   isRealDate,
   joinDate,
   pickDatePart,
@@ -110,5 +112,21 @@ describe("years offered", () => {
     // 31 Dec 2026, 22:00 UTC is already 1 Jan 2027 in Addis Ababa (UTC+3).
     expect(addisYear(new Date("2026-12-31T22:00:00Z"))).toBe(2027);
     expect(addisYear(new Date("2026-12-31T20:00:00Z"))).toBe(2026);
+  });
+});
+
+describe("calendar days", () => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+  it("today is the date in Addis Ababa", () => {
+    expect(addisToday(new Date("2026-12-26T09:00:00Z"))).toEqual(day("2026-12-26"));
+    expect(addisToday(new Date("2026-12-25T21:00:00Z"))).toEqual(day("2026-12-26"));
+    expect(addisToday(new Date("2026-12-25T20:59:00Z"))).toEqual(day("2026-12-25"));
+  });
+
+  it("halfway is the start plus half the days, rounded down, counting both the first and the last day", () => {
+    expect(halfwayDay(day("2026-11-01"), day("2026-12-31"))).toEqual(day("2026-12-01"));
+    expect(halfwayDay(day("2027-01-04"), day("2027-02-28"))).toEqual(day("2027-02-01"));
+    expect(halfwayDay(day("2027-01-04"), day("2027-01-04"))).toEqual(day("2027-01-04"));
   });
 });

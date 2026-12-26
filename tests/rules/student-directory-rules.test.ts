@@ -10,7 +10,6 @@ import {
   formatStudentName,
   formatStudentSource,
   formatStudentStatus,
-  latestRegistration,
   matchesDirectoryFilters,
   matchesDirectorySearch,
   parseDirectoryParams,
@@ -127,25 +126,6 @@ describe("list labels and latest course", () => {
     for (const empty of [null, undefined, "", "  "]) expect(contactOrNotOnFile(empty)).toBe("Not on file");
   });
 
-  it("picks the registration with the newest createdAt or updatedAt", () => {
-    const older = {
-      createdAt: new Date("2026-01-01"),
-      updatedAt: new Date("2026-01-02"),
-      courseNameEn: "Bible Study",
-      termLabel: "Term A",
-      result: "PASSED" as const,
-    };
-    const newer = {
-      createdAt: new Date("2026-02-01"),
-      updatedAt: new Date("2026-01-15"),
-      courseNameEn: "Apologetics",
-      termLabel: "Term B",
-      result: "UNSET" as const,
-    };
-    expect(latestRegistration([older, newer])).toEqual(newer);
-    expect(latestRegistration([])).toBeNull();
-  });
-
   it("formats the latest-course cell, including the empty state", () => {
     expect(formatLatestCourseCell(null)).toBe("No course yet");
     expect(
@@ -172,10 +152,19 @@ describe("list labels and latest course", () => {
     expect(directoryHref(parseDirectoryParams({ status: "ACTIVE", page: "1" }))).toBe("/students?status=ACTIVE");
   });
 
-  it("activity is the newer of student updatedAt and latest registration activity", () => {
+  it("activity is the newest of the student's update and every registration's createdAt / updatedAt", () => {
     const studentUpdated = new Date("2026-03-01");
     const regUpdated = new Date("2026-04-01");
     expect(studentActivityAt(studentUpdated, [])).toEqual(studentUpdated);
+    expect(
+      studentActivityAt(studentUpdated, [{ createdAt: new Date("2026-01-01"), updatedAt: new Date("2026-02-01") }]),
+    ).toEqual(studentUpdated);
+    expect(
+      studentActivityAt(studentUpdated, [
+        { createdAt: new Date("2026-05-01"), updatedAt: new Date("2026-01-15") },
+        { createdAt: new Date("2026-01-01"), updatedAt: regUpdated },
+      ]),
+    ).toEqual(new Date("2026-05-01"));
     expect(
       studentActivityAt(studentUpdated, [
         { createdAt: new Date("2026-01-01"), updatedAt: regUpdated },

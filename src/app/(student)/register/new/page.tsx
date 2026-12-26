@@ -42,7 +42,7 @@ export default async function NewStudentRegistrationPage() {
       lang={lang}
       t={t}
       course={{ id: starter.id, nameAm: starter.nameAm, nameEn: starter.nameEn }}
-      terms={eligibleTerms.map((term) => ({ id: term.id, label: term.label, fee: term.fee }))}
+      terms={eligibleTerms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started }))}
       contacts={contacts}
       banks={banks}
       paymentNoteAm={settings.paymentNoteAm}

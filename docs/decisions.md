@@ -36,21 +36,20 @@ ask, don't assume. When a new decision is made, add it here.
 
 ### Terms (Slice 2)
 
-> **Changing in the Term dates slice** (owner, 19 Dec 2026; not built yet): see
-> **Term dates and order** at the end of this file. Until its tickets are
-> built, the text below describes the live behaviour.
+> **Term dates slice** (owner, 19 Dec 2026): picking the year and term instead
+> of pasting the label, and required dates, are built (ticket 01, 26 Dec 2026),
+> and so is the order of terms (ticket 02); see **Term dates and order** at the
+> end of this file.
 
-- The Admin pastes the label from Populi. The site checks only its shape
-  (consecutive years, colon, any season word, a number, months in brackets),
-  shows the year / season / number it read, and refuses a duplicate.
-- Optional start and end dates. List order (changed in the UI/UX pass,
-  19 Dec 2026): open terms first, then scheduled ones, then the rest; each
-  group newest first by start date or, without one, by the label: academic
-  year, then season (Fall → Spring → Summer), then number. A season the site
-  doesn't know goes by its number, below the known seasons of that year.
+- The Admin picks the academic year and the term and enters both dates; the
+  site writes the label. Replaces pasting the label from Populi and optional
+  dates.
+- List order (Term dates ticket 02, replaces the UI/UX pass order): open →
+  current → upcoming (soonest first) → past (newest first).
 - Editable and deletable until the first student registers. After that the
-  label is locked and the term can't be deleted; dates, fee and adding courses
-  stay editable, and a course with registrations can't be unticked.
+  year and term (so the label) are locked and the term can't be deleted;
+  dates, fee and adding courses stay editable, and a course with registrations
+  can't be unticked.
 - New terms have every active course ticked; the Admin unticks what isn't
   running. Open / close is for the whole term only.
 - Fee per term (same for every course in it), pre-filled from the most
@@ -60,22 +59,20 @@ ask, don't assume. When a new decision is made, add it here.
 
 ### Opening registration (Slice 2)
 
-> **Changing in the Term dates slice** (owner, 19 Dec 2026; not built yet): see
-> **Term dates and order** at the end of this file. Until its tickets are
-> built, the text below describes the live behaviour.
-
 - Each term has an optional opening window: "opens at" and "closes at"
   (Gregorian calendar, Addis Ababa time). Open whenever now is inside the
-  window; no closing time means open until closed. "Open now" sets the opening
-  time to now; "Close now" sets the closing time to now.
+  window, and never past the term's halfway day (Term dates ticket 03; see
+  **Term dates and order** → Registration closes by halfway); no closing time
+  means open until then. "Open now" sets the opening time to now; "Close now"
+  sets the closing time to now.
 - Times use the 12-hour clock with AM / PM, both when entered and when shown
-  (e.g. "Open until 31 Dec 2026, 6:00 PM"). Admins pick the time from three
+  (e.g. "Open until 1 Dec 2026, 6:00 PM"). Admins pick the time from three
   dropdowns: hour (1–12), minutes (00, 15, 30, 45) and AM / PM. A saved time
   on another minute (e.g. from "Open now") is added to the list for that term
   so saving keeps it.
 - Picking a date with no time set fills in the earliest time of that day for
-  opening (12:00 AM) and the latest for closing (11:59 PM); the Admin can
-  change it.
+  opening (12:00 AM) and the latest for closing (11:59 PM, open until the end
+  of that minute); the Admin can change it.
 - "Addis Ababa time" is written in the description where times are set, not
   next to every time shown.
 - A term needs at least one course to be opened or scheduled.
@@ -344,9 +341,10 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 
 **Feedback (optional step 2)**
 
-- Shown whenever the student has a previous registration, whatever its
-  result. "How was {course}?" 1–5 rating + "Anything we could improve?" (max
-  1000 characters). Both optional; Skip moves on.
+- Shown whenever the student has a registration in a term that has already
+  started (Term dates ticket 02), whatever its result; about the newest such
+  term. None: no feedback step. "How was {course}?" 1–5 rating + "Anything we
+  could improve?" (max 1000 characters). Both optional; Skip moves on.
 - Staff read it on the student page, on the course-history row it is about.
   Stored with the new registration; cancelling the registration deletes it.
   A staff feedback list / report is after V1.
@@ -362,9 +360,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   order among all they have taken, whichever term it was in. Retaking an
   earlier course never moves a student back, and missing term dates don't
   matter.
-- "Latest" registration (used for the feedback question) = newest term by
-  start date (terms without one: by academic year, then season number, then
-  when the term was added).
+- "Latest" registration = newest term by start date. The feedback question
+  counts only terms that have started; the course cards count upcoming terms
+  too.
 - Cards (a single card is preselected; with several the student taps one):
   - The next course after the furthest one (catalog order), whatever the
     furthest one's result.
@@ -629,7 +627,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   Each row opens the student page. Name: title (when set) + first / middle /
   last. Empty latest course cell: "No course yet". Filled cell: English course
   name · term label · result (Not set / Passed / Failed). Latest registration
-  for that cell is the one with the newest of its createdAt / updatedAt.
+  for that cell is the one in the newest term, by start date (Term dates
+  ticket 02; it was the last one added or edited).
 
 - Batch pass/fail: available only when **both** course and term filters are
   set. Checkboxes on the list; "select all" means the current page only.
@@ -646,16 +645,18 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Student status: all six values (active, graduated, not active, withdrawal
   submitted, prospective, deferred). Teacher+ change with a confirm. One
   student at a time.
-- Course history: newest first. Each row shows term, course, result, and
-  registration choice (new / next / retake / …). Payment and scholarship
+- Course history: newest term first, by start date (Term dates ticket 02).
+  Editing a result doesn't move its row. Each row shows term, course, result,
+  and registration choice (new / next / retake / …). Payment and scholarship
   details wait for Slices 7–8.
 - Pass/fail on a history row: Teacher+ choose Not set / Passed / Failed, with
   a short confirm. Audited. Changing a result never auto-edits a later
   registration.
 - Result conflict: when the saved result contradicts how a **later**
-  registration chose its course (e.g. they took "next course" after this one
-  and this one is then marked Failed; or they chose retake /
-  continue-after-fail and this one is then marked Passed), create a
+  registration (in a later term, not added later; Term dates ticket 02) chose
+  its course (e.g. they took "next course" after this one and this one is then
+  marked Failed; or they chose retake / continue-after-fail and this one is
+  then marked Passed), create a
   `RESULT_CONFLICT` staff flag on the registration whose result was just
   saved, show it on the student page and on that history row. One
   unresolved flag per conflicting later registration; each flag’s note
@@ -670,9 +671,10 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   Retake, Continue after fail, Staff-added history, Imported history.
 - Date of birth: show as e.g. 3 Jan 1998; Super Admin edits with a date
   picker.
-- Add past course history (for the 117 and corrections): Teacher+ pick an
-  existing term and a catalog course, set result in the same step; choice =
-  staff-selected history; fee snapshot = that term's fee; payment status =
+- Add past course history (for the 117 and corrections): Teacher+ pick a term
+  that has started (Term dates ticket 02) and a catalog course, set result in
+  the same step (it gets the result-conflict check like any saved result);
+  choice = staff-selected history; fee snapshot = that term's fee; payment status =
   not submitted; amount due = fee. Still one course per student per term. If
   the course is not yet on that term and the term is **not** open for
   registration, saving adds the course to the term (audited). If the term is
@@ -829,11 +831,12 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   still applies on Enter or Apply). On phones the filters fold behind a
   "Filters" button showing how many are set, e.g. "Filters (2)"; desktop
   unchanged.
-- **D14 Terms list order:** open terms first, then scheduled, then the rest;
-  each newest first by start date, or by year + season (Fall → Spring →
-  Summer) + number from the label when there is no start date (season and
-  open-before-scheduled added while building ticket 11, 19 Dec 2026). Replaces
-  the order under Terms (Slice 2).
+- **D14 Terms list order** (replaced by Term dates ticket 02, see **Term dates
+  and order**)**:** open terms first, then scheduled, then the rest;
+  each newest first by start date (open-before-scheduled added while building
+  ticket 11, 19 Dec 2026). Replaces the order under Terms (Slice 2). The order
+  by label for terms without a start date is gone: since Term dates ticket 01
+  every term has one.
 - **D15 Staff wording:** "Teacher+" in staff descriptions becomes "Teachers,
   Admins and Super Admins". The batch button reads "Set result for {n}
   selected" and, with none ticked, is disabled with "Select students first".
@@ -906,12 +909,20 @@ order. Spec and tickets: `docs/slices/term-dates/`.
 - New term opens with the next missing term chosen. "Add another term" adds
   the following one on the same page. One Save stores them all; each needs its
   own dates.
+- With no terms on the site, New term opens with the term whose label months
+  include today, or the one after it when today is past the halfway day of
+  those months (owner, 26 Dec 2026: on that day it is Spring 1 (1-2/2027)).
+- Academic years offered: 2024-2025 to the one starting next year (2027-2028
+  in 2026), so one is added each year (owner, 26 Dec 2026).
 
 **Order of terms**
 
 - Current = start and end dates include today (Addis Ababa, both days
   included). Upcoming = not started. Past = ended. Open = registration is
   open. A term that is open and current shows once, under open.
+- Several open terms go soonest start first, and so do upcoming terms in the
+  Term filter, as on the student forms (set while building ticket 02, 26 Dec
+  2026).
 - Terms tab: open → current → upcoming (soonest first) → past (newest first).
 - Directory Term filter: open → current → past (newest first) → upcoming.
 - Add past course history: current → past (newest first). A term that hasn't
@@ -920,7 +931,11 @@ order. Spec and tickets: `docs/slices/term-dates/`.
 - Course history on the student page, "latest course" in the directory,
   result-conflict warnings ("later" course) and the feedback question: by the
   term's start date, newest first. Not by when a row was added or edited. A
-  registration for an upcoming term counts as the latest.
+  registration for an upcoming term counts as the latest, except for the
+  feedback question.
+- Feedback question: about the newest term that has already started (Addis
+  Ababa time), so it never asks about a course that hasn't begun. No started
+  term: no feedback step (owner, 26 Dec 2026).
 - The next course offered stays by course order (UI pass ticket 13).
 
 **Registration closes by halfway**
@@ -929,7 +944,22 @@ order. Spec and tickets: `docs/slices/term-dates/`.
   with no closing time or a later one, whether or not another term is open.
   Admins can close earlier. Staff see the real closing date.
 - The last day is start + half the number of days, rounded down, until 11:59
-  PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec).
+  PM Addis Ababa time (1 Nov – 31 Dec → 1 Dec). The number of days counts both
+  the first and the last day: 4 Jan – 28 Feb is 56 days → 1 Feb (owner,
+  26 Dec 2026).
+- A date change is refused when it would leave a scheduled opening after the
+  new closing date; the message asks the Admin to move the opening time first
+  (owner, 26 Dec 2026). Otherwise staff would see "Opens on …" for a term that
+  never opens.
+- "Open now", a schedule that starts after the last day, and a closing time
+  after it are refused with a message naming the last day.
+- Set while building ticket 03 (26 Dec 2026): only a term with an opening time
+  has a closing date that can move, so other date changes save without a
+  question. The question says plainly when the new dates close registration
+  right away or open it again, and names a term that would then be open at the
+  same time. A saved closing time that ends up after the halfway day stays
+  stored; the earlier of the two counts. A scheduled term shows both dates
+  ("Opens on …, closes …").
 - When students can choose between several terms, each shows a tag and its
   start date: "Current" · በመካሄድ ላይ, "Upcoming" · ቀጣይ, e.g. "Upcoming, starts
   4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·

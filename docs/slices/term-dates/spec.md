@@ -9,7 +9,8 @@ students can't register for a term that is already half over.
 
 ## Decisions
 
-All in `docs/decisions.md` → **Term dates and order (owner, 19 Dec 2026)**.
+All in `docs/decisions.md` → **Term dates and order (owner, 19 Dec 2026)**,
+with five details added on 26 Dec 2026 (marked there with that date).
 They replace, as each ticket is built: pasting labels and optional dates
 (Terms), "open until closed" (Opening registration), the list order from D14,
 and "latest course by last edit" (student directory).
@@ -54,5 +55,6 @@ moment ticket 03 is deployed.
 
 ## Status
 
-Planned 19 Dec 2026; all tickets todo. The database rule was first a
-fourth ticket; it moved into 01 once the live terms were deleted.
+Planned 19 Dec 2026. All three tickets built (26 Dec 2026), not merged yet. The
+database rule was first a fourth ticket; it moved into 01 once the live terms
+were deleted.

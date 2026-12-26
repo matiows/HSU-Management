@@ -102,8 +102,8 @@ model Term {
   academicYear String // "2026-2027"
   season       String // "Fall", "Spring", "Summer"
   seasonNumber Int // the 3 in "Fall 3"
-  startsOn     DateTime? @db.Date
-  endsOn       DateTime? @db.Date
+  startsOn     DateTime  @db.Date // first day of learning
+  endsOn       DateTime  @db.Date // last day of learning; the database refuses one before startsOn
   fee          Int // birr, same for every course in the term
   // Registration is open while now is in [opensAt, closesAt); no closesAt = open until closed
   opensAt      DateTime?

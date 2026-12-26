@@ -27,6 +27,7 @@ import {
 } from "@/lib/registration-submit";
 import { parseScholarshipAnswers, type ScholarshipAnswers } from "@/lib/scholarship-rules";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
+import { soonestFirst, termStartInfo, type TermStartInfo } from "@/lib/term-rules";
 
 export type { SupportContacts };
 
@@ -85,7 +86,7 @@ function failSubmit(
   return { ok: false, code, error, contacts };
 }
 
-/** Catalog starter course plus open terms that include it (for the form and submit). */
+/** Catalog starter course plus open terms that include it, soonest start first (for the form and submit). */
 export async function getNewFormEligibility(now = new Date()) {
   const courses = await db.course.findMany({
     select: { id: true, sequence: true, active: true, code: true, nameAm: true, nameEn: true },
@@ -99,14 +100,13 @@ export async function getNewFormEligibility(now = new Date()) {
   const terms = await db.term.findMany({
     where: { opensAt: { not: null } },
     include: { termCourses: { select: { courseId: true, id: true } } },
-    orderBy: [{ startsOn: "desc" }, { createdAt: "desc" }],
   });
-  const withCourses = terms.map((term) => ({
+  const withCourses = soonestFirst(terms).map((term) => ({
     ...term,
     courseIds: term.termCourses.map((tc) => tc.courseId),
   }));
   const eligible = listEligibleTerms(withCourses, starter.id, now);
-  return { starter, eligibleTerms: eligibleTermRows(eligible, starter.id) };
+  return { starter, eligibleTerms: eligibleTermRows(eligible, starter.id, now) };
 }
 
 function eligibleTermRows(
@@ -114,9 +114,11 @@ function eligibleTermRows(
     id: string;
     label: string;
     fee: number;
+    startsOn: Date;
     termCourses: Array<{ id: string; courseId: string }>;
   }>,
   starterCourseId: string,
+  now: Date,
 ) {
   return terms.map((term) => {
     const termCourse = term.termCourses.find((tc) => tc.courseId === starterCourseId);
@@ -126,6 +128,7 @@ function eligibleTermRows(
       label: term.label,
       fee: term.fee,
       starterTermCourseId: termCourse.id,
+      ...termStartInfo(term, now),
     };
   });
 }
@@ -349,7 +352,7 @@ export type ThankYouView =
       studentId: string;
       summary: NewFormSubmitSuccess["summary"];
       pathKind: ThankYouPathKind;
-      eligibleTerms: Array<{ id: string; label: string; fee: number }>;
+      eligibleTerms: Array<{ id: string; label: string; fee: number } & TermStartInfo>;
       currentTermId: string;
       contacts: SupportContacts;
       editToken: string;
@@ -405,7 +408,7 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
     summary,
     pathKind: pathKindFromRegistration(registration),
     eligibleTerms: starter
-      ? eligibleTerms.map((term) => ({ id: term.id, label: term.label, fee: term.fee }))
+      ? eligibleTerms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started }))
       : [],
     currentTermId: registration.termId,
     contacts,

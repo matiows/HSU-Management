@@ -48,8 +48,9 @@ export async function addPastRegistration(
   result: CourseResult,
   startsOn = new Date("2020-01-01"),
 ) {
-  const term = await createTestTerm(testTermLabel(tag), [courseId]);
-  await db.term.update({ where: { id: term.id }, data: { startsOn } });
+  const endsOn = new Date(startsOn);
+  endsOn.setUTCDate(endsOn.getUTCDate() + 55);
+  const term = await createTestTerm(testTermLabel(tag), [courseId], { startsOn, endsOn });
   const termCourse = await db.termCourse.findUniqueOrThrow({ where: { termId_courseId: { termId: term.id, courseId } } });
   return db.registration.create({
     data: {

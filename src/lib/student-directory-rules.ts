@@ -178,17 +178,6 @@ export function contactOrNotOnFile(value: string | null | undefined): string {
   return value?.trim() || "Not on file";
 }
 
-export function registrationActivityAt(reg: RegistrationActivity): Date {
-  return reg.updatedAt > reg.createdAt ? reg.updatedAt : reg.createdAt;
-}
-
-export function latestRegistration<T extends RegistrationActivity>(registrations: T[]): T | null {
-  if (registrations.length === 0) return null;
-  return registrations.reduce((best, reg) =>
-    registrationActivityAt(reg) > registrationActivityAt(best) ? reg : best,
-  );
-}
-
 /** The latest-course cell on two lines: the course, then "term · result". */
 export function latestCourseLines(latest: LatestCourseInput | null): LatestCourseLines | null {
   if (!latest) return null;
@@ -200,11 +189,10 @@ export function formatLatestCourseCell(latest: LatestCourseInput | null): string
   return lines ? `${lines.course} · ${lines.termResult}` : "No course yet";
 }
 
+/** Last activity, which orders the students in the directory: the newest change to the student or a registration. */
 export function studentActivityAt(studentUpdatedAt: Date, registrations: RegistrationActivity[]): Date {
-  const latest = latestRegistration(registrations);
-  if (!latest) return studentUpdatedAt;
-  const regAt = registrationActivityAt(latest);
-  return regAt > studentUpdatedAt ? regAt : studentUpdatedAt;
+  const moments = registrations.flatMap((reg) => [reg.createdAt, reg.updatedAt]);
+  return moments.reduce((latest, moment) => (moment > latest ? moment : latest), studentUpdatedAt);
 }
 
 function asStatus(value: string | undefined): StudentStatus | undefined {

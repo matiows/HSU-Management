@@ -12,6 +12,8 @@ import {
   createTestCourse,
   createTestCourses,
   createTestTerm,
+  currentDates,
+  datesIn,
   expectFieldError,
   expectFocusedLabelBelowBar,
   expectNoFieldError,
@@ -25,10 +27,16 @@ import {
 } from "./helpers";
 import { am } from "../src/i18n/am";
 import { en } from "../src/i18n/en";
+import { formatDay } from "../src/lib/catalog-rules";
 
 /** UI fixes ticket 04: the student forms use our own dropdown, at the student size. */
 
 const COPY = { am, en };
+/** Spelled out, so a wrong text in src/i18n fails. */
+const TERM_NOTES = {
+  am: { current: (date: string) => `በመካሄድ ላይ፣ በ${date} ተጀምሯል`, upcoming: (date: string) => `ቀጣይ፣ በ${date} ይጀምራል` },
+  en: { current: (date: string) => `Current, started ${date}`, upcoming: (date: string) => `Upcoming, starts ${date}` },
+};
 /** Random, not from the clock: parallel tests with the same number would be refused as duplicates. */
 const testPhone = () => `09${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 const opensAt = () => new Date(Date.now() - 60_000);
@@ -131,7 +139,7 @@ for (const lang of ["am", "en"] as const) {
         await expectFocusedLabelBelowBar(page);
         await pickOption(term, second.id);
         await expectNoFieldError(term);
-        await expect(term).toHaveText(second.label);
+        await expect(term).toContainText(second.label);
         await expectTextWhole(term);
 
         const banks = page.getByTestId("bank-picker");
@@ -215,6 +223,77 @@ for (const lang of ["am", "en"] as const) {
       await expect(page.getByTestId("thanks-summary")).toContainText(second.label);
     });
 
+    test("with several terms, each says current or upcoming and its start date; with one, nothing extra", async ({ page, isMobile }) => {
+      const starter =
+        (await db.course.findFirst({ where: { active: true }, orderBy: { sequence: "asc" } })) ??
+        (await createTestCourse(`${tag}S`, `Starter ${tag}`));
+      const [courseA, courseB] = await createTestCourses([
+        { tag: `${tag}A`, nameEn: `Course A ${tag}` },
+        { tag: `${tag}B`, nameEn: `Course B ${tag}` },
+      ]);
+      const student = await createExistingStudent(tag);
+      await addPastRegistration(tag, student.id, courseA.id, "PASSED");
+      const courseIds = [starter.id, courseB.id];
+      const upcoming = await createTestTerm(testTermLabel(tag), courseIds, { opensAt: opensAt(), ...datesIn(2091) });
+      const current = await createTestTerm(testTermLabel(tag), courseIds, { opensAt: opensAt(), ...currentDates() });
+      const currentNote = TERM_NOTES[lang].current(formatDay(current.startsOn));
+      const upcomingNote = TERM_NOTES[lang].upcoming("1 Nov 2091");
+      /** The box and its list; other tests' terms may be in the New form's list too. */
+      const expectNotes = async (box: Locator) => {
+        await expectStudentDropdown(page, box, isMobile);
+        const options = (await openDropdown(box)).getByRole("option");
+        await expect(options.filter({ hasText: current.label })).toHaveText(`${current.label} ${currentNote}`);
+        await expect(options.filter({ hasText: upcoming.label })).toHaveText(`${upcoming.label} ${upcomingNote}`);
+        await page.keyboard.press("Escape");
+        await pickOption(box, current.id);
+        await expect(box).toHaveText(`${current.label} ${currentNote}`);
+        await expectStudentDropdown(page, box, isMobile);
+      };
+
+      // New form, then its thank-you page.
+      await page.goto(`/register/new?lang=${lang}`);
+      await page.getByTestId("field-first-name").fill("Abebe");
+      await page.getByTestId("field-last-name").fill("Kebede");
+      await page.getByTestId("field-phone").fill(testPhone());
+      await page.getByTestId("field-email").fill(`drop-${tag.toLowerCase()}@example.com`);
+      await page.getByTestId("continue-basic").click();
+      await expectNotes(page.getByTestId("term-picker"));
+      await page.getByTestId("scholarship-checkbox").click();
+      await page.getByTestId("scholarship-confirm-yes").click();
+      await page.getByTestId("continue-to-scholarship").click();
+      await pickOption(page.getByTestId("scholarship-situation"), "not_employed");
+      await pickOption(page.getByTestId("scholarship-can-pay"), "hardship");
+      await page.getByTestId("scholarship-need-reason").fill("Cannot cover the fee alone.");
+      await page.getByTestId("scholarship-course-help").fill("To serve my parish.");
+      await page.getByTestId("scholarship-other").fill("Nothing else.");
+      await page.getByTestId("submit-new-form").click();
+      await expect(page.getByTestId("new-form-thanks")).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId("edit-response").click();
+      await expectNotes(page.getByTestId("edit-term"));
+
+      // Existing form, then its thank-you page.
+      await page.goto(`/register/existing?lang=${lang}`);
+      await findAndPick(page, `existing${tag}`);
+      await page.getByTestId("feedback-skip").click();
+      await expectNotes(page.getByTestId("term-picker"));
+      await page.getByTestId("has-scholarship-checkbox").click();
+      await page.getByTestId("has-scholarship-confirm-yes").click();
+      await page.getByTestId("submit-existing-form").click();
+      await expect(page.getByTestId("existing-form-thanks")).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId("edit-response").click();
+      await expectNotes(page.getByTestId("edit-term"));
+
+      // One term left to choose (another student, who has only taken the first course): no tag and no date.
+      await db.term.update({ where: { id: current.id }, data: { closesAt: new Date(Date.now() - 1000) } });
+      const second = await createExistingStudent(`${tag}2`);
+      await addPastRegistration(tag, second.id, courseA.id, "PASSED");
+      await page.goto(`/register/existing?lang=${lang}`);
+      await findAndPick(page, `existing${tag}2`);
+      await page.getByTestId("feedback-skip").click();
+      await expect(page.getByTestId("term-confirm")).toContainText(upcoming.label);
+      await expect(page.getByRole("main")).not.toContainText("1 Nov 2091");
+    });
+
     test("Existing form and its thank-you", async ({ page, isMobile }) => {
       const [courseA, courseB] = await createTestCourses([
         { tag: `${tag}A`, nameEn: `Course A ${tag}` },
@@ -270,7 +349,7 @@ test("a finger tap opens the list and picks a row", async ({ page, isMobile }) =
     await term.tap();
     const list = page.getByTestId("dropdown-list");
     await expect(list).toBeVisible();
-    await list.getByRole("option", { name: second.label, exact: true }).tap();
+    await list.getByRole("option", { name: second.label }).tap();
     await expect(list).toBeHidden();
     await expectPicked(term, second.id);
   } finally {

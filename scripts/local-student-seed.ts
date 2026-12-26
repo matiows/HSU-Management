@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { CourseResult, RegistrationChoice, StudentStatus, type Prisma, type PrismaClient, type Course, type Term } from "@prisma/client";
-import { seed, SEED_COURSES, sampleTermDates } from "../prisma/seed-data";
+import { seed, SEED_COURSES, sampleTerms } from "../prisma/seed-data";
 import { assertLocalDatabase, assertLocalSupabase } from "../src/lib/local-only";
 import { createAdminClient } from "../src/lib/supabase";
 import { ensurePrivateBucket, storageBucket } from "../src/lib/storage";
@@ -75,17 +75,10 @@ async function ensureCatalog(db: Prisma.TransactionClient, now: Date) {
     );
   }
 
-  const definitions = [
-    { label: "2025-2026: Fall 3 (11-12/2025)", academicYear: "2025-2026", season: "Fall", seasonNumber: 3 },
-    { label: "2025-2026: Spring 1 (1-2/2026)", academicYear: "2025-2026", season: "Spring", seasonNumber: 1 },
-    { label: "2026-2027: Fall 3 (11-12/2026)", academicYear: "2026-2027", season: "Fall", seasonNumber: 3 },
-    { label: "2026-2027: Spring 1 (1-2/2027)", academicYear: "2026-2027", season: "Spring", seasonNumber: 1 },
-  ];
   const terms = [];
-  for (const [index, definition] of definitions.entries()) {
-    const data = { ...definition, ...sampleTermDates(definition.label), fee: 1600,
-      opensAt: index === 3 ? new Date(now.getTime() - 60_000) : null, closesAt: null };
-    terms.push(await db.term.upsert({ where: { label: definition.label }, update: data, create: data }));
+  for (const [index, sample] of sampleTerms(now).entries()) {
+    const data = { ...sample, fee: 1600, opensAt: index === 3 ? new Date(now.getTime() - 60_000) : null, closesAt: null };
+    terms.push(await db.term.upsert({ where: { label: sample.label }, update: data, create: data }));
   }
   const [past, mid, recent, open] = terms;
 

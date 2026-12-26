@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { listDirectory } from "@/lib/students";
-import { createStaff, db, resetDatabase } from "./helpers";
+import { directoryFilterOptions, listDirectory, pastHistoryOptions } from "@/lib/students";
+import { createStaff, db, resetDatabase, termDates } from "./helpers";
 
 async function course(code: string, nameEn: string, sequence: number) {
   return db.course.create({ data: { code, nameAm: nameEn, nameEn, sequence } });
@@ -13,6 +13,7 @@ async function term(label: string, courseIds: string[]) {
       academicYear: label.slice(0, 9),
       season: "Fall",
       seasonNumber: 3,
+      ...termDates(label),
       fee: 1600,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },
     },
@@ -204,6 +205,40 @@ describe("listDirectory", () => {
     expect(rows.find((r) => r.id !== withCourse.id)?.latestCourse).toBeNull();
   });
 
+  it("the latest course is the one in the newest term, whatever was added or edited last", async () => {
+    const bible = await course("HMA-ETHM-501", "Bible Study", 1);
+    const science = await course("HMA-ETHM-502", "Science and Religion", 2);
+    const older = await term("2025-2026: Fall 3 (dir-latest)", [bible.id]);
+    const newer = await term("2026-2027: Fall 1 (dir-latest)", [science.id]);
+    const upcoming = await term("2090-2091: Fall 1 (dir-latest)", [bible.id]);
+
+    const [a, b, c] = [
+      await student({ firstName: "Added", lastName: "Late", updatedAt: new Date("2026-01-01T00:00:00Z") }),
+      await student({ firstName: "Edited", lastName: "Late", updatedAt: new Date("2026-01-01T00:00:00Z") }),
+      await student({ firstName: "Next", lastName: "Term", updatedAt: new Date("2026-01-01T00:00:00Z") }),
+    ];
+    const on = (createdAt: string, updatedAt = createdAt) => ({ createdAt: new Date(createdAt), updatedAt: new Date(updatedAt) });
+    // The older term's row was added after the newer one's.
+    await register(a.id, newer, science.id, "UNSET", on("2026-10-01"));
+    await register(a.id, older, bible.id, "PASSED", on("2026-10-05"));
+    // The older term's result was edited last.
+    await register(b.id, older, bible.id, "PASSED", on("2025-11-01", "2026-10-09"));
+    await register(b.id, newer, science.id, "UNSET", on("2026-10-02"));
+    // A registration for a term that hasn't started counts as the latest.
+    await register(c.id, upcoming, bible.id, "UNSET", on("2026-10-03"));
+    await register(c.id, older, bible.id, "FAILED", on("2026-10-04"));
+
+    const rows = (await listDirectory({})).rows;
+    const latest = Object.fromEntries(rows.map((row) => [row.id, row.latestCourse?.termResult]));
+    expect(latest).toEqual({
+      [a.id]: "2026-2027: Fall 1 (dir-latest) · Not set",
+      [b.id]: "2026-2027: Fall 1 (dir-latest) · Not set",
+      [c.id]: "2090-2091: Fall 1 (dir-latest) · Not set",
+    });
+    // The students themselves stay in order of last activity: 9, 5 and 4 Oct.
+    expect(rows.map((row) => row.id)).toEqual([b.id, a.id, c.id]);
+  });
+
   it("gives each row's result in the filtered course and term, not the latest one", async () => {
     const bible = await course("HMA-ETHM-501", "Bible Study", 1);
     const science = await course("HMA-ETHM-502", "Science and Religion", 2);
@@ -249,5 +284,47 @@ describe("listDirectory", () => {
     expect(second.rows).toHaveLength(1);
     expect(second.rows[0]?.name).toBe("P00 Page");
     expect(first.rows[0]?.name).toBe("P50 Page");
+  });
+});
+
+describe("terms offered to staff", () => {
+  const NOW = new Date("2026-12-26T09:00:00Z");
+  const OPENED = new Date("2026-12-01T00:00:00Z");
+  const labels = {
+    pastOlder: "2025-2026: Summer 3 (offer)",
+    pastNewer: "2026-2027: Fall 1 (offer)",
+    current: "2026-2027: Fall 3 (offer)",
+    openUpcoming: "2026-2027: Spring 1 (offer)",
+    upcomingSooner: "2026-2027: Spring 3 (offer)",
+    upcomingLater: "2026-2027: Summer 1 (offer)",
+  };
+
+  beforeEach(async () => {
+    const { pastOlder, upcomingLater, openUpcoming, current, upcomingSooner, pastNewer } = labels;
+    for (const label of [pastOlder, upcomingLater, openUpcoming, current, upcomingSooner, pastNewer]) await term(label, []);
+    await db.term.update({ where: { label: openUpcoming }, data: { opensAt: OPENED } });
+  });
+
+  it("the Term filter lists open, current, past (newest first), then upcoming (soonest first)", async () => {
+    expect((await directoryFilterOptions(NOW)).terms.map((t) => t.label)).toEqual([
+      labels.openUpcoming,
+      labels.current,
+      labels.pastNewer,
+      labels.pastOlder,
+      labels.upcomingSooner,
+      labels.upcomingLater,
+    ]);
+  });
+
+  it("Add past course history offers only terms that have started: current, then past (newest first)", async () => {
+    expect((await pastHistoryOptions(NOW)).terms.map((t) => t.label)).toEqual([
+      labels.current,
+      labels.pastNewer,
+      labels.pastOlder,
+    ]);
+    // Spring 1 starts on 1 Jan 2027, from midnight in Addis Ababa (21:00 UTC the day before).
+    const offered = async (now: string) => (await pastHistoryOptions(new Date(now))).terms.map((t) => t.label)[0];
+    expect(await offered("2026-12-31T20:59:59Z")).toBe(labels.current);
+    expect(await offered("2026-12-31T21:00:00Z")).toBe(labels.openUpcoming);
   });
 });

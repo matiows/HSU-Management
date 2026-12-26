@@ -12,8 +12,11 @@ import { TermStatus } from "./term-status";
 
 const columns = "md:grid-cols-[minmax(0,1fr)_4rem_4rem_5rem_minmax(0,1.2fr)_1rem]";
 
-function dates(startsOn: Date | null, endsOn: Date | null) {
-  return `${startsOn ? formatDay(startsOn) : "…"} – ${endsOn ? formatDay(endsOn) : "…"}`;
+/** The message after an action that ended on this page: "deleted", or "created-3" for several new terms. */
+function doneMessage(done?: string) {
+  if (done === "deleted") return "Term deleted.";
+  const created = /^created-(\d{1,2})$/.exec(done ?? "");
+  return created ? `${created[1]} terms created.` : undefined;
 }
 
 export default async function TermsPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
@@ -34,7 +37,7 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
           </StaffLink>
         }
       />
-      <DoneNotice message={done === "deleted" ? "Term deleted." : undefined} />
+      <DoneNotice message={doneMessage(done)} />
 
       <div className="overflow-hidden rounded-lg border border-line">
         <div
@@ -57,11 +60,9 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
               >
                 <span className="min-w-0">
                   <span className="block font-medium md:truncate">{term.label}</span>
-                  {(term.startsOn || term.endsOn) && (
-                    <span data-testid="term-dates" className="tabular block text-12 text-muted md:truncate">
-                      {dates(term.startsOn, term.endsOn)}
-                    </span>
-                  )}
+                  <span data-testid="term-dates" className="tabular block text-12 text-muted md:truncate">
+                    {formatDay(term.startsOn)} – {formatDay(term.endsOn)}
+                  </span>
                 </span>
                 <span className="tabular text-12 text-muted md:text-right md:text-13 md:text-brand">
                   <span className="md:hidden">Fee </span>
@@ -79,7 +80,7 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
           ))}
         </ul>
         {terms.length === 0 && (
-          <p className="px-4 py-6 text-center text-muted">No terms yet. Use New term and paste the label from Populi.</p>
+          <p className="px-4 py-6 text-center text-muted">No terms yet. Use New term to add one.</p>
         )}
       </div>
     </div>

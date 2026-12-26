@@ -194,6 +194,45 @@ describe("getExistingPickState", () => {
     ]);
   });
 
+  it("asks for feedback about the newest term that has started, never one that hasn't begun", async () => {
+    const student = await createStudent();
+    const bible = await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");
+    const next = await createTermWith([courses.science.id], { open: true, startsOn: "2027-01-06" });
+    const later = await createTermWith([courses.science.id, courses.apologetics.id], { open: true, startsOn: "2027-03-03" });
+    const science = await registerIn(student.id, next, courses.science.id);
+
+    const state = await getExistingPickState(student.id, NOW);
+    expect(state.kind === "ok" && state.previous?.registrationId).toBe(bible.id);
+    // The upcoming registration still counts for the next course.
+    expect(state.kind === "ok" && state.terms.map((t) => [t.id, t.cards[0].courseId, t.cards[0].kind])).toEqual([
+      [later.id, courses.apologetics.id, "next"],
+    ]);
+    // Once that term has started (6 Jan in Addis Ababa), the question is about it.
+    const onFirstDay = await getExistingPickState(student.id, new Date("2027-01-05T21:00:00Z"));
+    expect(onFirstDay.kind === "ok" && onFirstDay.previous?.registrationId).toBe(science.id);
+  });
+
+  it("has no feedback question when the only registration is for a term that hasn't started", async () => {
+    const student = await createStudent();
+    const next = await createTermWith([courses.bible.id], { open: true, startsOn: "2027-01-06" });
+    await createTermWith([courses.science.id], { open: true, startsOn: "2027-03-03" });
+    await registerIn(student.id, next, courses.bible.id);
+    const state = await getExistingPickState(student.id, NOW);
+    expect(state.kind).toBe("ok");
+    expect(state.kind === "ok" && state.previous).toBeNull();
+  });
+
+  it("lists the open terms by start date, soonest first", async () => {
+    const student = await createStudent();
+    const [march, november, january] = [
+      await createTermWith([courses.bible.id], { open: true, startsOn: "2027-03-03" }),
+      await createTermWith([courses.bible.id], { open: true, startsOn: "2026-11-04" }),
+      await createTermWith([courses.bible.id], { open: true, startsOn: "2027-01-06" }),
+    ];
+    const state = await getExistingPickState(student.id, NOW);
+    expect(state.kind === "ok" && state.terms.map((t) => t.id)).toEqual([november.id, january.id, march.id]);
+  });
+
   it("hides an open term they're already registered in and offers the other", async () => {
     const student = await createStudent();
     await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");

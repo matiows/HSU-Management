@@ -12,6 +12,7 @@ import {
 import {
   createTestCourses,
   createTestTerm,
+  datesIn,
   expectAtTop,
   expectContactsOnceAtBottom,
   expectFieldError,
@@ -194,8 +195,8 @@ test.describe("existing form: wizard", () => {
     const picker = step.getByTestId("term-picker");
     await expect(picker).toBeVisible();
     const termList = await openDropdown(picker);
-    await expect(termList.getByRole("option", { name: both.label, exact: true })).toHaveCount(1);
-    await expect(termList.getByRole("option", { name: onlyNext.label, exact: true })).toHaveCount(1);
+    await expect(termList.getByRole("option", { name: both.label })).toHaveCount(1);
+    await expect(termList.getByRole("option", { name: onlyNext.label })).toHaveCount(1);
 
     await pickOption(picker, onlyNext.id);
     const cards = step.getByTestId("course-card");
@@ -337,6 +338,65 @@ test.describe("existing form: wizard", () => {
     expect(registration.feedbackAnswers).toBeNull();
     expect(registration.scholarshipApplications).toHaveLength(1);
     expect(registration.scholarshipApplications[0].courses.map((c) => c.courseId)).toEqual([setup.courseB.id]);
+  });
+
+  for (const lang of ["am", "en"] as const) {
+    test(`only a term that hasn't started: no feedback step, and no Back to one (${lang})`, async ({ page }) => {
+      const [courseA, courseB] = await createTestCourses([
+        { tag: `${tag}A`, nameEn: `Course A ${tag}` },
+        { tag: `${tag}B`, nameEn: `Course B ${tag}` },
+      ]);
+      const student = await createExistingStudent(tag);
+      // Registered for an upcoming term (closed again), so nothing has been taught yet.
+      const upcoming = await addPastRegistration(tag, student.id, courseA.id, "UNSET", new Date("2990-01-01"));
+      await openTerm(tag, [courseB.id]);
+      const t = lang === "am" ? am : en;
+
+      await page.goto(`/register/existing?lang=${lang}`);
+      await findAndPick(page, `existing${tag}`);
+      const step = page.getByTestId("course-step");
+      await expect(step).toBeVisible();
+      await expect(page.getByTestId("feedback-step")).toHaveCount(0);
+      const stepLabel = page.getByTestId("existing-step-label");
+      await expect(stepLabel).toHaveText(t.newForm.steps.course);
+      await expect(step.getByTestId("back-to-feedback")).toHaveCount(0);
+      // The course they signed up for still counts: the next one is offered.
+      await expect(step.getByTestId("course-card")).toHaveCount(1);
+      await expect(step.getByTestId("course-card")).toContainText(lang === "am" ? courseB.nameAm : courseB.nameEn);
+      await expectNoSidewaysScroll(page);
+
+      // Forward and Back between the two steps that are left.
+      await step.getByTestId("scholarship-checkbox").click();
+      await page.getByTestId("scholarship-confirm-yes").click();
+      await step.getByTestId("continue-to-scholarship").click();
+      await expect(page.getByTestId("scholarship-step")).toBeVisible();
+      await expect(stepLabel).toHaveText(t.newForm.steps.scholarship);
+      await page.getByTestId("back-to-payment").click();
+      await expect(step).toBeVisible();
+      await expect(step.getByTestId("back-to-feedback")).toHaveCount(0);
+
+      // Submits without feedback.
+      await step.getByTestId("scholarship-checkbox").click();
+      await uploadReceipt(page);
+      await step.getByTestId("submit-existing-form").click();
+      await expect(page).toHaveURL(THANKS_URL, { timeout: 20_000 });
+      const registration = await newRegistration(student.id, upcoming.id);
+      expect(registration.feedbackAnswers).toBeNull();
+      expect(registration.choice).toBe("NEXT_COURSE");
+    });
+  }
+
+  test("open terms are listed by start date, soonest first", async ({ page }) => {
+    const setup = await studentWithHistory(tag, "PASSED");
+    const open = (dates: { startsOn: Date; endsOn: Date }) =>
+      createTestTerm(testTermLabel(tag), [setup.courseB.id], { opensAt: new Date(Date.now() - 60_000), ...dates });
+    const [last, first, middle] = [await open(datesIn(2093)), await open(datesIn(2091)), await open(datesIn(2092))];
+
+    await page.goto("/register/existing?lang=en");
+    await findAndPick(page, `existing${tag}`);
+    await page.getByTestId("feedback-skip").click();
+    const list = await openDropdown(page.getByTestId("term-picker"));
+    await expect(list.getByRole("option").filter({ hasText: tag })).toContainText([first, middle, last].map((t) => t.label));
   });
 
   test("a student with no history skips feedback and gets the starter course (English)", async ({ page }) => {

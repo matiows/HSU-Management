@@ -1,10 +1,10 @@
-import { parseTermLabel } from "@/lib/catalog-rules";
+const TERM_LABEL = /^(\d{4}-\d{4}): (\p{L}+) (\d{1,2}) \([^()]+\)$/u;
 
 /** Folder / TermShort segment from a Populi label, e.g. `2026-2027_Fall_3`. */
 export function termSlugFromLabel(label: string): string {
-  const parsed = parseTermLabel(label);
-  if (!parsed.ok) throw new Error(parsed.error);
-  return `${parsed.value.academicYear}_${parsed.value.season}_${parsed.value.seasonNumber}`;
+  const match = TERM_LABEL.exec(label);
+  if (!match) throw new Error(`Not a Populi term label: ${label}`);
+  return match.slice(1).join("_");
 }
 
 /**

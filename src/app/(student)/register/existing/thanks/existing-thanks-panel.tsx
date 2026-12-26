@@ -19,6 +19,7 @@ import {
   type WizardBank,
 } from "../../shared/payment-parts";
 import { clearSavedForm } from "../../shared/saved-form";
+import { termOptions } from "../../shared/term-options";
 import {
   CancelledPage,
   ThanksButtons,
@@ -276,7 +277,7 @@ function EditableBlock({
               size="student"
               name="termId"
               label={t.newForm.courseStep.termLabel}
-              options={edit.terms.map((x) => ({ value: x.id, label: x.label }))}
+              options={termOptions(edit.terms, t.newForm.courseStep)}
               value={termId}
               onChange={chooseTerm}
               testId="edit-term"

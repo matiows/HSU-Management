@@ -42,30 +42,36 @@ describe("findStarterCourse", () => {
 
 describe("listEligibleTerms", () => {
   const starterId = "bible";
+  /** 4 Jan – 28 Feb 2027: its halfway day (1 Feb) is far after `now`. */
+  const dates = { startsOn: new Date("2027-01-04"), endsOn: new Date("2027-02-28") };
 
   it("keeps currently open terms that include the starter course", () => {
     const eligible = listEligibleTerms(
       [
         {
           id: "t-open-with",
+          ...dates,
           opensAt: new Date("2026-11-01T00:00:00.000Z"),
           closesAt: new Date("2026-12-01T00:00:00.000Z"),
           courseIds: [starterId, "science"],
         },
         {
           id: "t-open-without",
+          ...dates,
           opensAt: new Date("2026-11-01T00:00:00.000Z"),
           closesAt: null,
           courseIds: ["science"],
         },
         {
           id: "t-closed",
+          ...dates,
           opensAt: new Date("2026-10-01T00:00:00.000Z"),
           closesAt: new Date("2026-11-01T00:00:00.000Z"),
           courseIds: [starterId],
         },
         {
           id: "t-scheduled",
+          ...dates,
           opensAt: new Date("2026-12-01T00:00:00.000Z"),
           closesAt: null,
           courseIds: [starterId],
@@ -82,12 +88,14 @@ describe("listEligibleTerms", () => {
       [
         {
           id: "fall",
+          ...dates,
           opensAt: new Date("2026-11-01T00:00:00.000Z"),
           closesAt: null,
           courseIds: [starterId],
         },
         {
           id: "spring",
+          ...dates,
           opensAt: new Date("2026-11-01T00:00:00.000Z"),
           closesAt: new Date("2027-01-01T00:00:00.000Z"),
           courseIds: [starterId, "apologetics"],
@@ -99,11 +107,24 @@ describe("listEligibleTerms", () => {
     expect(eligible.map((t) => t.id).sort()).toEqual(["fall", "spring"]);
   });
 
+  it("drops a term past its halfway day, even with no closing time or a later one", () => {
+    const fall = { startsOn: new Date("2026-11-01"), endsOn: new Date("2026-12-31"), opensAt: new Date("2026-10-20T06:00:00Z") };
+    const terms = [
+      { id: "no-closing", ...fall, closesAt: null, courseIds: [starterId] },
+      { id: "late-closing", ...fall, closesAt: new Date("2026-12-20T15:00:00Z"), courseIds: [starterId] },
+      { id: "next", ...dates, opensAt: fall.opensAt, closesAt: null, courseIds: [starterId] },
+    ];
+    const on = (moment: string) => listEligibleTerms(terms, starterId, new Date(moment)).map((t) => t.id);
+    expect(on("2026-12-01T20:59:59Z")).toEqual(["no-closing", "late-closing", "next"]);
+    expect(on("2026-12-01T21:00:00Z")).toEqual(["next"]);
+  });
+
   it("returns an empty list when no open term has the starter (registration unavailable)", () => {
     const eligible = listEligibleTerms(
       [
         {
           id: "open-other",
+          ...dates,
           opensAt: new Date("2026-11-01T00:00:00.000Z"),
           closesAt: null,
           courseIds: ["science"],
@@ -116,8 +137,8 @@ describe("listEligibleTerms", () => {
   });
 
   it("agrees with windowState for open vs closed", () => {
-    const open = { opensAt: new Date("2026-11-01T00:00:00.000Z"), closesAt: null as Date | null };
-    const closed = { opensAt: new Date("2026-10-01T00:00:00.000Z"), closesAt: new Date("2026-11-01T00:00:00.000Z") };
+    const open = { ...dates, opensAt: new Date("2026-11-01T00:00:00.000Z"), closesAt: null as Date | null };
+    const closed = { ...dates, opensAt: new Date("2026-10-01T00:00:00.000Z"), closesAt: new Date("2026-11-01T00:00:00.000Z") };
     expect(windowState(open, now).state).toBe("open");
     expect(windowState(closed, now).state).toBe("closed");
   });

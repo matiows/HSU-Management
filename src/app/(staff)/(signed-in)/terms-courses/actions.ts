@@ -17,15 +17,16 @@ import {
 import { requireStaff } from "@/lib/staff-session";
 import {
   closeTermNow,
-  createTerm,
+  createTerms,
   deleteTerm,
   openTermNow,
   setTermWindow,
   updateTerm,
+  type ClosingQuestion,
   type Overlap,
-  type TermInput,
   type WindowInput,
 } from "@/lib/terms";
+import type { TermRowInput } from "@/lib/term-rules";
 
 export type FormState =
   | {
@@ -33,12 +34,19 @@ export type FormState =
       message?: string;
       /** Other terms open at the same time; the form offers to save anyway. */
       overlaps?: Overlap[];
+      /** New dates would move the closing date; nothing is saved until the Admin confirms. */
+      closing?: ClosingQuestion;
       values?: Record<string, string>;
-      courseIds?: string[];
+      /** What the Admin entered for a term, shown again after a refusal or a question. */
+      term?: TermRowInput;
       /** What the Admin picked in the schedule form, shown again after a refusal or warning. */
       window?: WindowInput;
     }
   | undefined;
+
+/** A term on the New term page, with its message after a refusal. */
+export type NewTermRow = TermRowInput & { problem: string | null };
+export type NewTermsState = { error: string; rows?: NewTermRow[] } | undefined;
 
 async function requireAdmin() {
   const staff = await requireStaff();
@@ -53,37 +61,40 @@ function refresh() {
 
 // ---------- Terms ----------
 
-function readTerm(formData: FormData): TermInput {
+/** `prefix` tells the terms on the New term page apart: "0.", "1.", … */
+function readTerm(formData: FormData, prefix = ""): TermRowInput {
   return {
-    label: text(formData, "label"),
-    startsOn: text(formData, "startsOn"),
-    endsOn: text(formData, "endsOn"),
-    fee: text(formData, "fee"),
-    courseIds: formData.getAll("courseIds").map(String),
+    academicYear: text(formData, `${prefix}academicYear`),
+    term: text(formData, `${prefix}term`),
+    startsOn: text(formData, `${prefix}startsOn`),
+    endsOn: text(formData, `${prefix}endsOn`),
+    fee: text(formData, `${prefix}fee`),
+    courseIds: formData.getAll(`${prefix}courseIds`).map(String),
   };
 }
 
-function termValues(input: TermInput) {
-  const { courseIds, ...values } = input;
-  return { values, courseIds };
-}
-
-export async function createTermAction(_state: FormState, formData: FormData): Promise<FormState> {
+/** Saves every term on the page, or none. One term opens its own page, several go back to the list. */
+export async function createTermsAction(formData: FormData): Promise<NewTermsState> {
   const actor = await requireAdmin();
   if (!actor) return { error: NO_ACCESS };
-  const input = readTerm(formData);
-  const result = await createTerm(actor.id, input);
-  if (!result.ok) return { error: result.error, ...termValues(input) };
+  const rows: TermRowInput[] = [];
+  while (formData.has(`${rows.length}.academicYear`)) rows.push(readTerm(formData, `${rows.length}.`));
+  const result = await createTerms(actor.id, rows);
+  if (!result.ok) {
+    return { error: result.error, rows: rows.map((row, index) => ({ ...row, problem: result.problems?.[index] ?? null })) };
+  }
   refresh();
-  redirect(`/terms-courses/terms/${result.value.termId}?done=created`);
+  const { termIds } = result.value;
+  redirect(termIds.length === 1 ? `/terms-courses/terms/${termIds[0]}?done=created` : `/terms-courses?done=created-${termIds.length}`);
 }
 
 export async function updateTermAction(termId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   if (!actor) return { error: NO_ACCESS };
-  const input = readTerm(formData);
-  const result = await updateTerm(actor.id, termId, input);
-  if (!result.ok) return { error: result.error, ...termValues(input) };
+  const term = readTerm(formData);
+  const result = await updateTerm(actor.id, termId, term, formData.get("confirmed") === "1");
+  if (!result.ok) return { error: result.error, term };
+  if (!result.value.saved) return { closing: result.value.closing, term };
   refresh();
   return { message: "Changes saved." };
 }

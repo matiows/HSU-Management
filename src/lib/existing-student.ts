@@ -4,8 +4,8 @@ import {
   capSearchResults,
   courseCardsForTerm,
   existingRegistrationBlock,
+  feedbackRegistration,
   fullStudentName,
-  latestRegistration,
   matchesExistingSearch,
   parseExistingPayment,
   parseFeedback,
@@ -32,6 +32,7 @@ import {
 } from "@/lib/scholarship-rules";
 import { takeSearch } from "@/lib/search-limit";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
+import { soonestFirst, termStartInfo, type TermStartInfo } from "@/lib/term-rules";
 
 // ---------- Search ----------
 
@@ -86,7 +87,7 @@ export type ExistingCardOption = CourseNames & {
   choice: ExistingChoice;
 };
 
-export type ExistingTermOption = { id: string; label: string; fee: number; cards: ExistingCardOption[] };
+export type ExistingTermOption = TermStartInfo & { id: string; label: string; fee: number; cards: ExistingCardOption[] };
 
 export type PickedStudent = { id: string; fullName: string; email: string | null };
 
@@ -102,12 +103,12 @@ export type ExistingPickState =
   | {
       kind: "ok";
       student: PickedStudent;
-      /** Latest registration, which the optional feedback is about. */
+      /** The newest course that has started, which the optional feedback is about (`feedbackRegistration`). */
       previous: (CourseNames & { registrationId: string }) | null;
       terms: ExistingTermOption[];
     };
 
-/** Everything the course step needs about one student: history, open terms, cards. */
+/** Everything the course step needs about one student: history, catalog, and terms by start date, soonest first. */
 export async function loadExistingContext(studentId: string) {
   const student = await db.student.findUnique({
     where: { id: studentId },
@@ -122,7 +123,6 @@ export async function loadExistingContext(studentId: string) {
     db.term.findMany({
       where: { opensAt: { not: null } },
       include: { termCourses: { include: { course: true } } },
-      orderBy: [{ startsOn: "desc" }, { createdAt: "desc" }],
     }),
   ]);
 
@@ -134,7 +134,7 @@ export async function loadExistingContext(studentId: string) {
     term: r.term,
   }));
 
-  return { student, catalog, terms, history };
+  return { student, catalog, terms: soonestFirst(terms), history };
 }
 
 export type ExistingContext = NonNullable<Awaited<ReturnType<typeof loadExistingContext>>>;
@@ -192,20 +192,20 @@ export function pickStateFromContext(
     return { kind: "blocked", student: picked, reason: block.state, courses };
   }
 
-  const latest = latestRegistration(student.registrations);
+  const previous = feedbackRegistration(student.registrations, now);
   return {
     kind: "ok",
     student: picked,
-    previous: latest
+    previous: previous
       ? {
-          registrationId: latest.id,
-          nameAm: latest.termCourse.course.nameAm,
-          nameEn: latest.termCourse.course.nameEn,
+          registrationId: previous.id,
+          nameAm: previous.termCourse.course.nameAm,
+          nameEn: previous.termCourse.course.nameEn,
         }
       : null,
     terms: block.termIds.map((id) => {
       const term = terms.find((t) => t.id === id)!;
-      return { id: term.id, label: term.label, fee: term.fee, cards: cardOptionsFor(context, term) };
+      return { id: term.id, label: term.label, fee: term.fee, ...termStartInfo(term, now), cards: cardOptionsFor(context, term) };
     }),
   };
 }

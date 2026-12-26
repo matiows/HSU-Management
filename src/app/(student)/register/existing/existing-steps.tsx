@@ -35,6 +35,7 @@ import {
   type WizardBank,
 } from "../shared/payment-parts";
 import { clearSavedForm } from "../shared/saved-form";
+import { termOptions } from "../shared/term-options";
 import { pickExistingAction, submitExistingFormAction } from "./actions";
 import { CourseCards } from "./course-cards";
 
@@ -316,7 +317,7 @@ export function ExistingSteps({
               name="termId"
               label={newCopy.courseStep.pickTerm}
               error={attempted && !term ? newCopy.errors.term : null}
-              options={[{ value: "", label: "—" }, ...terms.map((x) => ({ value: x.id, label: x.label }))]}
+              options={[{ value: "", label: "—" }, ...termOptions(terms, newCopy.courseStep)]}
               value={termId}
               onChange={chooseTerm}
               testId="term-picker"
