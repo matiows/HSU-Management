@@ -1031,9 +1031,11 @@ Spec and tickets: `docs/slices/ui-fixes/`. Built (all 10 tickets) in
 
 ## Next term opens automatically (owner, 26 Dec 2026)
 
-Spec and tickets: `docs/slices/auto-opening/`. Both tickets are built (26 Dec
-2026): 01 the opening times and the staff pages, 02 what students see (the
-opening date while their form is closed, and when the term starts).
+Spec and tickets: `docs/slices/auto-opening/`. All three tickets are built (26
+Dec 2026): 01 the opening times and the staff pages, 02 what students see (the
+opening date while their form is closed, and when the term starts), 03 no
+surprises (Admins are asked first, a shorter Terms tab, students who are already
+registered).
 
 Why: the registration link may be shared early, and it shouldn't lead to a
 closed form because nobody scheduled the next term.
@@ -1081,14 +1083,45 @@ closed form because nobody scheduled the next term.
     course card for them and not one they are registered in already (Existing
     form). When there is none, the usual closed message shows.
   - "Finished", "already registered" and "none of your courses is running" stay
-    as they were.
+    as they were. (Ticket 03 below: already registered in the term that opens
+    next.)
 - Set while building ticket 02 (26 Dec 2026, for the owner to confirm):
   - A New form that closes while the student is filling it in says the same
     when they press Submit.
   - On the thank-you pages the start date shows under the term in the summary,
     also with several terms open and after the edit link has ended. Once the
     term is over it goes, because "Current" would then be wrong.
-- Ticket 03 (owner, 26 Dec 2026; not built yet): an Admin is asked before a
-  save opens registration by itself or moves another term's automatic opening;
-  the Terms tab shows only the opening dates; a student already registered for
-  the next term is told so on the closed Existing form.
+- **No surprises** (owner, 26 Dec 2026; ticket 03): no save opens registration
+  by its automatic time, and no save moves another term's automatic opening,
+  unless the Admin has confirmed it.
+  - New term, a term's details, its schedule and Delete ask one question. It
+    names each affected term, for which students, with its old and new date, and
+    says so when a term opens or closes as soon as it is saved, or no longer
+    opens by itself. The closing date and terms open at the same time are part
+    of the same question. Cancel saves nothing and keeps what was entered.
+  - Nothing is asked when no opening changes: times set by an Admin, automatic
+    opening off, terms past their halfway day. "Open now" and an opening time
+    picked by hand ask nothing new.
+  - The Terms tab shows only the opening dates, e.g. "New 2 Feb 2027 · Existing
+    22 Feb 2027"; times and the closing date are on the term's page.
+  - No term open for existing students, and already registered in one that is
+    going to open for them: "You're already registered for {term} ({course})." ·
+    "ለ{term} አስቀድመው ተመዝግበዋል ({course})።" with the support contacts (the owner
+    confirms the wording before the merge).
+- Set while building ticket 03 (26 Dec 2026, for the owner to confirm):
+  - The Admin confirms what they read. When the save would do something else by
+    then (another Admin changed a term, or the opening day has come), that is
+    asked first.
+  - A term's own opening moving to a later day is no reason to ask by itself; it
+    is listed when something else is asked. A new term that opens later isn't
+    mentioned either.
+  - A term that is open both before and after the save isn't asked about: only
+    its opening date in the past differs, and students notice nothing.
+  - New dates that take a term from open back to closed until its new opening day
+    ask first, also when the closing date stays.
+  - Clearing the closing time after "Close now" asks when the term then opens
+    again by itself.
+  - The Terms tab says "Opens 20 Jan 2027" when both forms open on the same day,
+    and "New open · Existing closed" when only one form is open or going to open.
+    On tablets (below 1024px) the list uses the phone layout.
+  - Already registered in several such terms: the one that opens first is named.

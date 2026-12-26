@@ -11,7 +11,7 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
 | Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, course cards + `choice` from the furthest course in catalog order, which registration the feedback question is about (`feedbackRegistration`: only terms that have started), block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
-| Terms (Term dates slice) | Rules `src/lib/term-rules.ts`: the six terms and their Populi label (`pickedTerm`), academic years offered, the term New term suggests, the checks on dates (`checkTermRows`: one message or null per row), and the order of terms (see Patterns → Order of terms). Day arithmetic (`addisToday`, `halfwayDay`) in `date-rules.ts`; when each form opens (`windowState`, the one place "open" is decided; see Patterns → Open for registration) in `catalog-rules.ts`. Server `src/lib/terms.ts` (`createTerms` stores all rows or none, `updateTerm`, `deleteTerm`, `setTermWindow`; all take a lock so two Admins can't save overlapping terms). Pages `terms-courses/`: `new-terms-form.tsx` (one or several rows), `term-fields.tsx` (year / term picker and fields shared with the term page), `term-forms.tsx` (details, opening times, delete), `term-status.tsx` (the status text and the list of both opening times) |
+| Terms (Term dates slice) | Rules `src/lib/term-rules.ts`: the six terms and their Populi label (`pickedTerm`), academic years offered, the term New term suggests, the checks on dates (`checkTermRows`: one message or null per row), and the order of terms (see Patterns → Order of terms). Day arithmetic (`addisToday`, `halfwayDay`) in `date-rules.ts`; when each form opens (`windowState`, the one place "open" is decided; see Patterns → Open for registration) in `catalog-rules.ts`. Server `src/lib/terms.ts` (`createTerms` stores all rows or none, `updateTerm`, `deleteTerm`, `setTermWindow`; all take a lock so two Admins can't save overlapping terms). What an Admin is asked before a save: `src/lib/save-question-rules.ts` (see Patterns → Asked before saving a term). Pages `terms-courses/`: `new-terms-form.tsx` (one or several rows), `term-fields.tsx` (year / term picker and fields shared with the term page), `term-forms.tsx` (details, opening times, delete), `save-question.tsx` (the popup with the question), `term-status.tsx` (`TermListStatus`: the short status in the list; `TermStatus` and the list of both opening times on the term's page) |
 | Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock` (bank blocks with Copy; file control hidden once a receipt is uploaded), `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/form-errors.tsx` (`useFocusFirstError`, `useTopOnChange`, `FormErrorLine`), `register/shared/thanks-parts.tsx` (`ThanksStatusBlock`, `CancelledPage`), `register/shared/receipt-actions.ts` (temp receipt upload / remove), `register/shared/saved-form.ts` (language switch keeps the form: saved to `sessionStorage` on the switch click, taken out by the next page; a new form field must be added to the wizard's snapshot and initial state) |
 | Wrong address (404) | `src/components/not-found-page.tsx` (both languages at once), used by `src/app/global-not-found.tsx` (unmatched addresses; needs `experimental.globalNotFound` in `next.config.mjs`) and `src/app/(staff)/not-found.tsx` (staff pages calling `notFound()`) |
 | Student text | `src/i18n/am.ts`, `src/i18n/en.ts` (only place for student-facing words) |
@@ -79,8 +79,8 @@ a slice may change them with a new migration.
   field names start with the row's number (`0.startsOn`, `1.startsOn`), the
   server function checks every row before writing and returns `problems` (one
   message or null per row), and each message shows in its own row with a
-  summary beside the button. The rows remount after a refusal, so they start
-  from what was sent.
+  summary beside the button. The rows remount after a refusal or a question, so
+  they start from what was sent.
 - **Order of terms** (`src/lib/term-rules.ts`): never order a list of
   terms or a student's registrations by `createdAt`, `updatedAt` or the label; use
   the shared rule.
@@ -103,10 +103,21 @@ a slice may change them with a new migration.
   `openingColumns` know this), all three are empty for an automatic term, and
   `closesAt` can be empty or later than the real closing date
   (`closingMoment`: the halfway day at the latest). Staff text:
-  `describeRegistration`, `describeOpening`, `describeClosing`. New dates
-  that move the closing date: `updateTerm` saves nothing and returns
-  `{ saved: false, closing }` until it is called with `confirmed`
-  (`ClosingDialog` in `term-forms.tsx` asks).
+  `describeRegistration` (`describeRegistrationShort` in the Terms tab),
+  `describeOpening`, `describeClosing`.
+- **Asked before saving a term** (`src/lib/save-question-rules.ts`, pure): no
+  save may open registration by its automatic time, or move another term's
+  automatic opening, before the Admin confirmed it. Any new way to change a
+  term's dates, courses or window has to ask too. `createTerms`, `updateTerm`,
+  `setTermWindow` and `deleteTerm` give `createQuestion` / `updateQuestion` /
+  `scheduleQuestion` / `deleteQuestion` **every** term as saved and as planned;
+  these compare the openings with `withWindows` + `windowState`. One question
+  per save (`SaveQuestion`: closing date, openings, overlaps), or null.
+  Unconfirmed, the server saves nothing and returns `{ saved: false, question }`.
+  `ConfirmButton` sends `questionKey(question)` back as `confirmed`; when the
+  save would do something else by then, that is asked instead. `true` confirms
+  anything (tests and scripts only). Words: `questionText`, `openingLines`;
+  popup: `QuestionDialog`.
 - **Terms a student sees**: always with the "Current" / "Upcoming" line, also a
   single one. `termOptions(terms, copy)` for a dropdown, `termNote(term, copy)`
   for plain text (both in `register/shared/term-options.ts`; plain text has the
@@ -119,6 +130,9 @@ a slice may change them with a new migration.
   in Addis Ababa). Text: `closedText(usual, next, t)` (`closed-message.ts`).
   An opening time is a moment: never pass it to `formatDay`, which would print
   the day before for 12:00 AM; use `addisInputs(moment).date` or `formatAddis`.
+  An existing student who is registered in a term that is going to open for them
+  gets the block `REGISTERED_AHEAD` instead (`existing-student-rules.ts`, with
+  `nextToOpen`).
 - **Dropdowns**: `<Dropdown name label options …>`
   (`src/components/dropdown.tsx`, on Base UI's Select), never `<select>`.
   Works like one in a form: sends `name`, fires the form's `onChange`, follows
@@ -191,6 +205,10 @@ a slice may change them with a new migration.
   `expectContactsOnceAtBottom`.
 - When a term opens by itself depends on the term before it, so browser tests
   about it use a far-off year, or run alone (`e2e/opening-times.global.spec.ts`).
+  Give an automatic term its own term just before it, or another test's save
+  moves its opening and gets a question. Saves that open registration right away
+  are in `e2e/save-question.global.spec.ts`, which moves the terms that are there
+  to 1990 while a test runs and puts them back.
   The closed messages show only when no term at all is open, so their tests
   close every other term and run alone too (`e2e/next-opening.global.spec.ts`).
 - Tests that create a term through the New term page need a real term, so they

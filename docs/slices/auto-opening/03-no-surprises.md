@@ -1,5 +1,6 @@
 # 03: No surprises
-Status: todo
+Status: done (Terms tab f8e4e10, Existing form 8f8b591, the question's rules
+bfac275, asked on every form 59de5db)
 Blocked by: 01, 02
 Type: AFK
 
@@ -10,38 +11,38 @@ registered for the next term reads that, not another term's date.
 
 ## Acceptance
 **Staff: asked before saving**
-- [ ] Changing, adding or deleting a term that moves another term's automatic
+- [x] Changing, adding or deleting a term that moves another term's automatic
       opening asks first and names that term with its old and new date.
       Example: Spring 3 2027 ending 11 Apr instead of 25 Apr moves Summer 1's
       opening for new students from 30 Mar to 23 Mar.
-- [ ] The question also says when the other term would open as soon as it is
+- [x] The question also says when the other term would open as soon as it is
       saved, would no longer be open, or would no longer open by itself.
-- [ ] Creating a term whose automatic opening time has already passed asks
+- [x] Creating a term whose automatic opening time has already passed asks
       first, and says for which students it opens right away.
-- [ ] The same question when a save on the term's page opens the term by its
+- [x] The same question when a save on the term's page opens the term by its
       automatic time: new dates, a first course, or automatic opening turned
       back on.
-- [ ] Cancel saves nothing and keeps what the Admin entered. One save asks at
+- [x] Cancel saves nothing and keeps what the Admin entered. One save asks at
       most one question: what is asked today about the closing date and about
       two terms open at once is part of the same one.
-- [ ] No question when no opening changes: times set by an Admin, automatic
+- [x] No question when no opening changes: times set by an Admin, automatic
       opening off, terms past their halfway day. "Open now" asks nothing new.
 
 **Staff: Terms tab**
-- [ ] A term that opens later shows only the dates, with the year, e.g.
+- [x] A term that opens later shows only the dates, with the year, e.g.
       "New 2 Feb 2027 · Existing 22 Feb 2027"; one line on desktop, at most two
       at 360px. Open, open for one form only, and closed are just as short.
       Times and the closing date stay on the term's own page.
 
 **Students: Existing form**
-- [ ] When no term is open for existing students and they are already
+- [x] When no term is open for existing students and they are already
       registered in one that is going to open for them, they read "You're
       already registered for {term} ({course})." ·
       "ለ{term} አስቀድመው ተመዝግበዋል ({course})።" with the support contacts,
       instead of a later term's opening date.
-- [ ] A student registered only in a term that is running or over still reads
+- [x] A student registered only in a term that is running or over still reads
       when the next one opens.
-- [ ] Rule, database and browser tests (desktop and 360px; student text in
+- [x] Rule, database and browser tests (desktop and 360px; student text in
       Amharic and English).
 
 ## Notes
