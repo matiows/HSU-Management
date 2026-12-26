@@ -2,6 +2,7 @@ import { windowState } from "@/lib/catalog-rules";
 import { findStarterCourse, type CatalogCourseRef } from "@/lib/new-student-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly } from "@/lib/student-directory-rules";
+import { hasStarted, latestRegistration, type TermStart } from "@/lib/term-rules";
 
 /** Existing-form rules (Slice 6). Pure: safe in client components. */
 
@@ -84,23 +85,6 @@ export function capSearchResults<T>(rows: T[]): { results: T[]; more: boolean } 
   return { results: rows.slice(0, EXISTING_SEARCH_LIMIT), more: rows.length > EXISTING_SEARCH_LIMIT };
 }
 
-// ---------- Latest registration ----------
-
-export type TermOrderRef = { startsOn: Date };
-
-/** Positive when `a` is newer than `b`. Terms never overlap, so the start date decides. */
-export function compareTermsNewer(a: TermOrderRef, b: TermOrderRef): number {
-  return a.startsOn.getTime() - b.startsOn.getTime();
-}
-
-export function latestRegistration<T extends { term: TermOrderRef }>(registrations: T[]): T | null {
-  let latest: T | null = null;
-  for (const registration of registrations) {
-    if (!latest || compareTermsNewer(registration.term, latest.term) > 0) latest = registration;
-  }
-  return latest;
-}
-
 // ---------- Course cards ----------
 
 export type CourseResultValue = "UNSET" | "PASSED" | "FAILED";
@@ -113,7 +97,7 @@ export type CardRegistration = {
   courseId: string;
   result: CourseResultValue;
   termId: string;
-  term: TermOrderRef;
+  term: TermStart;
 };
 
 export type CourseCard = {
@@ -130,7 +114,8 @@ type CardsInput = {
 /**
  * The furthest course (catalog order) the student has taken and where they
  * stand in it. The order of the courses decides, never which term came last:
- * retaking an earlier course doesn't move a student back.
+ * retaking an earlier course doesn't move a student back. Terms that haven't
+ * started count too.
  */
 function furthestCourse({ catalog, registrations }: CardsInput) {
   const taken = new Set(registrations.map((r) => r.courseId));
@@ -268,6 +253,14 @@ export function parseExistingPayment(
 }
 
 // ---------- Feedback on the previous course ----------
+
+/**
+ * The registration the feedback question is about: the newest term that has
+ * already started, so never a course that hasn't begun. `null`: no feedback step.
+ */
+export function feedbackRegistration<T extends { term: TermStart }>(registrations: readonly T[], now: Date): T | null {
+  return latestRegistration(registrations.filter((registration) => hasStarted(registration.term, now)));
+}
 
 export type FeedbackInput = {
   rating: string | number | null | undefined;

@@ -7,7 +7,6 @@ import {
   describeWindow,
   openNowWindow,
   parseAddisTime,
-  sortTermsForList,
   windowProblem,
   windowState,
   windowsOverlap,
@@ -22,6 +21,7 @@ import {
   pickedTerm,
   suggestedTerm,
   termName,
+  termsTabOrder,
   type SavedTerm,
   type TermRowInput,
 } from "@/lib/term-rules";
@@ -56,9 +56,9 @@ function findTerm(termId: string, client: Prisma.TransactionClient = db) {
   return client.term.findUnique({ where: { id: termId }, include: termInclude });
 }
 
-/** Every term in the order of the Terms tab (`sortTermsForList`). */
+/** Every term in the order of the Terms tab. */
 export async function listTerms(now = new Date()) {
-  return sortTermsForList(await db.term.findMany({ include: termInclude }), now);
+  return termsTabOrder(await db.term.findMany({ include: termInclude }), now);
 }
 
 export { findTerm as getTerm };

@@ -8,7 +8,7 @@ import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { SCHOLARSHIP_CLAIM_LABEL, claimPaymentLines } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
-import { directoryFilterOptions, getStudentPage, listStudentChangeHistory } from "@/lib/students";
+import { getStudentPage, listStudentChangeHistory, pastHistoryOptions } from "@/lib/students";
 import { ChangeHistoryPanel } from "../change-history";
 import { HistoryRow, ResultChangedNote, ResultChangesProvider, ResultPicker, SaveResultsForm } from "../result-changes";
 import {
@@ -93,7 +93,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   }
 
   const { profile, history, conflicts, scholarshipClaims } = student;
-  const historyOptions = canEditResults ? await directoryFilterOptions() : null;
+  const historyOptions = canEditResults ? await pastHistoryOptions() : null;
   const profileInitial = Object.fromEntries(
     PROFILE_FIELDS.map((field) => [
       field,
@@ -201,7 +201,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <SettingsSection
             wide
             title="Course history"
-            description="Newest activity first. Payment and scholarship details come later."
+            description="Newest term first. Payment and scholarship details come later."
             actions={canEditResults ? <SaveResultsForm /> : undefined}
           >
             {/* A deleted row disappears, so its message shows at the top of the history. */}
@@ -316,7 +316,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         {canEditResults && historyOptions ? (
           <SettingsSection
             title="Add past course history"
-            description="Teachers, Admins and Super Admins can add a past course for any existing term. If the course is not on a closed term yet, it is added to the term."
+            description="Teachers, Admins and Super Admins can add a past course for any term that has started. If the course is not on a closed term yet, it is added to the term."
           >
             <AddHistoryForm studentId={student.id} terms={historyOptions.terms} courses={historyOptions.courses} />
           </SettingsSection>

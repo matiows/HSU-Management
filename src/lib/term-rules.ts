@@ -1,11 +1,12 @@
-import { formatDay, parseDate, parseFee } from "@/lib/catalog-rules";
+import { formatDay, parseDate, parseFee, windowState, type Window } from "@/lib/catalog-rules";
 import { MONTH_NAMES, addisToday, addisYear, halfwayDay } from "@/lib/date-rules";
 import { fail, ok, type Result } from "@/lib/result";
 
 /**
- * Which term a term is (decisions → Term dates and order). An Admin picks an
- * academic year and one of six terms; the site writes the Populi label. Dates
- * are calendar dates (UTC midnight), the way the database returns them.
+ * Which term a term is, and the order of terms (decisions → Term dates and
+ * order). An Admin picks an academic year and one of six terms; the site writes
+ * the Populi label. Dates are calendar dates (UTC midnight), the way the
+ * database returns them.
  */
 
 /** What is picked: "2026-2027" and "Fall 3". */
@@ -66,6 +67,58 @@ export function academicYears(now: Date, keep = ""): string[] {
   });
   return keep && !years.includes(keep) ? [...years, keep].sort() : years;
 }
+
+// ---------- Where a term stands today, and which of two is later ----------
+
+/** A term's start date alone puts it in order: every term has one, and terms never overlap. */
+export type TermStart = Pick<TermDates, "startsOn">;
+
+/** True from the term's first day on (Addis Ababa time), whether or not registration is open. */
+export const hasStarted = (term: TermStart, now: Date): boolean => term.startsOn <= addisToday(now);
+
+export type TermState = "open" | "current" | "upcoming" | "past";
+
+/** Open while registration is open; otherwise by the term's dates, the first and the last day included. */
+export function termState(term: TermDates & Window, now: Date): TermState {
+  if (windowState(term, now).state === "open") return "open";
+  if (!hasStarted(term, now)) return "upcoming";
+  return term.endsOn < addisToday(now) ? "past" : "current";
+}
+
+/** Above 0 when `a` is the later term. */
+export const compareTerms = (a: TermStart, b: TermStart): number => a.startsOn.getTime() - b.startsOn.getTime();
+
+/** Student forms: open terms, soonest start first. */
+export const soonestFirst = <T extends TermStart>(terms: readonly T[]): T[] => [...terms].sort(compareTerms);
+
+/** One group after the other; past terms newest first, every other group soonest first. */
+function inGroups<T extends TermDates & Window>(terms: readonly T[], now: Date, groups: readonly TermState[]): T[] {
+  const sorted = soonestFirst(terms);
+  return groups.flatMap((group) => {
+    const members = sorted.filter((term) => termState(term, now) === group);
+    return group === "past" ? members.reverse() : members;
+  });
+}
+
+/** Terms tab: what needs work now or next comes first. */
+export const termsTabOrder = <T extends TermDates & Window>(terms: readonly T[], now: Date): T[] =>
+  inGroups(terms, now, ["open", "current", "upcoming", "past"]);
+
+/** Term filter of the student directory: terms with students come before upcoming ones. */
+export const termFilterOrder = <T extends TermDates & Window>(terms: readonly T[], now: Date): T[] =>
+  inGroups(terms, now, ["open", "current", "past", "upcoming"]);
+
+/** Add past course history: terms that have started, newest first, so the current one leads. */
+export const pastHistoryTerms = <T extends TermStart>(terms: readonly T[], now: Date): T[] =>
+  soonestFirst(terms.filter((term) => hasStarted(term, now))).reverse();
+
+/** A student's registrations by term, newest first. Never by when a row was added or edited. */
+export const newestTermFirst = <T extends { term: TermStart }>(registrations: readonly T[]): T[] =>
+  [...registrations].sort((a, b) => compareTerms(b.term, a.term));
+
+/** The registration in the newest term, one that hasn't started included. */
+export const latestRegistration = <T extends { term: TermStart }>(registrations: readonly T[]): T | null =>
+  newestTermFirst(registrations)[0] ?? null;
 
 // ---------- The term a new row opens with ----------
 

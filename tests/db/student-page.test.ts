@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getStudentPage } from "@/lib/students";
+import { getStudentPage, setRegistrationResult } from "@/lib/students";
 import { createStaff, db, resetDatabase, termDates } from "./helpers";
 
 async function course(code: string, nameEn: string, sequence: number) {
@@ -150,5 +150,45 @@ describe("getStudentPage", () => {
       unresolvedConflictCount: 0,
     });
     expect(page!.conflicts).toEqual([]);
+  });
+
+  it("keeps the history in term order, newest first, when rows are added and edited out of order", async () => {
+    const teacher = await createStaff("TEACHER");
+    const bible = await course("HMA-ETHM-501", "Bible Study", 1);
+    const student = await db.student.create({
+      data: { firstName: "Out", lastName: "Of Order", status: "ACTIVE", source: "STAFF" },
+    });
+    const labels = {
+      oldest: "2025-2026: Fall 1 (order)",
+      middle: "2025-2026: Spring 1 (order)",
+      newest: "2026-2027: Fall 1 (order)",
+      upcoming: "2090-2091: Fall 1 (order)",
+    };
+    // Added middle, upcoming, oldest, newest.
+    const ids: Record<string, string> = {};
+    for (const [index, label] of [labels.middle, labels.upcoming, labels.oldest, labels.newest].entries()) {
+      const { id, termCourses } = await term(label, [bible.id]);
+      const at = new Date(Date.UTC(2026, 9, index + 1));
+      const row = await db.registration.create({
+        data: {
+          studentId: student.id,
+          termId: id,
+          termCourseId: termCourses[0]!.id,
+          choice: "STAFF_SELECTED",
+          feeAmount: 1600,
+          amountDue: 1600,
+          createdAt: at,
+          updatedAt: at,
+        },
+      });
+      ids[label] = row.id;
+    }
+    const history = async () => (await getStudentPage(student.id))!.history.map((row) => row.termLabel);
+    const expected = [labels.upcoming, labels.newest, labels.middle, labels.oldest];
+    expect(await history()).toEqual(expected);
+
+    // Editing an old result doesn't move it.
+    expect((await setRegistrationResult(teacher.id, ids[labels.oldest], "PASSED")).ok).toBe(true);
+    expect(await history()).toEqual(expected);
   });
 });

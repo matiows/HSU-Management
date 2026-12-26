@@ -29,7 +29,7 @@ export function cleanCourse(input: CourseInput): Result<CourseInput> {
   return ok({ code, nameAm, nameEn });
 }
 
-// ---------- Fee and dates (which term a term is: term-rules.ts) ----------
+// ---------- Fee and dates (which term a term is, and the order of terms: term-rules.ts) ----------
 
 export function parseFee(raw: string): Result<number> {
   const text = raw.trim();
@@ -129,17 +129,6 @@ export function openNowWindow(window: Window, now: Date): Window {
 
 export function closeNowWindow(window: Window, now: Date): Window {
   return { opensAt: window.opensAt, closesAt: now };
-}
-
-// ---------- Terms list order ----------
-
-type ListedTerm = Window & { startsOn: Date };
-
-/** Open terms first, then scheduled ones, then the rest; each group newest first by start date. */
-export function sortTermsForList<T extends ListedTerm>(terms: T[], now: Date): T[] {
-  const newestFirst = [...terms].sort((a, b) => b.startsOn.getTime() - a.startsOn.getTime());
-  const inState = (state: WindowState["state"]) => newestFirst.filter((term) => windowState(term, now).state === state);
-  return [...inState("open"), ...inState("scheduled"), ...inState("closed")];
 }
 
 // ---------- Display ----------

@@ -13,6 +13,7 @@ import {
   objectExists,
   putTemp,
   receipt,
+  registerIn,
   type Courses,
 } from "./existing-helpers";
 
@@ -140,6 +141,37 @@ describe("submitExistingStudentForm: registration", () => {
       nextNow(),
     );
     expect(r2.ok && (await loadRegistration(r2.value.registrationId)).feedbackAnswers).toBeNull();
+  });
+
+  it("stores feedback about a term that has started, and none when no term has", async () => {
+    const upcoming = await createTermWith([courses.science.id], { open: true, startsOn: "2027-01-06" });
+    const term = await createTermWith([courses.bible.id, courses.apologetics.id], { open: true, startsOn: "2027-03-03" });
+    const send = (studentId: string, courseId: string) =>
+      submitExistingStudentForm(
+        input({
+          studentId,
+          termId: term.id,
+          courseId,
+          considerMe: true,
+          scholarshipAnswers: answers,
+          feedback: { rating: 5, comment: "Great" },
+        }),
+        nextNow(),
+      );
+
+    const { student, previous } = await passedBible();
+    await registerIn(student.id, upcoming, courses.science.id);
+    const started = await send(student.id, courses.apologetics.id);
+    if (!started.ok) throw new Error(started.error);
+    expect((await loadRegistration(started.value.registrationId)).feedbackAnswers).toMatchObject({
+      aboutRegistrationId: previous.id,
+    });
+
+    const newcomer = await createStudent({ firstName: "OnlyUpcoming" });
+    await registerIn(newcomer.id, upcoming, courses.science.id);
+    const none = await send(newcomer.id, courses.apologetics.id);
+    if (!none.ok) throw new Error(none.error);
+    expect((await loadRegistration(none.value.registrationId)).feedbackAnswers).toBeNull();
   });
 
   it("records NEW_STUDENT for a student with no history", async () => {

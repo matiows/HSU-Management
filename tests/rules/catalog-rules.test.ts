@@ -12,7 +12,6 @@ import {
   parseAddisTime,
   parseDate,
   parseFee,
-  sortTermsForList,
   windowProblem,
   windowState,
   windowsOverlap,
@@ -172,37 +171,5 @@ describe("overlapping windows (warning only)", () => {
   it("ignores windows that only touch, or terms with no window", () => {
     expect(windowsOverlap(w("2026-12-01", "2026-12-10"), w("2026-12-10", "2026-12-20"))).toBe(false);
     expect(windowsOverlap(w(null, null), w("2026-12-01", null))).toBe(false);
-  });
-});
-
-describe("terms list order", () => {
-  const now = at("2026-12-19T09:00:00Z");
-  const listed = (name: string, startsOn: string, opensAt?: string, closesAt?: string) => ({
-    name,
-    startsOn: at(`${startsOn}T00:00:00Z`),
-    opensAt: opensAt ? at(opensAt) : null,
-    closesAt: closesAt ? at(closesAt) : null,
-  });
-  const order = (terms: ReturnType<typeof listed>[]) => sortTermsForList(terms, now).map((term) => term.name);
-
-  it("puts open terms first, then scheduled ones, then the rest, each newest first by start date", () => {
-    const terms = [
-      listed("closed, old", "2025-11-05", "2025-11-01T00:00:00Z", "2025-12-01T00:00:00Z"),
-      listed("never opened, newest", "2027-09-01"),
-      listed("open, older", "2026-09-02", "2026-12-01T00:00:00Z"),
-      listed("scheduled, older", "2027-01-06", "2027-01-01T00:00:00Z"),
-      listed("open, newer", "2026-11-04", "2026-12-01T00:00:00Z"),
-      listed("scheduled, newer", "2027-03-03", "2027-01-01T00:00:00Z"),
-    ];
-    const expected = [
-      "open, newer",
-      "open, older",
-      "scheduled, newer",
-      "scheduled, older",
-      "never opened, newest",
-      "closed, old",
-    ];
-    expect(order(terms)).toEqual(expected);
-    expect(order([...terms].reverse())).toEqual(expected);
   });
 });

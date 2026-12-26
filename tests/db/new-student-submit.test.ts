@@ -8,6 +8,7 @@ import { createStaff, db, makeTerm, resetDatabase } from "./helpers";
 
 const FALL_3 = "2026-2027: Fall 3 (11-12/2026)";
 const SPRING_1 = "2026-2027: Spring 1 (1-2/2027)";
+const SPRING_3 = "2026-2027: Spring 3 (3-4/2027)";
 const now = new Date("2026-11-15T12:00:00.000Z");
 
 let adminId: string;
@@ -76,6 +77,16 @@ describe("getNewFormEligibility", () => {
     const { starter, eligibleTerms } = await getNewFormEligibility(now);
     expect(starter?.id).toBe(courseIds[0]);
     expect(eligibleTerms.map((t) => t.id)).toEqual([termId]);
+  });
+
+  it("lists the open terms by start date, soonest first", async () => {
+    const [spring3, fall3, spring1] = [
+      await makeOpenTerm({ label: SPRING_3, courseIds: [courseIds[0]] }),
+      await makeOpenTerm({ courseIds: [courseIds[0]] }),
+      await makeOpenTerm({ label: SPRING_1, courseIds: [courseIds[0]] }),
+    ];
+    const { eligibleTerms } = await getNewFormEligibility(now);
+    expect(eligibleTerms.map((t) => t.id)).toEqual([fall3, spring1, spring3]);
   });
 
   it("skips a retired first course and uses the next active one", async () => {

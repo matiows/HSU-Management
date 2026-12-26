@@ -257,6 +257,24 @@ describe("addPastHistory", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("refuses a term that hasn't started, open or not, until its first day in Addis Ababa", async () => {
+    const teacher = await createStaff("TEACHER");
+    const c = await course("C-1");
+    // Fall 1 2026 starts on 1 Sep; in Addis Ababa that is from 21:00 UTC on 31 Aug.
+    const t = await term("2026-2027: Fall 1 (soon)", [c.id], { opensAt: PAST });
+    const s = await student();
+    const add = (now: string) =>
+      addPastHistory(teacher.id, s.id, { termId: t.id, courseId: c.id, result: "UNSET" }, new Date(now));
+
+    expect(await add("2026-08-31T20:59:59Z")).toEqual({
+      ok: false,
+      error: "That term hasn't started yet. Choose a term that has started.",
+    });
+    expect(await db.registration.count()).toBe(0);
+    expect(await db.auditEntry.count({ where: { action: "registration.addHistory" } })).toBe(0);
+    expect((await add("2026-08-31T21:00:00Z")).ok).toBe(true);
+  });
+
   it("rejects an unknown student, term, course or result", async () => {
     const teacher = await createStaff("TEACHER");
     const c = await course("C-1");

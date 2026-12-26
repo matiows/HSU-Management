@@ -27,6 +27,7 @@ import {
 } from "@/lib/registration-submit";
 import { parseScholarshipAnswers, type ScholarshipAnswers } from "@/lib/scholarship-rules";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
+import { soonestFirst } from "@/lib/term-rules";
 
 export type { SupportContacts };
 
@@ -85,7 +86,7 @@ function failSubmit(
   return { ok: false, code, error, contacts };
 }
 
-/** Catalog starter course plus open terms that include it (for the form and submit). */
+/** Catalog starter course plus open terms that include it, soonest start first (for the form and submit). */
 export async function getNewFormEligibility(now = new Date()) {
   const courses = await db.course.findMany({
     select: { id: true, sequence: true, active: true, code: true, nameAm: true, nameEn: true },
@@ -99,9 +100,8 @@ export async function getNewFormEligibility(now = new Date()) {
   const terms = await db.term.findMany({
     where: { opensAt: { not: null } },
     include: { termCourses: { select: { courseId: true, id: true } } },
-    orderBy: { startsOn: "desc" },
   });
-  const withCourses = terms.map((term) => ({
+  const withCourses = soonestFirst(terms).map((term) => ({
     ...term,
     courseIds: term.termCourses.map((tc) => tc.courseId),
   }));

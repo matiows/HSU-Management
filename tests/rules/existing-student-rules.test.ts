@@ -7,7 +7,7 @@ import {
   existingRegistrationBlock,
   existingThanksStatus,
   feedbackCounterVisible,
-  latestRegistration,
+  feedbackRegistration,
   matchesExistingSearch,
   parseExistingEdit,
   parseExistingPayment,
@@ -119,16 +119,25 @@ describe("capSearchResults", () => {
   });
 });
 
-describe("latestRegistration", () => {
-  it("picks the newest term by start date", () => {
-    const a = reg("c1", "PASSED", "2026-01-05");
-    const b = reg("c2", "UNSET", "2026-09-01");
-    const c = reg("c1", "FAILED", "2025-09-01");
-    expect(latestRegistration([a, b, c])?.id).toBe(b.id);
+describe("feedbackRegistration", () => {
+  const past = reg("c1", "PASSED", "2026-01-05");
+  const current = reg("c2", "UNSET", "2026-11-04");
+  const upcoming = reg("c3", "UNSET", "2027-01-06");
+
+  it("is the newest term that has started, never one that hasn't begun", () => {
+    expect(feedbackRegistration([past, upcoming, current], now)?.id).toBe(current.id);
+    expect(feedbackRegistration([upcoming, past], now)?.id).toBe(past.id);
   });
 
-  it("returns null with no registrations", () => {
-    expect(latestRegistration([])).toBeNull();
+  it("counts a term from its first day in Addis Ababa", () => {
+    // 6 Jan 2027 starts at 21:00 UTC on 5 Jan.
+    expect(feedbackRegistration([past, upcoming], new Date("2027-01-05T20:59:59Z"))?.id).toBe(past.id);
+    expect(feedbackRegistration([past, upcoming], new Date("2027-01-05T21:00:00Z"))?.id).toBe(upcoming.id);
+  });
+
+  it("is null when no term has started, so there is no feedback step", () => {
+    expect(feedbackRegistration([upcoming], now)).toBeNull();
+    expect(feedbackRegistration([], now)).toBeNull();
   });
 });
 

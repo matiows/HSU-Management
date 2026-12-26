@@ -27,10 +27,8 @@ import {
   formatStudentName,
   formatStudentSource,
   formatStudentStatus,
-  latestRegistration,
   matchesDirectoryFilters,
   matchesDirectorySearch,
-  registrationActivityAt,
   STUDENT_STATUS_OPTIONS,
   studentActivityAt,
   type DirectoryParams,
@@ -48,6 +46,15 @@ import {
   type DuplicateContact,
   type ProfileInput,
 } from "@/lib/student-profile-rules";
+import {
+  compareTerms,
+  hasStarted,
+  latestRegistration,
+  newestTermFirst,
+  pastHistoryTerms,
+  termFilterOrder,
+  type TermStart,
+} from "@/lib/term-rules";
 
 const STUDENT_NOT_FOUND = "That student is not in the directory.";
 const REGISTRATION_NOT_FOUND = "That course history row was not found.";
@@ -100,7 +107,7 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
     include: {
       registrations: {
         include: {
-          term: { select: { id: true, label: true } },
+          term: { select: { id: true, label: true, startsOn: true } },
           termCourse: { include: { course: { select: { id: true, nameEn: true } } } },
         },
       },
@@ -136,15 +143,12 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
       ),
     )
     .map((student) => {
-      const latest = latestRegistration(
-        student.registrations.map((reg) => ({
-          createdAt: reg.createdAt,
-          updatedAt: reg.updatedAt,
-          courseNameEn: reg.termCourse.course.nameEn,
-          termLabel: reg.term.label,
-          result: reg.result,
-        })),
-      );
+      const newest = latestRegistration(student.registrations);
+      const latest = newest && {
+        courseNameEn: newest.termCourse.course.nameEn,
+        termLabel: newest.term.label,
+        result: newest.result,
+      };
       const filtered =
         filters.courseId && filters.termId
           ? student.registrations.find(
@@ -185,16 +189,28 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
   return { rows, total, page: safePage, pageSize: DIRECTORY_PAGE_SIZE, pageCount };
 }
 
-/** Options for the directory filter dropdowns. */
-export async function directoryFilterOptions() {
-  const [courses, terms] = await Promise.all([
+/** Every course in catalog order, and every term (the lists below put the terms in order). */
+function coursesAndTerms() {
+  return Promise.all([
     db.course.findMany({ orderBy: { sequence: "asc" }, select: { id: true, nameEn: true, code: true, active: true } }),
     db.term.findMany({
-      orderBy: { startsOn: "desc" },
-      select: { id: true, label: true },
+      select: { id: true, label: true, startsOn: true, endsOn: true, opensAt: true, closesAt: true },
     }),
   ]);
-  return { courses, terms };
+}
+
+const termOptions = (terms: { id: string; label: string }[]) => terms.map(({ id, label }) => ({ id, label }));
+
+/** Options for the directory filter dropdowns. */
+export async function directoryFilterOptions(now = new Date()) {
+  const [courses, terms] = await coursesAndTerms();
+  return { courses, terms: termOptions(termFilterOrder(terms, now)) };
+}
+
+/** Options for Add past course history: only terms that have started. */
+export async function pastHistoryOptions(now = new Date()) {
+  const [courses, terms] = await coursesAndTerms();
+  return { courses, terms: termOptions(pastHistoryTerms(terms, now)) };
 }
 
 export type StudentPageProfile = {
@@ -301,22 +317,27 @@ export async function setStudentStatus(
   return ok({ studentId });
 }
 
-/** Sync RESULT_CONFLICT flags for a registration after its result is set. */
+type RegistrationInTerm = { id: string; studentId: string; term: TermStart };
+
+/**
+ * Sync RESULT_CONFLICT flags for a registration after its result is set. A later
+ * registration is one in a later term, not one added later.
+ */
 async function syncResultConflictFlags(
   tx: Prisma.TransactionClient,
-  registration: { id: string; studentId: string; createdAt: Date },
+  registration: RegistrationInTerm,
   result: CourseResult,
   actorId: string,
 ) {
   const siblings = await tx.registration.findMany({
     where: { studentId: registration.studentId, id: { not: registration.id } },
     include: {
-      term: { select: { label: true } },
+      term: { select: { label: true, startsOn: true } },
       termCourse: { include: { course: { select: { nameEn: true } } } },
     },
   });
   const later = siblings
-    .filter((reg) => reg.createdAt > registration.createdAt)
+    .filter((reg) => compareTerms(reg.term, registration.term) > 0)
     .map((reg) => ({
       id: reg.id,
       choice: reg.choice,
@@ -360,7 +381,7 @@ async function syncResultConflictFlags(
 async function setResultIn(
   tx: Prisma.TransactionClient,
   actorId: string,
-  registration: { id: string; studentId: string; createdAt: Date; result: CourseResult },
+  registration: RegistrationInTerm & { result: CourseResult },
   result: CourseResult,
 ) {
   if (registration.result === result) {
@@ -393,7 +414,7 @@ export async function setRegistrationResult(
   if (!actor.ok) return actor;
   if (!isCourseResult(result)) return fail(BAD_RESULT);
 
-  const registration = await db.registration.findUnique({ where: { id: registrationId } });
+  const registration = await db.registration.findUnique({ where: { id: registrationId }, include: { term: true } });
   if (!registration) return fail(REGISTRATION_NOT_FOUND);
 
   await db.$transaction((tx) => setResultIn(tx, actor.value.id, registration, result));
@@ -417,7 +438,10 @@ export async function saveStudentResults(
   if (wanted.size === 0) return fail(NO_RESULT_CHANGES);
 
   return db.$transaction(async (tx) => {
-    const registrations = await tx.registration.findMany({ where: { id: { in: [...wanted.keys()] }, studentId } });
+    const registrations = await tx.registration.findMany({
+      where: { id: { in: [...wanted.keys()] }, studentId },
+      include: { term: true },
+    });
     if (registrations.length !== wanted.size) return fail(RESULT_ROW_GONE);
     for (const registration of registrations) {
       await setResultIn(tx, actor.value.id, registration, wanted.get(registration.id)!);
@@ -534,7 +558,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
     include: {
       registrations: {
         include: {
-          term: { select: { label: true } },
+          term: { select: { label: true, startsOn: true } },
           termCourse: { include: { course: { select: { nameEn: true, code: true } } } },
           flags: {
             where: { type: { in: ["RESULT_CONFLICT", "SPONSORSHIP_CLAIM_MISMATCH"] }, resolved: false },
@@ -548,7 +572,8 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
   });
   if (!student) return null;
 
-  const conflicts: StudentConflictFlag[] = student.registrations.flatMap((reg) =>
+  const registrations = newestTermFirst(student.registrations);
+  const conflicts: StudentConflictFlag[] = registrations.flatMap((reg) =>
     reg.flags
       .filter((flag) => flag.type === "RESULT_CONFLICT")
       .map((flag) => ({
@@ -559,7 +584,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
       })),
   );
   const feedback = feedbackByAboutRegistration(
-    student.registrations.map((reg) => ({
+    registrations.map((reg) => ({
       id: reg.id,
       termLabel: reg.term.label,
       courseNameEn: reg.termCourse.course.nameEn,
@@ -567,34 +592,31 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
     })),
   );
 
-  const history = [...student.registrations]
-    .sort((a, b) => registrationActivityAt(b).getTime() - registrationActivityAt(a).getTime())
-    .map((reg) => ({
-      id: reg.id,
-      termLabel: reg.term.label,
-      courseNameEn: reg.termCourse.course.nameEn,
-      courseCode: reg.termCourse.course.code,
-      result: reg.result,
-      resultLabel: formatCourseResult(reg.result),
-      choice: reg.choice,
-      choiceLabel: formatRegistrationChoice(reg.choice),
-      unresolvedConflictCount: reg.flags.filter((flag) => flag.type === "RESULT_CONFLICT").length,
-      scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
-      feedback: feedback.get(reg.id) ?? [],
-    }));
-  const scholarshipClaims: StudentScholarshipClaim[] = history.flatMap((row) => {
-    const reg = student.registrations.find((r) => r.id === row.id)!;
-    return reg.flags
+  const history = registrations.map((reg) => ({
+    id: reg.id,
+    termLabel: reg.term.label,
+    courseNameEn: reg.termCourse.course.nameEn,
+    courseCode: reg.termCourse.course.code,
+    result: reg.result,
+    resultLabel: formatCourseResult(reg.result),
+    choice: reg.choice,
+    choiceLabel: formatRegistrationChoice(reg.choice),
+    unresolvedConflictCount: reg.flags.filter((flag) => flag.type === "RESULT_CONFLICT").length,
+    scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
+    feedback: feedback.get(reg.id) ?? [],
+  }));
+  const scholarshipClaims: StudentScholarshipClaim[] = registrations.flatMap((reg) =>
+    reg.flags
       .filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH")
       .map((flag) => ({
         id: flag.id,
-        registrationId: row.id,
+        registrationId: reg.id,
         label: SCHOLARSHIP_CLAIM_LABEL,
-        termLabel: row.termLabel,
-        courseNameEn: row.courseNameEn,
+        termLabel: reg.term.label,
+        courseNameEn: reg.termCourse.course.nameEn,
         hasReceipt: reg._count.payments > 0,
-      }));
-  });
+      })),
+  );
 
   return {
     id: student.id,
@@ -714,14 +736,16 @@ export async function updateStudentProfile(
 export type PastHistoryInput = { termId: string; courseId: string; result: CourseResult | string };
 
 const ONE_PER_TERM = "That student already has a course in that term. Delete the staff-added row first to change it.";
+const TERM_NOT_STARTED = "That term hasn't started yet. Choose a term that has started.";
 const OPEN_TERM_MISSING_COURSE =
   "That term is open for registration and doesn't have this course yet. Ask an Admin to add the course to the term, or pick another term.";
 const STAFF_ROWS_ONLY = "Only staff-added history rows can be deleted.";
 const ROW_HAS_RECORDS = "That row has payments, scholarship or late-submission records and can't be deleted here.";
 
 /**
- * Teacher+ add a past course row: existing term + catalog course + result. If the course isn't on
- * a term that is not open, it's added to the term first (audited); on an open term it's blocked.
+ * Teacher+ add a past course row: a term that has started + catalog course + result. If the course
+ * isn't on a term that is not open, it's added to the term first (audited); on an open term it's
+ * blocked.
  */
 export async function addPastHistory(
   actorId: string,
@@ -742,6 +766,7 @@ export async function addPastHistory(
   if (!student) return fail(STUDENT_NOT_FOUND);
   if (!term) return fail(TERM_NOT_FOUND);
   if (!course) return fail(COURSE_NOT_FOUND);
+  if (!hasStarted(term, now)) return fail(TERM_NOT_STARTED);
 
   const existing = await db.registration.findUnique({
     where: { studentId_termId: { studentId, termId: term.id } },

@@ -244,7 +244,7 @@ export function ProfileEditForm({
   );
 }
 
-/** Teacher+: add a past course row (existing term, catalog course, result). */
+/** Teacher+: add a past course row (a term that has started, catalog course, result). */
 export function AddHistoryForm({
   studentId,
   terms,
@@ -264,7 +264,7 @@ export function AddHistoryForm({
   const { success, onChange } = useSuccessUntilChange(state);
 
   if (terms.length === 0 || courses.length === 0) {
-    return <p className="text-muted">Add a term and a course under Terms and courses first.</p>;
+    return <p className="text-muted">This needs a term that has started and a course. Add them under Terms and courses first.</p>;
   }
 
   return (

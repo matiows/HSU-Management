@@ -4,8 +4,16 @@ import {
   academicYears,
   checkTermRows,
   followingTerm,
+  hasStarted,
+  latestRegistration,
+  newestTermFirst,
+  pastHistoryTerms,
   pickedTerm,
+  soonestFirst,
   suggestedTerm,
+  termFilterOrder,
+  termState,
+  termsTabOrder,
   type SavedTerm,
   type TermRowInput,
 } from "@/lib/term-rules";
@@ -227,5 +235,126 @@ describe("checking the terms on the page", () => {
       null,
       "This term is on the page twice.",
     ]);
+  });
+});
+
+describe("which term is open, current, upcoming or past", () => {
+  /** Registration is closed unless `opensAt` is given. */
+  const term = (startsOn: string, endsOn: string, opensAt?: string, closesAt?: string) => ({
+    startsOn: day(startsOn),
+    endsOn: day(endsOn),
+    opensAt: opensAt ? new Date(opensAt) : null,
+    closesAt: closesAt ? new Date(closesAt) : null,
+  });
+  const fall3 = term("2026-11-04", "2026-12-30");
+  const spring1 = term("2027-01-06", "2027-02-24");
+
+  it("counts the first and the last day, by the date in Addis Ababa", () => {
+    // Addis Ababa is UTC+3: its midnight is 21:00 UTC the day before.
+    expect(termState(fall3, new Date("2026-11-03T20:59:59Z"))).toBe("upcoming");
+    expect(termState(fall3, new Date("2026-11-03T21:00:00Z"))).toBe("current");
+    expect(termState(fall3, new Date("2026-12-30T20:59:59Z"))).toBe("current");
+    expect(termState(fall3, new Date("2026-12-30T21:00:00Z"))).toBe("past");
+  });
+
+  it("has no current term in the gap between two terms", () => {
+    const gap = new Date("2027-01-02T09:00:00Z");
+    expect([fall3, spring1].map((t) => termState(t, gap))).toEqual(["past", "upcoming"]);
+  });
+
+  it("is open while registration is open, whether the term is current, upcoming or past", () => {
+    const now = new Date("2026-12-26T09:00:00Z");
+    const open = "2026-12-01T00:00:00Z";
+    expect(termState(term("2026-11-04", "2026-12-30", open), now)).toBe("open");
+    expect(termState(term("2027-01-06", "2027-02-24", open), now)).toBe("open");
+    expect(termState(term("2026-09-02", "2026-10-28", open), now)).toBe("open");
+    // Not open yet, or closed again: the dates decide.
+    expect(termState(term("2027-01-06", "2027-02-24", "2027-01-01T00:00:00Z"), now)).toBe("upcoming");
+    expect(termState(term("2026-11-04", "2026-12-30", open, "2026-12-20T00:00:00Z"), now)).toBe("current");
+  });
+
+  it("has started from its first day on, open or not", () => {
+    expect(hasStarted(fall3, new Date("2026-11-03T20:59:59Z"))).toBe(false);
+    expect(hasStarted(fall3, new Date("2026-11-03T21:00:00Z"))).toBe(true);
+    expect(hasStarted(fall3, new Date("2030-01-01T00:00:00Z"))).toBe(true);
+    expect(hasStarted(term("2027-01-06", "2027-02-24", "2026-12-01T00:00:00Z"), DEC_26)).toBe(false);
+  });
+});
+
+describe("the order of terms in each list", () => {
+  const OPEN = "2026-12-01T00:00:00Z";
+  const listed = (name: string, startsOn: string, endsOn: string, opensAt?: string) => ({
+    name,
+    startsOn: day(startsOn),
+    endsOn: day(endsOn),
+    opensAt: opensAt ? new Date(opensAt) : null,
+    closesAt: null,
+  });
+  type Listed = ReturnType<typeof listed>;
+  const current = listed("current", "2026-11-04", "2026-12-30");
+  const terms = [
+    listed("past, older", "2026-05-06", "2026-06-24"),
+    listed("upcoming, later", "2027-05-05", "2027-06-30"),
+    listed("open, upcoming", "2027-01-06", "2027-02-24", OPEN),
+    // A scheduled opening doesn't move a term: it is upcoming like any other.
+    listed("upcoming, sooner", "2027-03-03", "2027-04-28", "2027-02-01T00:00:00Z"),
+    current,
+    listed("past, newer", "2026-09-02", "2026-10-28"),
+  ];
+  const withCurrentOpen = terms.map((t) => (t === current ? listed("open, current", "2026-11-04", "2026-12-30", OPEN) : t));
+  /** The names in order, checking that the order they come in doesn't matter. */
+  const names = (sort: (terms: Listed[], now: Date) => Listed[], input = terms) => {
+    const sorted = sort(input, DEC_26).map((t) => t.name);
+    expect(sort([...input].reverse(), DEC_26).map((t) => t.name)).toEqual(sorted);
+    return sorted;
+  };
+
+  it("Terms tab: open, current, upcoming (soonest first), past (newest first)", () => {
+    expect(names(termsTabOrder)).toEqual([
+      "open, upcoming", "current", "upcoming, sooner", "upcoming, later", "past, newer", "past, older",
+    ]);
+  });
+
+  it("directory Term filter: open, current, past (newest first), upcoming (soonest first)", () => {
+    expect(names(termFilterOrder)).toEqual([
+      "open, upcoming", "current", "past, newer", "past, older", "upcoming, sooner", "upcoming, later",
+    ]);
+  });
+
+  it("shows a term that is open and current once, under open; several open ones soonest first", () => {
+    expect(names(termsTabOrder, withCurrentOpen)).toEqual([
+      "open, current", "open, upcoming", "upcoming, sooner", "upcoming, later", "past, newer", "past, older",
+    ]);
+    expect(names(termFilterOrder, withCurrentOpen).slice(0, 3)).toEqual(["open, current", "open, upcoming", "past, newer"]);
+  });
+
+  it("past course history: only terms that have started, the current one first, then past newest first", () => {
+    expect(names(pastHistoryTerms)).toEqual(["current", "past, newer", "past, older"]);
+    expect(names(pastHistoryTerms, withCurrentOpen)).toEqual(["open, current", "past, newer", "past, older"]);
+    expect(pastHistoryTerms(terms, new Date("2026-01-01T00:00:00Z"))).toEqual([]);
+  });
+
+  it("student forms: soonest start first", () => {
+    expect(names((list) => soonestFirst(list))[0]).toBe("past, older");
+    expect(soonestFirst(withCurrentOpen.filter((t) => t.name.startsWith("open"))).map((t) => t.name)).toEqual([
+      "open, current", "open, upcoming",
+    ]);
+  });
+});
+
+describe("a student's registrations by term", () => {
+  const registration = (id: string, startsOn: string) => ({ id, term: { startsOn: day(startsOn) } });
+  const a = registration("a", "2026-01-07");
+  const b = registration("b", "2026-09-02");
+  const c = registration("c", "2025-09-03");
+
+  it("go newest term first, whatever order they come in", () => {
+    expect(newestTermFirst([a, b, c]).map((r) => r.id)).toEqual(["b", "a", "c"]);
+    expect(newestTermFirst([c, b, a]).map((r) => r.id)).toEqual(["b", "a", "c"]);
+  });
+
+  it("the latest one is in the newest term; none without registrations", () => {
+    expect(latestRegistration([a, b, c])?.id).toBe("b");
+    expect(latestRegistration([])).toBeNull();
   });
 });
