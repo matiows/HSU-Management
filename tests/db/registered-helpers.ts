@@ -9,7 +9,7 @@ import { declineReceipt } from "@/lib/payments";
 import { lockRegistration } from "@/lib/registration-submit";
 import { storageBucket } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase";
-import { NOW, addHistory, createStudent, createTermWith, receipt, type Courses } from "./existing-helpers";
+import { NOW, addHistory, createStudent, createTermWith, receipt, type Courses, type Upload } from "./existing-helpers";
 import { createStaff, db } from "./helpers";
 
 /** Students registered through the real forms, with real files in local Storage (Slice 7 ticket 05). */
@@ -28,8 +28,8 @@ export const answers = {
 
 export type Term = Awaited<ReturnType<typeof createTermWith>>;
 export type Place = { term: Term; courses: Courses };
-/** `applied`: "Consider me for a scholarship". `claims`: "I already have a scholarship" (Existing form). */
-export type Ticks = { applied?: boolean; claims?: boolean; withReceipt?: boolean };
+/** `applied`: "Consider me for a scholarship". `claims`: "I already have a scholarship" (Existing form). `upload`: which file. */
+export type Ticks = { applied?: boolean; claims?: boolean; withReceipt?: boolean; upload?: Upload };
 
 export const load = (id: string) =>
   readAtOnce((tx) =>
@@ -44,7 +44,7 @@ export const load = (id: string) =>
     }),
   );
 
-export async function newForm({ term }: Place, { applied = false, withReceipt = true }: Ticks = {}) {
+export async function newForm({ term }: Place, { applied = false, withReceipt = true, upload }: Ticks = {}) {
   const firstName = `Mulu${randomUUID().slice(0, 8)}`;
   const basic = {
     firstName,
@@ -54,7 +54,7 @@ export async function newForm({ term }: Place, { applied = false, withReceipt = 
     email: `${firstName}@example.com`,
   };
   const result = await submitNewStudentForm(
-    { ...basic, termId: term.id, wantsScholarship: applied, scholarshipAnswers: applied ? answers : null, ...(withReceipt ? await receipt() : {}) },
+    { ...basic, termId: term.id, wantsScholarship: applied, scholarshipAnswers: applied ? answers : null, ...(withReceipt ? await receipt(upload) : {}) },
     nextNow(),
   );
   if (!result.ok) throw new Error(result.error);
@@ -64,7 +64,7 @@ export async function newForm({ term }: Place, { applied = false, withReceipt = 
 /** Registers a student for a course. Without `studentId`: a new one, who passed Bible Study, for the next course. */
 export async function existingForm(
   { term, courses }: Place,
-  { applied = false, claims = false, withReceipt = true }: Ticks = {},
+  { applied = false, claims = false, withReceipt = true, upload }: Ticks = {},
   studentId?: string,
   courseId = courses.science.id,
 ) {
@@ -84,7 +84,7 @@ export async function existingForm(
       bankAccountId: null,
       scholarshipAnswers: applied ? answers : null,
       feedback: null,
-      ...(withReceipt ? await receipt() : {}),
+      ...(withReceipt ? await receipt(upload) : {}),
     },
     nextNow(),
   );
@@ -133,7 +133,8 @@ export async function linkSent(place: Place) {
 
 const tokenOf = async (registrationId: string) => (await load(registrationId))!.paymentToken!;
 
-export const sendReceipt = async (paymentToken: string) => submitPaymentReceipt(paymentToken, await receipt(), nextNow());
+export const sendReceipt = async (paymentToken: string, upload?: Upload) =>
+  submitPaymentReceipt(paymentToken, await receipt(upload), nextNow());
 
 /** Every receipt of this student that is really in Storage. */
 export async function storedReceipts(firstName: string) {

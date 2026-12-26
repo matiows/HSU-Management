@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FileKind, StorageProvider } from "@prisma/client";
 import {
   extensionForReceiptMime,
@@ -29,8 +30,14 @@ export type StoredFileMetadata = {
   originalName: string;
   mimeType: string;
   sizeBytes: number;
+  sha256: string;
   studentId: string;
 };
+
+/** `StoredFile.sha256`: always of the bytes as they are stored. Exactly the same file gives the same one. */
+export function fileFingerprint(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
 
 export function storageBucket(): string {
   return process.env.SUPABASE_STORAGE_BUCKET?.trim() || DEFAULT_BUCKET;
@@ -197,6 +204,7 @@ export async function promoteTempReceipt(
     originalName: input.originalName,
     mimeType,
     sizeBytes: bytes.length,
+    sha256: fileFingerprint(bytes),
     studentId: input.studentId,
   });
 }

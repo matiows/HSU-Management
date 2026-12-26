@@ -142,8 +142,10 @@ export async function createReceiptRows(
       originalName: input.file.originalName,
       mimeType: input.file.mimeType,
       sizeBytes: input.file.sizeBytes,
+      sha256: input.file.sha256,
       studentId: input.studentId,
     },
+    select: { id: true }, // never the fingerprint: this runs for students
   });
   return tx.paymentSubmission.create({
     data: {

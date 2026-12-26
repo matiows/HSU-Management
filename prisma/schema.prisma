@@ -461,6 +461,9 @@ model StoredFile {
   originalName String
   mimeType     String
   sizeBytes    Int
+  /// Fingerprint (SHA-256, hex) of the bytes that are stored, to recognise a receipt that was already
+  /// used. Null: not worked out yet (`scripts/fill-receipt-fingerprints.ts`).
+  sha256       String?
   driveFileId  String?
   studentId    String
   student      Student         @relation(fields: [studentId], references: [id])
@@ -470,6 +473,7 @@ model StoredFile {
   lateSubmission LateSubmission?
 
   @@index([studentId])
+  @@index([sha256])
 }
 
 // ---------- Staff flags (conflicts needing a human) ----------
