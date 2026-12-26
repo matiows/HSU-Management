@@ -1,5 +1,6 @@
 import { NoAccess } from "@/components/no-access";
 import { Pager } from "@/components/pager";
+import { reasonText } from "@/lib/decline-rules";
 import { reviewedText } from "@/lib/payment-rules";
 import { listReviewedReceipts } from "@/lib/payments";
 import { canAccess } from "@/lib/permissions";
@@ -27,7 +28,20 @@ export default async function ReviewedReceiptsPage({
         empty="No receipts reviewed yet."
         lastColumn="Reviewed"
         columns="md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_0.875rem]"
-        cell={reviewedText}
+        cell={(row) => {
+          const reason = reasonText(row);
+          return (
+            <>
+              <span className="block">{reviewedText(row)}</span>
+              {reason && <span className="block whitespace-pre-line">{reason}</span>}
+              {row.told && (
+                <span className="block font-medium text-foreground" data-testid="receipt-told">
+                  {row.told}
+                </span>
+              )}
+            </>
+          );
+        }}
       />
       <Pager list={list} href={(to) => (to > 1 ? `/payments/reviewed?page=${to}` : "/payments/reviewed")} />
     </div>

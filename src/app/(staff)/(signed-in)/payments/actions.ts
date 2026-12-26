@@ -3,18 +3,51 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { NO_ACCESS } from "@/lib/auth-messages";
-import { approveReceipt, nextReceiptToReview, REGISTRATION_CANCELLED } from "@/lib/payments";
+import type { DeclineInput } from "@/lib/decline-rules";
+import { approveReceipt, backToReview, declineReceipt, nextReceiptToReview, REGISTRATION_CANCELLED } from "@/lib/payments";
 import { canAccess } from "@/lib/permissions";
+import type { Result } from "@/lib/result";
 import { requireStaff } from "@/lib/staff-session";
 
 export type ReviewState = { error?: string; message?: string } | undefined;
 
-/** `then=next` opens the next waiting receipt, or the list once there is none. */
+/** After a review: stay on the receipt, or open the next waiting one (the list once there is none). */
+export type ReviewThen = "stay" | "next";
+
 export async function approveReceiptAction(receiptId: string, _state: ReviewState, formData: FormData): Promise<ReviewState> {
+  const amountDue = Number.parseInt(String(formData.get("amountDue")), 10) || 0;
+  const then = formData.get("then") === "next" ? "next" : "stay";
+  return review(receiptId, "approved", then, (staffId) => approveReceipt(staffId, receiptId, amountDue));
+}
+
+export async function declineReceiptAction(
+  receiptId: string,
+  { amountDue, reason, ownWords, then }: DeclineInput & { amountDue: number; then: ReviewThen },
+): Promise<ReviewState> {
+  const input = { reason: String(reason), ownWords: String(ownWords) };
+  return review(receiptId, "declined", then, (staffId) => declineReceipt(staffId, receiptId, Number(amountDue) || 0, input));
+}
+
+export async function backToReviewAction(receiptId: string): Promise<ReviewState> {
+  return review(receiptId, "back", "stay", (staffId) => backToReview(staffId, receiptId));
+}
+
+const DONE = {
+  approved: "Receipt approved.",
+  declined: "Receipt declined.",
+  back: "The receipt waits for review again.",
+};
+
+async function review(
+  receiptId: string,
+  what: keyof typeof DONE,
+  then: ReviewThen,
+  change: (staffId: string) => Promise<Result<{ studentId: string }>>,
+): Promise<ReviewState> {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "paymentReview")) return { error: NO_ACCESS };
 
-  const result = await approveReceipt(staff.id, receiptId, Number.parseInt(String(formData.get("amountDue")), 10) || 0);
+  const result = await change(staff.id);
   // Reloads what the page shows (who reviewed it, the new amount). A cancelled registration has
   // nothing left to show, so there the page stays as it is, with the reason.
   if (result.ok || result.error !== REGISTRATION_CANCELLED) revalidatePath(`/payments/receipts/${receiptId}`);
@@ -22,7 +55,7 @@ export async function approveReceiptAction(receiptId: string, _state: ReviewStat
   revalidatePath("/payments", "layout");
   revalidatePath(`/students/${result.value.studentId}`);
 
-  if (formData.get("then") !== "next") return { message: "Receipt approved." };
+  if (then !== "next") return { message: DONE[what] };
   const next = await nextReceiptToReview(receiptId);
-  redirect(next ? `/payments/receipts/${next}?done=approved` : "/payments?done=all-reviewed");
+  redirect(next ? `/payments/receipts/${next}?done=${what}` : "/payments?done=all-reviewed");
 }

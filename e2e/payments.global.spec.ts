@@ -3,8 +3,8 @@ import { createTestStaff, expectNoSidewaysScroll, signInAndWait, testTag } from 
 import { addReceipt, createRegistration, createTermAndCourse, paymentDb as db, removePaymentData } from "./payment-helpers";
 
 /**
- * Slice 7 ticket 01: "Approve & next" goes through every waiting receipt, so these run alone, with
- * any other waiting receipt out of the way (put back afterwards).
+ * Slice 7 tickets 01 and 03: "Approve & next" and "Decline & next" go through every waiting receipt,
+ * so these run alone, with any other waiting receipt out of the way (put back afterwards).
  */
 
 const MINUTE = 60 * 1000;
@@ -75,6 +75,52 @@ for (const [size, viewport] of [
     await page.reload();
     await expect(page.getByTestId("receipt-list")).toContainText("No receipts to review.");
     await expect(page.getByTestId("form-success")).toHaveCount(0);
+  });
+}
+
+for (const [size, viewport] of [
+  ["desktop", { width: 1280, height: 800 }],
+  ["360px", { width: 360, height: 740 }],
+] as const) {
+  test(`Decline & next goes on like Approve & next, and the message waits in Reviewed (${size})`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize(viewport);
+    const place = await createTermAndCourse(tag);
+    const add = async (name: string, minutes: number) =>
+      addReceipt(tag, (await createRegistration(tag, place, { name })).registration, {
+        createdAt: new Date(Date.now() - minutes * MINUTE),
+      });
+    const first = await add("First", 30);
+    await add("Second", 20);
+
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/payments/receipts/${first.id}`);
+    const title = page.getByRole("heading", { level: 1 });
+    const dialog = page.getByRole("dialog", { name: "Decline this receipt?" });
+    const declineNext = async (reason: string) => {
+      await page.getByRole("button", { name: "Decline & next" }).click();
+      await expect(dialog.getByRole("radio", { checked: true })).toHaveCount(0); // each receipt gets its own reason
+      await dialog.getByRole("radio", { name: reason }).check();
+      await dialog.getByRole("button", { name: "Decline & next" }).click();
+    };
+    await declineNext("The receipt can't be read clearly.");
+    await expect(title).toHaveText(`Receipt from Second ${tag}`);
+    await expect(page.getByTestId("form-success")).toHaveText("Receipt declined. This is the next one.");
+    await expect(page.getByTestId("form-success")).toBeInViewport();
+    await expect(page).toHaveURL(/\/payments\/receipts\/\w+$/);
+    await expectNoSidewaysScroll(page);
+
+    await declineNext("The payment hasn't reached our account.");
+    await expect(page).toHaveURL("/payments");
+    await expect(page.getByTestId("form-success")).toHaveText("All receipts are reviewed.");
+
+    // Nothing lost: the first one still has its message to send.
+    await page.getByRole("link", { name: "Reviewed" }).click();
+    const row = page.getByTestId("receipt-row").filter({ hasText: `First ${tag}` });
+    await expect(row).toContainText("Reason: The receipt can't be read clearly.");
+    await expect(row).toContainText("Not told yet");
+    await row.getByRole("link").click();
+    await expect(page.getByTestId("student-message-box").getByRole("textbox")).toHaveValue(/ደረሰኙ በግልጽ አይነበብም።/);
   });
 }
 

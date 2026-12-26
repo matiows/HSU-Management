@@ -286,11 +286,9 @@ test.describe("one receipt", () => {
   });
 });
 
-test.describe("the receipt is seen before it can be approved", () => {
-  const buttons = (page: Page) => [
-    page.getByRole("button", { name: "Approve", exact: true }),
-    page.getByRole("button", { name: "Approve & next" }),
-  ];
+test.describe("the receipt is seen before it can be approved or declined", () => {
+  const buttons = (page: Page) =>
+    ["Approve", "Approve & next", "Decline", "Decline & next"].map((name) => page.getByRole("button", { name, exact: true }));
   const expectButtons = async (page: Page, state: "on" | "off") => {
     for (const button of buttons(page)) await expect(button).toBeEnabled({ enabled: state === "on" });
   };
@@ -352,14 +350,14 @@ test.describe("the receipt is seen before it can be approved", () => {
     const spots = await Promise.all(buttons(page).map((button) => button.boundingBox()));
     await page.getByRole("link", { name: "Open the PDF in a new tab" }).click();
     for (const count of ["5", "4", "3", "2", "1"]) {
-      await expect(page.getByTestId("review-countdown")).toHaveText([count, count]);
+      await expect(page.getByTestId("review-countdown")).toHaveText([count, count, count, count]);
       await expectButtons(page, "off");
       await expectNoSidewaysScroll(page);
       await page.clock.runFor(1000);
     }
     await expect(page.getByTestId("review-countdown")).toHaveCount(0);
     await expectButtons(page, "on");
-    expect((await buttons(page)[0].boundingBox())!.y).toBe(spots[0]!.y);
+    for (const [n, button] of buttons(page).entries()) expect((await button.boundingBox())!.y).toBe(spots[n]!.y);
 
     await page.clock.resume();
     await buttons(page)[0].click();

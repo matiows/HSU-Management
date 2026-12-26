@@ -1,22 +1,33 @@
 import { ExternalLink } from "lucide-react";
 import { ActionMessages, MessageSlot } from "@/components/action-messages";
 import { DoneNotice } from "@/components/done-notice";
+import { Message } from "@/components/form-parts";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, StatusBadge } from "@/components/page-header";
 import { StaffLink } from "@/components/staff-link";
+import { StudentMessageBox } from "@/components/student-message-box";
 import { buttonClass } from "@/components/styles";
 import { formatAddis } from "@/lib/catalog-rules";
+import { openScholarshipText, reasonText } from "@/lib/decline-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
 import { bankText, RECEIPT_STATUS_LABELS, reviewedText } from "@/lib/payment-rules";
 import { getReceipt } from "@/lib/payments";
 import { canAccess } from "@/lib/permissions";
+import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
-import { ApproveForm } from "./approve-form";
+import { alreadyToldText } from "@/lib/student-message-rules";
+import { receiptMessage } from "@/lib/student-messages";
 import { OpenReceipt, ReceiptGate } from "./receipt-gate";
 import { ReceiptPicture } from "./receipt-picture";
+import { BackToReviewButton, ReviewForm } from "./review-form";
 
 const STATUS_TONES = { PENDING: "warning", APPROVED: "success", DECLINED: "danger" } as const;
+
+const NEXT_ONE = {
+  approved: "Receipt approved. This is the next one.",
+  declined: "Receipt declined. This is the next one.",
+};
 
 const textLink = "font-medium underline decoration-line underline-offset-4 hover:decoration-brand";
 
@@ -47,6 +58,9 @@ export default async function ReceiptPage({
   const { student } = receipt;
   const file = `/payments/receipts/${receipt.id}/file`;
   const review = reviewedText(receipt);
+  const reason = reasonText(receipt);
+  const scholarship = openScholarshipText(receipt.openScholarship);
+  const message = await receiptMessage(staff.id, receipt.id, await siteAddress());
 
   return (
     <ActionMessages>
@@ -57,7 +71,7 @@ export default async function ReceiptPage({
               <StatusBadge tone={STATUS_TONES[receipt.status]}>{RECEIPT_STATUS_LABELS[receipt.status]}</StatusBadge>
             </div>
           </PageHeader>
-          <DoneNotice message={done === "approved" ? "Receipt approved. This is the next one." : undefined} />
+          <DoneNotice message={done === "approved" || done === "declined" ? NEXT_ONE[done] : undefined} />
 
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <section aria-label="Receipt" className="min-w-0 space-y-3">
@@ -74,8 +88,8 @@ export default async function ReceiptPage({
               </OpenReceipt>
             </section>
 
-            {/* Stays beside a tall receipt while the page scrolls. */}
-            <div className="min-w-0 space-y-4 lg:sticky lg:top-[calc(var(--bar-height)+1rem)] lg:self-start">
+            {/* Stays beside a tall receipt while the page scrolls. Once reviewed it can be taller than the screen, so it scrolls along. */}
+            <div className={`min-w-0 space-y-4 lg:self-start ${review ? "" : "lg:sticky lg:top-[calc(var(--bar-height)+1rem)]"}`}>
               <dl className="rounded-lg border border-line px-3 py-1" data-testid="receipt-details">
                 <Detail label="Amount due">
                   <span className="text-15 font-semibold">{formatFeeAmount(receipt.amountDue, "en")}</span>
@@ -93,10 +107,41 @@ export default async function ReceiptPage({
                 <Detail label="Came in">{formatAddis(receipt.receivedAt)}</Detail>
               </dl>
 
+              {scholarship && (
+                <Message type="info" testId="open-scholarship">
+                  {scholarship}
+                </Message>
+              )}
+
               <div className="space-y-2">
-                {review ? <p data-testid="receipt-review">{review}</p> : <ApproveForm receiptId={receipt.id} amountDue={receipt.amountDue} />}
+                {review ? (
+                  <div className="space-y-0.5" data-testid="receipt-review">
+                    <p>{review}</p>
+                    {reason && <p className="whitespace-pre-line break-words">{reason}</p>}
+                  </div>
+                ) : (
+                  <ReviewForm receiptId={receipt.id} amountDue={receipt.amountDue} />
+                )}
+                {receipt.canGoBack && <BackToReviewButton receiptId={receipt.id} />}
+                {/* Also once it waits again: whoever reviews it next may have to tell them it was a mistake. */}
+                {receipt.toldDeclined && (receipt.canGoBack || !review) && (
+                  <Message type="warning" testId="already-told">
+                    {alreadyToldText(receipt.toldDeclined)}
+                  </Message>
+                )}
                 <MessageSlot slot="receipt" testId="receipt-message" />
               </div>
+
+              {message && (
+                <section aria-labelledby="student-message" className="space-y-2">
+                  <h2 id="student-message" className="font-semibold">
+                    Message to the student
+                  </h2>
+                  <p className="text-12 text-muted">The site doesn&apos;t send it. Copy it or open it in your email app.</p>
+                  {/* Starts over when the review or the student's details changed, so nobody sends an old text. */}
+                  <StudentMessageBox key={message.texts.en.body} message={message} />
+                </section>
+              )}
 
               {receipt.earlier.length > 0 && (
                 <section aria-labelledby="earlier-receipts" className="space-y-1">
@@ -110,6 +155,9 @@ export default async function ReceiptPage({
                           {formatAddis(earlier.receivedAt)}
                         </StaffLink>
                         <p className="break-words text-12 text-muted">{reviewedText(earlier) ?? RECEIPT_STATUS_LABELS[earlier.status]}</p>
+                        {earlier.status === "DECLINED" && (
+                          <p className="whitespace-pre-line break-words text-12 text-muted">{reasonText(earlier)}</p>
+                        )}
                       </li>
                     ))}
                   </ul>

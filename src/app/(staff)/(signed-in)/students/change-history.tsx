@@ -45,6 +45,7 @@ export function ChangeHistoryPanel({
           {entries.map((entry) => (
             <li key={entry.id} className="px-3 py-2.5" data-testid="change-history-entry">
               <p className="font-medium text-brand">{entry.summary}</p>
+              {entry.detail && <p className="whitespace-pre-line break-words text-foreground">{entry.detail}</p>}
               <p className="text-12 text-muted">
                 {entry.staffName} · {entry.whenLabel}
               </p>
