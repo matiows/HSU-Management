@@ -5,6 +5,7 @@ import { db, readAtOnce } from "@/lib/db";
 import { parseDeclineReason, type DeclineInput, type StoredReason } from "@/lib/decline-rules";
 import { ensurePaymentToken } from "@/lib/payment-link";
 import { alreadyReviewedText, canGoBackToReview, statusOncePaid, type Review } from "@/lib/payment-rules";
+import { choseWithNothingOnFile, sameFileBefore } from "@/lib/receipt-warnings";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import { createDownloadLink } from "@/lib/storage";
@@ -77,12 +78,16 @@ function toRow({ id, createdAt, registration }: Prisma.PaymentSubmissionGetPaylo
   };
 }
 
+/** `usedBefore`: an earlier receipt is exactly the same file. */
+export type WaitingRow = ReceiptRow & { usedBefore: boolean };
+
 /** Receipts waiting for review, oldest first. */
-export async function listReceiptsToReview(): Promise<ReceiptRow[]> {
-  const receipts = await readAtOnce((tx) =>
-    tx.paymentSubmission.findMany({ where: { status: "PENDING" }, orderBy: OLDEST_FIRST, select: rowSelect }),
-  );
-  return receipts.map(toRow);
+export async function listReceiptsToReview(): Promise<WaitingRow[]> {
+  return readAtOnce(async (tx) => {
+    const receipts = await tx.paymentSubmission.findMany({ where: { status: "PENDING" }, orderBy: OLDEST_FIRST, select: rowSelect });
+    const before = await sameFileBefore(tx, receipts.map(({ id }) => id));
+    return receipts.map((receipt) => ({ ...toRow(receipt), usedBefore: before.has(receipt.id) }));
+  });
 }
 
 export async function countReceiptsToReview(): Promise<number> {
@@ -156,8 +161,8 @@ export async function nextReceiptToReview(receiptId: string): Promise<string | n
 
 /** One receipt with everything the reviewer compares; null when it is gone (the student cancelled). */
 export async function getReceipt(receiptId: string) {
-  const receipt = await readAtOnce((tx) =>
-    tx.paymentSubmission.findUnique({
+  const found = await readAtOnce(async (tx) => {
+    const receipt = await tx.paymentSubmission.findUnique({
       where: { id: receiptId },
       select: {
         ...rowSelect,
@@ -169,18 +174,31 @@ export async function getReceipt(receiptId: string) {
         registration: {
           select: {
             ...rowSelect.registration.select,
+            id: true,
+            choice: true,
+            createdAt: true,
             amountDue: true,
             paymentStatus: true,
-            student: { select: { ...studentNameParts, id: true, phone: true, email: true } },
+            student: {
+              select: { ...studentNameParts, id: true, phone: true, email: true, source: true, _count: { select: { registrations: true } } },
+            },
             payments: { select: { id: true, createdAt: true, ...reviewSelect, ...reasonSelect }, orderBy: NEWEST_FIRST },
             scholarshipApplications: { where: { status: "PENDING" }, select: { id: true }, take: 1 },
             flags: { where: { type: "SPONSORSHIP_CLAIM_MISMATCH", resolved: false }, select: { id: true }, take: 1 },
           },
         },
       },
-    }),
-  );
-  if (!receipt) return null;
+    });
+    if (!receipt) return null;
+    const usedBefore = await tx.paymentSubmission.findMany({
+      where: { id: { in: (await sameFileBefore(tx, [receiptId])).get(receiptId) ?? [] } },
+      orderBy: NEWEST_FIRST,
+      select: { ...rowSelect, status: true },
+    });
+    return { receipt, usedBefore, checkCourse: await choseWithNothingOnFile(tx, receipt.registration) };
+  });
+  if (!found) return null;
+  const { receipt, usedBefore, checkCourse } = found;
   const { registration } = receipt;
   const { id, phone, email } = registration.student;
   const { studentName, ...row } = toRow(receipt);
@@ -204,6 +222,13 @@ export async function getReceipt(receiptId: string) {
       applied: registration.scholarshipApplications.length > 0,
       claims: registration.flags.length > 0,
     },
+    /** Earlier receipts that are exactly the same file, newest first, as they stand now: of any student, and of this one. */
+    usedBefore: usedBefore.map((earlier) => {
+      const { id, studentName, termLabel } = toRow(earlier);
+      return { id, studentName, termLabel, status: earlier.status };
+    }),
+    /** The student chose from every course, because nothing was on file. */
+    checkCourse,
     isPdf: receipt.receiptFile.mimeType === "application/pdf",
     student: { id, name: studentName, phone, email },
     amountDue: registration.amountDue,

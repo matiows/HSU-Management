@@ -497,6 +497,7 @@ describe("the lists", () => {
       termLabel: term.label,
       courseNameEn: "Bible Study",
       receivedAt: minutesAgo(90),
+      usedBefore: false,
     });
     expect(await countReceiptsToReview()).toBe(3);
   });
