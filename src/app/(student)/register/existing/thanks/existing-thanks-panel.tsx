@@ -8,7 +8,7 @@ import { SupportContacts } from "@/components/support-contacts";
 import { studentButtonClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import type { ExistingEditChoices, ExistingThankYouView } from "@/lib/existing-student-edit";
-import { selectedCardAfterTermChange, type ExistingThanksLine } from "@/lib/existing-student-rules";
+import { selectedCardAfterTermChange } from "@/lib/existing-student-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
 import { useFocusFirstError } from "../../shared/form-errors";
 import {
@@ -79,15 +79,7 @@ export function ExistingThanksPanel({
         </p>
       </header>
 
-      {view.statusLines.length > 0 && (
-        <ThanksStatusBlock>
-          {view.statusLines.map((line) => (
-            <p key={line} data-testid="thanks-status-line">
-              {statusLine(line, t)}
-            </p>
-          ))}
-        </ThanksStatusBlock>
-      )}
+      <ThanksStatusBlock lines={view.statusLines} t={t} />
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow label={copy.summary.name} value={summary.fullName} />
@@ -126,19 +118,6 @@ export function ExistingThanksPanel({
 function editKey(view: Shown) {
   const e = view.edit;
   return e ? [e.termId, e.courseId, e.hasScholarship, e.hasReceipt].join(":") : "readonly";
-}
-
-function statusLine(line: ExistingThanksLine, t: Messages) {
-  switch (line) {
-    case "receipt":
-      return t.newForm.thanks.statusReceipt;
-    case "scholarship":
-      return t.newForm.thanks.statusScholarship;
-    case "both":
-      return t.newForm.thanks.statusBoth;
-    case "claim":
-      return t.existingForm.thanks.statusClaim;
-  }
 }
 
 function SummaryRow({ label, value, note }: { label: string; value: string; note?: string | null }) {

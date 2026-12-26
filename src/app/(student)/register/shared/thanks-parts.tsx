@@ -3,6 +3,7 @@ import { FormActions, FormError } from "@/components/form-parts";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { studentLinkClass } from "@/components/styles";
 import type { Messages } from "@/i18n";
+import type { ThanksLine } from "@/lib/payment-rules";
 
 // Pieces shared by the New and Existing thank-you pages.
 
@@ -34,14 +35,27 @@ export function ThanksLeftoverError({ notice }: { notice: ThanksNotice | null })
   return <FormError size="student" message={notice.text} testId={notice.testId} />;
 }
 
-/** The highlighted block that says where the registration stands. */
-export function ThanksStatusBlock({ children }: { children: React.ReactNode }) {
+/** The highlighted block that says where the payment and the scholarship stand (`thanksLines`). */
+export function ThanksStatusBlock({ lines, t }: { lines: ThanksLine[]; t: Messages }) {
+  if (lines.length === 0) return null;
+  const copy = t.newForm.thanks;
+  const text: Record<ThanksLine, string> = {
+    confirmed: copy.statusConfirmed,
+    receipt: copy.statusReceipt,
+    scholarship: copy.statusScholarship,
+    both: copy.statusBoth,
+    claim: t.existingForm.thanks.statusClaim,
+  };
   return (
     <div
       className="space-y-1 rounded-md border border-gold bg-[#fffbea] px-3 py-2 text-15 font-medium text-brand"
       data-testid="thanks-status-block"
     >
-      {children}
+      {lines.map((line) => (
+        <p key={line} data-testid="thanks-status-line">
+          {text[line]}
+        </p>
+      ))}
     </div>
   );
 }

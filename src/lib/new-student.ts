@@ -15,11 +15,13 @@ import {
   parseNewStudentBasicInfo,
   type NewStudentBasicInput,
 } from "@/lib/new-student-rules";
+import { thanksLines, type ThanksLine } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
   createScholarshipRows,
   deleteRegistrationRows,
+  lockForStudent,
   newEditToken,
   receiptUploadError,
   removeStoredObjects,
@@ -373,7 +375,7 @@ export type ThankYouView =
       summary: NewFormSubmitSuccess["summary"];
       /** When their term starts or started; null once it is over. */
       termStart: TermStartInfo | null;
-      pathKind: ThankYouPathKind;
+      statusLines: ThanksLine[];
       eligibleTerms: Array<{ id: string; label: string; fee: number } & TermStartInfo>;
       currentTermId: string;
       contacts: SupportContacts;
@@ -383,14 +385,6 @@ export type ThankYouView =
       status: "cancelled" | "missing";
       contacts: SupportContacts;
     };
-
-function pathKindFromRegistration(registration: {
-  wantsScholarship: boolean;
-  payments: unknown[];
-}): ThankYouPathKind {
-  const hasReceipt = registration.payments.length > 0;
-  return thankYouPathKind({ wantsScholarship: registration.wantsScholarship, hasReceipt });
-}
 
 async function loadRegistrationByToken(token: string) {
   return db.registration.findUnique({
@@ -429,7 +423,7 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
     studentId: registration.studentId,
     summary,
     termStart: registeredTermStart(registration.term, now),
-    pathKind: pathKindFromRegistration(registration),
+    statusLines: thanksLines(registration),
     eligibleTerms: starter
       ? eligibleTerms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started }))
       : [],
@@ -453,10 +447,14 @@ export async function editNewFormByToken(
   now = new Date(),
 ): Promise<EditNewFormResult> {
   const contacts = await supportContacts();
+  const expired = {
+    ok: false,
+    code: "EXPIRED",
+    error: "This response can no longer be edited.",
+    contacts,
+  } satisfies EditNewFormResult;
   const registration = await loadRegistrationByToken(token);
-  if (!registration || !isEditTokenActive(registration, now)) {
-    return { ok: false, code: "EXPIRED", error: "This response can no longer be edited.", contacts };
-  }
+  if (!registration || !isEditTokenActive(registration, now)) return expired;
 
   const parsed = parseNewStudentBasicInfo(input);
   if (!parsed.ok) return { ok: false, code: "VALIDATION", error: parsed.error, contacts };
@@ -486,9 +484,10 @@ export async function editNewFormByToken(
   const emailKey = parsed.value.email;
 
   try {
-    await db.$transaction(async (tx) => {
+    const editable = await db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-phone:${phoneDigits}`}))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-email:${emailKey}`}))`;
+      if ((await lockForStudent(tx, registration, now)) !== "editable") return false;
 
       const others = await tx.student.findMany({
         where: { id: { not: registration.studentId } },
@@ -572,7 +571,9 @@ export async function editNewFormByToken(
           },
         );
       }
+      return true;
     });
+    if (!editable) return expired;
   } catch (error) {
     if (error instanceof DuplicateContactError) {
       return { ok: false, code: "DUPLICATE", error: DUPLICATE_MESSAGE, contacts };
@@ -599,13 +600,21 @@ export async function cancelNewFormByToken(
   now = new Date(),
 ): Promise<CancelNewFormResult> {
   const contacts = await supportContacts();
+  const missing = {
+    ok: false,
+    code: "MISSING",
+    error: "This registration was already cancelled.",
+    contacts,
+  } satisfies CancelNewFormResult;
+  const expired = {
+    ok: false,
+    code: "EXPIRED",
+    error: "This response can no longer be cancelled.",
+    contacts,
+  } satisfies CancelNewFormResult;
   const registration = await loadRegistrationByToken(token);
-  if (!registration) {
-    return { ok: false, code: "MISSING", error: "This registration was already cancelled.", contacts };
-  }
-  if (!isEditTokenActive(registration, now)) {
-    return { ok: false, code: "EXPIRED", error: "This response can no longer be cancelled.", contacts };
-  }
+  if (!registration) return missing;
+  if (!isEditTokenActive(registration, now)) return expired;
 
   const studentId = registration.studentId;
   const otherRegs = await db.registration.count({
@@ -617,7 +626,9 @@ export async function cancelNewFormByToken(
   const paymentIds = registration.payments.map((payment) => payment.id);
   const scholarshipIds = registration.scholarshipApplications.map((app) => app.id);
 
-  await db.$transaction(async (tx) => {
+  const state = await db.$transaction(async (tx) => {
+    const locked = await lockForStudent(tx, registration, now);
+    if (locked !== "editable") return locked;
     await auditedLabeledChangeIn(
       tx,
       {
@@ -663,7 +674,9 @@ export async function cancelNewFormByToken(
         },
       );
     }
+    return locked;
   });
+  if (state !== "editable") return state === "gone" ? missing : expired;
 
   await removeStoredObjects(storagePaths);
 

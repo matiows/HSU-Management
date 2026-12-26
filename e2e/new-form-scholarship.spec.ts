@@ -144,7 +144,7 @@ test.describe("new form scholarship step", () => {
       await page.getByTestId("scholarship-other").fill("Nothing else.");
       await page.getByTestId("submit-new-form").click();
       await expect(page.getByTestId("new-form-thanks")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId("thanks-path-status")).toContainText("scholarship application was received");
+      await expect(page.getByTestId("thanks-status-line")).toContainText("scholarship application was received");
     } finally {
       await removeTestData(tag);
       await db.student.deleteMany({ where: { email } });

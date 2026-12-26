@@ -123,6 +123,7 @@ export const en: Messages = {
       title: "Thank you",
       received: "Your registration was received. A short summary is below.",
       statusReceipt: "Your receipt is pending review.",
+      statusConfirmed: "Your payment is confirmed. Thank you.",
       statusScholarship: "Your scholarship application was received.",
       statusBoth: "Your receipt is pending review, and your scholarship application was received.",
       readonly: "This response can no longer be edited. The summary is below.",

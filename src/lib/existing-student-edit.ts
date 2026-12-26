@@ -10,16 +10,16 @@ import {
 } from "@/lib/existing-student";
 import {
   EXISTING_FORM_ACTOR_LABEL,
-  existingThanksStatus,
   fullStudentName,
   parseExistingEdit,
-  type ExistingThanksLine,
 } from "@/lib/existing-student-rules";
 import { feeSnapshot, isEditTokenActive } from "@/lib/new-student-rules";
+import { thanksLines, type ThanksLine } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
   deleteRegistrationRows,
+  lockForStudent,
   receiptUploadError,
   removeStoredObjects,
   supportContacts,
@@ -96,7 +96,7 @@ export type ExistingThankYouView =
       summary: ExistingThanksSummary;
       /** When their term starts or started; null once it is over. */
       termStart: TermStartInfo | null;
-      statusLines: ExistingThanksLine[];
+      statusLines: ThanksLine[];
       contacts: SupportContacts;
       /** `null` when read-only. */
       edit: ExistingEditChoices | null;
@@ -108,7 +108,6 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
   const registration = await loadByToken(token);
   if (!registration) return { status: "missing", contacts };
 
-  const hasReceipt = registration.payments.length > 0;
   const summary: ExistingThanksSummary = {
     fullName: fullStudentName(registration.student),
     email: registration.student.email ?? "",
@@ -116,11 +115,7 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
     courseNameAm: registration.termCourse.course.nameAm,
     courseNameEn: registration.termCourse.course.nameEn,
   };
-  const statusLines = existingThanksStatus({
-    wantsScholarship: registration.wantsScholarship,
-    claimsSponsorship: registration.claimsSponsorship,
-    hasReceipt,
-  });
+  const statusLines = thanksLines(registration);
 
   const termStart = registeredTermStart(registration.term, now);
 
@@ -139,7 +134,7 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
       fee: registration.feeAmount,
       hasScholarship: registration.claimsSponsorship,
       hasApplication: registration.wantsScholarship,
-      hasReceipt,
+      hasReceipt: registration.payments.length > 0,
     },
   };
 }
@@ -177,8 +172,9 @@ export async function editExistingFormByToken(
   const contacts = await supportContacts();
   const failEdit = (code: ExistingEditErrorCode, error: string): ExistingEditResult => ({ ok: false, code, error, contacts });
 
+  const expired = failEdit("EXPIRED", "This response can no longer be edited.");
   const registration = await loadByToken(token);
-  if (!registration || !canEdit(registration, now)) return failEdit("EXPIRED", "This response can no longer be edited.");
+  if (!registration || !canEdit(registration, now)) return expired;
 
   const tempReceiptPath = input.tempReceiptPath?.trim() || null;
   const payment = parseExistingEdit({
@@ -262,7 +258,8 @@ export async function editExistingFormByToken(
   }) => ({ studentId: registration.studentId, ...r });
 
   try {
-    await db.$transaction(async (tx) => {
+    const editable = await db.$transaction(async (tx) => {
+      if ((await lockForStudent(tx, registration, now)) !== "editable") return false;
       await auditedLabeledChangeIn(
         tx,
         {
@@ -347,7 +344,12 @@ export async function editExistingFormByToken(
           };
         },
       );
+      return true;
     });
+    if (!editable) {
+      if (promoted) await removeStoredObjects([promoted.path]);
+      return expired;
+    }
   } catch (error) {
     if (promoted) await removeStoredObjects([promoted.path]);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -371,14 +373,26 @@ export type ExistingCancelResult =
  */
 export async function cancelExistingFormByToken(token: string, now = new Date()): Promise<ExistingCancelResult> {
   const contacts = await supportContacts();
+  const missing = {
+    ok: false,
+    code: "MISSING",
+    error: "This registration was already cancelled.",
+    contacts,
+  } satisfies ExistingCancelResult;
+  const expired = {
+    ok: false,
+    code: "EXPIRED",
+    error: "This response can no longer be cancelled.",
+    contacts,
+  } satisfies ExistingCancelResult;
   const registration = await loadByToken(token);
-  if (!registration) return { ok: false, code: "MISSING", error: "This registration was already cancelled.", contacts };
-  if (!canEdit(registration, now)) {
-    return { ok: false, code: "EXPIRED", error: "This response can no longer be cancelled.", contacts };
-  }
+  if (!registration) return missing;
+  if (!canEdit(registration, now)) return expired;
 
   const storagePaths = registration.payments.map((p) => p.receiptFile.path);
-  await db.$transaction(async (tx) => {
+  const state = await db.$transaction(async (tx) => {
+    const locked = await lockForStudent(tx, registration, now);
+    if (locked !== "editable") return locked;
     await auditedLabeledChangeIn(
       tx,
       {
@@ -411,7 +425,9 @@ export async function cancelExistingFormByToken(token: string, now = new Date())
         };
       },
     );
+    return locked;
   });
+  if (state !== "editable") return state === "gone" ? missing : expired;
   await removeStoredObjects(storagePaths);
   return { ok: true };
 }

@@ -9,6 +9,7 @@ import { studentButtonClass, studentInputClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import { newFormErrorText } from "@/lib/new-form-messages";
 import { basicInfoErrors, type BasicInfoField } from "@/lib/new-student-rules";
+import type { ThanksLine } from "@/lib/payment-rules";
 import { formatStudentName } from "@/lib/student-directory-rules";
 import type { TermStartInfo } from "@/lib/term-rules";
 import { useFocusFirstError } from "../../shared/form-errors";
@@ -43,7 +44,7 @@ export function ThanksPanel({
   mode,
   summary,
   termStart,
-  pathKind,
+  statusLines = [],
   contacts,
   eligibleTerms,
   currentTermId,
@@ -55,7 +56,7 @@ export function ThanksPanel({
   summary: ThanksSummary | null;
   /** When the term they registered for starts or started; null once it is over. */
   termStart: TermStartInfo | null;
-  pathKind?: "receipt" | "scholarship" | "both";
+  statusLines?: ThanksLine[];
   contacts: SupportContactValues;
   eligibleTerms: ThanksTerm[];
   currentTermId: string;
@@ -64,14 +65,6 @@ export function ThanksPanel({
   const courseName = summary ? (lang === "am" ? summary.courseNameAm : summary.courseNameEn) : "";
   const [justCancelled, setJustCancelled] = useState(false);
   const [notice, setNotice] = useState<ThanksNotice | null>(null);
-  const pathStatus =
-    pathKind === "scholarship"
-      ? copy.statusScholarship
-      : pathKind === "both"
-        ? copy.statusBoth
-        : pathKind === "receipt"
-          ? copy.statusReceipt
-          : null;
 
   if (mode === "cancelled" || justCancelled) {
     return <CancelledPage t={t} form="new" contacts={contacts} testId="new-form-thanks" />;
@@ -100,11 +93,7 @@ export function ThanksPanel({
         </p>
       </header>
 
-      {pathStatus && (
-        <ThanksStatusBlock>
-          <p data-testid="thanks-path-status">{pathStatus}</p>
-        </ThanksStatusBlock>
-      )}
+      <ThanksStatusBlock lines={statusLines} t={t} />
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow

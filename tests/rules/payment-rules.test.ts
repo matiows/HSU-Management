@@ -1,0 +1,119 @@
+import type { PaymentStatus, RegistrationChoice } from "@prisma/client";
+import { describe, expect, it } from "vitest";
+import {
+  alreadyReviewedText,
+  bankText,
+  historyPaymentState,
+  PAYMENT_STATE_LABELS,
+  paymentState,
+  reviewedText,
+  thanksLines,
+  waitedText,
+} from "@/lib/payment-rules";
+
+/** Slice 7 ticket 01: where a payment stands, and the words for it. */
+
+describe("payment state of a registration", () => {
+  it.each<[PaymentStatus, string]>([
+    ["APPROVED", "Paid"],
+    ["PENDING_REVIEW", "Receipt to review"],
+    ["DECLINED", "Receipt declined"],
+    ["NOT_SUBMITTED", "Not paid"],
+    ["AWAITING_SCHOLARSHIP", "Waiting for scholarship"],
+    // Not used before Slice 8. A scholarship that covers the fee counts as paid (decisions → Payment).
+    ["COVERED_BY_SCHOLARSHIP", "Paid"],
+  ])("%s reads %s", (status, label) => {
+    expect(PAYMENT_STATE_LABELS[paymentState(status)]).toBe(label);
+  });
+
+  it.each<RegistrationChoice>(["STAFF_SELECTED", "IMPORTED_HISTORY"])(
+    "a past course (%s) shows none, whatever its payment status",
+    (choice) => {
+      expect(historyPaymentState({ choice, paymentStatus: "NOT_SUBMITTED" })).toBeNull();
+      expect(historyPaymentState({ choice, paymentStatus: "APPROVED" })).toBeNull();
+    },
+  );
+
+  it.each<RegistrationChoice>(["NEW_STUDENT", "NEXT_COURSE", "RETAKE", "CONTINUE_AFTER_FAIL"])(
+    "a registration made on a student form (%s) shows its state",
+    (choice) => {
+      expect(historyPaymentState({ choice, paymentStatus: "NOT_SUBMITTED" })).toBe("NOT_PAID");
+      expect(historyPaymentState({ choice, paymentStatus: "APPROVED" })).toBe("PAID");
+    },
+  );
+});
+
+describe("status lines on the thank-you pages", () => {
+  const lines = (paymentStatus: PaymentStatus, ticks: { wants?: boolean; claims?: boolean } = {}) =>
+    thanksLines({ paymentStatus, wantsScholarship: ticks.wants ?? false, claimsSponsorship: ticks.claims ?? false });
+
+  it("a receipt waits for review, then the payment is confirmed", () => {
+    expect(lines("PENDING_REVIEW")).toEqual(["receipt"]);
+    expect(lines("APPROVED")).toEqual(["confirmed"]);
+  });
+
+  it("with a scholarship application", () => {
+    expect(lines("AWAITING_SCHOLARSHIP", { wants: true })).toEqual(["scholarship"]);
+    expect(lines("PENDING_REVIEW", { wants: true })).toEqual(["both"]);
+    expect(lines("APPROVED", { wants: true })).toEqual(["confirmed", "scholarship"]);
+  });
+
+  it("with “I already have a scholarship”", () => {
+    expect(lines("AWAITING_SCHOLARSHIP", { claims: true })).toEqual(["claim"]);
+    // Owner, 18 Dec 2026: the tick with a receipt shows both lines.
+    expect(lines("PENDING_REVIEW", { claims: true })).toEqual(["receipt", "claim"]);
+    expect(lines("APPROVED", { claims: true })).toEqual(["confirmed", "claim"]);
+  });
+
+  it("never says a receipt is waiting when none is", () => {
+    for (const status of ["NOT_SUBMITTED", "DECLINED"] as const) {
+      expect(lines(status)).toEqual([]);
+      expect(lines(status, { wants: true })).toEqual(["scholarship"]);
+    }
+  });
+});
+
+describe("how long a receipt has waited", () => {
+  const now = new Date("2027-01-10T12:00:00.000Z");
+  const MINUTE = 60_000;
+  it.each<[number, string]>([
+    [-5 * MINUTE, "less than 1 minute"],
+    [0, "less than 1 minute"],
+    [MINUTE - 1, "less than 1 minute"],
+    [MINUTE, "1 minute"],
+    [59 * MINUTE, "59 minutes"],
+    [60 * MINUTE, "1 hour"],
+    [23 * 60 * MINUTE + 59 * MINUTE, "23 hours"],
+    [24 * 60 * MINUTE, "1 day"],
+    [47 * 60 * MINUTE, "1 day"],
+    [48 * 60 * MINUTE, "2 days"],
+    [40 * 24 * 60 * MINUTE, "40 days"],
+  ])("%d ms ago reads “Waiting %s”", (ago, text) => {
+    expect(waitedText(new Date(now.getTime() - ago), now)).toBe(text);
+  });
+});
+
+describe("staff words on a receipt", () => {
+  const reviewedAt = new Date("2027-01-03T13:05:00.000Z"); // 4:05 PM in Addis Ababa
+
+  it("says who reviewed it and when", () => {
+    expect(reviewedText({ status: "APPROVED", reviewedBy: { name: "Sara Test" }, reviewedAt })).toBe(
+      "Approved by Sara Test, 3 Jan 2027, 4:05 PM",
+    );
+    expect(reviewedText({ status: "DECLINED", reviewedBy: { name: "Sara Test" }, reviewedAt })).toBe(
+      "Declined by Sara Test, 3 Jan 2027, 4:05 PM",
+    );
+    expect(reviewedText({ status: "PENDING", reviewedBy: null, reviewedAt: null })).toBeNull();
+  });
+
+  it("tells the second reviewer that nothing changed", () => {
+    expect(alreadyReviewedText({ status: "APPROVED", reviewedBy: { name: "Sara Test" }, reviewedAt })).toBe(
+      "Already reviewed. Approved by Sara Test, 3 Jan 2027, 4:05 PM. Nothing was changed.",
+    );
+  });
+
+  it("names the bank, or that none was picked", () => {
+    expect(bankText({ bankName: "Test Bank", accountNumber: "1000 22" })).toBe("Test Bank · 1000 22");
+    expect(bankText(null)).toBe("Not picked");
+  });
+});

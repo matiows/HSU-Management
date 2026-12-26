@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import type { PaymentStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isEditTokenActive, type EditTokenRegistration } from "@/lib/new-student-rules";
 import { getSettings } from "@/lib/settings";
 import { storageBucket, type StoredFileMetadata } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase";
@@ -25,6 +26,35 @@ export async function supportContacts(): Promise<SupportContacts> {
 
 export function newEditToken(): string {
   return randomBytes(32).toString("base64url");
+}
+
+/**
+ * Locks a registration until the transaction ends and reads its payment as it is now; null when the
+ * registration is gone. Approving, editing and cancelling all take this lock before they write, so
+ * one that started from an older copy can't undo the other.
+ */
+export async function lockRegistration(
+  tx: Prisma.TransactionClient,
+  registrationId: string,
+): Promise<{ paymentStatus: PaymentStatus; amountDue: number } | null> {
+  const [locked] = await tx.$queryRaw<{ paymentStatus: PaymentStatus; amountDue: number }[]>`
+    SELECT "paymentStatus"::text, "amountDue" FROM "Registration" WHERE "id" = ${registrationId} FOR UPDATE`;
+  return locked ?? null;
+}
+
+/**
+ * First step of a student's edit or cancel, inside its transaction: locks the registration and says
+ * whether the edit link still works. `ended`: staff approved the receipt since the page was read.
+ * `gone`: it was cancelled since.
+ */
+export async function lockForStudent(
+  tx: Prisma.TransactionClient,
+  registration: EditTokenRegistration & { id: string },
+  now: Date,
+): Promise<"editable" | "ended" | "gone"> {
+  const locked = await lockRegistration(tx, registration.id);
+  if (!locked) return "gone";
+  return isEditTokenActive({ ...registration, paymentStatus: locked.paymentStatus }, now) ? "editable" : "ended";
 }
 
 export type ReceiptUploadInput = {

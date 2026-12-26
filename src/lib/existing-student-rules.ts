@@ -319,20 +319,7 @@ export function selectedCardAfterTermChange(
   return null;
 }
 
-// ---------- Thank-you and edit link ----------
-
-export type ExistingThanksLine = "receipt" | "scholarship" | "both" | "claim";
-
-/** Status lines on the thank-you page; the tick with a receipt shows both (owner, 18 Dec 2026). */
-export function existingThanksStatus(input: {
-  wantsScholarship: boolean;
-  claimsSponsorship: boolean;
-  hasReceipt: boolean;
-}): ExistingThanksLine[] {
-  if (input.wantsScholarship) return [input.hasReceipt ? "both" : "scholarship"];
-  if (input.claimsSponsorship) return input.hasReceipt ? ["receipt", "claim"] : ["claim"];
-  return ["receipt"];
-}
+// ---------- Edit link ----------
 
 export type ExistingEditPaymentInput = {
   current: { wantsScholarship: boolean; claimsSponsorship: boolean; hasReceipt: boolean };

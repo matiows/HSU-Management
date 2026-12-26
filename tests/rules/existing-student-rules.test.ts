@@ -5,7 +5,6 @@ import {
   capSearchResults,
   courseCardsForTerm,
   existingRegistrationBlock,
-  existingThanksStatus,
   feedbackCounterVisible,
   feedbackRegistration,
   matchesExistingSearch,
@@ -467,19 +466,6 @@ describe("feedback comment counter", () => {
     expect(feedbackCounterVisible(899)).toBe(false);
     expect(feedbackCounterVisible(900)).toBe(true);
     expect(feedbackCounterVisible(1000)).toBe(true);
-  });
-});
-
-describe("existingThanksStatus", () => {
-  it("names the status lines for each path", () => {
-    const status = (wantsScholarship: boolean, claimsSponsorship: boolean, hasReceipt: boolean) =>
-      existingThanksStatus({ wantsScholarship, claimsSponsorship, hasReceipt });
-    expect(status(false, false, true)).toEqual(["receipt"]);
-    expect(status(true, false, false)).toEqual(["scholarship"]);
-    expect(status(true, false, true)).toEqual(["both"]);
-    expect(status(false, true, false)).toEqual(["claim"]);
-    // Owner, 18 Dec 2026: the tick with a receipt shows both lines.
-    expect(status(false, true, true)).toEqual(["receipt", "claim"]);
   });
 });
 

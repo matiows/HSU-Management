@@ -27,7 +27,7 @@ export default async function NewFormThanksPage({
         mode={view.status}
         summary={view.summary}
         termStart={view.termStart}
-        pathKind={view.pathKind}
+        statusLines={view.statusLines}
         contacts={view.contacts}
         eligibleTerms={view.eligibleTerms}
         currentTermId={view.currentTermId}

@@ -1,0 +1,105 @@
+import type { PaymentReviewStatus, PaymentStatus, RegistrationChoice } from "@prisma/client";
+import { formatAddis } from "@/lib/catalog-rules";
+
+/**
+ * Where a payment stands, and the words for it (Slice 7). Pure: safe in client components.
+ * `Registration.paymentStatus` decides, never whether a receipt was uploaded.
+ */
+
+export type PaymentState = "PAID" | "TO_REVIEW" | "DECLINED" | "NOT_PAID" | "WAITING_FOR_SCHOLARSHIP";
+
+const STATE_OF: Record<PaymentStatus, PaymentState> = {
+  APPROVED: "PAID",
+  COVERED_BY_SCHOLARSHIP: "PAID", // not used before Slice 8
+  PENDING_REVIEW: "TO_REVIEW",
+  DECLINED: "DECLINED",
+  NOT_SUBMITTED: "NOT_PAID",
+  AWAITING_SCHOLARSHIP: "WAITING_FOR_SCHOLARSHIP",
+};
+
+export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
+  PAID: "Paid",
+  TO_REVIEW: "Receipt to review",
+  DECLINED: "Receipt declined",
+  NOT_PAID: "Not paid",
+  WAITING_FOR_SCHOLARSHIP: "Waiting for scholarship",
+};
+
+export function paymentState(status: PaymentStatus): PaymentState {
+  return STATE_OF[status];
+}
+
+/** Past courses added by staff or imported were never paid through this site, whatever their status says. */
+const PAST_COURSE: readonly RegistrationChoice[] = ["STAFF_SELECTED", "IMPORTED_HISTORY"];
+
+/** The payment state shown on a course of the student page; null for past courses. */
+export function historyPaymentState(registration: {
+  choice: RegistrationChoice;
+  paymentStatus: PaymentStatus;
+}): PaymentState | null {
+  return PAST_COURSE.includes(registration.choice) ? null : paymentState(registration.paymentStatus);
+}
+
+// ---------- Thank-you pages ----------
+
+/** `both`: a receipt in review and a scholarship application, in one sentence. */
+export type ThanksLine = "confirmed" | "receipt" | "scholarship" | "both" | "claim";
+
+/** What the thank-you page of either form says about the payment and the scholarship. */
+export function thanksLines(registration: {
+  paymentStatus: PaymentStatus;
+  wantsScholarship: boolean;
+  claimsSponsorship: boolean;
+}): ThanksLine[] {
+  const state = paymentState(registration.paymentStatus);
+  if (state === "TO_REVIEW" && registration.wantsScholarship) return ["both"];
+  const lines: ThanksLine[] = [];
+  if (state === "PAID") lines.push("confirmed");
+  if (state === "TO_REVIEW") lines.push("receipt");
+  if (registration.wantsScholarship) lines.push("scholarship");
+  if (registration.claimsSponsorship) lines.push("claim");
+  return lines;
+}
+
+// ---------- Staff words on a receipt ----------
+
+export const RECEIPT_STATUS_LABELS: Record<PaymentReviewStatus, string> = {
+  PENDING: "To review",
+  APPROVED: "Approved",
+  DECLINED: "Declined",
+};
+
+export type Review = {
+  status: PaymentReviewStatus;
+  reviewedBy: { name: string } | null;
+  reviewedAt: Date | null;
+};
+
+/** "Approved by Sara, 3 Jan 2027, 4:05 PM"; null while the receipt waits. */
+export function reviewedText({ status, reviewedBy, reviewedAt }: Review): string | null {
+  if (status === "PENDING") return null;
+  const who = `${RECEIPT_STATUS_LABELS[status]} by ${reviewedBy?.name ?? "a staff member"}`;
+  return reviewedAt ? `${who}, ${formatAddis(reviewedAt)}` : who;
+}
+
+/** For whoever reviews a receipt just after someone else did. */
+export function alreadyReviewedText(review: Review): string {
+  return `Already reviewed. ${reviewedText(review)}. Nothing was changed.`;
+}
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** How long a receipt has waited, in its largest whole unit, e.g. after "Waiting": "2 days". */
+export function waitedText(since: Date, now: Date): string {
+  const waited = now.getTime() - since.getTime();
+  if (waited < MINUTE) return "less than 1 minute";
+  const [size, unit] = waited < HOUR ? [MINUTE, "minute"] : waited < DAY ? [HOUR, "hour"] : [DAY, "day"];
+  const count = Math.floor(waited / Number(size));
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+export function bankText(bank: { bankName: string; accountNumber: string } | null): string {
+  return bank ? `${bank.bankName} · ${bank.accountNumber}` : "Not picked";
+}
