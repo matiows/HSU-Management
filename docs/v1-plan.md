@@ -100,7 +100,8 @@ on `127.0.0.1` / `localhost`.
 - **Live since 26 Dec 2026:** Spring 1 2027 is open for new and existing
   students until 1 Feb 2027 (opened at the owner's request, before Payments is
   built). Receipts come in, but the staff site can't show or approve them yet,
-  so Slice 7 is urgent. The live site has no support contacts yet.
+  so Slice 7 is urgent. The bank account (confirmed by the owner) and the
+  support contacts are on the live site.
 - **Next:** Slice 7, Payments. Branch `slice-7-payments`; grill in progress,
   answers in `docs/decisions.md` → Payments, Slice 7. Slices 7–11 stay in scope
   for January.

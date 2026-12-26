@@ -1164,8 +1164,11 @@ Adds to **Payment** above.
   once). Staff can and should enroll and tick students who haven't paid yet,
   because payment may take time. The site only stores the tick; nothing changes
   on HSU.
+- **Cancelling a student who is enrolled on HSU** (never paid): allowed, with a
+  warning: "This student is enrolled on HSU. Remove them there too." Refused
+  only when the course already has a pass or fail, because cancelling would
+  erase that result.
 
-Still to ask: cancelling an unpaid registration of a student already enrolled on
-HSU; who may tick "Enrolled on HSU", and unticking; a warning when the same
+Still to ask: who may tick "Enrolled on HSU", and unticking; a warning when the same
 receipt is uploaded twice; what the review page shows and in what order; the
 Amharic message texts.
