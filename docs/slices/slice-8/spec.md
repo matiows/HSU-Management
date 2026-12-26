@@ -98,4 +98,5 @@ only adds.
 
 ## Status
 
-Waiting for the owner's approval.
+Approved by the owner 26 Dec 2026, with the choices above. Not started: Slice 7 comes
+first.

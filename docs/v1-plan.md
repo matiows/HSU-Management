@@ -159,8 +159,8 @@ on `127.0.0.1` / `localhost`.
   ready messages staff send, "Not paid" list with cancelling, "Enrolled on HSU"
   tick, undo by Admins, warning about a reused receipt. Approve sets the student
   to Active (unless Graduated) and ends the edit window.
-- [ ] **8. Scholarships:** spec and 5 tickets in `docs/slices/slice-8/` (waiting for
-  the owner's approval): Admin review of applications from both forms, a
+- [ ] **8. Scholarships:** spec and 5 tickets in `docs/slices/slice-8/` (approved
+  by the owner 26 Dec 2026): Admin review of applications from both forms, a
   scholarship given directly (from a claim or a student's page), full only in V1
   (partial % after V1), the next course covered on Submit (including "continue after
   fail"; never a repeated course), ending and undoing. The separate scholarship form
