@@ -8,6 +8,7 @@ import { approveReceipt, backToReview, declineReceipt, nextReceiptToReview, REGI
 import { canAccess } from "@/lib/permissions";
 import type { Result } from "@/lib/result";
 import { requireStaff } from "@/lib/staff-session";
+import { undoApproval, type UndoInput } from "@/lib/undo-approval";
 
 export type ReviewState = { error?: string; message?: string } | undefined;
 
@@ -32,10 +33,16 @@ export async function backToReviewAction(receiptId: string): Promise<ReviewState
   return review(receiptId, "back", "stay", (staffId) => backToReview(staffId, receiptId));
 }
 
+export async function undoApprovalAction(receiptId: string, { reason, seen }: UndoInput): Promise<ReviewState> {
+  const input = { reason: String(reason), seen: { approvedAt: seen.approvedAt, from: seen.from, to: seen.to } };
+  return review(receiptId, "undone", "stay", (staffId) => undoApproval(staffId, receiptId, input));
+}
+
 const DONE = {
   approved: "Receipt approved.",
   declined: "Receipt declined.",
   back: "The receipt waits for review again.",
+  undone: "Approval undone. The receipt waits for review again.",
 };
 
 async function review(

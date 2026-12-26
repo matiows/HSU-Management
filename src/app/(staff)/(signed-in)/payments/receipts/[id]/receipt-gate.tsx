@@ -6,10 +6,10 @@ import { reviewWait, type ReviewWait } from "@/lib/payment-rules";
 /**
  * Keeps the review buttons off until the reviewer has had the receipt in front of them; `reviewWait`
  * decides. A help against careless clicks, not a security check: the server doesn't know about it.
- * Give it a `key` per receipt, so the next one starts over.
+ * Give it a `key` per receipt, so the next one starts over; `startOver` does it for the same one.
  */
 type Picture = "loading" | "loaded" | "failed";
-type Gate = { wait: ReviewWait; picture: Picture; setPicture: (picture: Picture) => void; opened: () => void };
+type Gate = { wait: ReviewWait; picture: Picture; setPicture: (picture: Picture) => void; opened: () => void; startOver: () => void };
 
 const GateContext = createContext<Gate | null>(null);
 
@@ -50,6 +50,11 @@ export function ReceiptGate({ isPdf, children }: { isPdf: boolean; children: Rea
       setNow(Date.now());
       // Opening it again doesn't start the countdown over.
       setOpenedAt((earlier) => earlier ?? Date.now());
+    },
+    startOver: () => {
+      setNow(Date.now());
+      setShownAt(Date.now());
+      setOpenedAt(null);
     },
   };
   return <GateContext.Provider value={gate}>{children}</GateContext.Provider>;

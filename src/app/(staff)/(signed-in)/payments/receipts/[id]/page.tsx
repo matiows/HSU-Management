@@ -19,9 +19,11 @@ import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { alreadyToldText } from "@/lib/student-message-rules";
 import { receiptMessage } from "@/lib/student-messages";
+import { undoOffer } from "@/lib/undo-approval";
 import { OpenReceipt, ReceiptGate } from "./receipt-gate";
 import { ReceiptPicture } from "./receipt-picture";
 import { BackToReviewButton, ReviewForm } from "./review-form";
+import { UndoApproval } from "./undo-approval";
 
 const STATUS_TONES = { PENDING: "warning", APPROVED: "success", DECLINED: "danger" } as const;
 
@@ -62,6 +64,7 @@ export default async function ReceiptPage({
   const reason = reasonText(receipt);
   const scholarship = openScholarshipText(receipt.openScholarship);
   const message = await receiptMessage(staff.id, receipt.id, await siteAddress());
+  const undo = await undoOffer(staff.id, receipt.id);
 
   return (
     <ActionMessages>
@@ -124,6 +127,15 @@ export default async function ReceiptPage({
                   <ReviewForm receiptId={receipt.id} amountDue={receipt.amountDue} reasons={declineReasonOptions()} />
                 )}
                 {receipt.canGoBack && <BackToReviewButton receiptId={receipt.id} />}
+                {review && undo && (
+                  <UndoApproval
+                    receiptId={receipt.id}
+                    offer={undo}
+                    studentName={student.name}
+                    courseNameEn={receipt.courseNameEn}
+                    termLabel={receipt.termLabel}
+                  />
+                )}
                 {/* Also once it waits again: whoever reviews it next may have to tell them it was a mistake. */}
                 {receipt.toldDeclined && (receipt.canGoBack || !review) && (
                   <Message type="warning" testId="already-told">
