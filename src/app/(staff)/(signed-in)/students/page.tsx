@@ -1,7 +1,7 @@
 import { NoAccess } from "@/components/no-access";
 import { PageHeader } from "@/components/page-header";
+import { Pager } from "@/components/pager";
 import { StaffLink } from "@/components/staff-link";
-import { buttonClass } from "@/components/styles";
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
 import { directoryHref, parseDirectoryParams } from "@/lib/student-directory-rules";
@@ -9,9 +9,6 @@ import { directoryFilterOptions, listDirectory } from "@/lib/students";
 import { BatchStudentList } from "./batch-results";
 import { DirectoryFilters } from "./directory-filters";
 import { DirectoryColumns, StudentRowCells, studentRowClass } from "./student-row";
-
-// 32px tall on phones, 28px on wide screens.
-const pageButton = buttonClass("secondary", "max-md:h-8", "sm");
 
 export default async function StudentDirectoryPage({
   searchParams,
@@ -28,9 +25,6 @@ export default async function StudentDirectoryPage({
   const courseLabel = options.courses.find((course) => course.id === params.courseId)?.nameEn ?? "Course";
   const termLabel = options.terms.find((term) => term.id === params.termId)?.label ?? "Term";
   const showBatch = canBatch && batchReady;
-
-  const from = list.total === 0 ? 0 : (list.page - 1) * list.pageSize + 1;
-  const to = Math.min(list.page * list.pageSize, list.total);
 
   return (
     <div className="space-y-5">
@@ -75,37 +69,12 @@ export default async function StudentDirectoryPage({
         </div>
       )}
 
-      <div
-        data-testid="directory-page-info"
-        className="flex flex-wrap items-center justify-between gap-3 text-12 text-muted"
-      >
-        <p>
-          {list.total === 0
-            ? "No students"
-            : `Showing ${from}–${to} of ${list.total}`}
-        </p>
-        {list.pageCount > 1 && (
-          <nav aria-label="Pagination" className="flex items-center gap-2">
-            {list.page > 1 ? (
-              <StaffLink href={directoryHref({ ...params, page: list.page - 1 })} className={pageButton}>
-                Previous
-              </StaffLink>
-            ) : (
-              <span className={`${pageButton} pointer-events-none opacity-40`}>Previous</span>
-            )}
-            <span>
-              Page {list.page} of {list.pageCount}
-            </span>
-            {list.page < list.pageCount ? (
-              <StaffLink href={directoryHref({ ...params, page: list.page + 1 })} className={pageButton}>
-                Next
-              </StaffLink>
-            ) : (
-              <span className={`${pageButton} pointer-events-none opacity-40`}>Next</span>
-            )}
-          </nav>
-        )}
-      </div>
+      <Pager
+        list={list}
+        empty="No students"
+        href={(page) => directoryHref({ ...params, page })}
+        testId="directory-page-info"
+      />
     </div>
   );
 }
