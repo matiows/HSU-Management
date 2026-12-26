@@ -1191,8 +1191,14 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 - **"Approve & next"** opens the next one in line after the receipt just
   approved, and goes back to skipped ones only at the end. So a bad receipt that
   can't be declined yet doesn't come back after every approval.
-- **Approve asks nothing first** (no popup). A wrong approval can't be reversed on
-  the site before ticket 06.
+- **The receipt has to be seen first** (owner, 26 Dec 2026), instead of an "Are you
+  sure?" popup. The review buttons are off until then:
+  - a picture: until it has loaded, was opened in a new tab, or the maximum wait
+    is over, whichever comes first. The wait is 10 seconds (set while building,
+    for the owner to confirm), also when the picture can't be shown;
+  - a PDF: until it was opened in a new tab, then a small 5 to 1 counter on the
+    buttons. The page can't see whether another tab has finished loading.
+  A wrong approval can't be reversed on the site before ticket 06.
 - **The amount changed meanwhile:** if the student changes their registration while
   a reviewer has the receipt open and the amount due is different, Approve is
   refused, with the new amount, so staff check again.

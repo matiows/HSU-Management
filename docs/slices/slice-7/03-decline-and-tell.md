@@ -10,6 +10,8 @@ their link, and staff tell students about both answers.
 ## Acceptance
 - [ ] Decline and "Decline & next" ask for a reason: one of the four ready ones,
       or staff's own words. Without a reason nothing is saved.
+- [ ] Like Approve, both are off until the receipt was seen (`ReceiptGate`,
+      ticket 01).
 - [ ] The registration then waits for payment. The student's status doesn't
       change. "Reviewed" shows the declined receipt with its reason.
 - [ ] The payment page shows the reason above the upload: "የላኩት ደረሰኝ ተቀባይነት

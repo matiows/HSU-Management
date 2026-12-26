@@ -217,7 +217,7 @@ test.describe("one receipt", () => {
     await signInAndWait(page, await createTestStaff("ADMIN"));
     await page.goto(`/payments/receipts/${payment.id}`);
     const message = page.getByTestId("receipt-file-error");
-    await expect(message).toContainText("The receipt can't be shown.");
+    await expect(message).toContainText("The receipt can't be shown here. Open it in a new tab, or reload the page.");
     await expectMessageType(message, "error");
   });
 
@@ -283,6 +283,99 @@ test.describe("one receipt", () => {
 
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Receipt not found");
+  });
+});
+
+test.describe("the receipt is seen before it can be approved", () => {
+  const buttons = (page: Page) => [
+    page.getByRole("button", { name: "Approve", exact: true }),
+    page.getByRole("button", { name: "Approve & next" }),
+  ];
+  const expectButtons = async (page: Page, state: "on" | "off") => {
+    for (const button of buttons(page)) await expect(button).toBeEnabled({ enabled: state === "on" });
+  };
+  const hint = (page: Page) => page.getByTestId("review-hint");
+
+  /** Opens a receipt whose picture doesn't arrive until `arrive()`, with the page's clock in the test's hands. */
+  async function openSlowPicture(page: Page) {
+    const { payment } = await createWaitingReceipt(tag);
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/payments/receipts/*/file", async (route) => {
+      await arrived;
+      await route.continue().catch(() => {});
+    });
+    await page.clock.install();
+    await page.goto(`/payments/receipts/${payment.id}`, { waitUntil: "commit" });
+    await expect(page.getByTestId("receipt-details")).toBeVisible();
+    return { arrive };
+  }
+
+  test("a picture: the buttons work once it has loaded", async ({ page }) => {
+    const { arrive } = await openSlowPicture(page);
+    await expect(hint(page)).toHaveText("Waiting for the receipt to load…");
+    await expectButtons(page, "off");
+    arrive();
+    await expectButtons(page, "on");
+    await expect(hint(page)).toHaveCount(0);
+  });
+
+  test("a picture that doesn't arrive: the buttons work after 10 seconds", async ({ page }) => {
+    const { arrive } = await openSlowPicture(page);
+    await expect(hint(page)).toBeVisible(); // the page counts
+    await expectButtons(page, "off");
+    await page.clock.fastForward(10_000);
+    await expectButtons(page, "on");
+    arrive();
+  });
+
+  test("a picture opened in a new tab: the buttons work at once", async ({ page }) => {
+    const { arrive } = await openSlowPicture(page);
+    await expect(hint(page)).toBeVisible();
+    await expectButtons(page, "off");
+    await page.getByRole("link", { name: "Open in a new tab" }).click();
+    await expectButtons(page, "on");
+    arrive();
+  });
+
+  test("a PDF: open it first, then the buttons count from 5 to 1", async ({ page }) => {
+    const { payment, registration } = await createWaitingReceipt(tag, { file: "pdf" });
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.clock.install({ time: new Date("2027-01-04T08:00:00Z") });
+    await page.goto(`/payments/receipts/${payment.id}`);
+    await expect(hint(page)).toHaveText("Open the PDF first.");
+    await expectButtons(page, "off");
+    await page.clock.pauseAt(new Date("2027-01-04T08:10:00Z"));
+    await expectButtons(page, "off"); // waiting alone never turns them on
+
+    const spots = await Promise.all(buttons(page).map((button) => button.boundingBox()));
+    await page.getByRole("link", { name: "Open the PDF in a new tab" }).click();
+    for (const count of ["5", "4", "3", "2", "1"]) {
+      await expect(page.getByTestId("review-countdown")).toHaveText([count, count]);
+      await expectButtons(page, "off");
+      await expectNoSidewaysScroll(page);
+      await page.clock.runFor(1000);
+    }
+    await expect(page.getByTestId("review-countdown")).toHaveCount(0);
+    await expectButtons(page, "on");
+    expect((await buttons(page)[0].boundingBox())!.y).toBe(spots[0]!.y);
+
+    await page.clock.resume();
+    await buttons(page)[0].click();
+    await expect(page.getByTestId("receipt-message")).toContainText("Receipt approved.");
+    expect((await db.registration.findUniqueOrThrow({ where: { id: registration.id } })).paymentStatus).toBe("APPROVED");
+  });
+
+  test("each receipt starts over", async ({ page }) => {
+    const { payment, registration } = await createWaitingReceipt(tag);
+    await addReceipt(tag, registration, { file: "pdf", createdAt: new Date(Date.now() - HOUR) });
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await page.goto(`/payments/receipts/${payment.id}`);
+    await expectButtons(page, "on");
+    await page.getByTestId("earlier-receipts").getByRole("link").click();
+    await expect(hint(page)).toHaveText("Open the PDF first.");
+    await expectButtons(page, "off");
   });
 });
 

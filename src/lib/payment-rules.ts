@@ -87,7 +87,54 @@ export function alreadyReviewedText(review: Review): string {
   return `Already reviewed. ${reviewedText(review)}. Nothing was changed.`;
 }
 
-const MINUTE = 60 * 1000;
+// ---------- Seeing the receipt before reviewing it ----------
+
+const SECOND = 1000;
+/** A picture that still hasn't loaded after this long doesn't hold the reviewer up any more. */
+const PICTURE_MAX_WAIT = 10 * SECOND;
+/** The review buttons count down this long after a PDF was opened in its own tab. */
+const PDF_COUNTDOWN = 5 * SECOND;
+/** A picture that loads faster than this shows no "waiting" text, which would only flash by. */
+const QUIET_WAIT = SECOND;
+
+export type ReviewWait = {
+  /** The review buttons work. */
+  ready: boolean;
+  /** Seconds left, shown on the buttons. */
+  countdown: number | null;
+  /** Why the buttons don't work yet. */
+  hint: string | null;
+};
+
+/**
+ * Whether the reviewer has had the receipt in front of them (owner, 26 Dec 2026). A picture: once it
+ * has loaded, was opened in a new tab, or the maximum wait is over, whichever comes first. A PDF:
+ * only after it was opened in a new tab, and then a short countdown, because the page can't see
+ * whether another tab has finished loading. Times are in ms; null when it hasn't happened.
+ */
+export function reviewWait(receipt: {
+  isPdf: boolean;
+  shownAt: number | null;
+  loaded: boolean;
+  failed: boolean;
+  openedAt: number | null;
+  now: number;
+}): ReviewWait {
+  const { isPdf, shownAt, loaded, failed, openedAt, now } = receipt;
+  const ready: ReviewWait = { ready: true, countdown: null, hint: null };
+  if (isPdf) {
+    if (openedAt === null) return { ready: false, countdown: null, hint: "Open the PDF first." };
+    const left = PDF_COUNTDOWN - (now - openedAt);
+    return left <= 0 ? ready : { ready: false, countdown: Math.ceil(left / SECOND), hint: null };
+  }
+  const waited = shownAt === null ? 0 : now - shownAt;
+  if (loaded || openedAt !== null || waited >= PICTURE_MAX_WAIT) return ready;
+  return { ready: false, countdown: null, hint: failed || waited < QUIET_WAIT ? null : "Waiting for the receipt to load…" };
+}
+
+// ---------- How long a receipt has waited ----------
+
+const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 

@@ -34,6 +34,9 @@ Released on its own, because students are already sending receipts.
       already reviewed it. Cancelled by the student meanwhile: "This registration
       was cancelled."
 - [x] The status from before the approval is stored (ticket 06 needs it).
+- [x] The buttons are off until the receipt was seen: a picture has loaded, was
+      opened in a new tab, or 10 seconds are over; a PDF was opened in a new tab,
+      then a 5 to 1 counter on the buttons (added by the owner, 26 Dec 2026).
 
 **Elsewhere**
 - [x] Both thank-you pages say "ክፍያዎ ተረጋግጧል። እናመሰግናለን።" · "Your payment is

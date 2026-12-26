@@ -94,6 +94,7 @@ export function SubmitButton({
   className = "",
   name,
   value,
+  disabled = false,
 }: {
   children: React.ReactNode;
   pendingText?: string;
@@ -103,11 +104,12 @@ export function SubmitButton({
   /** Sent with the form, for a form with several buttons; only the clicked one shows `pendingText`. */
   name?: string;
   value?: string;
+  disabled?: boolean;
 }) {
   const { pending, data } = useFormStatus();
   const clicked = pending && (!name || data.get(name) === value);
   return (
-    <button type="submit" name={name} value={value} disabled={pending} className={buttonClass(variant, className, size)}>
+    <button type="submit" name={name} value={value} disabled={disabled || pending} className={buttonClass(variant, className, size)}>
       {clicked && pendingText ? pendingText : children}
     </button>
   );

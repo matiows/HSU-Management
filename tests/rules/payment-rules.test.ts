@@ -7,6 +7,7 @@ import {
   PAYMENT_STATE_LABELS,
   paymentState,
   reviewedText,
+  reviewWait,
   thanksLines,
   waitedText,
 } from "@/lib/payment-rules";
@@ -115,5 +116,58 @@ describe("staff words on a receipt", () => {
   it("names the bank, or that none was picked", () => {
     expect(bankText({ bankName: "Test Bank", accountNumber: "1000 22" })).toBe("Test Bank · 1000 22");
     expect(bankText(null)).toBe("Not picked");
+  });
+});
+
+describe("seeing the receipt before reviewing it", () => {
+  const SECOND = 1000;
+  const start = 1_000_000;
+  const picture = { isPdf: false, shownAt: start, loaded: false, failed: false, openedAt: null };
+  const pdf = { ...picture, isPdf: true };
+  const loading = "Waiting for the receipt to load…";
+
+  it("a picture: works as soon as it has loaded or was opened in a new tab", () => {
+    expect(reviewWait({ ...picture, loaded: true, now: start })).toEqual({ ready: true, countdown: null, hint: null });
+    expect(reviewWait({ ...picture, openedAt: start + 1, now: start + 1 }).ready).toBe(true);
+  });
+
+  it.each([
+    [0, false, null],
+    [SECOND - 1, false, null], // no text that only flashes by
+    [SECOND, false, loading],
+    [10 * SECOND - 1, false, loading],
+    [10 * SECOND, true, null],
+  ])("a picture that hasn't loaded after %d ms: works %s", (waited, ready, hint) => {
+    expect(reviewWait({ ...picture, now: start + waited })).toEqual({ ready, countdown: null, hint });
+  });
+
+  it("a picture that failed waits for the time or a new tab, without saying it is loading", () => {
+    const failed = { ...picture, failed: true };
+    expect(reviewWait({ ...failed, now: start + 5 * SECOND })).toEqual({ ready: false, countdown: null, hint: null });
+    expect(reviewWait({ ...failed, now: start + 10 * SECOND }).ready).toBe(true);
+    expect(reviewWait({ ...failed, openedAt: start, now: start }).ready).toBe(true);
+  });
+
+  it("before the page is ready nothing works yet", () => {
+    expect(reviewWait({ ...picture, shownAt: null, now: 0 }).ready).toBe(false);
+    expect(reviewWait({ ...pdf, shownAt: null, now: 0 })).toEqual({ ready: false, countdown: null, hint: "Open the PDF first." });
+  });
+
+  it("a PDF never works by waiting: it has to be opened", () => {
+    expect(reviewWait({ ...pdf, now: start + 3600 * SECOND })).toEqual({ ready: false, countdown: null, hint: "Open the PDF first." });
+  });
+
+  it.each([
+    [0, 5],
+    [999, 5],
+    [1000, 4],
+    [4000, 1],
+    [4999, 1],
+  ])("a PDF opened %d ms ago counts %d", (ago, countdown) => {
+    expect(reviewWait({ ...pdf, openedAt: start, now: start + ago })).toEqual({ ready: false, countdown, hint: null });
+  });
+
+  it("a PDF opened 5 seconds ago works", () => {
+    expect(reviewWait({ ...pdf, openedAt: start, now: start + 5 * SECOND })).toEqual({ ready: true, countdown: null, hint: null });
   });
 });
