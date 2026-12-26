@@ -108,7 +108,7 @@ for (const width of [1280, 360]) {
     // Open for one form is enough to be first in the list.
     const first = page.getByTestId("term-row").first();
     await expect(first).toContainText(term.label);
-    await expect(first.getByTestId("term-status")).toHaveText(newOnly);
+    await expect(first.getByTestId("term-status")).toHaveText(`New open · Existing ${formatDay(day(3))}`);
     await expectNoSidewaysScroll(page);
 
     await page.goto(`/terms-courses/terms/${term.id}`);

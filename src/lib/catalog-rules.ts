@@ -309,10 +309,13 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+/** The day a moment falls on in Addis Ababa, e.g. "15 Dec 2026". */
+const formatAddisDay = (date: Date) => formatDay(new Date(date.getTime() + ADDIS_OFFSET_MS));
+
 /** e.g. "15 Dec 2026, 9:00 AM" in Addis Ababa time. */
 export function formatAddis(date: Date): string {
   const { hour, minute, period } = addisInputs(date);
-  return `${formatDay(new Date(date.getTime() + ADDIS_OFFSET_MS))}, ${hour}:${minute} ${period}`;
+  return `${formatAddisDay(date)}, ${hour}:${minute} ${period}`;
 }
 
 /** A calendar date (stored without a time), e.g. "15 Dec 2026". */
@@ -374,6 +377,19 @@ export function describeRegistration(term: TermWindow, now: Date): string {
   if (sameMoment(later[0].opensAt, later[1].opensAt)) return `Opens on ${formatAddis(later[0].opensAt)}, closes ${closes}`;
   const times = later.map(({ form, opensAt }) => `${formatAddis(opensAt)} for ${FORM_STUDENTS[form]}`);
   return `Opens on ${times.join(" and ")}, closes ${closes}`;
+}
+
+/**
+ * The same for the list of terms, as short as it can be: only the opening days while a term opens
+ * later. Times and the closing date are on the term's own page (`describeRegistration`).
+ */
+export function describeRegistrationShort(term: TermWindow, now: Date): string {
+  const [forNew, forExisting] = STUDENT_FORMS.map((form) => {
+    const state = windowState(term, form, now);
+    return state.state === "scheduled" ? formatAddisDay(state.opensAt) : state.state;
+  });
+  if (forNew !== forExisting) return `New ${forNew} · Existing ${forExisting}`;
+  return forNew === "open" || forNew === "closed" ? capital(forNew) : `Opens ${forNew}`;
 }
 
 /** Values for the date field and the time dropdowns, in Addis Ababa time. */

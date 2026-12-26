@@ -4,6 +4,7 @@ import {
   describeClosing,
   describeOpening,
   describeRegistration,
+  describeRegistrationShort,
   isClosed,
   isOpen,
   type StudentForm,
@@ -12,14 +13,34 @@ import {
 
 /** Whether a term is open, for whom and until when. Long texts break onto more lines. */
 export function TermStatus({ term, now }: { term: TermWindow; now: Date }) {
-  const tone = isOpen(term, now) ? "success" : isClosed(term, now) ? "neutral" : "warning";
   return (
     <span data-testid="term-status">
-      <StatusBadge tone={tone} wrap>
+      <StatusBadge tone={toneOf(term, now)} wrap>
         {describeRegistration(term, now)}
       </StatusBadge>
     </span>
   );
+}
+
+/** The same for the list of terms: who can register, or the opening dates. Breaks only between the two forms. */
+export function TermListStatus({ term, now }: { term: TermWindow; now: Date }) {
+  const [first, second] = describeRegistrationShort(term, now).split(" · ");
+  return (
+    <span data-testid="term-status">
+      <StatusBadge tone={toneOf(term, now)} wrap>
+        <span className="tabular">
+          <span className="whitespace-nowrap">{second ? `${first} ·` : first}</span>
+          {second && " "}
+          {second && <span className="whitespace-nowrap">{second}</span>}
+        </span>
+      </StatusBadge>
+    </span>
+  );
+}
+
+function toneOf(term: TermWindow, now: Date) {
+  if (isOpen(term, now)) return "success";
+  return isClosed(term, now) ? "neutral" : "warning";
 }
 
 const OPENS: Record<StudentForm, string> = { new: "Opens for new students", existing: "Opens for existing students" };

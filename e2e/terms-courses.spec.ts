@@ -309,14 +309,44 @@ test.describe("terms list", () => {
       "1 Nov 2002 – 20 Dec 2002",
       "1 Nov 2001 – 20 Dec 2001",
     ]);
-    // Always the real closing date: the halfway day when no closing time is set.
     const status = (t: { label: string }) => rows.filter({ hasText: t.label }).getByTestId("term-status");
-    await expect(status(open)).toHaveText("Open until 1 Dec 2101, 11:59 PM");
-    await expect(status(upcomingSooner)).toHaveText("Opens on 1 Dec 2099, 3:00 AM, closes 1 Dec 2100, 11:59 PM");
+    await expect(status(open)).toHaveText("Open");
+    await expect(status(upcomingSooner)).toHaveText("Opens 1 Dec 2099");
     await expect(status(current)).toHaveText("Closed");
     await expectNoSidewaysScroll(page);
   });
+
+  test("a term that opens later shows only the dates: one line on desktop, at most two on a phone", async ({ page, isMobile }) => {
+    const course = await createTestCourse(tag);
+    // The longest it gets: two-digit days for both forms.
+    const term = await createTestTerm(`2110-2111: Fall 3 (e2e-${tag})`, [course.id], {
+      newOpensAt: new Date("2110-10-20T06:00:00Z"),
+      existingOpensAt: new Date("2110-10-25T06:00:00Z"),
+    });
+    await signInAdmin(page, "/terms-courses");
+    const status = page.getByTestId("term-row").filter({ hasText: tag }).getByTestId("term-status");
+    await expect(status).toHaveText("New 20 Oct 2110 · Existing 25 Oct 2110");
+    for (const width of isMobile ? [360] : [768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await linesOf(status), `lines at ${width}px`).toBeLessThanOrEqual(isMobile ? 2 : 1);
+      await expectNoSidewaysScroll(page);
+    }
+    // The term's own page keeps the times and the closing date.
+    await page.goto(`/terms-courses/terms/${term.id}`);
+    await expect(page.getByTestId("term-status")).toHaveText(
+      "Opens on 20 Oct 2110, 9:00 AM for new students and 25 Oct 2110, 9:00 AM for existing students, closes 1 Dec 2110, 11:59 PM",
+    );
+  });
 });
+
+/** How many lines the text of an element takes: its height, measured in lines. */
+const linesOf = (element: Locator) =>
+  element.evaluate((el) => {
+    const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    return Math.round(text.getBoundingClientRect().height / lineHeight);
+  });
 
 const FORMS = [
   { id: "new", who: "New students" },
@@ -544,7 +574,9 @@ test.describe("opening by itself", () => {
     const { term, newOpens, existingOpens, closes } = await twoTerms();
     const status = `Opens on ${newOpens} for new students and ${existingOpens} for existing students, closes ${closes}`;
     await signInAdmin(page, "/terms-courses");
-    await expect(page.getByTestId("term-row").filter({ hasText: term.label }).getByTestId("term-status")).toHaveText(status);
+    await expect(page.getByTestId("term-row").filter({ hasText: term.label }).getByTestId("term-status")).toHaveText(
+      `New ${newOpens} · Existing ${existingOpens}`.replaceAll(", 12:00 AM", ""),
+    );
     await expectNoSidewaysScroll(page);
 
     await page.goto(`/terms-courses/terms/${term.id}`);

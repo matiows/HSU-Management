@@ -4,6 +4,7 @@ import {
   closeNowWindow,
   closingChange,
   describeRegistration,
+  describeRegistrationShort,
   formatAddis,
   halfwayClosing,
   halfwayProblem,
@@ -234,6 +235,35 @@ describe("what staff read about a term", () => {
     expect(termState(spring3(), FEB_2)).toBe("open");
     expect(termState(spring3({ newOpensAt: at("2027-03-20T00:00:00Z") }), FEB_22)).toBe("open");
     expect(termState(spring3(), CLOSES)).toBe("current");
+  });
+});
+
+describe("the short status in the list of terms", () => {
+  const JAN_10 = at("2027-01-10T09:00:00Z");
+  const FEB_10 = at("2027-02-10T09:00:00Z");
+  const text = (term: TermWindow, now: Date) => describeRegistrationShort(term, now);
+
+  it("only the dates, with the year, while a term opens later", () => {
+    expect(text(spring3(), JAN_10)).toBe("New 2 Feb 2027 · Existing 22 Feb 2027");
+    // The day in Addis Ababa, whatever time an Admin set.
+    expect(text(spring3({ existingOpensAt: at("2027-02-15T20:45:00Z") }), JAN_10)).toBe("New 2 Feb 2027 · Existing 15 Feb 2027");
+  });
+
+  it("one date when both forms open on the same day", () => {
+    expect(text(spring3({ opensAt: at("2027-01-20T06:00:00Z") }), JAN_10)).toBe("Opens 20 Jan 2027");
+    const sameDay = { newOpensAt: at("2027-01-20T06:00:00Z"), existingOpensAt: at("2027-01-20T12:00:00Z") };
+    expect(text(spring3(sameDay), JAN_10)).toBe("Opens 20 Jan 2027");
+  });
+
+  it("as short when it is open, open for one form only, or closed", () => {
+    expect(text(spring3(), FEB_22)).toBe("Open");
+    expect(text(spring3(), FEB_10)).toBe("New open · Existing 22 Feb 2027");
+    expect(text(spring3({ existingOpensAt: at("2027-01-05T06:00:00Z") }), JAN_10)).toBe("New 2 Feb 2027 · Existing open");
+    const newOnly = spring3({ opensAutomatically: false, newOpensAt: FEB_2 });
+    expect(text(newOnly, JAN_10)).toBe("New 2 Feb 2027 · Existing closed");
+    expect(text(newOnly, FEB_10)).toBe("New open · Existing closed");
+    expect(text(spring3(), CLOSES)).toBe("Closed");
+    expect(text(spring3({ opensAutomatically: false }), JAN_10)).toBe("Closed");
   });
 });
 
