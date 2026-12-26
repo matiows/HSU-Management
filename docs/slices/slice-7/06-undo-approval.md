@@ -1,5 +1,5 @@
 # 06: Undo an approval
-Status: done (branch `slice-7-payments`, commits 4a94b80 to 2bf1a92; not reviewed yet; no migration)
+Status: done (branch `slice-7-payments`, commits 4a94b80 to 2bf1a92; reviewed; no migration)
 Blocked by: 01
 Type: AFK
 
