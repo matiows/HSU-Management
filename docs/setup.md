@@ -242,6 +242,8 @@ and refuses to run at all once a Super Admin exists.
 ## Planned, not built yet
 
 - Weekly backup of **tables only** (no receipt files) to a `backups` branch via
-  GitHub Actions, using a read-only database role.
+  GitHub Actions, using a read-only database role. **Not while the repo is
+  public** (since 26 Dec 2026): it would publish student data. Make the repo
+  private first or store the backup somewhere private.
 - Keep-awake job hitting the live site every 3 days so the free project never pauses.
 - Google Drive sync for files (server storage first).

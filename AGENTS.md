@@ -97,7 +97,8 @@ Amharic text, keep words normally used in English (e.g. months) in English.
   author through the GitHub login linked to the Vercel account; GitHub can be
   linked to only one Vercel account at a time.
 - Cursor occupies port 3100 locally; browser tests use 3210.
-- GitHub: account `matiows`, private repo `matiows/HSU-Management`. Vercel:
+- GitHub: account `matiows`, repo `matiows/HSU-Management` (public since
+  26 Dec 2026: never commit real student data or secrets). Vercel:
   account `matiows`, project `matiows-projects/st-philip-college`, live at
   https://st-philip-college.vercel.app.
 

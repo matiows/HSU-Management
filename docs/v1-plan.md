@@ -83,15 +83,14 @@ on `127.0.0.1` / `localhost`.
   migrations and no new settings. All 12 problems checked in a browser at
   360px and 1280px (20 Dec 2026). Spec and tickets in `docs/slices/ui-fixes/`;
   decisions in `docs/decisions.md` → UI fixes, second review.
-- **Next:** Term dates and order (owner, 19 Dec 2026), 3 tickets in
-  `docs/slices/term-dates/`: labels written by the site, required term dates,
-  one term order everywhere, registration closes by halfway. All three built
-  on branch `term-dates` (26 Dec 2026), not merged yet. Production has
-  migration `required_term_dates` (applied 26 Dec 2026, no terms there at the
-  time). The live site has no terms since 19 Dec 2026 (deleted at the owner's
-  request); an Admin adds them with their real dates. Until the merge, its old
-  form shows an error when a term is saved without dates.
-- **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
+- **Done:** Term dates and order (owner, 19 Dec 2026), all 3 tickets, merged
+  in [PR #17](https://github.com/matiows/HSU-Management/pull/17) on
+  26 Dec 2026: labels written by the site, required term dates, one term order
+  everywhere, registration closes by halfway. Spec and tickets in
+  `docs/slices/term-dates/`. Production has migration `required_term_dates`.
+  The live site has had no terms since 19 Dec 2026 (deleted at the owner's
+  request); an Admin adds them with their real dates.
+- **Next:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
   January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,

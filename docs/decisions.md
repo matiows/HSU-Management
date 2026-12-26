@@ -969,8 +969,7 @@ order. Spec and tickets: `docs/slices/term-dates/`.
 ## UI fixes, second review (owner, 19 Dec 2026)
 
 Spec and tickets: `docs/slices/ui-fixes/`. Built (all 10 tickets) in
-[PR #16](https://github.com/matiows/HSU-Management/pull/16), waiting for the
-owner to merge.
+[PR #16](https://github.com/matiows/HSU-Management/pull/16), merged.
 
 - **Whole system:** a problem seen in one place is fixed everywhere it occurs.
 - **Messages:** one set of info, success, warning and error, each with its own
