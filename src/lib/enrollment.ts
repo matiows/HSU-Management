@@ -2,7 +2,7 @@ import type { Course, CourseResult, Prisma, Term } from "@prisma/client";
 import { enrollmentActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { formatDay } from "@/lib/catalog-rules";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import {
   enrollmentTerm,
   isNewToHsu,
@@ -138,8 +138,8 @@ function toRow(registration: Prisma.RegistrationGetPayload<{ select: typeof with
 export type EnrollmentList<Row> = { rows: Row[]; total: number; page: number; pageSize: number; pageCount: number };
 
 /** The numbers of a page that exists: past the last page is the last page. */
-async function pageOf(where: Prisma.RegistrationWhereInput, page: number) {
-  const total = await db.registration.count({ where });
+async function pageOf(tx: Prisma.TransactionClient, where: Prisma.RegistrationWhereInput, page: number) {
+  const total = await tx.registration.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / ENROLLMENT_PAGE_SIZE));
   return { total, page: Math.min(Math.max(1, page), pageCount), pageSize: ENROLLMENT_PAGE_SIZE, pageCount };
 }
@@ -154,14 +154,16 @@ export async function countWaiting(termId: string): Promise<number> {
 /** Who still has to be enrolled on HSU in this term, the oldest registration first. */
 export async function listWaiting(termId: string, page = 1): Promise<EnrollmentList<EnrollmentRow>> {
   const where = waitingIn(termId);
-  const numbers = await pageOf(where, page);
-  const registrations = await db.registration.findMany({
-    where,
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    ...slice(numbers),
-    select: withHistory,
+  return readAtOnce(async (tx) => {
+    const numbers = await pageOf(tx, where, page);
+    const registrations = await tx.registration.findMany({
+      where,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      ...slice(numbers),
+      select: withHistory,
+    });
+    return { ...numbers, rows: registrations.map(toRow) };
   });
-  return { ...numbers, rows: registrations.map(toRow) };
 }
 
 /** `lastTold` for the message about HSU, since this mark was made. null when there is nothing (left) to tell. */
@@ -179,22 +181,24 @@ const enrolledToldSelect = {
 /** Who is marked in this term, the last mark first; of those marked together, the oldest registration first. */
 export async function listEnrolled(termId: string, page = 1): Promise<EnrollmentList<EnrolledRow>> {
   const where = enrolledIn(termId);
-  const numbers = await pageOf(where, page);
-  const registrations = await db.registration.findMany({
-    where,
-    orderBy: [{ enrolledOnHsuAt: "desc" }, { createdAt: "asc" }, { id: "asc" }],
-    ...slice(numbers),
-    select: { ...withHistory, ...enrolledToldSelect },
+  return readAtOnce(async (tx) => {
+    const numbers = await pageOf(tx, where, page);
+    const registrations = await tx.registration.findMany({
+      where,
+      orderBy: [{ enrolledOnHsuAt: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+      ...slice(numbers),
+      select: { ...withHistory, ...enrolledToldSelect },
+    });
+    return {
+      ...numbers,
+      rows: registrations.map((registration) => ({
+        ...toRow(registration),
+        marked: markedText({ by: registration.enrolledOnHsuBy, at: registration.enrolledOnHsuAt! }),
+        result: registration.result,
+        told: enrolledTold(registration),
+      })),
+    };
   });
-  return {
-    ...numbers,
-    rows: registrations.map((registration) => ({
-      ...toRow(registration),
-      marked: markedText({ by: registration.enrolledOnHsuBy, at: registration.enrolledOnHsuAt! }),
-      result: registration.result,
-      told: enrolledTold(registration),
-    })),
-  };
 }
 
 // ---------- The student page ----------
@@ -324,18 +328,20 @@ export async function enrollmentMessage(
   now = new Date(),
 ): Promise<(ReadyMessage & { studentName: string }) | null> {
   if (!(await enrollmentActor(actorId)).ok) return null;
-  const registration = await db.registration.findUnique({
-    where: { id: registrationId },
-    select: {
-      ...messageRegistrationSelect,
-      ...historySelect,
-      ...enrolledToldSelect,
-      term: { select: { label: true, startsOn: true } },
-      student: {
-        select: { ...messageRegistrationSelect.student.select, title: true, source: true, registrations: { select: historySelect } },
+  const registration = await readAtOnce((tx) =>
+    tx.registration.findUnique({
+      where: { id: registrationId },
+      select: {
+        ...messageRegistrationSelect,
+        ...historySelect,
+        ...enrolledToldSelect,
+        term: { select: { label: true, startsOn: true } },
+        student: {
+          select: { ...messageRegistrationSelect.student.select, title: true, source: true, registrations: { select: historySelect } },
+        },
       },
-    },
-  });
+    }),
+  );
   if (!registration?.enrolledOnHsuAt || registration.result !== "UNSET") return null;
   const { term, student } = registration;
   const message = readyMessage({

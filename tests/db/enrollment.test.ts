@@ -234,6 +234,50 @@ describe("who is in “Not enrolled”", () => {
   });
 });
 
+describe("a student disappears while staff open the page", () => {
+  /** Registers and removes students without a break while `read` runs over and over. */
+  async function whileStudentsComeAndGo(marked: boolean, read: (registrationId: string) => Promise<unknown>) {
+    const teacher = await createStaff("TEACHER");
+    let isReading = true;
+    let newest = "";
+    const comeAndGo = async () => {
+      while (isReading) {
+        const student = await register();
+        if (marked) await db.registration.update({ where: { id: student.registrationId }, data: { enrolledOnHsuAt: NOW, enrolledOnHsuById: teacher.id } });
+        newest = student.registrationId;
+        // For the message: long enough for a read of this very student to have started.
+        await new Promise((resolve) => setTimeout(resolve, Math.random() * 6));
+        // In one go, as the student's own cancel does.
+        await db.$transaction([
+          db.registration.delete({ where: { id: student.registrationId } }),
+          db.student.delete({ where: { id: student.studentId } }),
+        ]);
+      }
+    };
+    const students = Promise.all([comeAndGo(), comeAndGo(), comeAndGo()]);
+    try {
+      // Several at a time, so some start right before a student goes.
+      for (let i = 0; i < 150; i++) await Promise.all([1, 2, 3, 4].map(() => read(newest)));
+    } finally {
+      isReading = false;
+      await students;
+    }
+  }
+
+  it("“Not enrolled” still loads", async () => {
+    await whileStudentsComeAndGo(false, () => listWaiting(term.id));
+  });
+
+  it("“Enrolled” still loads", async () => {
+    await whileStudentsComeAndGo(true, () => listEnrolled(term.id));
+  });
+
+  it("the message is there or not, never an error", async () => {
+    const teacher = await createStaff("TEACHER");
+    await whileStudentsComeAndGo(true, (registrationId) => enrollmentMessage(teacher.id, registrationId, NOW));
+  });
+});
+
 describe("the term the page opens on", () => {
   const during = (day: string) => new Date(`${day}T09:00:00Z`);
 
