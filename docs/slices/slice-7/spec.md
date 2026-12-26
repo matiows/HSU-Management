@@ -34,7 +34,9 @@ message texts), **Payment**, and the two "Status after pay" rules near the top.
    - the popup says so when declined receipts are deleted with it;
    - the student's own record stays, so the reason can be read there. (When a
      new student cancels by themselves, their record goes too.) They register
-     again through the Existing form.
+     again through the Existing form;
+   - fake or test entries: an Admin or Super Admin can delete the student too,
+     with a tick in the same popup (owner, 26 Dec 2026).
 6. **"Not paid" holds** students whose receipt was declined and students who
    were sent a payment link. Scholarship applicants aren't in it: they wait for
    Slice 8.

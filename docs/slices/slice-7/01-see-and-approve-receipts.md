@@ -1,5 +1,5 @@
 # 01: See and approve receipts
-Status: done (branch slice-7-payments, commits 974d884 to 289dab8; not on production yet)
+Status: done (branch slice-7-payments, commits 974d884 to 289dab8; its migration is on production)
 Blocked by: none
 Type: AFK
 

@@ -98,14 +98,15 @@ on `127.0.0.1` / `localhost`.
   26 Dec 2026. Spec and tickets in `docs/slices/auto-opening/`. Production has
   migration `opening_times_per_form`.
 - **Live since 26 Dec 2026:** Spring 1 2027 is open for new and existing
-  students until 1 Feb 2027 (opened at the owner's request, before Payments is
-  built). Receipts come in, but the staff site can't show or approve them yet,
-  so Slice 7 is urgent. The bank account (confirmed by the owner) and the
-  support contacts are on the live site.
+  students until 1 Feb 2027 (opened at the owner's request, before Payments was
+  built). The bank account (confirmed by the owner) and the support contacts are
+  on the live site.
 - **Next:** Slice 7, Payments. Spec and 7 tickets in `docs/slices/slice-7/`
-  (approved by the owner 26 Dec 2026), branch `slice-7-payments`. Ticket 01 is
-  released on its own. Slices 7–11 stay in
-  scope for January.
+  (approved by the owner 26 Dec 2026), branch `slice-7-payments`. Ticket 01 (see
+  and approve receipts) is done and released on its own, because students
+  already send receipts; tickets 02 to 07 are next. Until ticket 03, staff can't
+  decline a receipt; until ticket 06, an approval can't be undone. Production
+  has migration `status_before_approval`. Slices 7–11 stay in scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live

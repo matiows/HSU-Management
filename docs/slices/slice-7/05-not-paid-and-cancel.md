@@ -25,8 +25,14 @@ Admin)
 - [ ] Refused, with the reason why: a receipt is waiting for review, the payment
       was approved, or the course has a pass or fail.
 - [ ] Removes the registration with its receipts, messages, flags and scholarship
-      application. The student's record stays. Their change history shows who
-      cancelled what, when and why.
+      application. The student's record stays, unless the tick below is used.
+      Their change history shows who cancelled what, when and why.
+- [ ] Admin and Super Admin also get a tick, off at first: "Also delete this
+      student (fake or test entry)". Only offered when the student came from the
+      New form, has no other course and never had a payment approved. The server
+      checks the same again when it deletes. Assistants never see it.
+- [ ] After such a delete the student is gone from the directory, and the audit
+      history still holds who, when, why and which student.
 - [ ] Afterwards the course no longer counts as taken: the Existing form offers it
       again, and the payment link says it is no longer valid.
 - [ ] A receipt sent at the same moment isn't lost: the cancel is refused.
@@ -35,4 +41,6 @@ Admin)
 ## Notes
 - No new columns. Reuse `deleteRegistrationRows` and `removeStoredObjects`
   (files go after the database change, as in the student cancels).
-- Unlike `cancelNewFormByToken`, never delete the student.
+- Unlike `cancelNewFormByToken`, the student stays unless an Admin ticked "Also
+  delete this student".
+- No page shows the audit entry of a deleted student; it is only in the database.

@@ -1168,6 +1168,10 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   warning: "This student is enrolled on HSU. Remove them there too." Refused
   only when the course already has a pass or fail, because cancelling would
   erase that result.
+- **Fake or test registrations:** staff cancel them like any other. An Admin or
+  Super Admin can tick "Also delete this student" in the same popup, offered only
+  for someone from the New form with no other course and no approved payment.
+  Assistants can cancel but not delete a student.
 - **Who ticks "Enrolled on HSU":** Teacher, Admin and Super Admin tick and
   untick, the same as results and status. Assistants see it but can't change it.
 
