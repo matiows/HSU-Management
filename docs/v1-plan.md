@@ -115,9 +115,8 @@ on `127.0.0.1` / `localhost`.
   [PR #19](https://github.com/matiows/HSU-Management/pull/19). Tickets 01 (see
   and approve receipts), 02 (payment page for students), 03 (decline, and tell the
   student) and 04 (enrolled on HSU) are done; tickets 05 to 08 follow one by one. Until the
-  merge, staff can't see receipts on the live site. Migration `enrolled_on_hsu` (ticket 04)
-  has to be on production before the merge. Production already has migrations
-  `status_before_approval`, `payment_link` and `decline_and_student_messages`. Slices 7–11 stay in scope for January.
+  merge, staff can't see receipts on the live site. Production already has migrations
+  `status_before_approval`, `payment_link`, `decline_and_student_messages` and `enrolled_on_hsu`. Slices 7–11 stay in scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live

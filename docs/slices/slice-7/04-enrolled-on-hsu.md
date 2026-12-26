@@ -1,5 +1,5 @@
 # 04: Enrolled on HSU
-Status: done (branch slice-7-payments, commits e38ac36 to cb79733; migration `enrolled_on_hsu` is not on production yet)
+Status: done (branch slice-7-payments, commits e38ac36 to cb79733; reviewed; migration `enrolled_on_hsu` is on production)
 Blocked by: 01, 03
 Type: AFK
 
