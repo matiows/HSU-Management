@@ -104,7 +104,7 @@ describe("what the popup says", () => {
 });
 
 describe("the registration changed since the popup was opened", () => {
-  const seen = { termCourseId: "bible-spring-1", enrolled: false, declinedReceipts: 1 };
+  const seen = { termCourseId: "bible-spring-1", enrolled: false, declinedReceipts: 1, hasApplication: false };
   const now = { ...seen, courseNameEn: "Bible Study", termLabel: "2026-2027: Spring 1 (1-2/2027)" };
 
   it("null when it is what was confirmed", () => {
@@ -115,6 +115,7 @@ describe("the registration changed since the popup was opened", () => {
     ["enrolled meanwhile", { enrolled: true }, "The student was marked as enrolled on HSU meanwhile."],
     ["another decline", { declinedReceipts: 2 }, "There are 2 declined receipts now."],
     ["back to review and paid another way", { declinedReceipts: 0 }, "There are no declined receipts any more."],
+    ["an application meanwhile", { hasApplication: true }, "The student applied for a scholarship meanwhile."],
     [
       "another course or term",
       { termCourseId: "science-spring-3", courseNameEn: "Science and Religion", termLabel: "2026-2027: Spring 3 (3-4/2027)" },
@@ -122,6 +123,12 @@ describe("the registration changed since the popup was opened", () => {
     ],
   ])("%s", (_what, over, text) => {
     expect(changedSince(seen, { ...now, ...over })).toBe(`This registration changed. ${text}`);
+  });
+
+  it("the application is gone", () => {
+    expect(changedSince({ ...seen, hasApplication: true }, now)).toBe(
+      "This registration changed. There is no scholarship application any more.",
+    );
   });
 
   it("not enrolled any more, and one receipt", () => {

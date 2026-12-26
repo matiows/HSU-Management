@@ -96,6 +96,7 @@ async function seenNow(registrationId: string) {
     termCourseId: registration?.termCourseId ?? "",
     enrolled: Boolean(registration?.enrolledOnHsuAt),
     declinedReceipts: registration?.payments.filter((payment) => payment.status === "DECLINED").length ?? 0,
+    hasApplication: Boolean(registration?.scholarshipApplications.length),
   };
 }
 
@@ -266,7 +267,7 @@ describe("cancelRegistration", () => {
   it("a registration that is gone already", async () => {
     const student = await declined(place());
     const admin = await createStaff("ADMIN");
-    const seen = { termCourseId: student.termCourseId, enrolled: false, declinedReceipts: 1 };
+    const seen = { termCourseId: student.termCourseId, enrolled: false, declinedReceipts: 1, hasApplication: false };
     expect((await cancel(admin.id, student.registrationId)).ok).toBe(true);
     expect(await cancel(admin.id, student.registrationId, { seen })).toEqual({ ok: false, error: ALREADY_CANCELLED });
     expect(ALREADY_CANCELLED).toBe("This registration was already cancelled. Nothing was changed.");
@@ -307,12 +308,13 @@ describe("what was confirmed is what happens", () => {
   it.each([
     ["enrolled on HSU meanwhile", { enrolled: false }, "The student was marked as enrolled on HSU meanwhile."],
     ["another declined receipt", { declinedReceipts: 0 }, "There is 1 declined receipt now."],
+    ["an application meanwhile", { hasApplication: false }, "The student applied for a scholarship meanwhile."],
     ["another course or term", { termCourseId: "other" }, "It is for Science and Religion, 2026-2027: Winter 1 (test-cancel) now."],
   ])("%s: refused, and says what is different", async (_what, over, text) => {
-    const student = await declined(place());
+    const student = await declined(place(), "existing", { applied: true });
     await mark(student);
     const admin = await createStaff("ADMIN");
-    const seen = { termCourseId: student.termCourseId, enrolled: true, declinedReceipts: 1 };
+    const seen = { termCourseId: student.termCourseId, enrolled: true, declinedReceipts: 1, hasApplication: true };
     expect(await cancel(admin.id, student.registrationId, { seen: { ...seen, ...over } })).toEqual({
       ok: false,
       error: `This registration changed. ${text} Nothing was cancelled. Check it again.`,

@@ -47,14 +47,14 @@ export function whyNotCancelled({ choice, paymentStatus, result, receipts, lateS
 }
 
 /** What the popup's sentences were built from. The server compares it with how the registration stands by then. */
-export type CancelSeen = { termCourseId: string; enrolled: boolean; declinedReceipts: number };
+export type CancelSeen = { termCourseId: string; enrolled: boolean; declinedReceipts: number; hasApplication: boolean };
 
 /** The popup's sentences about what else has to happen or goes too. */
 export function cancelStatements({
   enrolled,
   declinedReceipts,
   hasApplication,
-}: Omit<CancelSeen, "termCourseId"> & { hasApplication: boolean }): string[] {
+}: Omit<CancelSeen, "termCourseId">): string[] {
   return [
     ...(enrolled ? ["This student is enrolled on HSU. Remove them there too."] : []),
     ...(declinedReceipts === 1 ? ["Their declined receipt is deleted too."] : []),
@@ -70,6 +70,8 @@ export function changedSince(seen: CancelSeen, now: CancelSeen & { courseNameEn:
     ...(now.enrolled && !seen.enrolled ? ["The student was marked as enrolled on HSU meanwhile."] : []),
     ...(!now.enrolled && seen.enrolled ? ["The student isn't marked as enrolled on HSU any more."] : []),
     ...(now.declinedReceipts !== seen.declinedReceipts ? [declinedNow(now.declinedReceipts)] : []),
+    ...(now.hasApplication && !seen.hasApplication ? ["The student applied for a scholarship meanwhile."] : []),
+    ...(!now.hasApplication && seen.hasApplication ? ["There is no scholarship application any more."] : []),
   ];
   return changes.length > 0 ? `This registration changed. ${changes.join(" ")}` : null;
 }

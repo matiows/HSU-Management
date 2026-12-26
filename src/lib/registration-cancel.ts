@@ -56,7 +56,6 @@ export type CancelOffer = {
   refused: string | null;
   /** Goes back to the server with the cancel: only what staff read is done. */
   seen: CancelSeen;
-  hasApplication: boolean;
   canDeleteStudent: boolean;
 };
 
@@ -68,10 +67,11 @@ const standing = ({ choice, paymentStatus, result, payments, _count }: Cancellab
   lateSubmissions: _count.lateSubmissions,
 });
 
-const seenNow = ({ termCourseId, enrolledOnHsuAt, payments }: Cancellable): CancelSeen => ({
+const seenNow = ({ termCourseId, enrolledOnHsuAt, payments, scholarshipApplications }: Cancellable): CancelSeen => ({
   termCourseId,
   enrolled: enrolledOnHsuAt !== null,
   declinedReceipts: payments.filter((payment) => payment.status === "DECLINED").length,
+  hasApplication: scholarshipApplications.length > 0,
 });
 
 /** `deletable` comes from `deletableWith`. null where there is no "Cancel registration" at all: a past or a finished course. */
@@ -83,7 +83,6 @@ export function cancelOffer(registration: Cancellable, deletable: ReadonlySet<st
     termLabel: registration.term.label,
     refused: whyNotCancelled(standing(registration)),
     seen: seenNow(registration),
-    hasApplication: registration.scholarshipApplications.length > 0,
     canDeleteStudent: deletable.has(registration.id),
   };
 }
