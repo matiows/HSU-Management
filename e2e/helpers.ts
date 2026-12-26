@@ -6,6 +6,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Messages } from "../src/i18n";
 import { assertLocalDatabase } from "../src/lib/local-only";
+import { pickedTerm } from "../src/lib/term-rules";
 
 if (!process.env.DATABASE_URL && existsSync(".env")) process.loadEnvFile(".env");
 assertLocalDatabase(process.env);
@@ -74,9 +75,13 @@ export function testTag() {
   return randomUUID().slice(0, 6).toUpperCase();
 }
 
-/** A Populi-shaped term label that no other test uses. */
+/**
+ * A Populi-shaped term label that no other test uses, in a far-off year so its dates don't
+ * overlap another test's term. Only written straight to the database: the New term page offers
+ * real terms only (its tests are in term-create.global.spec.ts).
+ */
 export function testTermLabel(tag: string, season = "Fall", number = 3) {
-  const year = 3000 + Math.floor(Math.random() * 5000);
+  const year = 3000 + Math.floor(Math.random() * 6900);
   return `${year}-${year + 1}: ${season} ${number} (e2e-${tag})`;
 }
 
@@ -100,22 +105,31 @@ export async function createTestCourse(tag: string, nameEn = `Course ${tag}`) {
   return course;
 }
 
-/** A term (with the given courses) straight in the database. */
+/** Year and season of a test term's label, with the months it stands for (Nov – Dec for an invented season). */
+export function readTermLabel(label: string) {
+  const [, academicYear, season, number] = /^(\d{4}-\d{4}): (\w+) (\d+)/.exec(label)!;
+  const { firstDay, lastDay } =
+    pickedTerm({ academicYear, term: `${season} ${number}` }) ?? pickedTerm({ academicYear, term: "Fall 3" })!;
+  return { academicYear, season, seasonNumber: Number(number), firstDay, lastDay };
+}
+
+/** A term (with the given courses) straight in the database. Its dates are the months of its label unless given. */
 export async function createTestTerm(
   label: string,
   courseIds: string[],
-  window: { opensAt?: Date; startsOn?: Date; endsOn?: Date; fee?: number } = {},
+  options: { opensAt?: Date; fee?: number; startsOn?: Date; endsOn?: Date } = {},
 ) {
+  const { academicYear, season, seasonNumber, firstDay, lastDay } = readTermLabel(label);
   return db.term.create({
     data: {
       label,
-      academicYear: label.slice(0, 9),
-      season: "Fall",
-      seasonNumber: 3,
-      fee: window.fee ?? 1600,
-      opensAt: window.opensAt,
-      startsOn: window.startsOn,
-      endsOn: window.endsOn,
+      academicYear,
+      season,
+      seasonNumber,
+      fee: options.fee ?? 1600,
+      opensAt: options.opensAt,
+      startsOn: options.startsOn ?? firstDay,
+      endsOn: options.endsOn ?? lastDay,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },
     },
   });
@@ -132,7 +146,8 @@ export async function registerTestStudent(termId: string, courseId: string) {
 
 /** Removes the terms, courses, bank accounts and students a test created (their audit entries stay). */
 export async function removeTestData(tag: string) {
-  const terms = await db.term.findMany({ where: { label: { contains: `(e2e-${tag})` } }, select: { id: true } });
+  // No closing bracket: some tests add a letter to their tag to tell their terms apart.
+  const terms = await db.term.findMany({ where: { label: { contains: `(e2e-${tag}` } }, select: { id: true } });
   const courses = await db.course.findMany({ where: { code: { contains: tag } }, select: { id: true } });
   const termIds = terms.map((t) => t.id);
   const courseIds = courses.map((c) => c.id);

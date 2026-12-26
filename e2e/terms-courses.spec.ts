@@ -199,79 +199,17 @@ test.describe("courses", () => {
 });
 
 test.describe("terms", () => {
-  test("creates a term from a pasted Populi label, with every active course ticked", async ({ page }) => {
-    const course = await createTestCourse(tag, `Ticked ${tag}`);
-    const label = testTermLabel(tag);
-    await signInAdmin(page, "/terms-courses");
-    await page.getByRole("link", { name: "New term" }).click();
-    await expect(page).toHaveURL("/terms-courses/terms/new");
-
-    await page.getByLabel("Term label (paste from Populi)").fill(label);
-    await expect(page.getByTestId("label-preview")).toHaveText(`Year ${label.slice(0, 9)} · Season Fall · Number 3`);
-    await expect(page.getByLabel("Fee (birr)")).toHaveValue(/^\d+$/);
-    await expect(page.getByRole("checkbox", { name: new RegExp(`Ticked ${tag}`) })).toBeChecked();
-    // Other tests retire their own courses meanwhile; keep only this test's course.
-    for (const other of await page.locator("label").filter({ has: page.getByRole("checkbox") }).filter({ hasNotText: tag }).all()) {
-      await other.getByRole("checkbox").uncheck();
-    }
-    await pickDate(page, "Start date (optional)", "2026-11-02");
-    await page.getByLabel("Fee (birr)").fill("1650");
-    await page.getByRole("button", { name: "Create term" }).click();
-
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
-    await expect(page).toHaveURL(new RegExp(`/terms-courses/terms/${(await findTermByLabel(label)).id}$`));
-    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Terms and courses");
-    await expect(page.getByTestId("term-status")).toHaveText("Closed");
-    const saved = await findTermByLabel(label);
-    expect(saved).toMatchObject({ fee: 1650, season: "Fall", seasonNumber: 3, startsOn: new Date("2026-11-02T00:00:00Z") });
-    expect(saved.termCourses.map((tc) => tc.courseId)).toEqual([course.id]);
-    await page.reload();
-    await expectDate(page, "Start date (optional)", "2026-11-02");
-    await expectDate(page, "End date (optional)", "");
-
-    await page.goto("/terms-courses");
-    await expect(page.getByTestId("term-row").filter({ hasText: label })).toContainText("Closed");
-  });
-
-  test("refuses a label that isn't Populi's shape, or one that already exists", async ({ page }) => {
-    const existing = testTermLabel(tag);
-    await createTestTerm(existing, []);
-    await signInAdmin(page, "/terms-courses/terms/new");
-    const labelField = page.getByLabel("Term label (paste from Populi)");
-    await labelField.fill("Backup");
-    await expect(page.getByText("doesn't look like a Populi term label")).toBeVisible();
-    await page.getByRole("button", { name: "Create term" }).click();
-    await expect(page.getByTestId("form-error")).toContainText("doesn't look like a Populi term label");
-
-    await labelField.fill(existing);
-    await page.getByRole("button", { name: "Create term" }).click();
-    await expect(page.getByTestId("form-error")).toHaveText("A term with this label already exists.");
-  });
-
-  test("before anyone registers, the label can change and the term can be deleted", async ({ page }) => {
-    const course = await createTestCourse(tag);
-    const term = await createTestTerm(testTermLabel(tag), [course.id]);
-    const renamed = testTermLabel(tag, "Spring", 1);
-    await signInAdmin(page, `/terms-courses/terms/${term.id}`);
-    await page.getByLabel("Term label (paste from Populi)").fill(renamed);
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Changes saved.")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(renamed);
-
-    await page.getByRole("button", { name: "Delete term" }).click();
-    await page.getByRole("dialog", { name: `Delete ${renamed}?` }).getByRole("button", { name: "Delete term" }).click();
-    await expect(page).toHaveURL("/terms-courses");
-    await expect(page.getByTestId("term-row").filter({ hasText: renamed })).toHaveCount(0);
-  });
-
-  test("after a registration, the label and delete are locked; fee and dates still change", async ({ page }) => {
+  test("after a registration, year, term and delete are locked; fee and dates still change", async ({ page }) => {
     const course = await createTestCourse(tag, `Registered ${tag}`);
     const label = testTermLabel(tag);
+    const year = label.slice(0, 4);
     const term = await createTestTerm(label, [course.id]);
     await registerTestStudent(term.id, course.id);
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
 
-    await expect(page.getByLabel("Term label (paste from Populi)")).toBeDisabled();
+    for (const name of ["Academic year", "Term"]) {
+      await expect(page.getByRole("combobox", { name, exact: true })).toBeDisabled();
+    }
     await expect(page.getByText("Locked: students have registered in this term.")).toBeVisible();
     await expect(page.getByText("This term can't be deleted: students have registered in it.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete term" })).toHaveCount(0);
@@ -280,109 +218,84 @@ test.describe("terms", () => {
     await expect(registeredBox).toBeChecked();
 
     await page.getByLabel("Fee (birr)").fill("1750");
-    await pickDate(page, "End date (optional)", "2026-12-27");
+    await pickDate(page, "End date", `${year}-12-27`);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Changes saved.")).toBeVisible();
-    await expectDate(page, "End date (optional)", "2026-12-27");
-    expect(await findTermByLabel(label)).toMatchObject({ fee: 1750, endsOn: new Date("2026-12-27T00:00:00Z") });
+    await expectDate(page, "End date", `${year}-12-27`);
+    expect(await findTermByLabel(label)).toMatchObject({ fee: 1750, endsOn: new Date(`${year}-12-27T00:00:00Z`) });
     await page.reload();
-    await expectDate(page, "End date (optional)", "2026-12-27");
+    await expectDate(page, "End date", `${year}-12-27`);
   });
 });
 
 test.describe("term date dropdowns", () => {
-  test("day, month by name and year; years 2024 to this year + 2", async ({ page }) => {
+  test("day, month by name and year, all required; years 2024 to this year + 2", async ({ page }) => {
     await signInAdmin(page, "/terms-courses/terms/new");
     await expect(page.locator('input[type="date"]')).toHaveCount(0);
     await expect(page.locator("select")).toHaveCount(0);
-    const start = dateField(page, "Start date (optional)");
-    expect(await dropdownChoices(start.day)).toEqual(["Day", ...Array.from({ length: 31 }, (_, i) => String(i + 1))]);
+    const start = dateField(page, "Start date");
+    expect(await dropdownChoices(start.day)).toEqual(Array.from({ length: 31 }, (_, i) => String(i + 1)));
     expect(await dropdownChoices(start.month)).toEqual([
-      "Month", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ]);
     const thisYear = addisYear(new Date());
     const years = Array.from({ length: thisYear + 3 - 2024 }, (_, i) => String(2024 + i));
-    expect(await dropdownChoices(start.year)).toEqual(["Year", ...years]);
+    expect(await dropdownChoices(start.year)).toEqual(years);
     await expectNoSidewaysScroll(page);
   });
 
-  test("a day the month doesn't have, or a half-picked date, is refused under the date", async ({ page }) => {
-    const label = testTermLabel(tag);
+  // Never saves: the browser itself refuses, so this can run beside other tests.
+  test("no date, a half-picked date or a day the month doesn't have is refused under the date", async ({ page }) => {
     await signInAdmin(page, "/terms-courses/terms/new");
-    await page.getByLabel("Term label (paste from Populi)").fill(label);
-    for (const other of await page.locator("label").filter({ has: page.getByRole("checkbox") }).all()) {
-      await other.getByRole("checkbox").uncheck();
-    }
-    const start = dateField(page, "Start date (optional)");
-    const end = dateField(page, "End date (optional)");
-    await pickDate(page, "Start date (optional)", "2027-02-31");
-    await expect(start.group.getByTestId("date-problem")).toHaveText("31 Feb 2027 isn't a real date.");
-    await page.getByRole("button", { name: "Create term" }).click();
-    await expect(page).toHaveURL("/terms-courses/terms/new");
+    const start = dateField(page, "Start date");
+    const end = dateField(page, "End date");
+    const create = page.getByRole("button", { name: "Create term" });
+    await create.click();
+    await expect(start.group.getByTestId("date-problem")).toHaveText("Pick the day, month and year.");
+    await expect(end.group.getByTestId("date-problem")).toHaveText("Pick the day, month and year.");
 
+    await pickDate(page, "Start date", "2027-02-31");
+    await expect(start.group.getByTestId("date-problem")).toHaveText("31 Feb 2027 isn't a real date.");
     await pickOption(start.day, "28");
     await expect(start.group.getByTestId("date-problem")).toHaveCount(0);
     await pickOption(end.day, "30");
-    await expect(end.group.getByTestId("date-problem")).toHaveCount(0);
-    await page.getByRole("button", { name: "Create term" }).click();
+    await create.click();
     await expect(end.group.getByTestId("date-problem")).toHaveText("Pick the day, month and year.");
     await expect(page).toHaveURL("/terms-courses/terms/new");
-    expect(await findTermByLabel(label).catch(() => null)).toBeNull();
-
-    await pickOption(end.month, "04");
-    await pickOption(end.year, "2027");
-    await page.getByRole("button", { name: "Create term" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
-    expect(await findTermByLabel(label)).toMatchObject({
-      startsOn: new Date("2027-02-28T00:00:00Z"),
-      endsOn: new Date("2027-04-30T00:00:00Z"),
-    });
-    await page.reload();
-    await expectDate(page, "Start date (optional)", "2027-02-28");
-    await expectDate(page, "End date (optional)", "2027-04-30");
-    await expect(start.month).toHaveText("Feb");
   });
 
-  test("the blank choice clears a saved date; a saved year outside the range is kept", async ({ page }) => {
+  test("a saved year outside the range is kept", async ({ page }) => {
     const term = await createTestTerm(testTermLabel(tag), [], {
       startsOn: new Date("2102-11-01T00:00:00Z"),
       endsOn: new Date("2102-12-20T00:00:00Z"),
     });
     await signInAdmin(page, `/terms-courses/terms/${term.id}`);
-    await expectDate(page, "Start date (optional)", "2102-11-01");
-    await expectDate(page, "End date (optional)", "2102-12-20");
-
-    await pickOption(dateField(page, "End date (optional)").year, "");
-    await expectDate(page, "End date (optional)", "");
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Changes saved.")).toBeVisible();
-    expect(await findTermByLabel(term.label)).toMatchObject({ startsOn: new Date("2102-11-01T00:00:00Z"), endsOn: null });
-    await page.reload();
-    await expectDate(page, "Start date (optional)", "2102-11-01");
-    await expectDate(page, "End date (optional)", "");
+    await expectDate(page, "Start date", "2102-11-01");
+    await expectDate(page, "End date", "2102-12-20");
+    await expect(dateField(page, "End date").month).toHaveText("Dec");
     await expectNoSidewaysScroll(page);
   });
 });
 
 test.describe("terms list", () => {
-  test("shows open terms first and no dash under a term without dates", async ({ page }) => {
+  test("shows open terms first, each with its dates", async ({ page }) => {
     const course = await createTestCourse(tag);
-    const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
-    const term = (year: number, window = {}) =>
-      createTestTerm(`${year}-${year + 1}: Fall 3 (e2e-${tag})`, [course.id], window);
+    const term = (year: number, options = {}) =>
+      createTestTerm(`${year}-${year + 1}: Fall 3 (e2e-${tag})`, [course.id], options);
     const oldest = await term(2101);
-    const dated = await term(2102, { startsOn: day("2102-11-01") });
-    const scheduled = await term(2100, { opensAt: day("2099-12-01") });
+    const newest = await term(2102, { startsOn: new Date("2102-11-03T00:00:00Z") });
+    const scheduled = await term(2100, { opensAt: new Date("2099-12-01T00:00:00Z") });
     const open = await term(2099, { opensAt: new Date(Date.now() - 60_000) });
 
     await signInAdmin(page, "/terms-courses");
     const rows = page.getByTestId("term-row").filter({ hasText: tag });
-    await expect(rows).toHaveText([open, scheduled, dated, oldest].map((t) => new RegExp(`^${t.label.slice(0, 9)}`)));
-    await expect(rows.nth(2)).toContainText("1 Nov 2102 – …");
-    for (const undated of [rows.nth(0), rows.nth(1), rows.nth(3)]) {
-      await expect(undated.getByTestId("term-dates")).toHaveCount(0);
-      await expect(undated).not.toContainText("—");
-    }
+    await expect(rows).toHaveText([open, scheduled, newest, oldest].map((t) => new RegExp(`^${t.label.slice(0, 9)}`)));
+    await expect(rows.getByTestId("term-dates")).toHaveText([
+      "1 Nov 2099 – 31 Dec 2099",
+      "1 Nov 2100 – 31 Dec 2100",
+      "3 Nov 2102 – 31 Dec 2102",
+      "1 Nov 2101 – 31 Dec 2101",
+    ]);
     await expectNoSidewaysScroll(page);
   });
 });
@@ -415,10 +328,10 @@ async function timeRowLayout(page: Page, label: "Opens" | "Closes") {
 test.describe("date and time boxes fit", () => {
   test.skip(({ isMobile }) => isMobile, "Checks every width itself, from 360px up.");
 
-  test("new term: start and end dates are fully readable at every width", async ({ page }) => {
+  test("new term: year, term and both dates are fully readable at every width", async ({ page }) => {
     await signInAdmin(page, "/terms-courses/terms/new");
     const dates = page.locator("main");
-    await pickDate(page, "End date (optional)", "2026-05-31");
+    await pickDate(page, "End date", "2026-05-31");
     for (const width of CHECK_WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       // Start stays blank ("Day", "Month", "Year"), End is filled: both must fit.
