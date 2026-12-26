@@ -1088,3 +1088,7 @@ closed form because nobody scheduled the next term.
   - On the thank-you pages the start date shows under the term in the summary,
     also with several terms open and after the edit link has ended. Once the
     term is over it goes, because "Current" would then be wrong.
+- Ticket 03 (owner, 26 Dec 2026; not built yet): an Admin is asked before a
+  save opens registration by itself or moves another term's automatic opening;
+  the Terms tab shows only the opening dates; a student already registered for
+  the next term is told so on the closed Existing form.

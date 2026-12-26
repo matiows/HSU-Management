@@ -93,9 +93,9 @@ on `127.0.0.1` / `localhost`.
   Dates come from HSU's calendar; the six terms before Fall 3 2026, and its
   start date, were worked out from it. The owner confirmed all of them
   (26 Dec 2026).
-- **Next:** Next term opens automatically (owner, 26 Dec 2026), 2 tickets in
+- **Next:** Next term opens automatically (owner, 26 Dec 2026), 3 tickets in
   `docs/slices/auto-opening/`; needed live by 2 Feb 2027. Branch
-  `auto-opening`: both tickets built, not merged yet. Production has migration
+  `auto-opening`: 01 and 02 built, 03 todo, not merged yet. Production has migration
   `opening_times_per_form` (applied 26 Dec 2026).
 - **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
   January.

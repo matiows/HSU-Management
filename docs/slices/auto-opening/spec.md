@@ -34,6 +34,7 @@ registration) and "with one term nothing extra shows" (Term dates 03).
 |---|--------|------------|------|
 | 01 | [Opening times per form](01-opening-times-per-form.md) | none | AFK |
 | 02 | [What students see](02-what-students-see.md) | 01 | AFK |
+| 03 | [No surprises](03-no-surprises.md) | 01, 02 | AFK |
 
 ## Order and release
 
@@ -47,4 +48,5 @@ Spring 1, or merge when it opens.
 
 ## Status
 
-Approved by the owner 26 Dec 2026. Tickets 01 and 02 done.
+Approved by the owner 26 Dec 2026. Tickets 01 and 02 done. Ticket 03
+added by the owner the same day, before the merge: todo.
