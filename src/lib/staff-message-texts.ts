@@ -41,21 +41,32 @@ export type MessageFacts = {
   link: string;
   /** `paymentDeclined` only: a ready reason, or null when staff wrote their own words, which are never sent. */
   reason: DeclineReason | null;
+  /** `enrolledOnHsu` only: the term's first day as text, or null once the term has started. */
+  startDate?: string | null;
+  /** `enrolledOnHsu` only: HSU emails them their username, so they get the longer message. */
+  newToHsu?: boolean;
 };
 
 /** A message in both languages, filled in. */
 export function messageTexts(kind: StudentMessageKind, facts: MessageFacts): Record<Lang, MessageText> {
   const text = (lang: Lang): MessageText => {
-    const { subject, texts, reasonSentence, declineReasons } = TEXTS[lang];
+    const texts = TEXTS[lang];
+    const course = lang === "am" ? facts.courseNameAm : facts.courseNameEn;
+    // Sentences that don't fit this student go before anything is filled in.
+    let body = texts.texts[kind];
+    if (!facts.reason) body = body.replace(` ${texts.reasonSentence}`, "");
+    if (!facts.startDate) body = body.replace(` ${texts.startSentence}`, "");
+    if (facts.newToHsu) body = body.replace(texts.signInSentence, texts.signInSentenceNewToHsu);
     return {
-      subject,
-      body: fillText(facts.reason ? texts[kind] : texts[kind].replace(` ${reasonSentence}`, ""), {
+      subject: kind === "enrolledOnHsu" ? fillText(texts.courseSubject, { course }) : texts.subject,
+      body: fillText(body, {
         name: facts.name,
-        course: lang === "am" ? facts.courseNameAm : facts.courseNameEn,
+        course,
         term: facts.termLabel,
         amount: facts.amountDue.toLocaleString("en-US"),
         link: facts.link,
-        ...(facts.reason && { reason: declineReasons[facts.reason] }),
+        ...(facts.reason && { reason: texts.declineReasons[facts.reason] }),
+        ...(facts.startDate && { date: facts.startDate }),
       }),
     };
   };

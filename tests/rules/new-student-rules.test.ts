@@ -245,7 +245,7 @@ describe("isEditTokenActive", () => {
   it("is active before expiry when payment is not approved", () => {
     expect(
       isEditTokenActive(
-        { editToken: token, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED" },
+        { editToken: token, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null },
         now,
       ),
     ).toBe(true);
@@ -254,16 +254,28 @@ describe("isEditTokenActive", () => {
   it("is inactive when expired, missing, or payment approved", () => {
     expect(
       isEditTokenActive(
-        { editToken: token, editTokenExpiresAt: new Date("2026-11-14T12:00:00.000Z"), paymentStatus: "NOT_SUBMITTED" },
+        { editToken: token, editTokenExpiresAt: new Date("2026-11-14T12:00:00.000Z"), paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null },
         now,
       ),
     ).toBe(false);
     expect(
-      isEditTokenActive({ editToken: null, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED" }, now),
+      isEditTokenActive({ editToken: null, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null }, now),
     ).toBe(false);
     expect(
-      isEditTokenActive({ editToken: token, editTokenExpiresAt: future, paymentStatus: "APPROVED" }, now),
+      isEditTokenActive({ editToken: token, editTokenExpiresAt: future, paymentStatus: "APPROVED", enrolledOnHsuAt: null }, now),
     ).toBe(false);
+  });
+});
+
+describe("the edit link of a student who is enrolled on HSU (Slice 7 ticket 04)", () => {
+  const link = { editToken: "secret", editTokenExpiresAt: new Date("2026-11-17T12:00:00.000Z") };
+
+  it("has ended, paid or not; without the mark it works again until the 48 hours are over", () => {
+    for (const paymentStatus of ["NOT_SUBMITTED", "PENDING_REVIEW", "DECLINED", "AWAITING_SCHOLARSHIP"]) {
+      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: now }, now)).toBe(false);
+      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: null }, now)).toBe(true);
+      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: null }, new Date("2026-11-17T12:00:00.000Z"))).toBe(false);
+    }
   });
 });
 

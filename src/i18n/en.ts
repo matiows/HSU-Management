@@ -220,13 +220,20 @@ export const en: Messages = {
 
 export const enStaffMessages: StaffMessages = {
   subject: "Course payment · St. Philip College",
+  courseSubject: "{course} · St. Philip College",
   texts: {
     paymentApproved: "Hello {name}, your payment for {course} ({term}) is confirmed. Thank you.",
     paymentDeclined:
       "Hello {name}, the receipt you sent for {course} ({term}) wasn't accepted. Reason: {reason} Upload a new receipt screenshot with this link: {link}",
     noScholarship:
       "Hello {name}, you told us you have a scholarship for {course} ({term}), but we couldn't find it in our records. To continue your registration, pay {amount} birr and upload a receipt screenshot with this link: {link} If you think this is a mistake, contact us.",
+    enrolledOnHsu:
+      "Hello {name}, you're enrolled in {course} ({term}) on HSU. The course starts on {date}. Sign in here to find it: https://learn.holysophia.net",
   },
+  startSentence: "The course starts on {date}.",
+  signInSentence: "Sign in here to find it:",
+  signInSentenceNewToHsu:
+    "HSU has emailed you your username and a link to create your password. Please check your email, including the spam folder. Then sign in here to find your course:",
   reasonSentence: "Reason: {reason}",
   declineReasons: {
     lessThanFee: "The amount is less than the fee. Pay the rest and upload that receipt.",

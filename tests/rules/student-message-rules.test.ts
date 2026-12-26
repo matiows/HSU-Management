@@ -95,6 +95,50 @@ describe("message 2: the receipt was declined", () => {
   });
 });
 
+describe("message 5: enrolled on HSU (approved 26 Dec 2026)", () => {
+  const start = {
+    am: "ሰላም Mulu Bekele Ayele፣ ለሳይንስ እና ሃይማኖት (2026-2027: Spring 1 (1-2/2027)) በHSU ተመዝግበዋል።",
+    en: "Hello Mulu Bekele Ayele, you're enrolled in Science and Religion (2026-2027: Spring 1 (1-2/2027)) on HSU.",
+  };
+  const starts = { am: "ኮርሱ በ4 Jan 2027 ይጀምራል።", en: "The course starts on 4 Jan 2027." };
+  const signIn = { am: "ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦", en: "Sign in here to find it:" };
+  const newToHsu = {
+    am: "HSU username-ዎን፣ እንዲሁም password የሚፈጥሩበትን ሊንክ በኢሜይል ልኮልዎታል። እባክዎ ኢሜይልዎን ይመልከቱ፣ spam ውስጥም ይፈልጉ። ከዚያ ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦",
+    en: "HSU has emailed you your username and a link to create your password. Please check your email, including the spam folder. Then sign in here to find your course:",
+  };
+  const site = "https://learn.holysophia.net";
+  const LANGS = ["am", "en"] as const;
+
+  it.each(LANGS)("%s: word for word, with the start date while the term hasn't started", (lang) => {
+    const { body } = messageTexts("enrolledOnHsu", { ...facts, startDate: "4 Jan 2027" })[lang];
+    expect(body).toBe(`${start[lang]} ${starts[lang]} ${signIn[lang]} ${site}`);
+  });
+
+  it.each(LANGS)("%s: without the sentence about the start once the term has started", (lang) => {
+    expect(messageTexts("enrolledOnHsu", facts)[lang].body).toBe(`${start[lang]} ${signIn[lang]} ${site}`);
+  });
+
+  it.each(LANGS)("%s: the longer one for a student who is new to HSU, before and after the start", (lang) => {
+    const longer = { ...facts, newToHsu: true };
+    expect(messageTexts("enrolledOnHsu", { ...longer, startDate: "4 Jan 2027" })[lang].body).toBe(
+      `${start[lang]} ${starts[lang]} ${newToHsu[lang]} ${site}`,
+    );
+    expect(messageTexts("enrolledOnHsu", longer)[lang].body).toBe(`${start[lang]} ${newToHsu[lang]} ${site}`);
+  });
+
+  it("isn't about a payment, so its subject is the course", () => {
+    const { am, en } = messageTexts("enrolledOnHsu", facts);
+    expect(am.subject).toBe("ሳይንስ እና ሃይማኖት · St. Philip College");
+    expect(en.subject).toBe("Science and Religion · St. Philip College");
+  });
+
+  it("the other messages know nothing of a start date or HSU", () => {
+    for (const kind of ["paymentApproved", "paymentDeclined", "noScholarship"] as const) {
+      expect(messageTexts(kind, { ...facts, startDate: "4 Jan 2027", newToHsu: true })).toEqual(messageTexts(kind, facts));
+    }
+  });
+});
+
 describe("which message a reviewed receipt offers", () => {
   const approved = { status: "APPROVED", newest: true, paymentStatus: "APPROVED" } as const;
   const declined = { status: "DECLINED", newest: true, paymentStatus: "DECLINED" } as const;
@@ -163,7 +207,7 @@ describe("told or not told yet", () => {
   });
 
   it("only knows the messages that exist", () => {
-    expect(["paymentApproved", "paymentDeclined", "noScholarship"].every(isMessageKind)).toBe(true);
+    expect(["paymentApproved", "paymentDeclined", "noScholarship", "enrolledOnHsu"].every(isMessageKind)).toBe(true);
     for (const other of ["", "toString", "__proto__", "subject", "lessThanFee"]) expect(isMessageKind(other), other).toBe(false);
   });
 });

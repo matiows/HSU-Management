@@ -58,6 +58,7 @@ model StaffUser {
   grantsRevoked      ScholarshipGrant[]       @relation("GrantRevokedBy")
   flagsResolved      StaffFlag[]
   studentMessages    StudentMessage[]
+  hsuEnrollments     Registration[]           @relation("EnrolledOnHsuBy")
   auditEntries       AuditEntry[]
 }
 
@@ -252,6 +253,12 @@ model Registration {
   /// Secret in the address of the student's payment page. Made once, the first time staff send the
   /// link, and never changed. Never for past courses. Keep it out of the audit history and logs.
   paymentToken String? @unique
+
+  /// Staff enrolled the student in this course on HSU by hand; null until then. Always set and
+  /// cleared together with who did it.
+  enrolledOnHsuAt   DateTime?
+  enrolledOnHsuById String?
+  enrolledOnHsuBy   StaffUser? @relation("EnrolledOnHsuBy", fields: [enrolledOnHsuById], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

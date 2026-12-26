@@ -17,6 +17,18 @@ describe("change history of a declined receipt (Slice 7 ticket 03)", () => {
   });
 });
 
+describe("change history of the mark “enrolled on HSU” (Slice 7 ticket 04)", () => {
+  it("says which way, and for which course", () => {
+    expect(formatStudentAuditAction("registration.markEnrolled")).toBe("Marked as enrolled on HSU");
+    expect(formatStudentAuditAction("registration.markNotEnrolled")).toBe("Marked as not enrolled on HSU");
+    const after = { course: "Bible Study", term: "2026-2027: Spring 1 (1-2/2027)" };
+    for (const action of ["registration.markEnrolled", "registration.markNotEnrolled"]) {
+      expect(studentAuditDetail(action, after)).toBe("Bible Study · 2026-2027: Spring 1 (1-2/2027)");
+      for (const odd of [null, "text", {}, { course: 5, term: "x" }]) expect(studentAuditDetail(action, odd)).toBeNull();
+    }
+  });
+});
+
 describe("change history labels for the payment link (Slice 7)", () => {
   it("names who sent the link and where the receipt came from", () => {
     expect(formatStudentAuditAction("registration.sendPaymentLink")).toBe("Sent a payment link");

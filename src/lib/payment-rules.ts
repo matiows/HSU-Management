@@ -29,9 +29,10 @@ export function paymentState(status: PaymentStatus): PaymentState {
   return STATE_OF[status];
 }
 
-const PAST_COURSE: readonly RegistrationChoice[] = ["STAFF_SELECTED", "IMPORTED_HISTORY"];
+/** Past courses added by staff or imported; every other registration was made through a student form. */
+export const PAST_COURSE: readonly RegistrationChoice[] = ["STAFF_SELECTED", "IMPORTED_HISTORY"];
 
-/** Past courses added by staff or imported were never paid through this site, whatever their status says. */
+/** Past courses were never paid through this site, whatever their status says. */
 export function isPastCourse(choice: RegistrationChoice): boolean {
   return PAST_COURSE.includes(choice);
 }

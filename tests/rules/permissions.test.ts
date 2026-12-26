@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAccess,
   canEditStudentProfile,
+  canMarkEnrolled,
   canResolveScholarshipClaim,
   sectionsFor,
   type Section,
@@ -10,11 +11,12 @@ import {
 
 // Exactly the role table in docs/decisions.md (sidebar / home links only).
 const EXPECTED: Record<string, Section[]> = {
-  TEACHER: ["studentDirectory"],
-  ASSISTANT: ["studentDirectory", "paymentReview"],
-  ADMIN: ["studentDirectory", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
+  TEACHER: ["studentDirectory", "hsuEnrollment"],
+  ASSISTANT: ["studentDirectory", "hsuEnrollment", "paymentReview"],
+  ADMIN: ["studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
   SUPER_ADMIN: [
     "studentDirectory",
+    "hsuEnrollment",
     "termsCourses",
     "paymentReview",
     "scholarshipReview",
@@ -51,6 +53,13 @@ describe("role permissions", () => {
   it("links Payment review for the roles that may review payments (Slice 7)", () => {
     for (const role of ["ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
       expect(sectionsFor(role).find((s) => s.section === "paymentReview")?.href).toBe("/payments");
+    }
+  });
+
+  it("every role opens HSU enrollment; Assistants only look (Slice 7 ticket 04)", () => {
+    for (const role of ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
+      expect(sectionsFor(role).find((s) => s.section === "hsuEnrollment")).toMatchObject({ label: "HSU enrollment", href: "/enrollment" });
+      expect(canMarkEnrolled(role)).toBe(role !== "ASSISTANT");
     }
   });
 

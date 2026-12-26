@@ -2,6 +2,7 @@ import type { StaffRole } from "@prisma/client";
 
 export type Section =
   | "studentDirectory"
+  | "hsuEnrollment"
   | "termsCourses"
   | "resultsStatus"
   | "paymentReview"
@@ -11,6 +12,8 @@ export type Section =
 
 export const SECTION_ROLES: Record<Section, readonly StaffRole[]> = {
   studentDirectory: ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"],
+  /** Everyone sees the page; `canMarkEnrolled` says who changes it. */
+  hsuEnrollment: ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"],
   termsCourses: ["ADMIN", "SUPER_ADMIN"],
   /** Teacher+ edit rights for later tickets; not a sidebar link. */
   resultsStatus: ["TEACHER", "ADMIN", "SUPER_ADMIN"],
@@ -35,6 +38,12 @@ export const SECTION_LINKS: readonly SectionLink[] = [
     label: "Student directory",
     description: "Find students, view history, and record status and results.",
     href: "/students",
+  },
+  {
+    section: "hsuEnrollment",
+    label: "HSU enrollment",
+    description: "See who still has to be enrolled on HSU, and tick them off.",
+    href: "/enrollment",
   },
   {
     section: "termsCourses",
@@ -84,6 +93,11 @@ export function canAccess(role: StaffRole, section: Section): boolean {
 /** Only Super Admins edit a student's profile fields. */
 export function canEditStudentProfile(role: StaffRole): boolean {
   return role === "SUPER_ADMIN";
+}
+
+/** Teachers, Admins and Super Admins mark students as enrolled on HSU and tell them (Slice 7). */
+export function canMarkEnrolled(role: StaffRole): boolean {
+  return canAccess(role, "resultsStatus");
 }
 
 /** Only Admins and Super Admins resolve "I already have a scholarship" (SPONSORSHIP_CLAIM_MISMATCH) flags. */

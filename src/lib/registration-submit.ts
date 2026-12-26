@@ -31,24 +31,32 @@ export function newEditToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
+/** What decides about a registration, read under its lock. */
+export type LockedRegistration = { paymentStatus: PaymentStatus; amountDue: number; enrolledOnHsuAt: Date | null };
+
 /**
- * Locks a registration until the transaction ends and reads its payment as it is now; null when the
- * registration is gone. Approving, editing and cancelling all take this lock before they write, so
- * one that started from an older copy can't undo the other.
+ * Locks a registration until the transaction ends and reads its payment and HSU mark as they are now;
+ * null when the registration is gone. Approving, marking, editing and cancelling all take this lock
+ * before they write, so one that started from an older copy can't undo the other.
  */
-export async function lockRegistration(
-  tx: Prisma.TransactionClient,
-  registrationId: string,
-): Promise<{ paymentStatus: PaymentStatus; amountDue: number } | null> {
-  const [locked] = await tx.$queryRaw<{ paymentStatus: PaymentStatus; amountDue: number }[]>`
-    SELECT "paymentStatus"::text, "amountDue" FROM "Registration" WHERE "id" = ${registrationId} FOR UPDATE`;
+export async function lockRegistration(tx: Prisma.TransactionClient, registrationId: string): Promise<LockedRegistration | null> {
+  const [locked] = await tx.$queryRaw<LockedRegistration[]>`
+    SELECT "paymentStatus"::text, "amountDue", "enrolledOnHsuAt" FROM "Registration" WHERE "id" = ${registrationId} FOR UPDATE`;
   return locked ?? null;
 }
 
 /**
+ * The same lock for several registrations, always taken in the order of their ids: two people whose
+ * lists overlap then wait for each other instead of blocking each other. Read them afterwards.
+ */
+export async function lockRegistrations(tx: Prisma.TransactionClient, registrationIds: string[]): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "Registration" WHERE "id" = ANY(${registrationIds}) ORDER BY "id" FOR UPDATE`;
+}
+
+/**
  * First step of a student's edit or cancel, inside its transaction: locks the registration and says
- * whether the edit link still works. `ended`: staff approved the receipt since the page was read.
- * `gone`: it was cancelled since.
+ * whether the edit link still works. `ended`: since the page was read, staff approved the receipt or
+ * marked the student as enrolled on HSU. `gone`: it was cancelled since.
  */
 export async function lockForStudent(
   tx: Prisma.TransactionClient,
@@ -57,7 +65,7 @@ export async function lockForStudent(
 ): Promise<"editable" | "ended" | "gone"> {
   const locked = await lockRegistration(tx, registration.id);
   if (!locked) return "gone";
-  return isEditTokenActive({ ...registration, paymentStatus: locked.paymentStatus }, now) ? "editable" : "ended";
+  return isEditTokenActive({ ...registration, ...locked }, now) ? "editable" : "ended";
 }
 
 /** For a thank-you page: the student's payment page, once staff sent the link or declined a receipt, and while it takes one; else null. */

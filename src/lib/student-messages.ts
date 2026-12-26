@@ -1,5 +1,5 @@
 import type { Prisma, StaffUser } from "@prisma/client";
-import { paymentsActor, scholarshipClaimActor } from "@/lib/admin-actor";
+import { enrollmentActor, paymentsActor, scholarshipClaimActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { readyReason, type DeclineReason } from "@/lib/decline-rules";
@@ -7,7 +7,7 @@ import { fullStudentName } from "@/lib/existing-student-rules";
 import { paymentPagePath } from "@/lib/paths";
 import { lockRegistration } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
-import { isMessageKind, messageTexts } from "@/lib/staff-message-texts";
+import { isMessageKind, messageTexts, type MessageFacts } from "@/lib/staff-message-texts";
 import {
   lastTold,
   receiptMessageKind,
@@ -38,20 +38,25 @@ export const toldMessageSelect = {
   staffUser: { select: { name: true } },
 } satisfies Prisma.StudentMessageSelect;
 
-/** Fills a message in for the box. `address` is the site's (`siteAddress()`). */
+/**
+ * Fills a message in for the box. `address` is the site's (`siteAddress()`), for the payment link;
+ * null for a message without one. `startDate` and `newToHsu` are for `enrolledOnHsu`.
+ */
 export function readyMessage({
   about,
   registration,
   address,
   reason = null,
+  startDate,
+  newToHsu,
   told,
 }: {
   about: MessageAbout;
   registration: Prisma.RegistrationGetPayload<{ select: typeof messageRegistrationSelect }>;
-  address: string;
+  address: string | null;
   reason?: DeclineReason | null;
   told: Told | null;
-}): ReadyMessage {
+} & Pick<MessageFacts, "startDate" | "newToHsu">): ReadyMessage {
   const { student, term, termCourse, amountDue, paymentToken } = registration;
   return {
     about,
@@ -61,9 +66,11 @@ export function readyMessage({
       courseNameEn: termCourse.course.nameEn,
       termLabel: term.label,
       amountDue,
-      // Only an approval can come without one, and its message has no link.
-      link: paymentToken ? address + paymentPagePath(paymentToken) : "",
+      // Without one the message has no link: an approval, or enrolled on HSU.
+      link: address && paymentToken ? address + paymentPagePath(paymentToken) : "",
       reason,
+      startDate,
+      newToHsu,
     }),
     email: student.email?.trim() || null,
     phone: student.phone?.trim() || null,
@@ -117,6 +124,7 @@ const SENT_BY: Record<StudentMessageKind, (actorId: string) => Promise<Result<St
   paymentApproved: paymentsActor,
   paymentDeclined: paymentsActor,
   noScholarship: scholarshipClaimActor,
+  enrolledOnHsu: enrollmentActor,
 };
 
 /** Messages about one receipt; the others are about the registration. */

@@ -21,6 +21,8 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.studentMessage": "Copied or opened a message to the student",
   "registration.sendPaymentLink": "Sent a payment link",
   "registration.paymentPage.receipt": "Uploaded a receipt",
+  "registration.markEnrolled": "Marked as enrolled on HSU",
+  "registration.markNotEnrolled": "Marked as not enrolled on HSU",
   "staffFlag.resolve": "Marked a result conflict as checked",
   "staffFlag.resolveScholarshipClaim": "Marked a scholarship claim as checked",
 };
@@ -30,14 +32,23 @@ export function formatStudentAuditAction(action: string): string {
   return ACTION_LABELS[action] ?? action;
 }
 
-/** What else the change history says: the reason for a decline, which leaves the receipt on "Back to review". */
+const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+/**
+ * What else the change history says: the reason for a decline, which leaves the receipt on "Back to
+ * review", and the course an HSU mark was about.
+ */
 export function studentAuditDetail(action: string, after: unknown): string | null {
-  if (action !== "registration.declineReceipt" || !after || typeof after !== "object") return null;
-  const { reviewReason, reviewMessage } = after as Record<string, unknown>;
-  return reasonText({
-    reviewReason: typeof reviewReason === "string" ? reviewReason : null,
-    reviewMessage: typeof reviewMessage === "string" ? reviewMessage : null,
-  });
+  if (!after || typeof after !== "object") return null;
+  const stored = after as Record<string, unknown>;
+  if (action === "registration.declineReceipt") {
+    return reasonText({ reviewReason: text(stored.reviewReason), reviewMessage: text(stored.reviewMessage) });
+  }
+  if (action === "registration.markEnrolled" || action === "registration.markNotEnrolled") {
+    const [course, term] = [text(stored.course), text(stored.term)];
+    return course && term && `${course} · ${term}`;
+  }
+  return null;
 }
 
 export function formatStudentAuditWhen(date: Date): string {

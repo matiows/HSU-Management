@@ -9,6 +9,7 @@ import {
   GraduationCap,
   House,
   KeyRound,
+  ListChecks,
   LogOut,
   Menu,
   Receipt,
@@ -29,6 +30,7 @@ export type ShellStaff = { name: string; email: string; role: string };
 const ICONS: Record<NavItem["key"], LucideIcon> = {
   home: House,
   studentDirectory: Contact,
+  hsuEnrollment: ListChecks,
   termsCourses: BookOpen,
   resultsStatus: Contact,
   paymentReview: Receipt,

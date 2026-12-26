@@ -1,6 +1,6 @@
 import { Prisma, type StaffUser } from "@prisma/client";
 import { db } from "@/lib/db";
-import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
+import { canAccess, canEditStudentProfile, canMarkEnrolled, canResolveScholarshipClaim } from "@/lib/permissions";
 import { fail, ok, type Result } from "@/lib/result";
 
 export const ADMINS_ONLY = "Only Admins and Super Admins can change terms, courses and settings.";
@@ -44,6 +44,15 @@ export const PAYMENTS_ONLY = "Only Assistants, Admins and Super Admins can revie
 export async function paymentsActor(actorId: string): Promise<Result<StaffUser>> {
   const actor = await db.staffUser.findUnique({ where: { id: actorId } });
   if (!actor || !actor.active || !canAccess(actor.role, "paymentReview")) return fail(PAYMENTS_ONLY);
+  return ok(actor);
+}
+
+export const ENROLLMENT_ONLY = "Only Teachers, Admins and Super Admins can mark students as enrolled on HSU.";
+
+/** The active Teacher, Admin or Super Admin marking students as enrolled on HSU, or telling them. */
+export async function enrollmentActor(actorId: string): Promise<Result<StaffUser>> {
+  const actor = await db.staffUser.findUnique({ where: { id: actorId } });
+  if (!actor || !actor.active || !canMarkEnrolled(actor.role)) return fail(ENROLLMENT_ONLY);
   return ok(actor);
 }
 

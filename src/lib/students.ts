@@ -3,6 +3,7 @@ import { isUniqueViolation, profileEditActor, resultsStatusActor, scholarshipCla
 import { auditedChange, auditedChangeIn } from "@/lib/audit";
 import { isOpen } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
+import { courseEnrollment, courseEnrollmentSelect, type CourseEnrollment } from "@/lib/enrollment";
 import {
   conflictNoteDisplay,
   conflictNoteFor,
@@ -269,6 +270,8 @@ export type StudentHistoryRow = {
   paymentState: PaymentState | null;
   /** The newest receipt, for the link to it; only roles that review payments can open it. */
   receiptId: string | null;
+  /** "Enrolled on HSU"; null where there is none to show (`courseEnrollment`). */
+  enrollment: CourseEnrollment | null;
 };
 
 /** An unresolved SPONSORSHIP_CLAIM_MISMATCH flag ("I already have a scholarship"). */
@@ -589,6 +592,8 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
             orderBy: { createdAt: "asc" },
           },
           payments: { select: { id: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
+          enrolledOnHsuBy: courseEnrollmentSelect.enrolledOnHsuBy,
+          messages: courseEnrollmentSelect.messages,
         },
       },
     },
@@ -629,6 +634,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
     feedback: feedback.get(reg.id) ?? [],
     paymentState: historyPaymentState(reg),
     receiptId: reg.payments[0]?.id ?? null,
+    enrollment: courseEnrollment(reg),
   }));
   const scholarshipClaims: StudentScholarshipClaim[] = registrations.flatMap((reg) =>
     reg.flags

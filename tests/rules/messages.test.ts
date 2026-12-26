@@ -58,6 +58,12 @@ describe("messages staff send to students", () => {
   it("the message with a reason has the sentence that is left out without one", () => {
     for (const staff of [amStaffMessages, enStaffMessages]) expect(staff.texts.paymentDeclined).toContain(` ${staff.reasonSentence}`);
   });
+
+  it("the one about HSU has the sentences that are left out or replaced", () => {
+    for (const { texts, startSentence, signInSentence } of [amStaffMessages, enStaffMessages]) {
+      expect(texts.enrolledOnHsu).toContain(` ${startSentence} ${signInSentence} `);
+    }
+  });
 });
 
 describe("a receipt that wasn't accepted (Slice 7 ticket 03, approved 26 Dec 2026)", () => {
