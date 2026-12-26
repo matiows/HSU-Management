@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { auditedLabeledChangeIn } from "@/lib/audit";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import {
   editTokenExpiry,
   emailForStore,
@@ -391,17 +391,19 @@ export type ThankYouView =
     };
 
 async function loadRegistrationByToken(token: string) {
-  return db.registration.findUnique({
-    where: { editToken: token },
-    // Students never learn who enrolled them.
-    omit: { enrolledOnHsuById: true },
-    include: {
-      student: true,
-      term: true,
-      termCourse: { include: { course: true } },
-      scholarshipApplications: true,
-    },
-  });
+  return readAtOnce((tx) =>
+    tx.registration.findUnique({
+      where: { editToken: token },
+      // Students never learn who enrolled them.
+      omit: { enrolledOnHsuById: true },
+      include: {
+        student: true,
+        term: true,
+        termCourse: { include: { course: true } },
+        scholarshipApplications: true,
+      },
+    }),
+  );
 }
 
 export async function getThankYouByToken(token: string, now = new Date()): Promise<ThankYouView> {

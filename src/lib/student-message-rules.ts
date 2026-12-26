@@ -49,14 +49,18 @@ export function receiptMessageKind({ status, newest, paymentStatus }: ReviewedRe
 /** Somebody copied the message or opened it in their email app. The site can't know whether it was sent. */
 export type Told = { at: Date; by: string };
 
-/** The last message of this kind; `since` leaves out those about an earlier review of the same receipt. */
+/** Every message that asks a student to pay. "Not paid" shows the last of them, whichever it was. */
+export const ASKED_TO_PAY: readonly StudentMessageKind[] = ["notPaidYet", "noScholarship", "paymentDeclined"];
+
+/** The last message of this kind, or of any of these; `since` leaves out those about an earlier review of the same receipt. */
 export function lastTold(
   messages: { kind: string; createdAt: Date; staffUser: { name: string } }[],
-  kind: StudentMessageKind,
+  kind: StudentMessageKind | readonly StudentMessageKind[],
   since: Date | null = null,
 ): Told | null {
+  const kinds: readonly string[] = [kind].flat();
   return messages
-    .filter((message) => message.kind === kind && (!since || message.createdAt >= since))
+    .filter((message) => kinds.includes(message.kind) && (!since || message.createdAt >= since))
     .map(({ createdAt, staffUser }) => ({ at: createdAt, by: staffUser.name }))
     .reduce<Told | null>((last, told) => (last && last.at >= told.at ? last : told), null);
 }

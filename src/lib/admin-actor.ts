@@ -1,6 +1,12 @@
 import { Prisma, type StaffUser } from "@prisma/client";
 import { db } from "@/lib/db";
-import { canAccess, canEditStudentProfile, canMarkEnrolled, canResolveScholarshipClaim } from "@/lib/permissions";
+import {
+  canAccess,
+  canCancelRegistration,
+  canEditStudentProfile,
+  canMarkEnrolled,
+  canResolveScholarshipClaim,
+} from "@/lib/permissions";
 import { fail, ok, type Result } from "@/lib/result";
 
 export const ADMINS_ONLY = "Only Admins and Super Admins can change terms, courses and settings.";
@@ -47,6 +53,15 @@ export async function paymentsActor(actorId: string): Promise<Result<StaffUser>>
   return ok(actor);
 }
 
+export const CANCEL_ONLY = "Only Assistants, Admins and Super Admins can cancel a registration.";
+
+/** The active Assistant, Admin or Super Admin cancelling a registration, or telling the student. */
+export async function cancelActor(actorId: string): Promise<Result<StaffUser>> {
+  const actor = await db.staffUser.findUnique({ where: { id: actorId } });
+  if (!actor || !actor.active || !canCancelRegistration(actor.role)) return fail(CANCEL_ONLY);
+  return ok(actor);
+}
+
 export const ENROLLMENT_ONLY = "Only Teachers, Admins and Super Admins can mark students as enrolled on HSU.";
 
 /** The active Teacher, Admin or Super Admin marking students as enrolled on HSU, or telling them. */
@@ -58,6 +73,16 @@ export async function enrollmentActor(actorId: string): Promise<Result<StaffUser
 
 export function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+/** The row is gone: somebody deleted it while this was on its way. */
+export function isMissingRecord(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
+/** Something this row belongs to is gone, e.g. the student of a new registration. */
+export function isMissingParent(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
 }
 
 export type Direction = "up" | "down";

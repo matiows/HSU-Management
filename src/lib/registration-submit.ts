@@ -5,6 +5,7 @@ import { isReceiptTempPath } from "@/lib/file-rules";
 import { isEditTokenActive, type EditTokenRegistration } from "@/lib/new-student-rules";
 import { paymentPagePath } from "@/lib/paths";
 import { takesReceipt } from "@/lib/payment-rules";
+import { conflictNoteStart } from "@/lib/result-conflict-rules";
 import { getSettings } from "@/lib/settings";
 import { storageBucket, type StoredFileMetadata } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase";
@@ -66,6 +67,14 @@ export async function lockForStudent(
   const locked = await lockRegistration(tx, registration.id);
   if (!locked) return "gone";
   return isEditTokenActive({ ...registration, ...locked }, now) ? "editable" : "ended";
+}
+
+/**
+ * Locks every course of a student, for a change that looks at more than one of them (a result, which
+ * raises flags about later courses). Read them again afterwards: a cancel may have come first.
+ */
+export async function lockStudentRegistrations(tx: Prisma.TransactionClient, studentId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "Registration" WHERE "studentId" = ${studentId} ORDER BY "id" FOR UPDATE`;
 }
 
 /** For a thank-you page: the student's payment page, once staff sent the link or declined a receipt, and while it takes one; else null. */
@@ -173,12 +182,20 @@ export async function receiptRows(tx: Prisma.TransactionClient, registrationId: 
   };
 }
 
-/** Deletes a registration's payment, file and scholarship rows and the messages remembered for it (cancel). */
+/**
+ * Deletes everything that belongs to a registration before the registration itself (cancel): its
+ * payment, file and scholarship rows, the messages remembered for it, and its flags, also those on
+ * another course that say this one no longer fits the result there.
+ */
 export async function deleteRegistrationRows(
   tx: Prisma.TransactionClient,
   input: { registrationId: string; paymentIds: string[]; fileIds: string[]; scholarshipIds: string[] },
 ) {
-  await tx.studentMessage.deleteMany({ where: { registrationId: input.registrationId } });
+  const { registrationId } = input;
+  await tx.staffFlag.deleteMany({
+    where: { OR: [{ registrationId }, { type: "RESULT_CONFLICT", note: { startsWith: conflictNoteStart(registrationId) } }] },
+  });
+  await tx.studentMessage.deleteMany({ where: { registrationId } });
   if (input.paymentIds.length) {
     await tx.paymentSubmission.deleteMany({ where: { id: { in: input.paymentIds } } });
   }

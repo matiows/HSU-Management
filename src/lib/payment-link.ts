@@ -45,10 +45,12 @@ export async function sendPaymentLink(
   const actor = await scholarshipClaimActor(actorId);
   if (!actor.ok) return fail(PAYMENT_LINK_ONLY);
 
-  const flag = await db.staffFlag.findUnique({
-    where: { id: flagId },
-    select: { type: true, registrationId: true, registration: { select: { studentId: true } } },
-  });
+  const flag = await readAtOnce((tx) =>
+    tx.staffFlag.findUnique({
+      where: { id: flagId },
+      select: { type: true, registrationId: true, registration: { select: { studentId: true } } },
+    }),
+  );
   if (flag?.type !== "SPONSORSHIP_CLAIM_MISMATCH") return fail(CLAIM_NOT_FOUND);
   const { registrationId } = flag;
   const { studentId } = flag.registration;

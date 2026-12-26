@@ -236,10 +236,13 @@ export const amStaffMessages = {
     paymentApproved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።",
     paymentDeclined:
       "ሰላም {name}፣ ለ{course} ({term}) የላኩት የክፍያ ደረሰኝ ተቀባይነት አላገኘም። ምክንያት፦ {reason} አዲስ የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
+    notPaidYet:
+      "ሰላም {name}፣ ለ{course} ({term}) ተመዝግበዋል፣ ክፍያዎ ግን ገና አልደረሰንም። {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
     noScholarship:
       "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣ ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
     enrolledOnHsu:
       "ሰላም {name}፣ ለ{course} ({term}) በHSU ተመዝግበዋል። ኮርሱ በ{date} ይጀምራል። ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦ https://learn.holysophia.net",
+    registrationCancelled: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።",
   },
   /** Left out of `enrolledOnHsu` once the term has started. */
   startSentence: "ኮርሱ በ{date} ይጀምራል።",

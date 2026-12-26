@@ -1,6 +1,7 @@
 import type { Prisma, StaffUser } from "@prisma/client";
-import { enrollmentActor, paymentsActor, scholarshipClaimActor } from "@/lib/admin-actor";
+import { cancelActor, enrollmentActor, paymentsActor, scholarshipClaimActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
+import { staffCancelled } from "@/lib/cancelled-registrations";
 import { db, readAtOnce } from "@/lib/db";
 import { readyReason, type DeclineReason } from "@/lib/decline-rules";
 import { fullStudentName } from "@/lib/existing-student-rules";
@@ -125,8 +126,10 @@ export async function receiptMessage(actorId: string, receiptId: string, address
 const SENT_BY: Record<StudentMessageKind, (actorId: string) => Promise<Result<StaffUser>>> = {
   paymentApproved: paymentsActor,
   paymentDeclined: paymentsActor,
+  notPaidYet: paymentsActor,
   noScholarship: scholarshipClaimActor,
   enrolledOnHsu: enrollmentActor,
+  registrationCancelled: cancelActor,
 };
 
 /** Messages about one receipt; the others are about the registration. */
@@ -148,6 +151,8 @@ export async function recordStudentMessage(
   const actor = await SENT_BY[kind](actorId);
   if (!actor.ok) return actor;
 
+  if (kind === "registrationCancelled") return recordCancelledMessage(actor.value.id, registrationId);
+
   return db.$transaction(async (tx) => {
     // With the lock, a cancel at the same moment either takes this row along or comes first.
     if (!(await lockRegistration(tx, registrationId))) return fail(REGISTRATION_CANCELLED);
@@ -165,6 +170,24 @@ export async function recordStudentMessage(
           result: undefined,
         };
       },
+    );
+    return ok({ studentId });
+  });
+}
+
+/**
+ * The message about a cancelled registration has no registration to be kept with: it is only a line in
+ * the student's change history, where `cancelledMessage` finds it again.
+ */
+async function recordCancelledMessage(staffUserId: string, registrationId: string): Promise<Result<{ studentId: string }>> {
+  return db.$transaction(async (tx) => {
+    const cancelled = await staffCancelled(tx, registrationId);
+    if (!cancelled || !(await tx.student.count({ where: { id: cancelled.studentId } }))) return fail(UNKNOWN_MESSAGE);
+    const { studentId } = cancelled;
+    await auditedChangeIn(
+      tx,
+      { staffUserId, action: "registration.studentMessage", entityType: "Registration", entityId: registrationId },
+      async () => ({ before: { studentId }, after: { studentId, message: "registrationCancelled" }, result: undefined }),
     );
     return ok({ studentId });
   });

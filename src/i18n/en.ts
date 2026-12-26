@@ -225,10 +225,14 @@ export const enStaffMessages: StaffMessages = {
     paymentApproved: "Hello {name}, your payment for {course} ({term}) is confirmed. Thank you.",
     paymentDeclined:
       "Hello {name}, the receipt you sent for {course} ({term}) wasn't accepted. Reason: {reason} Upload a new receipt screenshot with this link: {link}",
+    notPaidYet:
+      "Hello {name}, you're registered for {course} ({term}), but we haven't received your payment yet. Pay {amount} birr and upload a receipt screenshot with this link: {link}",
     noScholarship:
       "Hello {name}, you told us you have a scholarship for {course} ({term}), but we couldn't find it in our records. To continue your registration, pay {amount} birr and upload a receipt screenshot with this link: {link} If you think this is a mistake, contact us.",
     enrolledOnHsu:
       "Hello {name}, you're enrolled in {course} ({term}) on HSU. The course starts on {date}. Sign in here to find it: https://learn.holysophia.net",
+    registrationCancelled:
+      "Hello {name}, your registration for {course} ({term}) has been cancelled. If you have any questions, contact us.",
   },
   startSentence: "The course starts on {date}.",
   signInSentence: "Sign in here to find it:",

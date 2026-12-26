@@ -47,6 +47,9 @@ export type MessageFacts = {
   newToHsu?: boolean;
 };
 
+/** Not about a payment, so their subject is the course. */
+const ABOUT_THE_COURSE: readonly StudentMessageKind[] = ["enrolledOnHsu", "registrationCancelled"];
+
 /** A message in both languages, filled in. */
 export function messageTexts(kind: StudentMessageKind, facts: MessageFacts): Record<Lang, MessageText> {
   const text = (lang: Lang): MessageText => {
@@ -58,7 +61,7 @@ export function messageTexts(kind: StudentMessageKind, facts: MessageFacts): Rec
     if (!facts.startDate) body = body.replace(` ${texts.startSentence}`, "");
     if (facts.newToHsu) body = body.replace(texts.signInSentence, texts.signInSentenceNewToHsu);
     return {
-      subject: kind === "enrolledOnHsu" ? fillText(texts.courseSubject, { course }) : texts.subject,
+      subject: ABOUT_THE_COURSE.includes(kind) ? fillText(texts.courseSubject, { course }) : texts.subject,
       body: fillText(body, {
         name: facts.name,
         course,

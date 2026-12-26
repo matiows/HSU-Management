@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isMessageKind, messageTexts } from "@/lib/staff-message-texts";
 import {
+  ASKED_TO_PAY,
   alreadyToldText,
   lastTold,
   mailtoHref,
@@ -95,6 +96,41 @@ describe("message 2: the receipt was declined", () => {
   });
 });
 
+describe("message 3: not paid yet", () => {
+  it("word for word, in both languages", () => {
+    const { am, en } = messageTexts("notPaidYet", facts);
+    expect(am).toEqual({
+      subject: "የኮርስ ክፍያ · St. Philip College",
+      body:
+        "ሰላም Mulu Bekele Ayele፣ ለሳይንስ እና ሃይማኖት (2026-2027: Spring 1 (1-2/2027)) ተመዝግበዋል፣ ክፍያዎ ግን ገና አልደረሰንም። " +
+        "1,600 ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ https://college.example/register/payment/s3cret_-x",
+    });
+    expect(en).toEqual({
+      subject: "Course payment · St. Philip College",
+      body:
+        "Hello Mulu Bekele Ayele, you're registered for Science and Religion (2026-2027: Spring 1 (1-2/2027)), " +
+        "but we haven't received your payment yet. Pay 1,600 birr and upload a receipt screenshot with this link: " +
+        "https://college.example/register/payment/s3cret_-x",
+    });
+  });
+});
+
+describe("message 6: the registration was cancelled by staff", () => {
+  it("word for word, in both languages; about the course, so without a link, an amount or a reason", () => {
+    const { am, en } = messageTexts("registrationCancelled", { ...facts, link: "", amountDue: 0 });
+    expect(am).toEqual({
+      subject: "ሳይንስ እና ሃይማኖት · St. Philip College",
+      body: "ሰላም Mulu Bekele Ayele፣ ለሳይንስ እና ሃይማኖት (2026-2027: Spring 1 (1-2/2027)) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።",
+    });
+    expect(en).toEqual({
+      subject: "Science and Religion · St. Philip College",
+      body:
+        "Hello Mulu Bekele Ayele, your registration for Science and Religion (2026-2027: Spring 1 (1-2/2027)) has been cancelled. " +
+        "If you have any questions, contact us.",
+    });
+  });
+});
+
 describe("message 5: enrolled on HSU (approved 26 Dec 2026)", () => {
   const start = {
     am: "ሰላም Mulu Bekele Ayele፣ ለሳይንስ እና ሃይማኖት (2026-2027: Spring 1 (1-2/2027)) በHSU ተመዝግበዋል።",
@@ -133,7 +169,7 @@ describe("message 5: enrolled on HSU (approved 26 Dec 2026)", () => {
   });
 
   it("the other messages know nothing of a start date or HSU", () => {
-    for (const kind of ["paymentApproved", "paymentDeclined", "noScholarship"] as const) {
+    for (const kind of ["paymentApproved", "paymentDeclined", "notPaidYet", "noScholarship", "registrationCancelled"] as const) {
       expect(messageTexts(kind, { ...facts, startDate: "4 Jan 2027", newToHsu: true })).toEqual(messageTexts(kind, facts));
     }
   });
@@ -182,6 +218,18 @@ describe("told or not told yet", () => {
     expect(lastTold([], "paymentDeclined")).toBeNull();
   });
 
+  it("of several kinds, takes the last of any: whatever asked them to pay", () => {
+    const messages = [
+      sent("noScholarship", at("08:00"), "Link"),
+      sent("notPaidYet", at("09:00"), "Reminder"),
+      sent("enrolledOnHsu", at("10:00"), "Not about paying"),
+    ];
+    expect(ASKED_TO_PAY).toEqual(["notPaidYet", "noScholarship", "paymentDeclined"]);
+    expect(lastTold(messages, ASKED_TO_PAY)).toEqual({ at: at("09:00"), by: "Reminder" });
+    expect(lastTold([...messages, sent("paymentDeclined", at("11:00"), "Declined")], ASKED_TO_PAY)).toEqual({ at: at("11:00"), by: "Declined" });
+    expect(lastTold([messages[2]], ASKED_TO_PAY)).toBeNull();
+  });
+
   it("a message about something else, or about an earlier review, doesn't count", () => {
     const messages = [sent("paymentDeclined", at("08:00"))];
     expect(lastTold(messages, "paymentApproved")).toBeNull();
@@ -207,7 +255,7 @@ describe("told or not told yet", () => {
   });
 
   it("only knows the messages that exist", () => {
-    expect(["paymentApproved", "paymentDeclined", "noScholarship", "enrolledOnHsu"].every(isMessageKind)).toBe(true);
+    expect(["paymentApproved", "paymentDeclined", "notPaidYet", "noScholarship", "enrolledOnHsu", "registrationCancelled"].every(isMessageKind)).toBe(true);
     for (const other of ["", "toString", "__proto__", "subject", "lessThanFee"]) expect(isMessageKind(other), other).toBe(false);
   });
 });

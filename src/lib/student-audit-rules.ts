@@ -1,4 +1,6 @@
+import type { PaymentStatus } from "@prisma/client";
 import { formatAddis } from "@/lib/catalog-rules";
+import { PAYMENT_STATE_LABELS, paymentState } from "@/lib/payment-rules";
 import { reasonText } from "@/lib/staff-message-texts";
 
 export const STUDENT_HISTORY_PAGE_SIZE = 20;
@@ -15,6 +17,7 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.newForm.cancel": "Cancelled New-form registration",
   "registration.existingForm.edit": "Edited Existing-form registration",
   "registration.existingForm.cancel": "Cancelled Existing-form registration",
+  "registration.staffCancel": "Cancelled a registration",
   "registration.approveReceipt": "Approved a receipt",
   "registration.declineReceipt": "Declined a receipt",
   "registration.backToReview": "Put a receipt back to review",
@@ -34,21 +37,37 @@ export function formatStudentAuditAction(action: string): string {
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
+const fields = (value: unknown): Record<string, unknown> => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});
+
+const courseText = ({ course, term }: Record<string, unknown>): string | null =>
+  text(course) && text(term) && `${course} · ${term}`;
+
 /**
  * What else the change history says: the reason for a decline, which leaves the receipt on "Back to
- * review", and the course an HSU mark was about.
+ * review", the course an HSU mark was about, and everything about a registration that staff
+ * cancelled: nothing else is left of it.
  */
-export function studentAuditDetail(action: string, after: unknown): string | null {
-  if (!after || typeof after !== "object") return null;
-  const stored = after as Record<string, unknown>;
+export function studentAuditDetail(action: string, after: unknown, before?: unknown): string | null {
+  const stored = fields(after);
   if (action === "registration.declineReceipt") {
     return reasonText({ reviewReason: text(stored.reviewReason), reviewMessage: text(stored.reviewMessage) });
   }
-  if (action === "registration.markEnrolled" || action === "registration.markNotEnrolled") {
-    const [course, term] = [text(stored.course), text(stored.term)];
-    return course && term && `${course} · ${term}`;
+  if (action === "registration.markEnrolled" || action === "registration.markNotEnrolled") return courseText(stored);
+  if (action === "registration.staffCancel") {
+    const gone = fields(before);
+    const reason = text(stored.reason);
+    return [courseText(gone), reason && `Reason: ${reason}`, cancelledStanding(gone)].filter(Boolean).join("\n") || null;
   }
   return null;
+}
+
+/** How a cancelled registration stood, e.g. "Receipt declined · 2 receipts deleted · Was enrolled on HSU". */
+function cancelledStanding({ paymentStatus, receipts, enrolledOnHsuAt }: Record<string, unknown>): string {
+  const state = PAYMENT_STATE_LABELS[paymentState(paymentStatus as PaymentStatus)];
+  const count = Number(receipts) || 0;
+  return [state, count > 0 && `${count} receipt${count === 1 ? "" : "s"} deleted`, enrolledOnHsuAt && "Was enrolled on HSU"]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function formatStudentAuditWhen(date: Date): string {

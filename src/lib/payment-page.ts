@@ -1,5 +1,5 @@
 import { auditedLabeledChangeIn } from "@/lib/audit";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import { fullStudentName } from "@/lib/existing-student-rules";
 import { paymentPageState, takesReceipt, type PaymentPageState } from "@/lib/payment-rules";
 import {
@@ -23,18 +23,20 @@ const PAYMENT_PAGE_ACTOR_LABEL = "Payment page";
 
 async function loadByToken(token: string) {
   if (!token) return null;
-  return db.registration.findUnique({
-    where: { paymentToken: token },
-    select: {
-      id: true,
-      studentId: true,
-      paymentStatus: true,
-      amountDue: true,
-      student: { select: { firstName: true, middleName: true, lastName: true } },
-      term: { select: { label: true, startsOn: true, endsOn: true } },
-      termCourse: { select: { course: { select: { code: true, nameAm: true, nameEn: true } } } },
-    },
-  });
+  return readAtOnce((tx) =>
+    tx.registration.findUnique({
+      where: { paymentToken: token },
+      select: {
+        id: true,
+        studentId: true,
+        paymentStatus: true,
+        amountDue: true,
+        student: { select: { firstName: true, middleName: true, lastName: true } },
+        term: { select: { label: true, startsOn: true, endsOn: true } },
+        termCourse: { select: { course: { select: { code: true, nameAm: true, nameEn: true } } } },
+      },
+    }),
+  );
 }
 
 export type PaymentPageView =

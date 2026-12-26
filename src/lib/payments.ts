@@ -220,20 +220,24 @@ export type ReceiptDetails = NonNullable<Awaited<ReturnType<typeof getReceipt>>>
 export async function receiptFileLink(actorId: string, receiptId: string): Promise<Result<string>> {
   const actor = await paymentsActor(actorId);
   if (!actor.ok) return actor;
-  const receipt = await db.paymentSubmission.findUnique({
-    where: { id: receiptId },
-    select: { receiptFile: { select: { bucket: true, path: true } } },
-  });
+  const receipt = await readAtOnce((tx) =>
+    tx.paymentSubmission.findUnique({
+      where: { id: receiptId },
+      select: { receiptFile: { select: { bucket: true, path: true } } },
+    }),
+  );
   const link = receipt && (await createDownloadLink(receipt.receiptFile));
   return link?.ok ? link : fail(FILE_NOT_FOUND);
 }
 
-/** The registration a receipt belongs to; null when it is gone (the student cancelled). */
+/** The registration a receipt belongs to; null when it is gone (cancelled). */
 async function ownerOf(receiptId: string) {
-  const receipt = await db.paymentSubmission.findUnique({
-    where: { id: receiptId },
-    select: { registrationId: true, registration: { select: { studentId: true } } },
-  });
+  const receipt = await readAtOnce((tx) =>
+    tx.paymentSubmission.findUnique({
+      where: { id: receiptId },
+      select: { registrationId: true, registration: { select: { studentId: true } } },
+    }),
+  );
   return receipt && { registrationId: receipt.registrationId, studentId: receipt.registration.studentId };
 }
 

@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { auditedLabeledChangeIn } from "@/lib/audit";
 import { windowState } from "@/lib/catalog-rules";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import {
   loadExistingContext,
   pickStateFromContext,
@@ -38,20 +38,22 @@ const AUTO_RESOLVE_NOTE = "Unticked by the student on the Existing student form.
 
 async function loadByToken(token: string) {
   if (!token) return null;
-  const registration = await db.registration.findUnique({
-    where: { editToken: token },
-    // Students never learn who enrolled them.
-    omit: { enrolledOnHsuById: true },
-    include: {
-      student: true,
-      term: { include: { termCourses: { select: { id: true } } } },
-      termCourse: { include: { course: true } },
-      // Never the reasons for a decline: students don't read them.
-      payments: { select: { status: true } },
-      scholarshipApplications: { include: { courses: true } },
-      flags: true,
-    },
-  });
+  const registration = await readAtOnce((tx) =>
+    tx.registration.findUnique({
+      where: { editToken: token },
+      // Students never learn who enrolled them.
+      omit: { enrolledOnHsuById: true },
+      include: {
+        student: true,
+        term: { include: { termCourses: { select: { id: true } } } },
+        termCourse: { include: { course: true } },
+        // Never the reasons for a decline: students don't read them.
+        payments: { select: { status: true } },
+        scholarshipApplications: { include: { courses: true } },
+        flags: true,
+      },
+    }),
+  );
   return registration && { ...registration, term: await withWindow(registration.term) };
 }
 
@@ -440,7 +442,6 @@ export async function cancelExistingFormByToken(token: string, now = new Date())
         entityId: registration.id,
       },
       async (inner) => {
-        await inner.staffFlag.deleteMany({ where: { registrationId: registration.id } });
         await deleteRegistrationRows(inner, {
           registrationId: registration.id,
           paymentIds: receipts.paymentIds,

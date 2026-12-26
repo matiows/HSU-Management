@@ -131,6 +131,21 @@ describe("new to HSU: needs an account there first", () => {
   });
 });
 
+describe("new to HSU after a cancelled registration (ticket 05)", () => {
+  const registration = (enrolledOnHsuAt: Date | null = null) =>
+    ({ choice: "NEW_STUDENT", result: "UNSET", enrolledOnHsuAt, term: { startsOn: spring1.startsOn } }) as const;
+
+  it("not once they were marked as enrolled in a registration that staff cancelled since", () => {
+    expect(isNewToHsu("NEW_FORM", registration(), [], [addis("2027-01-05")])).toBe(false);
+    expect(isNewToHsu("NEW_FORM", registration(addis("2027-01-20")), [], [addis("2027-01-05")])).toBe(false);
+  });
+
+  it("still, when the cancelled one was marked after this one: the message about this one stays the same", () => {
+    expect(isNewToHsu("NEW_FORM", registration(addis("2027-01-05")), [], [addis("2027-01-20")])).toBe(true);
+    expect(isNewToHsu("NEW_FORM", registration(), [], [])).toBe(true);
+  });
+});
+
 describe("who marked a student, and when", () => {
   it("in Addis Ababa time", () => {
     expect(markedText({ by: { name: "Sara Test" }, at: addis("2027-01-03", "16:05") })).toBe("Marked by Sara Test, 3 Jan 2027, 4:05 PM");

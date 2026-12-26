@@ -2,6 +2,8 @@ import type { StaffRole } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
   canAccess,
+  canCancelRegistration,
+  canDeleteStudent,
   canEditStudentProfile,
   canMarkEnrolled,
   canResolveScholarshipClaim,
@@ -86,5 +88,12 @@ describe("role permissions", () => {
     expect(canResolveScholarshipClaim("SUPER_ADMIN")).toBe(true);
     expect(canResolveScholarshipClaim("TEACHER")).toBe(false);
     expect(canResolveScholarshipClaim("ASSISTANT")).toBe(false);
+  });
+
+  it("whoever reviews payments cancels registrations; only Admins and Super Admins delete a student with it", () => {
+    for (const role of ["ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) expect(canCancelRegistration(role)).toBe(true);
+    expect(canCancelRegistration("TEACHER")).toBe(false);
+    for (const role of ["ADMIN", "SUPER_ADMIN"] as const) expect(canDeleteStudent(role)).toBe(true);
+    for (const role of ["TEACHER", "ASSISTANT"] as const) expect(canDeleteStudent(role)).toBe(false);
   });
 });

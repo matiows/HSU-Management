@@ -105,6 +105,16 @@ export function canResolveScholarshipClaim(role: StaffRole): boolean {
   return role === "ADMIN" || role === "SUPER_ADMIN";
 }
 
+/** Whoever reviews payments cancels a registration that is never paid (Slice 7). */
+export function canCancelRegistration(role: StaffRole): boolean {
+  return canAccess(role, "paymentReview");
+}
+
+/** "Also delete this student (fake or test entry)", while cancelling their registration. */
+export function canDeleteStudent(role: StaffRole): boolean {
+  return role === "ADMIN" || role === "SUPER_ADMIN";
+}
+
 export function sectionsFor(role: StaffRole): SectionLink[] {
   return SECTION_LINKS.filter((link) => canAccess(role, link.section));
 }

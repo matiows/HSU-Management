@@ -29,6 +29,40 @@ describe("change history of the mark “enrolled on HSU” (Slice 7 ticket 04)",
   });
 });
 
+describe("change history of a registration that staff cancelled (Slice 7 ticket 05)", () => {
+  const CANCEL = "registration.staffCancel";
+  const before = {
+    course: "Bible Study",
+    term: "2026-2027: Spring 1 (1-2/2027)",
+    paymentStatus: "DECLINED",
+    receipts: 2,
+    enrolledOnHsuAt: "2027-01-03T08:00:00.000Z",
+  };
+  const after = { cancelled: true, reason: "Never paid.\nNo answer to 3 messages." };
+
+  it("says which course, why, and how it stood", () => {
+    expect(formatStudentAuditAction(CANCEL)).toBe("Cancelled a registration");
+    expect(studentAuditDetail(CANCEL, after, before)).toBe(
+      "Bible Study · 2026-2027: Spring 1 (1-2/2027)\nReason: Never paid.\nNo answer to 3 messages.\n" +
+        "Receipt declined · 2 receipts deleted · Was enrolled on HSU",
+    );
+  });
+
+  it("without receipts, and not enrolled", () => {
+    expect(studentAuditDetail(CANCEL, after, { ...before, paymentStatus: "NOT_SUBMITTED", receipts: 0, enrolledOnHsuAt: null })).toBe(
+      "Bible Study · 2026-2027: Spring 1 (1-2/2027)\nReason: Never paid.\nNo answer to 3 messages.\nNot paid",
+    );
+    expect(studentAuditDetail(CANCEL, after, { ...before, receipts: 1, enrolledOnHsuAt: null })).toContain("\nReceipt declined · 1 receipt deleted");
+  });
+
+  it("an entry it can't read is left without a detail, never an error", () => {
+    for (const odd of [null, "text", {}, { course: 5 }]) {
+      expect(studentAuditDetail(CANCEL, odd, odd)).toBeNull();
+      expect(studentAuditDetail(CANCEL, after, odd)).toBe("Reason: Never paid.\nNo answer to 3 messages.");
+    }
+  });
+});
+
 describe("change history labels for the payment link (Slice 7)", () => {
   it("names who sent the link and where the receipt came from", () => {
     expect(formatStudentAuditAction("registration.sendPaymentLink")).toBe("Sent a payment link");
