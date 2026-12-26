@@ -1187,7 +1187,8 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   because payment may take time. The site only stores the tick; nothing changes
   on HSU. It has its own page in the menu, "HSU enrollment", not a filter in the
   Student directory. It opens on the running term until its halfway day, then on the
-  next term; staff can pick any term. Once a student is ticked, staff get a ready message to tell
+  next term; staff can pick any term. A line says when students still wait in the
+  term right before that one, never for older terms. Once a student is ticked, staff get a ready message to tell
   them.
 - **Cancelling a student who is enrolled on HSU** (never paid): allowed, with a
   warning: "This student is enrolled on HSU. Remove them there too." Refused

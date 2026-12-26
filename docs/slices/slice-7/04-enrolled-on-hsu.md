@@ -13,6 +13,9 @@ instead of a filter in the Student directory)
 - [ ] Opens on the running term until its halfway day, and from then on the next term
       (owner, 26 Dec 2026: the term registration is for). Between two terms: the next
       one. Any term can be picked. Tabs "Not enrolled" with the count, and "Enrolled".
+- [ ] When students still wait in the term right before the one the page opens on, a line at
+      the top says so ("2 students are still waiting in Spring 1") and opens that term.
+      Never for a term further back (owner, 26 Dec 2026).
 - [ ] "Not enrolled": every registration made through a student form that isn't ticked
       yet, oldest first, with course, payment state, phone, email, and "New to HSU"
       where they need an account there first. Past courses added by staff or imported aren't
