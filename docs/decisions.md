@@ -59,6 +59,11 @@ ask, don't assume. When a new decision is made, add it here.
 
 ### Opening registration (Slice 2)
 
+> **Changing** (owner, 26 Dec 2026; not built yet): terms will open by
+> themselves, at a different time for each form. See **Next term opens
+> automatically** at the end of this file. Until it is built, the text below
+> describes the live behaviour.
+
 - Each term has an optional opening window: "opens at" and "closes at"
   (Gregorian calendar, Addis Ababa time). Open whenever now is inside the
   window, and never past the term's halfway day (Term dates ticket 03; see
@@ -1012,3 +1017,34 @@ Spec and tickets: `docs/slices/ui-fixes/`. Built (all 10 tickets) in
   what the student was told ("stays on hold until you pay"). With a receipt:
   "Receipt uploaded, waiting for review" and "Not on hold: they paid".
 - **Order:** these fixes are built before the Term dates slice.
+
+## Next term opens automatically (owner, 26 Dec 2026)
+
+Spec and tickets: `docs/slices/auto-opening/`. Not built yet.
+
+Why: the registration link may be shared early, and it shouldn't lead to a
+closed form because nobody scheduled the next term.
+
+- **New students:** the next term opens at 12:00 AM the day after the current
+  term's halfway day (Spring 1 2027 closes 1 Feb → Spring 3 opens 2 Feb).
+- **Existing students:** it opens at 12:00 AM one week before the term starts
+  (Spring 3 2027 starts 1 Mar → 22 Feb). The current term is still running
+  then, so some register before their result is known; the result-conflict
+  warning covers a result that doesn't fit.
+- Until then, existing students see the date their registration opens, plus
+  the support contacts.
+- Both forms always show when the term starts, also with one open term.
+- Both forms still close at the term's halfway day.
+- Spring 1 2027 is opened by an Admin once Payments is ready; automatic
+  opening starts with Spring 3 2027.
+- "Open now" and "Close now" act on both forms. A term closed by hand doesn't
+  open again by itself.
+- Closing a term early doesn't move the next term's opening: it stays the day
+  after the halfway day.
+- Automatic times follow when the dates they depend on change. Times an Admin
+  set by hand stay as they are.
+- An Admin can turn automatic opening off for a term. It is off for Spring 1
+  2027 and earlier, so nothing opens when this is deployed.
+- New students also see the opening date when their form is closed and an
+  opening is planned.
+- Built before Payments (owner's choice).

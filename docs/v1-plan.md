@@ -88,9 +88,14 @@ on `127.0.0.1` / `localhost`.
   26 Dec 2026: labels written by the site, required term dates, one term order
   everywhere, registration closes by halfway. Spec and tickets in
   `docs/slices/term-dates/`. Production has migration `required_term_dates`.
-  The live site has had no terms since 19 Dec 2026 (deleted at the owner's
-  request); an Admin adds them with their real dates.
-- **Next:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
+  The live site has 17 terms since 26 Dec 2026, `2025-2026: Fall 3` to
+  `2027-2028: Summer 3` (fee 1600, all three courses, registration closed).
+  Dates from Spring 1 2027 on, and the end of Fall 3 2026, come from HSU's
+  calendar. The six terms before Fall 3 2026, and its start date, are
+  estimates from the calendar's pattern: check them in Populi.
+- **Next:** Next term opens automatically (owner, 26 Dec 2026), 2 tickets in
+  `docs/slices/auto-opening/`; needed live by 2 Feb 2027.
+- **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
   January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
