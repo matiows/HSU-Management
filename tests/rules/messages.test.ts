@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { am } from "@/i18n/am";
-import { en } from "@/i18n/en";
+import { am, amStaffMessages } from "@/i18n/am";
+import { en, enStaffMessages } from "@/i18n/en";
 import { DEFAULT_LANG, fillText, getMessages, otherLang, parseLang } from "@/i18n";
 
 function flatten(obj: object, prefix = ""): Record<string, unknown> {
@@ -40,6 +40,39 @@ describe("student-facing text", () => {
   });
 });
 
+describe("messages staff send to students", () => {
+  it("exist in both languages, and none is empty", () => {
+    const [amFlat, enFlat] = [flatten(amStaffMessages), flatten(enStaffMessages)];
+    expect(Object.keys(amFlat).sort()).toEqual(Object.keys(enFlat).sort());
+    for (const text of [...Object.values(amFlat), ...Object.values(enFlat)]) expect(String(text).trim()).not.toBe("");
+  });
+
+  it("aren't part of the student text: student pages carry all of that in their page data", () => {
+    for (const [t, staff] of [[am, amStaffMessages], [en, enStaffMessages]] as const) {
+      const student = JSON.stringify(t);
+      for (const text of Object.values(flatten(staff.declineReasons))) expect(student).not.toContain(String(text));
+      expect(student).not.toContain(staff.reasonSentence);
+    }
+  });
+
+  it("the message with a reason has the sentence that is left out without one", () => {
+    for (const staff of [amStaffMessages, enStaffMessages]) expect(staff.texts.paymentDeclined).toContain(` ${staff.reasonSentence}`);
+  });
+
+  it("the one about HSU has the sentences that are left out or replaced", () => {
+    for (const { texts, startSentence, signInSentence } of [amStaffMessages, enStaffMessages]) {
+      expect(texts.enrolledOnHsu).toContain(` ${startSentence} ${signInSentence} `);
+    }
+  });
+});
+
+describe("a receipt that wasn't accepted (Slice 7 ticket 03, approved 26 Dec 2026)", () => {
+  it("reads word for word as approved", () => {
+    expect(am.newForm.thanks.statusDeclined).toBe("የላኩት ደረሰኝ ተቀባይነት አላገኘም።");
+    expect(en.newForm.thanks.statusDeclined).toBe("The receipt you sent wasn't accepted.");
+  });
+});
+
 describe("already registered for a term that isn't open yet (auto-opening ticket 03)", () => {
   it("names the term and the course", () => {
     const values = { term: "2026-2027: Spring 3 (3-4/2027)", course: "Bible Study" };
@@ -49,6 +82,16 @@ describe("already registered for a term that isn't open yet (auto-opening ticket
     expect(fillText(am.existingForm.blocks.registeredAhead, { ...values, course: "መጽሐፍ ቅዱስ ጥናት" })).toBe(
       "ለ2026-2027: Spring 3 (3-4/2027) አስቀድመው ተመዝግበዋል (መጽሐፍ ቅዱስ ጥናት)።",
     );
+  });
+});
+
+describe("payment page and message texts (Slice 7 ticket 02, approved 26 Dec 2026)", () => {
+  it.each([
+    [am, "የኮርስ ክፍያ", "ደረሰኙን ይላኩ", "ክፍያዎ ገና አልደረሰንም።", "ደረሰኝ ይጫኑ"],
+    [en, "Course payment", "Send receipt", "We haven't received your payment yet.", "Upload a receipt"],
+  ])("are word for word as approved", (t, title, send, unpaid, upload) => {
+    expect(t.paymentPage).toEqual({ title, send });
+    expect(t.newForm.thanks).toMatchObject({ statusUnpaid: unpaid, uploadReceipt: upload });
   });
 });
 

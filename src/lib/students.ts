@@ -1,17 +1,29 @@
 import type { CourseResult, Prisma, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
-import { isUniqueViolation, profileEditActor, resultsStatusActor, scholarshipClaimActor } from "@/lib/admin-actor";
+import {
+  isMissingParent,
+  isMissingRecord,
+  isUniqueViolation,
+  profileEditActor,
+  resultsStatusActor,
+  scholarshipClaimActor,
+} from "@/lib/admin-actor";
 import { auditedChange, auditedChangeIn } from "@/lib/audit";
 import { isOpen } from "@/lib/catalog-rules";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
+import { courseEnrollment, courseEnrollmentSelect, type CourseEnrollment } from "@/lib/enrollment";
 import {
   conflictNoteDisplay,
   conflictNoteFor,
   findResultConflicts,
   laterRegistrationIdFromNote,
 } from "@/lib/result-conflict-rules";
+import { historyPaymentState, paymentState, type PaymentState } from "@/lib/payment-rules";
+import { cancelOffer, cancelSelect, deletableWith, type CancelOffer } from "@/lib/registration-cancel";
+import { lockRegistration, lockStudentRegistrations } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import {
   formatStudentAuditAction,
+  studentAuditDetail,
   formatStudentAuditWhen,
   STUDENT_HISTORY_PAGE_SIZE,
 } from "@/lib/student-audit-rules";
@@ -34,6 +46,7 @@ import {
   type DirectoryParams,
 } from "@/lib/student-directory-rules";
 import {
+  claimNeedsPaymentLink,
   feedbackByAboutRegistration,
   noteAfterResolve,
   SCHOLARSHIP_CLAIM_LABEL,
@@ -62,10 +75,13 @@ const STUDENT_NOT_FOUND = "That student is not in the directory.";
 const REGISTRATION_NOT_FOUND = "That course history row was not found.";
 const FLAG_NOT_FOUND = "That conflict flag was not found.";
 const CLAIM_NOT_FOUND = "That scholarship claim flag was not found.";
+const CLAIM_NEEDS_LINK = "This claim has no receipt. Send the payment link instead.";
 const BAD_STATUS = "Choose a valid student status.";
 const BAD_RESULT = "Choose Not set, Passed or Failed.";
 const NO_RESULT_CHANGES = "Change at least one result first.";
 const RESULT_ROW_GONE = "One of these course history rows no longer exists. Nothing was saved. Reload the page and try again.";
+const movedNow = ({ term, termCourse }: { term: { label: string }; termCourse: { course: { nameEn: string } } }) =>
+  `This registration changed: it is for ${termCourse.course.nameEn}, ${term.label} now. Nothing was saved. Reload the page and try again.`;
 const TERM_NOT_FOUND = "That term was not found.";
 const COURSE_NOT_FOUND = "That course was not found.";
 const BATCH_NEEDS_FILTERS = "Choose both a course and a term before batch-setting results.";
@@ -105,16 +121,18 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
     result: input.result,
   };
 
-  const students = await db.student.findMany({
-    include: {
-      registrations: {
-        include: {
-          term: { select: { id: true, label: true, startsOn: true } },
-          termCourse: { include: { course: { select: { id: true, nameEn: true } } } },
+  const students = await readAtOnce((tx) =>
+    tx.student.findMany({
+      include: {
+        registrations: {
+          include: {
+            term: { select: { id: true, label: true, startsOn: true } },
+            termCourse: { include: { course: { select: { id: true, nameEn: true } } } },
+          },
         },
       },
-    },
-  });
+    }),
+  );
 
   const matched = students
     .filter((student) =>
@@ -248,6 +266,8 @@ export type StudentConflictFlag = {
 
 export type StudentHistoryRow = {
   id: string;
+  /** Goes back with a result: it is for the course in this term, and staff may change that meanwhile. */
+  termCourseId: string;
   termLabel: string;
   courseNameEn: string;
   courseCode: string;
@@ -260,6 +280,14 @@ export type StudentHistoryRow = {
   scholarshipClaimCount: number;
   /** Existing-form feedback about this course, from later registrations. */
   feedback: HistoryFeedback[];
+  /** null for past courses added by staff or imported. */
+  paymentState: PaymentState | null;
+  /** The newest receipt, for the link to it; only roles that review payments can open it. */
+  receiptId: string | null;
+  /** "Enrolled on HSU"; null where there is none to show (`courseEnrollment`). */
+  enrollment: CourseEnrollment | null;
+  /** "Cancel registration"; null where there is none (`cancelOffer`). */
+  cancel: CancelOffer | null;
 };
 
 /** An unresolved SPONSORSHIP_CLAIM_MISMATCH flag ("I already have a scholarship"). */
@@ -269,8 +297,8 @@ export type StudentScholarshipClaim = {
   label: string;
   termLabel: string;
   courseNameEn: string;
-  /** A receipt came with the registration (no receipt → on hold until they pay). */
-  hasReceipt: boolean;
+  /** Without a good receipt the registration is on hold (`claimPaymentLines`). */
+  paymentState: PaymentState;
 };
 
 export type StudentPage = {
@@ -290,6 +318,16 @@ function isCourseResult(value: string): value is CourseResult {
   return COURSE_RESULT_OPTIONS.some((option) => option.value === value);
 }
 
+/** A change to something that may be deleted at the same moment: then it fails with `gone`. */
+async function unlessDeleted<T>(gone: string, change: () => Promise<Result<T>>): Promise<Result<T>> {
+  try {
+    return await change();
+  } catch (error) {
+    if (isMissingRecord(error)) return fail(gone);
+    throw error;
+  }
+}
+
 /** Teacher+ set the student's status (one at a time). */
 export async function setStudentStatus(
   actorId: string,
@@ -304,18 +342,20 @@ export async function setStudentStatus(
   if (!student) return fail(STUDENT_NOT_FOUND);
   if (student.status === status) return ok({ studentId });
 
-  await auditedChange(
-    { staffUserId: actor.value.id, action: "student.setStatus", entityType: "Student", entityId: studentId },
-    async (tx) => {
-      const updated = await tx.student.update({ where: { id: studentId }, data: { status } });
-      return {
-        before: { status: student.status },
-        after: { status: updated.status },
-        result: { studentId },
-      };
-    },
-  );
-  return ok({ studentId });
+  return unlessDeleted(STUDENT_NOT_FOUND, async () => {
+    await auditedChange(
+      { staffUserId: actor.value.id, action: "student.setStatus", entityType: "Student", entityId: studentId },
+      async (tx) => {
+        const updated = await tx.student.update({ where: { id: studentId }, data: { status } });
+        return {
+          before: { status: student.status },
+          after: { status: updated.status },
+          result: { studentId },
+        };
+      },
+    );
+    return ok({ studentId });
+  });
 }
 
 type RegistrationInTerm = { id: string; studentId: string; term: TermStart };
@@ -377,7 +417,8 @@ async function syncResultConflictFlags(
 
 /**
  * Sets one result inside an open transaction: its own audit row (when it changed) and its
- * conflict check. Every way of setting a result goes through here.
+ * conflict check. Every way of setting a result goes through here, after `lockStudentRegistrations`:
+ * the check looks at the student's other courses, which may be cancelled at the same moment.
  */
 async function setResultIn(
   tx: Prisma.TransactionClient,
@@ -405,28 +446,40 @@ async function setResultIn(
   );
 }
 
-/** Teacher+ set pass/fail on one registration; raises or clears conflict flags. */
+/**
+ * Teacher+ set pass/fail on one registration; raises or clears conflict flags. `termCourseSeen`: the
+ * course in a term the result is about; staff may change the registration at the same moment.
+ */
 export async function setRegistrationResult(
   actorId: string,
   registrationId: string,
   result: CourseResult | string,
+  termCourseSeen?: string,
 ): Promise<Result<{ registrationId: string; studentId: string }>> {
   const actor = await resultsStatusActor(actorId);
   if (!actor.ok) return actor;
   if (!isCourseResult(result)) return fail(BAD_RESULT);
 
-  const registration = await db.registration.findUnique({ where: { id: registrationId }, include: { term: true } });
-  if (!registration) return fail(REGISTRATION_NOT_FOUND);
+  const found = await db.registration.findUnique({ where: { id: registrationId }, select: { studentId: true } });
+  if (!found) return fail(REGISTRATION_NOT_FOUND);
 
-  await db.$transaction((tx) => setResultIn(tx, actor.value.id, registration, result));
-  return ok({ registrationId, studentId: registration.studentId });
+  return db.$transaction(async (tx) => {
+    await lockStudentRegistrations(tx, found.studentId);
+    const registration = await tx.registration.findUnique({ where: { id: registrationId }, include: { term: true } });
+    if (!registration || (termCourseSeen ?? registration.termCourseId) !== registration.termCourseId) return fail(REGISTRATION_NOT_FOUND);
+    await setResultIn(tx, actor.value.id, registration, result);
+    return ok({ registrationId, studentId: registration.studentId });
+  });
 }
 
-/** Teacher+ save several results of one student together: all of them, or none. */
+/**
+ * Teacher+ save several results of one student together: all of them, or none. `termCourseId`: the
+ * course in a term that staff had in front of them.
+ */
 export async function saveStudentResults(
   actorId: string,
   studentId: string,
-  changes: { registrationId: string; result: CourseResult | string }[],
+  changes: { registrationId: string; result: CourseResult | string; termCourseId?: string }[],
 ): Promise<Result<{ saved: number }>> {
   const actor = await resultsStatusActor(actorId);
   if (!actor.ok) return actor;
@@ -439,11 +492,15 @@ export async function saveStudentResults(
   if (wanted.size === 0) return fail(NO_RESULT_CHANGES);
 
   return db.$transaction(async (tx) => {
+    await lockStudentRegistrations(tx, studentId);
     const registrations = await tx.registration.findMany({
       where: { id: { in: [...wanted.keys()] }, studentId },
-      include: { term: true },
+      include: { term: true, termCourse: { include: { course: true } } },
     });
     if (registrations.length !== wanted.size) return fail(RESULT_ROW_GONE);
+    const seen = new Map(changes.map(({ registrationId, termCourseId }) => [registrationId, termCourseId]));
+    const moved = registrations.find(({ id, termCourseId }) => (seen.get(id) ?? termCourseId) !== termCourseId);
+    if (moved) return fail(movedNow(moved));
     for (const registration of registrations) {
       await setResultIn(tx, actor.value.id, registration, wanted.get(registration.id)!);
     }
@@ -473,15 +530,17 @@ export async function batchSetRegistrationResults(
         termId: input.termId,
         termCourse: { courseId: input.courseId },
       },
-      select: { id: true },
+      select: { id: true, termCourseId: true },
     });
     if (!registration) {
       skipped += 1;
       continue;
     }
-    const result = await setRegistrationResult(actor.value.id, registration.id, input.result);
-    if (!result.ok) return result;
-    updated += 1;
+    const result = await setRegistrationResult(actor.value.id, registration.id, input.result, registration.termCourseId);
+    if (result.ok) updated += 1;
+    // Cancelled or changed since it was read: like somebody who isn't in the course.
+    else if (result.error === REGISTRATION_NOT_FOUND) skipped += 1;
+    else return result;
   }
   return ok({ updated, skipped });
 }
@@ -497,30 +556,42 @@ async function resolveFlag(
   notFound: string,
   resolveNote?: string,
 ): Promise<Result<ResolvedFlag>> {
-  const flag = await db.staffFlag.findUnique({
-    where: { id: flagId },
-    include: { registration: { select: { studentId: true } } },
-  });
-  if (!flag || flag.type !== type) return fail(notFound);
-  const resolved = { flagId, studentId: flag.registration.studentId };
-  if (flag.resolved) return ok(resolved);
+  const found = await db.staffFlag.findUnique({ where: { id: flagId }, select: { type: true, registrationId: true } });
+  if (found?.type !== type) return fail(notFound);
 
-  const nextNote = noteAfterResolve(flag.note, resolveNote);
-  await auditedChange(
-    { staffUserId: actorId, action, entityType: "StaffFlag", entityId: flagId },
-    async (tx) => {
-      const updated = await tx.staffFlag.update({
-        where: { id: flagId },
-        data: { resolved: true, resolvedById: actorId, resolvedAt: new Date(), note: nextNote },
-      });
-      return {
-        before: { resolved: false, note: flag.note },
-        after: { resolved: true, note: updated.note, resolvedById: updated.resolvedById },
-        result: resolved,
-      };
-    },
-  );
-  return ok(resolved);
+  return db.$transaction(async (tx) => {
+    const registration = await lockRegistration(tx, found.registrationId);
+    const flag = await tx.staffFlag.findUnique({
+      where: { id: flagId },
+      include: { registration: { select: { studentId: true } } },
+    });
+    if (!registration || !flag) return fail(notFound);
+    const resolved = { flagId, studentId: flag.registration.studentId };
+    if (flag.resolved) return ok(resolved);
+    if (type === "SPONSORSHIP_CLAIM_MISMATCH" && claimNeedsPaymentLink(paymentState(registration.paymentStatus))) {
+      return fail(CLAIM_NEEDS_LINK);
+    }
+
+    const note = noteAfterResolve(flag.note, resolveNote);
+    await auditedChangeIn(
+      tx,
+      { staffUserId: actorId, action, entityType: "StaffFlag", entityId: flagId },
+      async () => {
+        await tx.staffFlag.update({
+          where: { id: flagId },
+          data: { resolved: true, resolvedById: actorId, resolvedAt: new Date(), note },
+        });
+        // With the student, so the line stays in their history when the registration is cancelled.
+        const { studentId } = resolved;
+        return {
+          before: { studentId, resolved: false, note: flag.note },
+          after: { studentId, resolved: true, note, resolvedById: actorId },
+          result: undefined,
+        };
+      },
+    );
+    return ok(resolved);
+  });
 }
 
 /** Teacher+ resolve an unresolved RESULT_CONFLICT flag. */
@@ -531,10 +602,16 @@ export async function resolveResultConflict(
 ): Promise<Result<ResolvedFlag>> {
   const actor = await resultsStatusActor(actorId);
   if (!actor.ok) return actor;
-  return resolveFlag(actor.value.id, flagId, "RESULT_CONFLICT", "staffFlag.resolve", FLAG_NOT_FOUND, resolveNote);
+  // Cancelling the later course that a conflict names deletes it, without a lock on this one.
+  return unlessDeleted(FLAG_NOT_FOUND, () =>
+    resolveFlag(actor.value.id, flagId, "RESULT_CONFLICT", "staffFlag.resolve", FLAG_NOT_FOUND, resolveNote),
+  );
 }
 
-/** Admin+ resolve an "I already have a scholarship" (SPONSORSHIP_CLAIM_MISMATCH) flag. */
+/**
+ * Admin+ resolve an "I already have a scholarship" (SPONSORSHIP_CLAIM_MISMATCH) flag that came with a
+ * receipt. Without one the registration would stay on hold for ever: that takes `sendPaymentLink`.
+ */
 export async function resolveScholarshipClaim(
   actorId: string,
   flagId: string,
@@ -552,24 +629,34 @@ export async function resolveScholarshipClaim(
   );
 }
 
-/** Student page: profile (no Telegram), course history with feedback, unresolved flags. */
-export async function getStudentPage(id: string): Promise<StudentPage | null> {
-  const student = await db.student.findUnique({
-    where: { id },
+const studentPageInclude = {
+  registrations: {
     include: {
-      registrations: {
-        include: {
-          term: { select: { label: true, startsOn: true } },
-          termCourse: { include: { course: { select: { nameEn: true, code: true } } } },
-          flags: {
-            where: { type: { in: ["RESULT_CONFLICT", "SPONSORSHIP_CLAIM_MISMATCH"] }, resolved: false },
-            select: { id: true, type: true, note: true, registrationId: true },
-            orderBy: { createdAt: "asc" },
-          },
-          _count: { select: { payments: true } },
-        },
+      term: { select: { id: true, label: true, startsOn: true } },
+      termCourse: { include: { course: { select: { id: true, nameEn: true, nameAm: true, code: true } } } },
+      scholarshipApplications: cancelSelect.scholarshipApplications,
+      _count: cancelSelect._count,
+      flags: {
+        where: { type: { in: ["RESULT_CONFLICT", "SPONSORSHIP_CLAIM_MISMATCH"] }, resolved: false },
+        select: { id: true, type: true, note: true, registrationId: true },
+        orderBy: { createdAt: "asc" },
       },
+      payments: { select: { id: true, status: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
+      enrolledOnHsuBy: courseEnrollmentSelect.enrolledOnHsuBy,
+      messages: courseEnrollmentSelect.messages,
     },
+  },
+} satisfies Prisma.StudentInclude;
+
+/**
+ * Student page: profile (no Telegram), course history with feedback, unresolved flags. `withDelete`:
+ * also says whether the student could be deleted with a registration, for Admins.
+ */
+export async function getStudentPage(id: string, { withDelete = false } = {}): Promise<StudentPage | null> {
+  const { student, deletable } = await readAtOnce(async (tx) => {
+    const student = await tx.student.findUnique({ where: { id }, include: studentPageInclude });
+    const registrations = withDelete && student ? student.registrations : [];
+    return { student, deletable: await deletableWith(tx, registrations) };
   });
   if (!student) return null;
 
@@ -595,6 +682,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
 
   const history = registrations.map((reg) => ({
     id: reg.id,
+    termCourseId: reg.termCourseId,
     termLabel: reg.term.label,
     courseNameEn: reg.termCourse.course.nameEn,
     courseCode: reg.termCourse.course.code,
@@ -605,6 +693,10 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
     unresolvedConflictCount: reg.flags.filter((flag) => flag.type === "RESULT_CONFLICT").length,
     scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
     feedback: feedback.get(reg.id) ?? [],
+    paymentState: historyPaymentState(reg),
+    receiptId: reg.payments[0]?.id ?? null,
+    enrollment: courseEnrollment(reg),
+    cancel: cancelOffer(reg, deletable),
   }));
   const scholarshipClaims: StudentScholarshipClaim[] = registrations.flatMap((reg) =>
     reg.flags
@@ -615,7 +707,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
         label: SCHOLARSHIP_CLAIM_LABEL,
         termLabel: reg.term.label,
         courseNameEn: reg.termCourse.course.nameEn,
-        hasReceipt: reg._count.payments > 0,
+        paymentState: paymentState(reg.paymentStatus),
       })),
   );
 
@@ -724,14 +816,16 @@ export async function updateStudentProfile(
     after[field] = values[field];
   }
 
-  await auditedChange(
-    { staffUserId: actor.value.id, action: "student.updateProfile", entityType: "Student", entityId: studentId },
-    async (tx) => {
-      await tx.student.update({ where: { id: studentId }, data: values });
-      return { before, after, result: undefined };
-    },
-  );
-  return ok({ saved: true, studentId });
+  return unlessDeleted(STUDENT_NOT_FOUND, async () => {
+    await auditedChange(
+      { staffUserId: actor.value.id, action: "student.updateProfile", entityType: "Student", entityId: studentId },
+      async (tx) => {
+        await tx.student.update({ where: { id: studentId }, data: values });
+        return { before, after, result: undefined };
+      },
+    );
+    return ok({ saved: true, studentId });
+  });
 }
 
 export type PastHistoryInput = { termId: string; courseId: string; result: CourseResult | string };
@@ -785,6 +879,7 @@ export async function addPastHistory(
     const created = await auditedChange(
       { staffUserId: actor.value.id, action: "registration.addHistory", entityType: "Registration" },
       async (tx) => {
+        await lockStudentRegistrations(tx, studentId); // for the conflict check, see `setResultIn`
         let termCourseId = termCourse?.id;
         if (!termCourseId) {
           termCourseId = await auditedChangeIn(
@@ -832,6 +927,7 @@ export async function addPastHistory(
     return ok(created);
   } catch (error) {
     if (isUniqueViolation(error)) return fail(ONE_PER_TERM);
+    if (isMissingParent(error)) return fail(STUDENT_NOT_FOUND);
     throw error;
   }
 }
@@ -861,6 +957,7 @@ export async function deleteStaffHistory(
     { staffUserId: actor.value.id, action: "registration.deleteHistory", entityType: "Registration", entityId: registrationId },
     async (tx) => {
       await tx.staffFlag.deleteMany({ where: { registrationId } });
+      await tx.studentMessage.deleteMany({ where: { registrationId } });
       await tx.registration.delete({ where: { id: registrationId } });
       return {
         before: {
@@ -882,6 +979,8 @@ export type StudentChangeEntry = {
   id: string;
   action: string;
   summary: string;
+  /** A second line, e.g. why a receipt was declined. */
+  detail: string | null;
   staffName: string;
   whenLabel: string;
   createdAt: Date;
@@ -894,46 +993,43 @@ export type StudentChangeHistoryPage = {
   hasMore: boolean;
 };
 
-/** Compact staff change history for one student (profile, status, regs, flags). */
+/**
+ * Compact staff change history for one student (profile, status, regs, flags). What was done to a
+ * registration stays in it after a cancel: its entries are found through the ones that name the student.
+ */
 export async function listStudentChangeHistory(
   studentId: string,
   page = 1,
 ): Promise<StudentChangeHistoryPage> {
   const safePage = page >= 1 ? page : 1;
   const pageSize = STUDENT_HISTORY_PAGE_SIZE;
+  const namesStudent = { before: { path: ["studentId"], equals: studentId } } satisfies Prisma.AuditEntryWhereInput;
 
-  const registrations = await db.registration.findMany({
-    where: { studentId },
-    select: { id: true },
-  });
-  const registrationIds = registrations.map((reg) => reg.id);
-  const flags =
-    registrationIds.length === 0
-      ? []
-      : await db.staffFlag.findMany({
-          where: { registrationId: { in: registrationIds } },
-          select: { id: true },
-        });
-  const flagIds = flags.map((flag) => flag.id);
-
-  const orFilters: Prisma.AuditEntryWhereInput[] = [
-    { entityType: "Student", entityId: studentId },
-    // Registration rows that carry the student id (e.g. an Existing-form cancel, after the registration is gone).
-    { entityType: "Registration", before: { path: ["studentId"], equals: studentId } },
-  ];
-  if (registrationIds.length > 0) {
-    orFilters.push({ entityType: "Registration", entityId: { in: registrationIds } });
-  }
-  if (flagIds.length > 0) {
-    orFilters.push({ entityType: "StaffFlag", entityId: { in: flagIds } });
-  }
-
-  const rows = await db.auditEntry.findMany({
-    where: { OR: orFilters },
-    orderBy: { createdAt: "desc" },
-    skip: (safePage - 1) * pageSize,
-    take: pageSize + 1,
-    include: { staffUser: { select: { name: true } } },
+  const rows = await readAtOnce(async (tx) => {
+    const registrations = await tx.registration.findMany({
+      where: { studentId },
+      select: { id: true, flags: { select: { id: true } } },
+    });
+    const gone = await tx.auditEntry.findMany({
+      where: { entityType: "Registration", ...namesStudent },
+      distinct: ["entityId"],
+      select: { entityId: true },
+    });
+    const registrationIds = [...registrations.map(({ id }) => id), ...gone.map(({ entityId }) => entityId)];
+    const flagIds = registrations.flatMap(({ flags }) => flags.map(({ id }) => id));
+    return tx.auditEntry.findMany({
+      where: {
+        OR: [
+          { entityType: "Student", entityId: studentId },
+          { entityType: "Registration", entityId: { in: registrationIds } },
+          { entityType: "StaffFlag", OR: [{ entityId: { in: flagIds } }, namesStudent] },
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      skip: (safePage - 1) * pageSize,
+      take: pageSize + 1,
+      include: { staffUser: { select: { name: true } } },
+    });
   });
 
   const hasMore = rows.length > pageSize;
@@ -947,6 +1043,7 @@ export async function listStudentChangeHistory(
       id: row.id,
       action: row.action,
       summary: formatStudentAuditAction(row.action),
+      detail: studentAuditDetail(row.action, row.after, row.before),
       staffName: row.staffUser?.name ?? row.actorLabel ?? "Unknown",
       whenLabel: formatStudentAuditWhen(row.createdAt),
       createdAt: row.createdAt,

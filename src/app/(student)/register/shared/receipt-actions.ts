@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { extensionForReceiptMime, receiptTempPath } from "@/lib/file-rules";
+import { extensionForReceiptMime, isReceiptTempPath, receiptTempPath } from "@/lib/file-rules";
 import { validateReceiptFile } from "@/lib/payment-display-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { createTempUploadUrl, storageBucket } from "@/lib/storage";
@@ -42,7 +42,7 @@ export async function createReceiptTempUploadAction(input: {
 
 /** Best-effort remove of an abandoned temp object when the student clicks Remove. */
 export async function removeReceiptTempAction(tempPath: string): Promise<Result> {
-  if (!tempPath.startsWith("tmp/")) return fail("Invalid temp path.");
+  if (!isReceiptTempPath(tempPath)) return fail("Invalid temp path.");
   const { error } = await createAdminClient().storage.from(storageBucket()).remove([tempPath]);
   if (error) return fail(error.message);
   return ok(undefined);

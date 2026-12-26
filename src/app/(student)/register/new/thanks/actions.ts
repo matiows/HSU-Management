@@ -10,10 +10,11 @@ export async function editThanksAction(input: {
   phone: string;
   email: string;
   termId: string;
+  seenTermCourseId: string;
 }) {
   return editNewFormByToken(input.token, input);
 }
 
-export async function cancelThanksAction(token: string) {
-  return cancelNewFormByToken(token);
+export async function cancelThanksAction(token: string, seenTermCourseId: string) {
+  return cancelNewFormByToken(token, undefined, seenTermCourseId);
 }

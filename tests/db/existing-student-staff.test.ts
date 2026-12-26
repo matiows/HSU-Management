@@ -99,7 +99,7 @@ describe("student page: \"I already have a scholarship\" flag", () => {
         label: "Says they have a scholarship, but none is on file",
         termLabel: "2026-2027: Fall 3 (staff-06)",
         courseNameEn: "Science and Religion",
-        hasReceipt: false,
+        paymentState: "WAITING_FOR_SCHOLARSHIP",
       },
     ]);
     const row = page!.history.find((r) => r.id === registrationId)!;
@@ -113,7 +113,7 @@ describe("student page: \"I already have a scholarship\" flag", () => {
   it("says whether a receipt came with the claim", async () => {
     const { student } = await claimedScholarship(null, await receipt());
     const page = await getStudentPage(student.id);
-    expect(page!.scholarshipClaims).toMatchObject([{ hasReceipt: true }]);
+    expect(page!.scholarshipClaims).toMatchObject([{ paymentState: "TO_REVIEW" }]);
   });
 
   it("hides a flag once it is resolved (e.g. the student unticked on the edit link)", async () => {
@@ -125,11 +125,11 @@ describe("student page: \"I already have a scholarship\" flag", () => {
   });
 });
 
-describe("resolveScholarshipClaim", () => {
+describe("resolveScholarshipClaim (a claim that came with a receipt)", () => {
   for (const role of ["ADMIN", "SUPER_ADMIN"] as const) {
     it(`${role} resolves the flag with an optional note, audited`, async () => {
       const actor = await createStaff(role);
-      const { student, flag } = await claimedScholarship();
+      const { student, flag } = await claimedScholarship(null, await receipt());
 
       const result = await resolveScholarshipClaim(actor.id, flag.id, "  Grant confirmed by phone  ");
       expect(result).toEqual({ ok: true, value: { flagId: flag.id, studentId: student.id } });
@@ -156,7 +156,7 @@ describe("resolveScholarshipClaim", () => {
 
   it("resolves without a note, and a second resolve changes nothing", async () => {
     const admin = await createStaff("ADMIN");
-    const { flag } = await claimedScholarship();
+    const { flag } = await claimedScholarship(null, await receipt());
     expect((await resolveScholarshipClaim(admin.id, flag.id)).ok).toBe(true);
     expect((await db.staffFlag.findUniqueOrThrow({ where: { id: flag.id } })).note).toBeNull();
     expect((await resolveScholarshipClaim(admin.id, flag.id, "again")).ok).toBe(true);
@@ -167,7 +167,7 @@ describe("resolveScholarshipClaim", () => {
   for (const role of ["TEACHER", "ASSISTANT"] as const) {
     it(`refuses a ${role} on the server, with no change and no audit row`, async () => {
       const actor = await createStaff(role);
-      const { flag } = await claimedScholarship();
+      const { flag } = await claimedScholarship(null, await receipt());
       const result = await resolveScholarshipClaim(actor.id, flag.id, "Trying");
       expect(result).toEqual({
         ok: false,
@@ -185,7 +185,7 @@ describe("resolveScholarshipClaim", () => {
   it("refuses a deactivated Admin", async () => {
     const admin = await createStaff("ADMIN");
     await db.staffUser.update({ where: { id: admin.id }, data: { active: false } });
-    const { flag } = await claimedScholarship();
+    const { flag } = await claimedScholarship(null, await receipt());
     expect((await resolveScholarshipClaim(admin.id, flag.id)).ok).toBe(false);
     expect((await db.staffFlag.findUniqueOrThrow({ where: { id: flag.id } })).resolved).toBe(false);
   });
@@ -193,7 +193,7 @@ describe("resolveScholarshipClaim", () => {
   it("only resolves scholarship claim flags; the result-conflict resolve refuses this flag", async () => {
     const admin = await createStaff("ADMIN");
     const teacher = await createStaff("TEACHER");
-    const { flag, registrationId } = await claimedScholarship();
+    const { flag, registrationId } = await claimedScholarship(null, await receipt());
     const conflict = await db.staffFlag.create({ data: { type: "RESULT_CONFLICT", registrationId, note: "x" } });
 
     expect((await resolveScholarshipClaim(admin.id, conflict.id)).ok).toBe(false);

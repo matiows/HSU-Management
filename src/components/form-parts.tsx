@@ -94,6 +94,7 @@ export function SubmitButton({
   className = "",
   name,
   value,
+  disabled = false,
 }: {
   children: React.ReactNode;
   pendingText?: string;
@@ -103,11 +104,12 @@ export function SubmitButton({
   /** Sent with the form, for a form with several buttons; only the clicked one shows `pendingText`. */
   name?: string;
   value?: string;
+  disabled?: boolean;
 }) {
   const { pending, data } = useFormStatus();
   const clicked = pending && (!name || data.get(name) === value);
   return (
-    <button type="submit" name={name} value={value} disabled={pending} className={buttonClass(variant, className, size)}>
+    <button type="submit" name={name} value={value} disabled={disabled || pending} className={buttonClass(variant, className, size)}>
       {clicked && pendingText ? pendingText : children}
     </button>
   );
@@ -264,6 +266,16 @@ export function useBringOnScreen<T extends HTMLElement>(shown: unknown) {
 }
 
 export const ON_SCREEN_MARGINS = "scroll-mt-20 scroll-mb-4";
+
+/** Something that opens in the middle of a page, e.g. a message under its row: scrolls to it if it isn't on screen. */
+export function BringOnScreen({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  const ref = useBringOnScreen<HTMLDivElement>(true);
+  return (
+    <div ref={ref} className={`${ON_SCREEN_MARGINS} ${className}`}>
+      {children}
+    </div>
+  );
+}
 
 /** A whole-form error. Screen readers read it out at once; it stays until the next try. */
 export function FormError({

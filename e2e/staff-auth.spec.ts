@@ -211,11 +211,12 @@ test.describe("temporary passwords", () => {
 
 test.describe("staff home and role access", () => {
   const EXPECTED: Record<StaffRole, string[]> = {
-    TEACHER: ["studentDirectory"],
-    ASSISTANT: ["studentDirectory", "paymentReview"],
-    ADMIN: ["studentDirectory", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
+    TEACHER: ["studentDirectory", "hsuEnrollment"],
+    ASSISTANT: ["studentDirectory", "hsuEnrollment", "paymentReview"],
+    ADMIN: ["studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
     SUPER_ADMIN: [
       "studentDirectory",
+      "hsuEnrollment",
       "termsCourses",
       "paymentReview",
       "scholarshipReview",
@@ -232,7 +233,7 @@ test.describe("staff home and role access", () => {
       );
       expect(shown).toEqual(sections);
       for (const section of sections) {
-        const built = section === "studentDirectory" || section === "termsCourses" || section === "staffAccounts";
+        const built = section !== "scholarshipReview" && section !== "csvImport";
         if (built) await expect(page.getByTestId(`section-${section}`).getByRole("link")).toContainText("Open");
         else await expect(page.getByTestId(`section-${section}`)).toContainText("Coming soon");
       }

@@ -14,12 +14,13 @@ import {
 } from "./helpers";
 
 const NAV: Record<StaffRole, string[]> = {
-  TEACHER: ["home", "studentDirectory"],
-  ASSISTANT: ["home", "studentDirectory", "paymentReview"],
-  ADMIN: ["home", "studentDirectory", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
+  TEACHER: ["home", "studentDirectory", "hsuEnrollment"],
+  ASSISTANT: ["home", "studentDirectory", "hsuEnrollment", "paymentReview"],
+  ADMIN: ["home", "studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
   SUPER_ADMIN: [
     "home",
     "studentDirectory",
+    "hsuEnrollment",
     "termsCourses",
     "paymentReview",
     "scholarshipReview",
@@ -27,7 +28,7 @@ const NAV: Record<StaffRole, string[]> = {
     "staffAccounts",
   ],
 };
-const BUILT = ["home", "studentDirectory", "termsCourses", "staffAccounts"];
+const BUILT = ["home", "studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "staffAccounts"];
 
 test.describe("sidebar", () => {
   for (const [role, keys] of Object.entries(NAV) as [StaffRole, string[]][]) {

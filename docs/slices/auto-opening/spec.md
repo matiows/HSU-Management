@@ -49,5 +49,6 @@ Spring 1, or merge when it opens.
 ## Status
 
 Approved by the owner 26 Dec 2026. Ticket 03 was added by the owner the same
-day. All three tickets are done; not merged yet
-([PR #18](https://github.com/matiows/HSU-Management/pull/18)).
+day. All three tickets are done and merged
+([PR #18](https://github.com/matiows/HSU-Management/pull/18), 26 Dec 2026).
+Spring 1 2027 was opened right after the merge, at the owner's request.

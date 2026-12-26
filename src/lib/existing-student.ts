@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { isMissingParent, isUniqueViolation } from "@/lib/admin-actor";
 import { db } from "@/lib/db";
 import {
   capSearchResults,
@@ -392,9 +393,9 @@ export async function submitExistingStudentForm(
     };
   } catch (error) {
     if (promoted) await removeStoredObjects([promoted.path]);
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return failExisting("ALREADY_REGISTERED", "Already registered for this term.", contacts);
-    }
+    if (isUniqueViolation(error)) return failExisting("ALREADY_REGISTERED", "Already registered for this term.", contacts);
+    // Staff deleted this student (a fake or test entry) while this was being sent.
+    if (isMissingParent(error)) return failExisting("MISSING", "Student not found.", contacts);
     throw error;
   }
 }

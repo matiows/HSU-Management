@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { getLangAndMessages } from "@/i18n/server";
 import { getThankYouByToken } from "@/lib/new-student";
+import { SECRET_PAGE } from "../../../shared/secret-page";
 import { ThanksPanel } from "../thanks-panel";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getLangAndMessages();
-  return { title: t.newForm.thanks.title };
+  return { title: t.newForm.thanks.title, ...SECRET_PAGE };
 }
 
 export default async function NewFormThanksPage({
@@ -27,10 +28,12 @@ export default async function NewFormThanksPage({
         mode={view.status}
         summary={view.summary}
         termStart={view.termStart}
-        pathKind={view.pathKind}
+        statusLines={view.statusLines}
+        paymentPath={view.paymentPath}
         contacts={view.contacts}
         eligibleTerms={view.eligibleTerms}
         currentTermId={view.currentTermId}
+        termCourseId={view.termCourseId}
       />
     );
   }
@@ -46,6 +49,7 @@ export default async function NewFormThanksPage({
       contacts={view.contacts}
       eligibleTerms={[]}
       currentTermId=""
+      termCourseId=""
     />
   );
 }

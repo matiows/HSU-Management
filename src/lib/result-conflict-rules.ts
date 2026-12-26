@@ -49,10 +49,15 @@ export function findResultConflicts(
   });
 }
 
+/** How the note of every flag starts that names this later registration. */
+export function conflictNoteStart(laterRegistrationId: string): string {
+  return `${LATER_ID_PREFIX}${laterRegistrationId}\n`;
+}
+
 /** Machine + human note stored on a RESULT_CONFLICT flag. */
 export function conflictNoteFor(conflict: ResultConflict): string {
   const human = `Conflicts with ${conflict.courseNameEn} · ${conflict.termLabel} — ${formatRegistrationChoice(conflict.choice)}`;
-  return `${LATER_ID_PREFIX}${conflict.laterRegistrationId}\n${human}`;
+  return conflictNoteStart(conflict.laterRegistrationId) + human;
 }
 
 export function laterRegistrationIdFromNote(note: string | null | undefined): string | null {

@@ -52,6 +52,14 @@ on `127.0.0.1` / `localhost`.
   (phones confirmed) loaded into production on 17 Dec 2026 with the owner's
   yes, after migration `student_profile_fields`. Loaded by a one-off script;
   one audit entry records the load.
+- **Done (outside the slice plan):** course history of 23 of them, from the
+  owner's HSU class lists of Fall 3 (11-12/2026), loaded into production on
+  26 Dec 2026 with the owner's yes: 16 current courses without a result, and
+  30 earlier ones as passed (being in a course means the earlier ones were
+  passed; terms: the ones right before). Results for Fall 3 are still to be
+  entered after it ends on 3 Jan 2027: until then its Apologetics students can
+  only pick Apologetics again. The other 94 have no course on file
+  and choose their course on the Existing form (pull request 20, live since 26 Dec 2026).
 - **Parked:** Slice 3, CSV import, until after V1 (owner's decision, 17 Dec
   2026). Results and status are entered by hand in the student directory
   (Slice 4).
@@ -93,14 +101,27 @@ on `127.0.0.1` / `localhost`.
   Dates come from HSU's calendar; the six terms before Fall 3 2026, and its
   start date, were worked out from it. The owner confirmed all of them
   (26 Dec 2026).
-- **Next:** Next term opens automatically (owner, 26 Dec 2026), 3 tickets in
-  `docs/slices/auto-opening/`; needed live by 2 Feb 2027. Branch
-  `auto-opening`,
-  [PR #18](https://github.com/matiows/HSU-Management/pull/18): all three built,
-  not merged yet. Production has migration
-  `opening_times_per_form` (applied 26 Dec 2026).
-- **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
-  January.
+- **Done:** Next term opens automatically (owner, 26 Dec 2026), all 3 tickets,
+  merged in [PR #18](https://github.com/matiows/HSU-Management/pull/18) on
+  26 Dec 2026. Spec and tickets in `docs/slices/auto-opening/`. Production has
+  migration `opening_times_per_form`.
+- **Live since 26 Dec 2026:** Spring 1 2027 is open for new and existing
+  students until 1 Feb 2027 (opened at the owner's request, before Payments was
+  built). The bank account (confirmed by the owner) and the support contacts are
+  on the live site.
+- **Next:** merging Slice 7, Payments, on the owner's word; then Slice 8, Scholarships
+  (`docs/slices/slice-8/`, approved). Spec and 8 tickets of Slice 7 in `docs/slices/slice-7/`
+  (approved by the owner 26 Dec 2026), branch `slice-7-payments`. The whole slice
+  is built before it is merged (owner, 26 Dec 2026), in
+  [PR #19](https://github.com/matiows/HSU-Management/pull/19). Tickets 01 (see
+  and approve receipts), 02 (payment page for students), 03 (decline, and tell the
+  student), 04 (enrolled on HSU), 05 (not paid, and cancelling), 06 (undo an approval), 07
+  (reused receipts) and 08 (change course or term) are all done and reviewed. After the release:
+  open one real receipt on the live site, and run the script `fill-receipt-fingerprints` once
+  more there (`docs/setup.md`). Until the
+  merge, staff can't see receipts on the live site. Production already has migrations
+  `status_before_approval`, `payment_link`, `decline_and_student_messages`, `enrolled_on_hsu` and
+  `stored_file_fingerprint`. Slices 7–11 stay in scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
@@ -147,26 +168,17 @@ on `127.0.0.1` / `localhost`.
   history, payment as on the New form, "I already have a scholarship" tick
   with a staff flag (Admin+ resolve), thank-you with edit / cancel. Full fee
   always (grants applied in Slice 8). Spec: `docs/slices/slice-6/spec.md`.
-- [ ] **7. Payments:** staff queue (Approve, Approve & next, Decline with
-  message, Decline & next); no double approval; re-upload after a decline
-  with history kept; prefilled payment links ("Send payment form"). Approve
-  sets the student to Active (New form: always; Existing form: unless
-  Graduated) and ends the edit window. Student receipt upload, banks (pick
-  optional) and file names already exist from Slice 5.
-  **Ask the owner in the grill** (raised 19 Dec 2026): the "Scholarship
-  claims" box on the student page. Today Resolve only hides the flag; the
-  registration stays on hold and the student is told nothing. Proposed, not
-  decided: when no scholarship is found, send the student a payment link from
-  that box, or cancel the registration.
-- [ ] **8. Scholarships:** Admin review of applications (New and Existing
-  form, plus the standalone `/scholarship` form), full grants only in V1
-  (partial % after V1), grant applied on the Existing form, carry-over to the
-  next course as a new grant (including "continue after fail"; never a
-  retake, which raises a staff flag).
-  **Ask the owner in the grill** (raised 19 Dec 2026): the other half of the
-  "Scholarship claims" box (see Slice 7). Proposed, not decided: when the
-  claim is real, grant the scholarship from that box so the registration goes
-  ahead; the real actions replace Resolve.
+- [ ] **7. Payments:** spec and 7 tickets in `docs/slices/slice-7/`: review list
+  with Approve / Decline (& next), a personal payment link per registration,
+  ready messages staff send, "Not paid" list with cancelling, "Enrolled on HSU"
+  tick, undo by Admins, warning about a reused receipt. Approve sets the student
+  to Active (unless Graduated) and ends the edit window.
+- [ ] **8. Scholarships:** spec and 5 tickets in `docs/slices/slice-8/` (approved
+  by the owner 26 Dec 2026): Admin review of applications from both forms, a
+  scholarship given directly (from a claim or a student's page), full only in V1
+  (partial % after V1), the next course covered on Submit (including "continue after
+  fail"; never a repeated course), ending and undoing. The separate scholarship form
+  comes after V1. Starts after Slice 7.
 - [ ] **9. Late submissions:** find self, course + week 1–8 + type, why late,
   PDF/images; Telegram username for audio/video; staff list.
 - [ ] **10. Student Telegram bot:** connect link, payment and scholarship

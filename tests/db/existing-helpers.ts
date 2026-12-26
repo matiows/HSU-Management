@@ -1,4 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { CourseResult, Prisma } from "@prisma/client";
 import { storageBucket } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase";
@@ -98,18 +100,35 @@ export const JPEG_BYTES = Buffer.from(
   "base64",
 );
 
-export async function putTemp() {
-  const path = `tmp/${randomUUID()}.jpg`;
-  const { error } = await createAdminClient().storage.from(storageBucket()).upload(path, JPEG_BYTES, {
-    contentType: "image/jpeg",
+/** An iPhone picture. */
+export const HEIC_BYTES = readFileSync(join(__dirname, "../fixtures/sample.heic"));
+
+/** The same picture in another file: what follows a picture's end isn't shown. */
+export const otherFile = () => Buffer.concat([JPEG_BYTES, randomBytes(8)]);
+
+/** What a student uploads: without `bytes` the same small picture every time. */
+export type Upload = { bytes?: Buffer; heic?: boolean };
+
+export async function putTemp({ bytes, heic = false }: Upload = {}) {
+  const path = `tmp/${randomUUID()}.${heic ? "heic" : "jpg"}`;
+  const body = bytes ?? (heic ? HEIC_BYTES : JPEG_BYTES);
+  const { error } = await createAdminClient().storage.from(storageBucket()).upload(path, body, {
+    contentType: heic ? "image/heic" : "image/jpeg",
     upsert: true,
   });
   if (error) throw new Error(error.message);
   return path;
 }
 
-export async function receipt() {
-  return { tempReceiptPath: await putTemp(), originalReceiptName: "slip.jpg", receiptMimeType: "image/jpeg" };
+export async function receipt(upload: Upload = {}) {
+  const [ext, receiptMimeType] = upload.heic ? ["HEIC", "image/heic"] : ["jpg", "image/jpeg"];
+  return { tempReceiptPath: await putTemp(upload), originalReceiptName: `slip.${ext}`, receiptMimeType };
+}
+
+export async function storedBytes(path: string) {
+  const { data, error } = await createAdminClient().storage.from(storageBucket()).download(path);
+  if (error) throw new Error(error.message);
+  return Buffer.from(await data.arrayBuffer());
 }
 
 export async function objectExists(path: string) {

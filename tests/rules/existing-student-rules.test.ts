@@ -5,7 +5,6 @@ import {
   capSearchResults,
   courseCardsForTerm,
   existingRegistrationBlock,
-  existingThanksStatus,
   feedbackCounterVisible,
   feedbackRegistration,
   matchesExistingSearch,
@@ -479,19 +478,6 @@ describe("feedback comment counter", () => {
   });
 });
 
-describe("existingThanksStatus", () => {
-  it("names the status lines for each path", () => {
-    const status = (wantsScholarship: boolean, claimsSponsorship: boolean, hasReceipt: boolean) =>
-      existingThanksStatus({ wantsScholarship, claimsSponsorship, hasReceipt });
-    expect(status(false, false, true)).toEqual(["receipt"]);
-    expect(status(true, false, false)).toEqual(["scholarship"]);
-    expect(status(true, false, true)).toEqual(["both"]);
-    expect(status(false, true, false)).toEqual(["claim"]);
-    // Owner, 18 Dec 2026: the tick with a receipt shows both lines.
-    expect(status(false, true, true)).toEqual(["receipt", "claim"]);
-  });
-});
-
 describe("parseExistingEdit (the scholarship tick on the edit link)", () => {
   const current = { wantsScholarship: false, claimsSponsorship: false, hasReceipt: true };
 
@@ -531,6 +517,50 @@ describe("parseExistingEdit (the scholarship tick on the edit link)", () => {
       ok: true,
       value: { claimsSponsorship: false, paymentStatus: "PENDING_REVIEW", flag: "resolve" },
     });
+  });
+
+  describe("after a decline (a declined receipt doesn't count)", () => {
+    const declined = { wantsScholarship: false, claimsSponsorship: false, hasReceipt: false };
+
+    it("changing only the term or course leaves the payment alone, and needs no receipt there", () => {
+      expect(parseExistingEdit({ current: declined, hasScholarship: false, newReceipt: false })).toEqual({
+        ok: true,
+        value: { claimsSponsorship: false, paymentStatus: null, flag: "none" },
+      });
+      const applied = { ...declined, wantsScholarship: true };
+      expect(parseExistingEdit({ current: applied, hasScholarship: false, newReceipt: false })).toMatchObject({
+        ok: true,
+        value: { paymentStatus: null },
+      });
+    });
+
+    it("a new receipt goes through the payment page, not this form", () => {
+      expect(parseExistingEdit({ current: declined, hasScholarship: false, newReceipt: true })).toEqual({
+        ok: false,
+        error: "RECEIPT_NOT_ALLOWED",
+      });
+    });
+
+    it("ticking “I already have a scholarship” waits for an Admin; unticking then needs a new receipt", () => {
+      expect(parseExistingEdit({ current: declined, hasScholarship: true, newReceipt: false })).toEqual({
+        ok: true,
+        value: { claimsSponsorship: true, paymentStatus: "AWAITING_SCHOLARSHIP", flag: "raise" },
+      });
+      const ticked = { ...declined, claimsSponsorship: true };
+      expect(parseExistingEdit({ current: ticked, hasScholarship: false, newReceipt: false })).toEqual({
+        ok: false,
+        error: "RECEIPT_REQUIRED",
+      });
+    });
+  });
+
+  it("once the payment link was sent, no edit makes it wait for a scholarship again", () => {
+    // As the link leaves it: ticked, no receipt.
+    const linkSent = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: false };
+    const outcomes = [true, false].flatMap((hasScholarship) =>
+      [true, false].map((newReceipt) => parseExistingEdit({ current: linkSent, hasScholarship, newReceipt })),
+    );
+    expect(outcomes.flatMap((o) => (o.ok ? [o.value.paymentStatus] : []))).toEqual([null, "PENDING_REVIEW"]);
   });
 
   it("is exclusive with a scholarship application", () => {

@@ -9,6 +9,7 @@ import { studentButtonClass, studentInputClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
 import { newFormErrorText } from "@/lib/new-form-messages";
 import { basicInfoErrors, type BasicInfoField } from "@/lib/new-student-rules";
+import type { ThanksLine } from "@/lib/payment-rules";
 import { formatStudentName } from "@/lib/student-directory-rules";
 import type { TermStartInfo } from "@/lib/term-rules";
 import { useFocusFirstError } from "../../shared/form-errors";
@@ -16,6 +17,7 @@ import { clearSavedForm } from "../../shared/saved-form";
 import { termNote, termOptions } from "../../shared/term-options";
 import {
   CancelledPage,
+  SummaryRow,
   ThanksButtons,
   ThanksLeftoverError,
   ThanksStatusBlock,
@@ -43,10 +45,12 @@ export function ThanksPanel({
   mode,
   summary,
   termStart,
-  pathKind,
+  statusLines = [],
+  paymentPath = null,
   contacts,
   eligibleTerms,
   currentTermId,
+  termCourseId,
 }: {
   lang: Lang;
   t: Messages;
@@ -55,23 +59,18 @@ export function ThanksPanel({
   summary: ThanksSummary | null;
   /** When the term they registered for starts or started; null once it is over. */
   termStart: TermStartInfo | null;
-  pathKind?: "receipt" | "scholarship" | "both";
+  statusLines?: ThanksLine[];
+  paymentPath?: string | null;
   contacts: SupportContactValues;
   eligibleTerms: ThanksTerm[];
   currentTermId: string;
+  /** Goes back with an edit or a cancel: refused when staff changed the course or term since. */
+  termCourseId: string;
 }) {
   const copy = t.newForm.thanks;
   const courseName = summary ? (lang === "am" ? summary.courseNameAm : summary.courseNameEn) : "";
   const [justCancelled, setJustCancelled] = useState(false);
   const [notice, setNotice] = useState<ThanksNotice | null>(null);
-  const pathStatus =
-    pathKind === "scholarship"
-      ? copy.statusScholarship
-      : pathKind === "both"
-        ? copy.statusBoth
-        : pathKind === "receipt"
-          ? copy.statusReceipt
-          : null;
 
   if (mode === "cancelled" || justCancelled) {
     return <CancelledPage t={t} form="new" contacts={contacts} testId="new-form-thanks" />;
@@ -100,11 +99,7 @@ export function ThanksPanel({
         </p>
       </header>
 
-      {pathStatus && (
-        <ThanksStatusBlock>
-          <p data-testid="thanks-path-status">{pathStatus}</p>
-        </ThanksStatusBlock>
-      )}
+      <ThanksStatusBlock lines={statusLines} paymentPath={paymentPath} t={t} />
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow
@@ -130,6 +125,7 @@ export function ThanksPanel({
           summary={summary}
           eligibleTerms={eligibleTerms}
           currentTermId={currentTermId}
+          termCourseId={termCourseId}
           notice={notice}
           onNotice={setNotice}
           onCancelled={() => setJustCancelled(true)}
@@ -141,28 +137,13 @@ export function ThanksPanel({
   );
 }
 
-function SummaryRow({ label, value, note }: { label: string; value: string; note?: string | null }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 font-medium text-brand sm:w-28">{label}</dt>
-      <dd className="text-foreground">
-        {value}
-        {note && (
-          <span className="block text-13 text-muted" data-testid="term-note">
-            {note}
-          </span>
-        )}
-      </dd>
-    </div>
-  );
-}
-
 function EditableBlock({
   t,
   token,
   summary,
   eligibleTerms,
   currentTermId,
+  termCourseId,
   notice,
   onNotice,
   onCancelled,
@@ -172,6 +153,7 @@ function EditableBlock({
   summary: ThanksSummary;
   eligibleTerms: ThanksTerm[];
   currentTermId: string;
+  termCourseId: string;
   notice: ThanksNotice | null;
   onNotice: (notice: ThanksNotice | null) => void;
   onCancelled: () => void;
@@ -185,7 +167,10 @@ function EditableBlock({
   const [lastName, setLastName] = useState(summary.lastName);
   const [phone, setPhone] = useState(summary.phone);
   const [email, setEmail] = useState(summary.email);
-  const [termId, setTermId] = useState(currentTermId);
+  // A term picked before staff changed the registration was picked over something else: it's dropped.
+  const [picked, setPicked] = useState({ termId: currentTermId, over: termCourseId });
+  const termId = picked.over === termCourseId ? picked.termId : currentTermId;
+  const setTermId = (id: string) => setPicked({ termId: id, over: termCourseId });
   const [fieldErrors, setFieldErrors] = useState<BasicInfoField[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -234,6 +219,7 @@ function EditableBlock({
         phone,
         email,
         termId: eligibleTerms.some((term) => term.id === termId) ? termId : currentTermId,
+        seenTermCourseId: termCourseId,
       });
       if (!result.ok) {
         if (result.code === "EXPIRED") {
@@ -243,6 +229,8 @@ function EditableBlock({
           return;
         }
         setError(newFormErrorText(result, t));
+        // The page and the form show what it is now, and keep what was typed.
+        if (result.code === "MOVED") router.refresh();
         return;
       }
       setEditing(false);
@@ -254,7 +242,7 @@ function EditableBlock({
   function confirmCancel() {
     onNotice(null);
     startTransition(async () => {
-      const result = await cancelThanksAction(token);
+      const result = await cancelThanksAction(token, termCourseId);
       cancelDialog.current?.close();
       if (!result.ok) {
         onNotice({ type: "error", text: newFormErrorText(result, t), testId: "cancel-error" });

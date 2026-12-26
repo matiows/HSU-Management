@@ -1,4 +1,4 @@
-import type { Messages } from "./am";
+import type { Messages, StaffMessages } from "./am";
 
 export const en: Messages = {
   site: {
@@ -123,6 +123,10 @@ export const en: Messages = {
       title: "Thank you",
       received: "Your registration was received. A short summary is below.",
       statusReceipt: "Your receipt is pending review.",
+      statusConfirmed: "Your payment is confirmed. Thank you.",
+      statusUnpaid: "We haven't received your payment yet.",
+      statusDeclined: "The receipt you sent wasn't accepted.",
+      uploadReceipt: "Upload a receipt",
       statusScholarship: "Your scholarship application was received.",
       statusBoth: "Your receipt is pending review, and your scholarship application was received.",
       readonly: "This response can no longer be edited. The summary is below.",
@@ -207,5 +211,38 @@ export const en: Messages = {
       registeredAhead: "You're already registered for {term} ({course}).",
       closed: "Registration is not open right now. If you need help, use the contacts below.",
     },
+  },
+  paymentPage: {
+    title: "Course payment",
+    send: "Send receipt",
+  },
+};
+
+export const enStaffMessages: StaffMessages = {
+  subject: "Course payment · St. Philip College",
+  courseSubject: "{course} · St. Philip College",
+  texts: {
+    paymentApproved: "Hello {name}, your payment for {course} ({term}) is confirmed. Thank you.",
+    paymentDeclined:
+      "Hello {name}, the receipt you sent for {course} ({term}) wasn't accepted. Reason: {reason} Upload a new receipt screenshot with this link: {link}",
+    notPaidYet:
+      "Hello {name}, you're registered for {course} ({term}), but we haven't received your payment yet. Pay {amount} birr and upload a receipt screenshot with this link: {link}",
+    noScholarship:
+      "Hello {name}, you told us you have a scholarship for {course} ({term}), but we couldn't find it in our records. To continue your registration, pay {amount} birr and upload a receipt screenshot with this link: {link} If you think this is a mistake, contact us.",
+    enrolledOnHsu:
+      "Hello {name}, you're enrolled in {course} ({term}) on HSU. The course starts on {date}. Sign in here to find it: https://learn.holysophia.net",
+    registrationCancelled:
+      "Hello {name}, your registration for {course} ({term}) has been cancelled. If you have any questions, contact us.",
+  },
+  startSentence: "The course starts on {date}.",
+  signInSentence: "Sign in here to find it:",
+  signInSentenceNewToHsu:
+    "HSU has emailed you your username and a link to create your password. Please check your email, including the spam folder. Then sign in here to find your course:",
+  reasonSentence: "Reason: {reason}",
+  declineReasons: {
+    lessThanFee: "The amount is less than the fee. Pay the rest and upload that receipt.",
+    unreadable: "The receipt can't be read clearly.",
+    notAReceipt: "The file isn't a payment receipt.",
+    notArrived: "The payment hasn't reached our account.",
   },
 };

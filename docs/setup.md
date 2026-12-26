@@ -111,6 +111,15 @@ Local Supabase: API `http://127.0.0.1:54321`, database port `54322`,
 dashboard (Studio) `http://127.0.0.1:54323`. `supabase status -o env` prints
 the local keys.
 
+### A second local database
+
+To test something while another chat or agent uses the main local database, make a
+second git worktree with its own copy of `node_modules` and its own `.env`, in which
+`DATABASE_URL` and `DIRECT_URL` end in another database name. `npx prisma migrate
+deploy` creates it. Run the site on another port than 3210. Two things then fail and
+aren't real: `tests/db/staff-accounts.test.ts` (no sign-in tables there), and the payment
+link tests that expect port 3210. Drop the database and the worktree afterwards.
+
 ### Sample students (optional)
 
 `npx tsx scripts/seed-local-half-students.ts` **replaces all local students**
@@ -238,6 +247,30 @@ npx dotenv -e .env.prod-admin.local -o -- npm run staff:first-super-admin -- \
 
 The command refuses to touch a non-local database without `--production`,
 and refuses to run at all once a Super Admin exists.
+
+## Fingerprints of receipts from before
+
+The site stores a fingerprint (`StoredFile.sha256`) with every receipt, to recognise the
+same file when it is used again (Slice 7 ticket 07). Receipts that came in before that
+get theirs from a script. It reads their files and fills in that one column; it never
+changes or deletes a file. On production once the `stored_file_fingerprint` migration is
+live, with the owner's yes:
+
+```bash
+# shows what it would do, writes nothing
+npx dotenv -e .env.prod-admin.local -o -- npx tsx scripts/fill-receipt-fingerprints.ts --production
+# fills them in
+npx dotenv -e .env.prod-admin.local -o -- npx tsx scripts/fill-receipt-fingerprints.ts --production --write
+```
+
+**Run it again after the release:** until then the live code keeps storing receipts without
+a fingerprint. Running it twice changes nothing.
+
+The first line says which database and which files it uses. It refuses a database that isn't
+local without `--production`, and a database and files that don't belong together. A receipt
+is named by its page (`/payments/receipts/…`), never by the student. A file that can't be
+read is skipped and named, and the command then ends with an error code. Locally: the same
+command without `npx dotenv …` and `--production`.
 
 ## Planned, not built yet
 

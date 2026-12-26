@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
+import { isUniqueViolation } from "@/lib/admin-actor";
 import { auditedLabeledChangeIn } from "@/lib/audit";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import {
   editTokenExpiry,
   emailForStore,
@@ -15,12 +16,16 @@ import {
   parseNewStudentBasicInfo,
   type NewStudentBasicInput,
 } from "@/lib/new-student-rules";
+import { thanksLines, type ThanksLine } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
   createScholarshipRows,
   deleteRegistrationRows,
+  lockForStudent,
   newEditToken,
+  openPaymentPath,
+  receiptRows,
   receiptUploadError,
   removeStoredObjects,
   supportContacts,
@@ -111,23 +116,25 @@ export async function getNewFormEligibility(now = new Date()) {
     orderBy: { sequence: "asc" },
   });
   const starter = findStarterCourse(courses);
-  if (!starter) {
-    return { starter: null, eligibleTerms: [] as Awaited<ReturnType<typeof eligibleTermRows>>, nextOpening: null };
-  }
+  if (!starter) return { starter: null, eligibleTerms: [] as EligibleTerm[], nextOpening: null };
+  return { starter, ...(await termsWithCourse(starter.id, now)) };
+}
 
+/** The terms open for new students that include this course, soonest start first, and the next one to open. */
+async function termsWithCourse(courseId: string, now: Date) {
   // Every term: one that opens by itself has no saved opening time, and needs the dates of the term before it.
   const terms = await db.term.findMany({ include: { termCourses: { select: { courseId: true, id: true } } } });
   const withCourses = soonestFirst(withWindows(terms)).map((term) => ({
     ...term,
     courseIds: term.termCourses.map((tc) => tc.courseId),
   }));
-  const eligible = listEligibleTerms(withCourses, starter.id, now);
   return {
-    starter,
-    eligibleTerms: eligibleTermRows(eligible, starter.id, now),
-    nextOpening: nextNewFormOpening(withCourses, starter.id, now),
+    eligibleTerms: eligibleTermRows(listEligibleTerms(withCourses, courseId, now), courseId, now),
+    nextOpening: nextNewFormOpening(withCourses, courseId, now),
   };
 }
+
+type EligibleTerm = ReturnType<typeof eligibleTermRows>[number];
 
 function eligibleTermRows(
   terms: Array<{
@@ -137,17 +144,17 @@ function eligibleTermRows(
     startsOn: Date;
     termCourses: Array<{ id: string; courseId: string }>;
   }>,
-  starterCourseId: string,
+  courseId: string,
   now: Date,
 ) {
   return terms.map((term) => {
-    const termCourse = term.termCourses.find((tc) => tc.courseId === starterCourseId);
-    if (!termCourse) throw new Error("eligible term missing starter term course");
+    const termCourse = term.termCourses.find((tc) => tc.courseId === courseId);
+    if (!termCourse) throw new Error("eligible term without the course");
     return {
       id: term.id,
       label: term.label,
       fee: term.fee,
-      starterTermCourseId: termCourse.id,
+      termCourseId: termCourse.id,
       ...termStartInfo(term, now),
     };
   });
@@ -295,7 +302,7 @@ export async function submitNewStudentForm(
         data: {
           studentId: student.id,
           termId: chosen.id,
-          termCourseId: chosen.starterTermCourseId,
+          termCourseId: chosen.termCourseId,
           choice: "NEW_STUDENT",
           feeAmount: fees.feeAmount,
           amountDue: fees.amountDue,
@@ -373,9 +380,13 @@ export type ThankYouView =
       summary: NewFormSubmitSuccess["summary"];
       /** When their term starts or started; null once it is over. */
       termStart: TermStartInfo | null;
-      pathKind: ThankYouPathKind;
+      statusLines: ThanksLine[];
+      /** Their payment page, once staff sent the link and while it still takes a receipt. */
+      paymentPath: string | null;
       eligibleTerms: Array<{ id: string; label: string; fee: number } & TermStartInfo>;
       currentTermId: string;
+      /** Goes back with an edit or a cancel (`seenTermCourseId`): staff may change the registration meanwhile. */
+      termCourseId: string;
       contacts: SupportContacts;
       editToken: string;
     }
@@ -384,25 +395,32 @@ export type ThankYouView =
       contacts: SupportContacts;
     };
 
-function pathKindFromRegistration(registration: {
-  wantsScholarship: boolean;
-  payments: unknown[];
-}): ThankYouPathKind {
-  const hasReceipt = registration.payments.length > 0;
-  return thankYouPathKind({ wantsScholarship: registration.wantsScholarship, hasReceipt });
+async function loadRegistrationByToken(token: string) {
+  return readAtOnce((tx) =>
+    tx.registration.findUnique({
+      where: { editToken: token },
+      // Students never learn who enrolled them.
+      omit: { enrolledOnHsuById: true },
+      include: {
+        student: { include: { registrations: { select: { id: true, termId: true } } } },
+        term: true,
+        termCourse: { include: { course: true } },
+        scholarshipApplications: true,
+      },
+    }),
+  );
 }
 
-async function loadRegistrationByToken(token: string) {
-  return db.registration.findUnique({
-    where: { editToken: token },
-    include: {
-      student: true,
-      term: true,
-      termCourse: { include: { course: true } },
-      payments: { include: { receiptFile: true } },
-      scholarshipApplications: true,
-    },
-  });
+type TokenRegistration = NonNullable<Awaited<ReturnType<typeof loadRegistrationByToken>>>;
+
+/**
+ * The terms this student can change to: open for new students, and without another course of theirs.
+ * They keep their course, which staff may have changed; only a retired one makes way for the first course.
+ */
+async function termsToChangeTo({ id, student, termCourse: { course } }: TokenRegistration, now: Date): Promise<EligibleTerm[]> {
+  const { eligibleTerms } = course.active ? await termsWithCourse(course.id, now) : await getNewFormEligibility(now);
+  const taken = student.registrations.filter((other) => other.id !== id).map((other) => other.termId);
+  return eligibleTerms.filter((term) => !taken.includes(term.id));
 }
 
 export async function getThankYouByToken(token: string, now = new Date()): Promise<ThankYouView> {
@@ -410,7 +428,7 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
   const registration = await loadRegistrationByToken(token);
   if (!registration) return { status: "missing", contacts };
 
-  const { starter, eligibleTerms } = await getNewFormEligibility(now);
+  const terms = await termsToChangeTo(registration, now);
   const summary = {
     firstName: registration.student.firstName,
     middleName: registration.student.middleName,
@@ -429,11 +447,12 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
     studentId: registration.studentId,
     summary,
     termStart: registeredTermStart(registration.term, now),
-    pathKind: pathKindFromRegistration(registration),
-    eligibleTerms: starter
-      ? eligibleTerms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started }))
-      : [],
+    // The New form has no "I already have a scholarship".
+    statusLines: thanksLines({ ...registration, claimOpen: false }),
+    paymentPath: openPaymentPath(registration),
+    eligibleTerms: terms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started })),
     currentTermId: registration.termId,
+    termCourseId: registration.termCourseId,
     contacts,
     editToken: token,
   };
@@ -441,11 +460,16 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
 
 export type EditNewFormInput = NewStudentBasicInput & {
   termId: string;
+  /** The course in a term that the page showed as theirs. */
+  seenTermCourseId?: string;
 };
+
+const MOVED = "The course or term of this registration was changed.";
 
 export type EditNewFormResult =
   | { ok: true }
-  | { ok: false; code: NewFormErrorCode | "EXPIRED"; error: string; contacts: SupportContacts };
+  /** `MOVED`: staff changed the course or term since the page was opened. */
+  | { ok: false; code: NewFormErrorCode | "EXPIRED" | "MOVED"; error: string; contacts: SupportContacts };
 
 export async function editNewFormByToken(
   token: string,
@@ -453,42 +477,36 @@ export async function editNewFormByToken(
   now = new Date(),
 ): Promise<EditNewFormResult> {
   const contacts = await supportContacts();
+  const expired = {
+    ok: false,
+    code: "EXPIRED",
+    error: "This response can no longer be edited.",
+    contacts,
+  } satisfies EditNewFormResult;
   const registration = await loadRegistrationByToken(token);
-  if (!registration || !isEditTokenActive(registration, now)) {
-    return { ok: false, code: "EXPIRED", error: "This response can no longer be edited.", contacts };
-  }
+  if (!registration || !isEditTokenActive(registration, now)) return expired;
+  const moved = { ok: false, code: "MOVED", error: MOVED, contacts } satisfies EditNewFormResult;
+  const { seenTermCourseId = registration.termCourseId } = input;
+  if (seenTermCourseId !== registration.termCourseId) return moved;
 
   const parsed = parseNewStudentBasicInfo(input);
   if (!parsed.ok) return { ok: false, code: "VALIDATION", error: parsed.error, contacts };
 
-  const { starter, eligibleTerms } = await getNewFormEligibility(now);
-  if (!starter) {
-    return { ok: false, code: "UNAVAILABLE", error: UNAVAILABLE_MESSAGE, contacts };
-  }
-
+  // The current term may have closed, or never been open to them; their details can be edited all the same.
   const termChanging = input.termId !== registration.termId;
-  let chosen = eligibleTerms.find((term) => term.id === input.termId);
-  if (termChanging) {
-    if (!chosen) return { ok: false, code: "INELIGIBLE_TERM", error: INELIGIBLE_MESSAGE, contacts };
-  } else {
-    // Current term may have closed; basic-info edit still allowed without moving term.
-    chosen =
-      chosen ??
-      ({
-        id: registration.termId,
-        label: registration.term.label,
-        fee: registration.feeAmount,
-        starterTermCourseId: registration.termCourseId,
-      } as (typeof eligibleTerms)[number]);
-  }
+  const ineligible = { ok: false, code: "INELIGIBLE_TERM", error: INELIGIBLE_MESSAGE, contacts } satisfies EditNewFormResult;
+  const chosen = termChanging ? (await termsToChangeTo(registration, now)).find((term) => term.id === input.termId) : null;
+  if (termChanging && !chosen) return ineligible;
 
   const phoneDigits = normalizePhoneDigits(parsed.value.phone);
   const emailKey = parsed.value.email;
 
   try {
-    await db.$transaction(async (tx) => {
+    const state = await db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-phone:${phoneDigits}`}))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-email:${emailKey}`}))`;
+      const locked = await lockForStudent(tx, registration, now);
+      if (locked !== "editable") return locked;
 
       const others = await tx.student.findMany({
         where: { id: { not: registration.studentId } },
@@ -530,7 +548,7 @@ export async function editNewFormByToken(
         },
       );
 
-      if (termChanging && chosen) {
+      if (chosen) {
         const fees = feeSnapshot(chosen.fee);
         await auditedLabeledChangeIn(
           tx,
@@ -545,7 +563,7 @@ export async function editNewFormByToken(
               where: { id: registration.id },
               data: {
                 termId: chosen.id,
-                termCourseId: chosen.starterTermCourseId,
+                termCourseId: chosen.termCourseId,
                 feeAmount: fees.feeAmount,
                 amountDue: fees.amountDue,
                 scholarshipPercent: 0,
@@ -572,11 +590,15 @@ export async function editNewFormByToken(
           },
         );
       }
+      return locked;
     });
+    if (state !== "editable") return state === "moved" ? moved : expired;
   } catch (error) {
     if (error instanceof DuplicateContactError) {
       return { ok: false, code: "DUPLICATE", error: DUPLICATE_MESSAGE, contacts };
     }
+    // Registered for that term another way, or moved there by staff, at the same moment.
+    if (isUniqueViolation(error)) return ineligible;
     throw error;
   }
 
@@ -592,32 +614,44 @@ class DuplicateContactError extends Error {
 
 export type CancelNewFormResult =
   | { ok: true; deletedStudent: boolean }
-  | { ok: false; code: "EXPIRED" | "MISSING"; error: string; contacts: SupportContacts };
+  | { ok: false; code: "EXPIRED" | "MISSING" | "MOVED"; error: string; contacts: SupportContacts };
 
+/** `seenTermCourseId`: the course in a term that the page showed; another one by now isn't cancelled before they have seen it. */
 export async function cancelNewFormByToken(
   token: string,
   now = new Date(),
+  seenTermCourseId?: string,
 ): Promise<CancelNewFormResult> {
   const contacts = await supportContacts();
+  const missing = {
+    ok: false,
+    code: "MISSING",
+    error: "This registration was already cancelled.",
+    contacts,
+  } satisfies CancelNewFormResult;
+  const expired = {
+    ok: false,
+    code: "EXPIRED",
+    error: "This response can no longer be cancelled.",
+    contacts,
+  } satisfies CancelNewFormResult;
   const registration = await loadRegistrationByToken(token);
-  if (!registration) {
-    return { ok: false, code: "MISSING", error: "This registration was already cancelled.", contacts };
-  }
-  if (!isEditTokenActive(registration, now)) {
-    return { ok: false, code: "EXPIRED", error: "This response can no longer be cancelled.", contacts };
-  }
+  if (!registration) return missing;
+  if (!isEditTokenActive(registration, now)) return expired;
 
   const studentId = registration.studentId;
   const otherRegs = await db.registration.count({
     where: { studentId, id: { not: registration.id } },
   });
   const deleteStudent = otherRegs === 0 && registration.student.source === "NEW_FORM";
-  const storagePaths = registration.payments.map((payment) => payment.receiptFile.path);
-  const fileIds = registration.payments.map((payment) => payment.receiptFile.id);
-  const paymentIds = registration.payments.map((payment) => payment.id);
   const scholarshipIds = registration.scholarshipApplications.map((app) => app.id);
 
-  await db.$transaction(async (tx) => {
+  let storagePaths: string[] = [];
+  const state = await db.$transaction(async (tx) => {
+    const locked = await lockForStudent(tx, registration, now, seenTermCourseId);
+    if (locked !== "editable") return locked;
+    const receipts = await receiptRows(tx, registration.id);
+    storagePaths = receipts.storagePaths;
     await auditedLabeledChangeIn(
       tx,
       {
@@ -627,7 +661,12 @@ export async function cancelNewFormByToken(
         entityId: registration.id,
       },
       async (inner) => {
-        await deleteRegistrationRows(inner, { paymentIds, fileIds, scholarshipIds });
+        await deleteRegistrationRows(inner, {
+          registrationId: registration.id,
+          paymentIds: receipts.paymentIds,
+          fileIds: receipts.fileIds,
+          scholarshipIds,
+        });
         await inner.registration.delete({ where: { id: registration.id } });
         return {
           before: {
@@ -663,7 +702,10 @@ export async function cancelNewFormByToken(
         },
       );
     }
+    return locked;
   });
+  if (state === "moved") return { ok: false, code: "MOVED", error: MOVED, contacts };
+  if (state !== "editable") return state === "gone" ? missing : expired;
 
   await removeStoredObjects(storagePaths);
 

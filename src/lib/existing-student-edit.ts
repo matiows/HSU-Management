@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { auditedLabeledChangeIn } from "@/lib/audit";
 import { windowState } from "@/lib/catalog-rules";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import {
   loadExistingContext,
   pickStateFromContext,
@@ -10,16 +10,20 @@ import {
 } from "@/lib/existing-student";
 import {
   EXISTING_FORM_ACTOR_LABEL,
-  existingThanksStatus,
   fullStudentName,
   parseExistingEdit,
-  type ExistingThanksLine,
+  type ExistingChoice,
 } from "@/lib/existing-student-rules";
 import { feeSnapshot, isEditTokenActive } from "@/lib/new-student-rules";
+import { countsAsReceipt, thanksLines, type ThanksLine } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
   deleteRegistrationRows,
+  lockForStudent,
+  moveRegistrationRows,
+  openPaymentPath,
+  receiptRows,
   receiptUploadError,
   removeStoredObjects,
   supportContacts,
@@ -36,21 +40,29 @@ const AUTO_RESOLVE_NOTE = "Unticked by the student on the Existing student form.
 
 async function loadByToken(token: string) {
   if (!token) return null;
-  const registration = await db.registration.findUnique({
-    where: { editToken: token },
-    include: {
-      student: true,
-      term: { include: { termCourses: { select: { id: true } } } },
-      termCourse: { include: { course: true } },
-      payments: { include: { receiptFile: true } },
-      scholarshipApplications: { include: { courses: true } },
-      flags: true,
-    },
-  });
+  const registration = await readAtOnce((tx) =>
+    tx.registration.findUnique({
+      where: { editToken: token },
+      // Students never learn who enrolled them.
+      omit: { enrolledOnHsuById: true },
+      include: {
+        student: true,
+        term: { include: { termCourses: { select: { id: true } } } },
+        termCourse: { include: { course: true } },
+        // Never the reasons for a decline: students don't read them.
+        payments: { select: { status: true } },
+        scholarshipApplications: { include: { courses: true } },
+        flags: true,
+      },
+    }),
+  );
   return registration && { ...registration, term: await withWindow(registration.term) };
 }
 
 type TokenRegistration = NonNullable<Awaited<ReturnType<typeof loadByToken>>>;
+
+/** A declined receipt is no receipt any more: the student still has to pay. */
+const hasReceipt = ({ payments }: Pick<TokenRegistration, "payments">) => payments.some(({ status }) => countsAsReceipt(status));
 
 /** Editable: within 48 hours, receipt not approved, and the registration's term still open for existing students (owner, 18 Dec 2026). */
 function canEdit(registration: TokenRegistration, now: Date): boolean {
@@ -70,6 +82,21 @@ async function choicesWithout(registration: TokenRegistration, now: Date): Promi
   return state.kind === "ok" ? state.terms : [];
 }
 
+/**
+ * With the course they are registered in among the cards of its term. Staff may have put them in one
+ * that the form wouldn't offer; without it, they would have to leave it to edit anything else.
+ */
+function withCurrentCourse(terms: ExistingTermOption[], registration: TokenRegistration): ExistingTermOption[] {
+  const { termId, termCourseId, termCourse } = registration;
+  const { id: courseId, code, nameAm, nameEn } = termCourse.course;
+  const choice = registration.choice as ExistingChoice; // only what came through a form has an edit link
+  return terms.map((term) =>
+    term.id !== termId || term.cards.some((card) => card.courseId === courseId)
+      ? term
+      : { ...term, cards: [...term.cards, { courseId, termCourseId, code, nameAm, nameEn, kind: "choose", choice }] },
+  );
+}
+
 // ---------- Thank-you ----------
 
 export type ExistingThanksSummary = {
@@ -84,9 +111,12 @@ export type ExistingEditChoices = {
   terms: ExistingTermOption[];
   termId: string;
   courseId: string;
+  /** Goes back with an edit or a cancel (`seenTermCourseId`): staff may change the registration meanwhile. */
+  termCourseId: string;
   fee: number;
   hasScholarship: boolean;
   hasApplication: boolean;
+  /** One that waits for review; a declined one doesn't count. */
   hasReceipt: boolean;
 };
 
@@ -96,7 +126,9 @@ export type ExistingThankYouView =
       summary: ExistingThanksSummary;
       /** When their term starts or started; null once it is over. */
       termStart: TermStartInfo | null;
-      statusLines: ExistingThanksLine[];
+      statusLines: ThanksLine[];
+      /** Their payment page, once staff sent the link and while it still takes a receipt. */
+      paymentPath: string | null;
       contacts: SupportContacts;
       /** `null` when read-only. */
       edit: ExistingEditChoices | null;
@@ -108,7 +140,6 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
   const registration = await loadByToken(token);
   if (!registration) return { status: "missing", contacts };
 
-  const hasReceipt = registration.payments.length > 0;
   const summary: ExistingThanksSummary = {
     fullName: fullStudentName(registration.student),
     email: registration.student.email ?? "",
@@ -116,30 +147,29 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
     courseNameAm: registration.termCourse.course.nameAm,
     courseNameEn: registration.termCourse.course.nameEn,
   };
-  const statusLines = existingThanksStatus({
-    wantsScholarship: registration.wantsScholarship,
-    claimsSponsorship: registration.claimsSponsorship,
-    hasReceipt,
-  });
+  const claimOpen = registration.flags.some((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH" && !flag.resolved);
+  const shown = {
+    summary,
+    termStart: registeredTermStart(registration.term, now),
+    statusLines: thanksLines({ ...registration, claimOpen }),
+    paymentPath: openPaymentPath(registration),
+    contacts,
+  };
 
-  const termStart = registeredTermStart(registration.term, now);
-
-  if (!canEdit(registration, now)) return { status: "readonly", summary, termStart, statusLines, contacts, edit: null };
+  if (!canEdit(registration, now)) return { status: "readonly", ...shown, edit: null };
 
   return {
     status: "editable",
-    summary,
-    termStart,
-    statusLines,
-    contacts,
+    ...shown,
     edit: {
-      terms: await choicesWithout(registration, now),
+      terms: withCurrentCourse(await choicesWithout(registration, now), registration),
       termId: registration.termId,
       courseId: registration.termCourse.courseId,
+      termCourseId: registration.termCourseId,
       fee: registration.feeAmount,
       hasScholarship: registration.claimsSponsorship,
       hasApplication: registration.wantsScholarship,
-      hasReceipt,
+      hasReceipt: hasReceipt(registration),
     },
   };
 }
@@ -149,6 +179,8 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
 export type ExistingEditInput = {
   termId: string;
   courseId: string;
+  /** The course in a term that the page showed as theirs. */
+  seenTermCourseId?: string;
   /** "I already have a scholarship" after the edit. */
   hasScholarship: boolean;
   bankAccountId?: string | null;
@@ -158,7 +190,20 @@ export type ExistingEditInput = {
   receiptMimeType?: string | null;
 };
 
-export type ExistingEditErrorCode = "EXPIRED" | "INELIGIBLE_TERM" | "INELIGIBLE_COURSE" | "VALIDATION";
+/**
+ * `RECEIPT_SENT`: a receipt came in while this edit brought one too. `RECEIPT_DECLINED`: the one this
+ * edit counted on was just declined. `MOVED`: staff changed the course or term since the page was opened.
+ */
+export type ExistingEditErrorCode =
+  | "EXPIRED"
+  | "INELIGIBLE_TERM"
+  | "INELIGIBLE_COURSE"
+  | "VALIDATION"
+  | "RECEIPT_SENT"
+  | "RECEIPT_DECLINED"
+  | "MOVED";
+
+const MOVED = "The course or term of this registration was changed.";
 
 export type ExistingEditResult =
   | { ok: true }
@@ -177,20 +222,26 @@ export async function editExistingFormByToken(
   const contacts = await supportContacts();
   const failEdit = (code: ExistingEditErrorCode, error: string): ExistingEditResult => ({ ok: false, code, error, contacts });
 
+  const expired = failEdit("EXPIRED", "This response can no longer be edited.");
   const registration = await loadByToken(token);
-  if (!registration || !canEdit(registration, now)) return failEdit("EXPIRED", "This response can no longer be edited.");
+  if (!registration || !canEdit(registration, now)) return expired;
+  const moved = failEdit("MOVED", MOVED);
+  const { seenTermCourseId = registration.termCourseId } = input;
+  if (seenTermCourseId !== registration.termCourseId) return moved;
 
   const tempReceiptPath = input.tempReceiptPath?.trim() || null;
-  const payment = parseExistingEdit({
-    current: {
-      wantsScholarship: registration.wantsScholarship,
-      claimsSponsorship: registration.claimsSponsorship,
-      hasReceipt: registration.payments.length > 0,
-    },
-    hasScholarship: Boolean(input.hasScholarship),
-    newReceipt: Boolean(tempReceiptPath),
-  });
-  if (!payment.ok) return failEdit("VALIDATION", payment.error);
+  const paymentAfter = (current: Pick<TokenRegistration, "claimsSponsorship" | "payments">) =>
+    parseExistingEdit({
+      current: {
+        wantsScholarship: registration.wantsScholarship,
+        claimsSponsorship: current.claimsSponsorship,
+        hasReceipt: hasReceipt(current),
+      },
+      hasScholarship: Boolean(input.hasScholarship),
+      newReceipt: Boolean(tempReceiptPath),
+    });
+  const asked = paymentAfter(registration);
+  if (!asked.ok) return failEdit("VALIDATION", asked.error);
 
   const receiptError = receiptUploadError({ ...input, tempReceiptPath });
   if (receiptError) return failEdit("VALIDATION", receiptError);
@@ -229,7 +280,7 @@ export async function editExistingFormByToken(
     };
   }
 
-  const nothingChanges = !termChanging && !courseChanging && payment.value.flag === "none" && !tempReceiptPath;
+  const nothingChanges = !termChanging && !courseChanging && asked.value.flag === "none" && !tempReceiptPath;
   if (nothingChanges) return { ok: true };
 
   let promoted: StoredFileMetadata | null = null;
@@ -262,7 +313,20 @@ export async function editExistingFormByToken(
   }) => ({ studentId: registration.studentId, ...r });
 
   try {
-    await db.$transaction(async (tx) => {
+    const refused = await db.$transaction(async (tx) => {
+      const state = await lockForStudent(tx, registration, now);
+      if (state !== "editable") return state === "moved" ? moved : expired;
+      // Read again under the lock: a receipt may have come in through the payment page or another tab, or been reviewed.
+      const current = await tx.registration.findUniqueOrThrow({
+        where: { id: registration.id },
+        select: { paymentStatus: true, claimsSponsorship: true, payments: { select: { status: true } } },
+      });
+      const payment = paymentAfter(current);
+      if (!payment.ok) {
+        return payment.error === "RECEIPT_REQUIRED"
+          ? failEdit("RECEIPT_DECLINED", "The receipt for this registration was declined.")
+          : failEdit("RECEIPT_SENT", "A receipt was already sent for this registration.");
+      }
       await auditedLabeledChangeIn(
         tx,
         {
@@ -284,18 +348,12 @@ export async function editExistingFormByToken(
               ...(payment.value.paymentStatus ? { paymentStatus: payment.value.paymentStatus } : {}),
             },
           });
-          if (termChanging) {
-            // Pending receipts keep their Storage path and name; only the amount expected follows the fee.
-            await inner.paymentSubmission.updateMany({
-              where: { registrationId: registration.id, status: "PENDING" },
-              data: { amountExpected: target.fees.amountDue },
-            });
-          }
-          if (courseChanging) {
-            const pending = registration.scholarshipApplications.filter((a) => a.status === "PENDING").map((a) => a.id);
-            await inner.scholarshipApplicationCourse.updateMany({
-              where: { applicationId: { in: pending }, courseId: currentCourseId },
-              data: { courseId: target.courseId },
+          if (termChanging || courseChanging) {
+            await moveRegistrationRows(inner, {
+              registrationId: registration.id,
+              fromCourseId: currentCourseId,
+              toCourseId: target.courseId,
+              amountDue: target.fees.amountDue,
             });
           }
           if (promoted) {
@@ -321,7 +379,7 @@ export async function editExistingFormByToken(
               data: { resolved: true, resolvedAt: now, note: AUTO_RESOLVE_NOTE },
             });
           }
-          const hadReceipt = registration.payments.length > 0;
+          const hadReceipt = hasReceipt(current);
           return {
             before: snapshot({
               termId: registration.termId,
@@ -329,8 +387,8 @@ export async function editExistingFormByToken(
               choice: registration.choice,
               feeAmount: registration.feeAmount,
               amountDue: registration.amountDue,
-              claimsSponsorship: registration.claimsSponsorship,
-              paymentStatus: registration.paymentStatus,
+              claimsSponsorship: current.claimsSponsorship,
+              paymentStatus: current.paymentStatus,
               hasReceipt: hadReceipt,
             }),
             after: snapshot({
@@ -347,7 +405,12 @@ export async function editExistingFormByToken(
           };
         },
       );
+      return null;
     });
+    if (refused) {
+      if (promoted) await removeStoredObjects([promoted.path]);
+      return refused;
+    }
   } catch (error) {
     if (promoted) await removeStoredObjects([promoted.path]);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -362,23 +425,42 @@ export async function editExistingFormByToken(
 
 export type ExistingCancelResult =
   | { ok: true }
-  | { ok: false; code: "EXPIRED" | "MISSING"; error: string; contacts: SupportContacts };
+  | { ok: false; code: "EXPIRED" | "MISSING" | "MOVED"; error: string; contacts: SupportContacts };
 
 /**
  * Deletes the registration with its feedback, pending payment / file /
  * scholarship rows, flags and the receipt in Storage. Never the student.
- * The audit row keeps the student id so it stays in their change history.
+ * The audit row keeps the student id so it stays in their change history. `seenTermCourseId`: the course
+ * in a term that the page showed; another one by now isn't cancelled before they have seen it.
  */
-export async function cancelExistingFormByToken(token: string, now = new Date()): Promise<ExistingCancelResult> {
+export async function cancelExistingFormByToken(
+  token: string,
+  now = new Date(),
+  seenTermCourseId?: string,
+): Promise<ExistingCancelResult> {
   const contacts = await supportContacts();
+  const missing = {
+    ok: false,
+    code: "MISSING",
+    error: "This registration was already cancelled.",
+    contacts,
+  } satisfies ExistingCancelResult;
+  const expired = {
+    ok: false,
+    code: "EXPIRED",
+    error: "This response can no longer be cancelled.",
+    contacts,
+  } satisfies ExistingCancelResult;
   const registration = await loadByToken(token);
-  if (!registration) return { ok: false, code: "MISSING", error: "This registration was already cancelled.", contacts };
-  if (!canEdit(registration, now)) {
-    return { ok: false, code: "EXPIRED", error: "This response can no longer be cancelled.", contacts };
-  }
+  if (!registration) return missing;
+  if (!canEdit(registration, now)) return expired;
 
-  const storagePaths = registration.payments.map((p) => p.receiptFile.path);
-  await db.$transaction(async (tx) => {
+  let storagePaths: string[] = [];
+  const state = await db.$transaction(async (tx) => {
+    const locked = await lockForStudent(tx, registration, now, seenTermCourseId);
+    if (locked !== "editable") return locked;
+    const receipts = await receiptRows(tx, registration.id);
+    storagePaths = receipts.storagePaths;
     await auditedLabeledChangeIn(
       tx,
       {
@@ -388,10 +470,10 @@ export async function cancelExistingFormByToken(token: string, now = new Date())
         entityId: registration.id,
       },
       async (inner) => {
-        await inner.staffFlag.deleteMany({ where: { registrationId: registration.id } });
         await deleteRegistrationRows(inner, {
-          paymentIds: registration.payments.map((p) => p.id),
-          fileIds: registration.payments.map((p) => p.receiptFile.id),
+          registrationId: registration.id,
+          paymentIds: receipts.paymentIds,
+          fileIds: receipts.fileIds,
           scholarshipIds: registration.scholarshipApplications.map((a) => a.id),
         });
         await inner.registration.delete({ where: { id: registration.id } });
@@ -411,7 +493,10 @@ export async function cancelExistingFormByToken(token: string, now = new Date())
         };
       },
     );
+    return locked;
   });
+  if (state === "moved") return { ok: false, code: "MOVED", error: MOVED, contacts };
+  if (state !== "editable") return state === "gone" ? missing : expired;
   await removeStoredObjects(storagePaths);
   return { ok: true };
 }

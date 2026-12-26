@@ -7,7 +7,7 @@ import { LANGUAGE_SWITCH_EVENT } from "@/components/language-switch";
 // the page. The copy lives in this tab's sessionStorage only between the click
 // and the next page, which takes it out again; nothing goes to the server.
 
-type FormName = "new" | "existing";
+type FormName = "new" | "existing" | "payment";
 
 const storageKey = (form: FormName) => `form:${form}`;
 

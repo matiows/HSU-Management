@@ -189,6 +189,7 @@ export async function removeTestData(tag: string) {
     })
   ).map((row) => row.id);
 
+  await db.studentMessage.deleteMany({ where: { registrationId: { in: registrationIds } } });
   await db.paymentSubmission.deleteMany({ where: { id: { in: payments.map((p) => p.id) } } });
   await db.storedFile.deleteMany({ where: { id: { in: payments.map((p) => p.receiptFileId) } } });
   await db.scholarshipApplicationCourse.deleteMany({ where: { applicationId: { in: scholarshipIds } } });

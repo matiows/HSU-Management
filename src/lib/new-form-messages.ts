@@ -9,6 +9,7 @@ export type NewFormAnyErrorCode =
   | "VALIDATION"
   | "INELIGIBLE_TERM"
   | "EXPIRED"
+  | "MOVED"
   | "MISSING";
 
 /**
@@ -25,6 +26,7 @@ export function newFormErrorText(
     case "UNAVAILABLE":
       return closedText(t.newForm.closed.body, nextOpening, t);
     case "INELIGIBLE_TERM":
+    case "MOVED":
       return t.existingForm.errors.choiceChanged;
     case "EXPIRED":
       return t.existingForm.thanks.expired;

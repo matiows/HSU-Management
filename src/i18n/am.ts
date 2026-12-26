@@ -123,6 +123,12 @@ export const am = {
       title: "እናመሰግናለን",
       received: "ምዝገባዎ ተቀብሏል። ማጠቃለያዎ ከታች ይገኛል።",
       statusReceipt: "ደረሰኝዎ ለግምገማ በመጠባበቅ ላይ ነው።",
+      statusConfirmed: "ክፍያዎ ተረጋግጧል። እናመሰግናለን።",
+      // With a link to the payment page.
+      statusUnpaid: "ክፍያዎ ገና አልደረሰንም።",
+      // Never with a reason: that stays with staff (owner, 26 Dec 2026).
+      statusDeclined: "የላኩት ደረሰኝ ተቀባይነት አላገኘም።",
+      uploadReceipt: "ደረሰኝ ይጫኑ",
       statusScholarship: "የስኮላርሺፕ ማመልከቻዎ ተቀብሏል።",
       statusBoth: "ደረሰኝዎ ለግምገማ በመጠባበቅ ላይ ነው፣ የስኮላርሺፕ ማመልከቻዎም ተቀብሏል።",
       readonly: "ይህ ምላሽ ከአሁን በኋላ አይስተካከልም። ማጠቃለያው ከታች ይገኛል።",
@@ -209,6 +215,50 @@ export const am = {
       closed: "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን መገኛዎች ይጠቀሙ።",
     },
   },
+  paymentPage: {
+    title: "የኮርስ ክፍያ",
+    send: "ደረሰኙን ይላኩ",
+  },
 };
 
 export type Messages = typeof am;
+
+/**
+ * What staff send to a student by email, Telegram or SMS (`staff-message-texts.ts` fills it in).
+ * Not part of `am`: a student page carries every text of `am` in its page data, and the reasons for
+ * a decline must never be there. Only for the server: use it through `staff-message-texts.ts`.
+ */
+export const amStaffMessages = {
+  subject: "የኮርስ ክፍያ · St. Philip College",
+  /** Of a message that isn't about a payment. */
+  courseSubject: "{course} · St. Philip College",
+  texts: {
+    paymentApproved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።",
+    paymentDeclined:
+      "ሰላም {name}፣ ለ{course} ({term}) የላኩት የክፍያ ደረሰኝ ተቀባይነት አላገኘም። ምክንያት፦ {reason} አዲስ የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
+    notPaidYet:
+      "ሰላም {name}፣ ለ{course} ({term}) ተመዝግበዋል፣ ክፍያዎ ግን ገና አልደረሰንም። {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
+    noScholarship:
+      "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣ ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
+    enrolledOnHsu:
+      "ሰላም {name}፣ ለ{course} ({term}) በHSU ተመዝግበዋል። ኮርሱ በ{date} ይጀምራል። ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦ https://learn.holysophia.net",
+    registrationCancelled: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።",
+  },
+  /** Left out of `enrolledOnHsu` once the term has started. */
+  startSentence: "ኮርሱ በ{date} ይጀምራል።",
+  /** For a student who is new to HSU, `enrolledOnHsu` has the second instead of the first. */
+  signInSentence: "ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦",
+  signInSentenceNewToHsu:
+    "HSU username-ዎን፣ እንዲሁም password የሚፈጥሩበትን ሊንክ በኢሜይል ልኮልዎታል። እባክዎ ኢሜይልዎን ይመልከቱ፣ spam ውስጥም ይፈልጉ። ከዚያ ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦",
+  /** Left out of `paymentDeclined` when staff wrote their own words: those are never sent. */
+  reasonSentence: "ምክንያት፦ {reason}",
+  /** The ready reasons for a decline. The keys are stored (`PaymentSubmission.reviewReason`): never rename one. */
+  declineReasons: {
+    lessThanFee: "የተከፈለው መጠን ከኮርሱ ክፍያ ያነሰ ነው። የቀረውን ከፍለው የዚያን ደረሰኝ ይጫኑ።",
+    unreadable: "ደረሰኙ በግልጽ አይነበብም።",
+    notAReceipt: "የተጫነው ፋይል የክፍያ ደረሰኝ አይደለም።",
+    notArrived: "ክፍያው ወደ ሂሳባችን አልገባም።",
+  },
+};
+
+export type StaffMessages = typeof amStaffMessages;

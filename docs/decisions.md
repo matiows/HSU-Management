@@ -193,6 +193,9 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   failed → retake or continue to next;
   result not set → same course again or next. Earlier failed courses never
   passed since can also be retaken. Shown as course cards (Slice 6).
+- Being in a course means the earlier ones were passed (owner, 26 Dec 2026), also for
+  a student who isn't active. Used when adding course history from HSU's class lists;
+  the terms are the ones right before.
 - Existing students have an "I already have a scholarship from St. Philip
   College" checkbox (New students don't see it; originally "I have
   sponsorship": the college itself is the sponsor). Ticking it with no active
@@ -547,16 +550,18 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   on the Existing form is built in Slice 8; Slice 6 always shows the full fee.
 - Form: 2 short structured questions + 3 short paragraphs. New-form working
   wording and keys are under **Track B** (owner may edit in testing).
-- Inside registration it's the conditional step 3 above. A standalone
-  scholarship form also exists (anytime / staff-sent links), following the same
-  course rules as the Existing form (next after the furthest course taken).
+- Inside registration it's the conditional step 3 above. ~~A standalone
+  scholarship form also exists (anytime / staff-sent links)~~: after V1 (owner,
+  26 Dec 2026), following the same course rules as the Existing form (next after the
+  furthest course taken).
 - Which course they can apply for: New → first active catalog course (by Admin
   order); passed → next; failed → failed course or next; result not set →
   previous and/or next. "Next" = after the furthest course taken, as on the
   Existing form (19 Dec 2026).
 - Approve and Decline each have a default message; staff can edit it for that
-  one send without changing the saved default. Archive is silent.
-- Review: Admin + Super Admin only; reviewers can see archives.
+  one send without changing the saved default. ~~Archive is silent.~~ No Archive
+  (owner, 26 Dec 2026).
+- Review: Admin + Super Admin only.
 
 ## Late submissions
 
@@ -1054,8 +1059,9 @@ closed form because nobody scheduled the next term.
   the support contacts.
 - Both forms always show when the term starts, also with one open term.
 - Both forms still close at the term's halfway day.
-- Spring 1 2027 is opened by an Admin once Payments is ready; automatic
-  opening starts with Spring 3 2027.
+- Spring 1 2027 is opened by an Admin; automatic opening starts with Spring 3
+  2027. (First planned for when Payments is ready; the owner had it opened on
+  26 Dec 2026, before that.)
 - "Open now" and "Close now" act on both forms. A term closed by hand doesn't
   open again by itself.
 - Closing a term early doesn't move the next term's opening: it stays the day
@@ -1133,3 +1139,363 @@ closed form because nobody scheduled the next term.
     and "New open · Existing closed" when only one form is open or going to open.
     On tablets (below 1024px) the list uses the phone layout.
   - Already registered in several such terms: the one that opens first is named.
+
+## Payments, Slice 7 (owner, 26 Dec 2026)
+
+Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
+
+- **Telling the student:** when a receipt is approved or declined, the site
+  writes the message (Amharic; a decline has the payment link, and the reason if it
+  is a ready one).
+  Staff copy it or open it in their email app and send it themselves. No email
+  service in V1; the Telegram bot (Slice 10) can send it later.
+- **"I already have a scholarship", none found:** from the "Scholarship claims"
+  box the Admin sends a payment link. The registration stays and waits for
+  payment; it isn't cancelled.
+- **Never paid:** a "Not paid" list, oldest first. Staff send the payment link
+  again or cancel the registration with a reason. Cancelling removes it, as when
+  the student cancels, so the course no longer counts as taken; History keeps
+  who, when and why. Nothing is cancelled automatically. (Why it matters: the
+  Existing form counts every registration as a course taken, paid or not.)
+- **Paid too little:** Decline with a ready reason ("The amount is less than the
+  fee"). The message asks for the missing amount and a receipt for it through
+  the same link. The earlier receipt stays visible beside the new one; staff add
+  them up and approve when they cover the fee. The site records no amounts. The
+  student's pages show nothing extra for this (no missing amount); staff sort that
+  out with the student outside the site.
+- **Reasons for a decline stay off the student's pages:** those only say that the
+  receipt wasn't accepted. The message includes a ready reason, because those were
+  written for students. Staff's own words are internal ("Only staff see this") and
+  never go into the message, because staff might write something a student shouldn't
+  read.
+- **Scholarship still open:** the receipt page tells staff, and only them, when the
+  student applied or says they have one, so they can hold the message back.
+- **Declined by mistake:** "Back to review" puts the receipt back in the list, for
+  everyone who reviews payments, until the student sends a new one.
+- **Undo approval:** Admin and Super Admin only, with a reason. The receipt goes
+  back to the review list and the student's status returns to what it was,
+  unless someone changed it since. History keeps both. Assistants approve and
+  decline but can't undo. Nothing extra when the student was already told that the
+  payment is confirmed; the Admin handles it.
+- **Payment link:** one personal link per registration, showing name, term,
+  course and amount. It works until a receipt is approved or the registration is
+  cancelled, also after a decline and after registration has closed; after that
+  it says so and takes no uploads.
+- **Enrolling on HSU:** a list per term of everyone not enrolled yet, with the
+  payment state beside each name, and an "Enrolled on HSU" tick (several at
+  once). Staff can and should enroll and tick students who haven't paid yet,
+  because payment may take time. The site only stores the tick; nothing changes
+  on HSU. It has its own page in the menu, "HSU enrollment", not a filter in the
+  Student directory. It opens on the running term until its halfway day, then on the
+  next term; staff can pick any term. A line says when students still wait in the
+  term right before that one, never for older terms. Once a student is ticked, staff get a ready message to tell
+  them.
+- **Cancelling a student who is enrolled on HSU** (never paid): allowed, with a
+  warning: "This student is enrolled on HSU. Remove them there too." Refused
+  only when the course already has a pass or fail, because cancelling would
+  erase that result.
+- **Telling a cancelled student:** after cancelling, staff get a ready message (message 6).
+  The reason staff wrote isn't in it.
+- **Finished but never paid:** stays in "Not paid" until they pay, marked as finished.
+  They can't be cancelled, because that would erase the result.
+- **Wrong course or term:** all staff, Teachers too, can change it on the student's page
+  (ticket 08), to any course of a term that isn't over, also when its registration has
+  closed. The receipt and payment stay. Not once the course has a pass or fail. The
+  "Enrolled on HSU" tick is removed, with a reminder to take them out of the old course
+  there. Staff get no message to send; they tell the student themselves.
+- **Fake or test registrations:** staff cancel them like any other. An Admin or
+  Super Admin can tick "Also delete this student" in the same popup, offered only
+  for someone from the New form with no other course and no approved payment.
+  Assistants can cancel but not delete a student.
+- **Who ticks "Enrolled on HSU":** Teacher, Admin and Super Admin tick and
+  untick, the same as results and status. Assistants see it but can't change it.
+
+- **Reused receipt:** when a receipt is exactly the same file as an earlier one,
+  the reviewer sees "This receipt was already used" with that student's name and
+  term, and still decides. Students notice nothing. A new screenshot of the same
+  payment isn't caught. (Receipts uploaded since 26 Dec 2026, before this is
+  built, need their fingerprint worked out afterwards.)
+
+- **Payment review page:** opens on a list, oldest first, with three tabs: To
+  review, Not paid, Reviewed. A row shows the student, term, course and how long
+  it has waited. Opening one shows the receipt large beside the amount due and
+  earlier receipts, with Approve, Approve & next, Decline and Decline & next.
+
+**Set while building ticket 01** (26 Dec 2026, for the owner to confirm)
+
+- **"Approve & next"** opens the next one in line after the receipt just
+  approved, and goes back to skipped ones only at the end. So a bad receipt that
+  can't be declined yet doesn't come back after every approval.
+- **The receipt has to be seen first** (owner, 26 Dec 2026), instead of an "Are you
+  sure?" popup. The review buttons are off until then:
+  - a picture: until it has loaded, was opened in a new tab, or the maximum wait
+    is over, whichever comes first. The wait is 10 seconds (set while building,
+    for the owner to confirm), also when the picture can't be shown;
+  - a PDF: until it was opened in a new tab, then a small 5 to 1 counter on the
+    buttons. The page can't see whether another tab has finished loading.
+  A wrong approval can't be reversed on the site before ticket 06.
+- **The amount changed meanwhile:** if the student changes their registration while
+  a reviewer has the receipt open and the amount due is different, Approve is
+  refused, with the new amount, so staff check again.
+- **Student edits or cancels at the same moment as an approval:** whichever comes
+  first counts. After the approval, the student's edit or cancel is refused like
+  any ended edit link.
+- **PDF receipts** open in a new tab, not on the page. A receipt's address stops
+  working after 5 minutes; opening it again from the page makes a new one.
+- **Thank-you page once approved, with more than a receipt:** the confirmed
+  sentence, then "Your scholarship application was received." or "We'll check your
+  scholarship." The second one stays after an Admin marked the claim as checked,
+  as it did before.
+- **Teachers** see the payment state on the student page, but not the receipt.
+
+**Set while building ticket 02** (26 Dec 2026, for the owner to confirm)
+
+- **"Mark as checked" is refused for a claim without a receipt**, also on the
+  server: it would close the box while the registration stays on hold for ever.
+- **The message appears at the top of the student's page** after "Send payment
+  link" and stays through a reload. Once the Admin leaves the page, no
+  button opens it again; "Not paid" (ticket 05) has message 3 for them. Each language keeps its own
+  edits; a reload starts from the ready text.
+- **A registration covered by a scholarship** (not possible before Slice 8): the
+  payment page takes no receipt and says only "Your registration was received. A
+  short summary is below." It never mentions a scholarship or a payment.
+- **After the link was sent**, the student's thank-you page no longer says "We'll
+  check your scholarship", also not once the receipt is approved: the claim was
+  answered.
+- **The student's 48-hour edit link keeps working** while the payment link is out.
+  A changed term shows on the payment page with its amount. If a receipt came in
+  meanwhile, a second one from the edit form is refused with "That choice is no
+  longer available. Please choose again." (the closest approved text).
+- **Links in messages** always use the live address, also from a preview.
+
+**Set while building ticket 03** (26 Dec 2026, for the owner to confirm)
+
+- **The amount changed meanwhile:** Decline is refused then too, as Approve is.
+- **Staff's own words** can be 500 characters long. All staff, Teachers included, can
+  read the reason of a decline in the student's change history.
+- **"Back to review"** asks nothing first: declining again undoes it. It also works
+  after the student ticked "I already have a scholarship" or an Admin sent the
+  payment link; the claim itself stays as it is. Once a receipt waits again, its page
+  keeps saying that the student was told it wasn't accepted.
+- **Every "Copy message" or "Open in email app" counts as told**, with one line in the
+  student's change history each time. The site can't know whether it was really sent.
+  If the site can't note it, the message can still be sent and staff read that.
+- **"Not told yet" shows only while there is something to tell.** A declined receipt
+  that nobody told the student about shows nothing once they sent a new one.
+- **A new decline or approval of the same receipt** starts at "Not told yet" again.
+- **After a decline, "We'll check your scholarship." goes** if an Admin had already
+  checked the claim; while the claim is open it stays.
+- **On the 48-hour edit link after a decline** the student can change the term or
+  course without sending a receipt there; the new receipt goes through the payment
+  page. If the receipt is declined at the very moment they untick the scholarship, they
+  read "That choice is no longer available. Please choose again." (the closest approved
+  text).
+
+**Set while building ticket 04** (26 Dec 2026, for the owner to confirm)
+
+- **Subject of message 5** (no approved text yet): "{course} · St. Philip College", in both
+  languages, with the course name in the language of the message.
+- **No next term on the site:** the page stays on the last term there is.
+- **"Mark as enrolled" and "Mark as not enrolled" ask nothing first**: the other button
+  undoes it.
+- **All or none:** if one of the ticked students can't be marked (a colleague was first, the
+  course got a result, the student changed course or term, or cancelled), nobody is, and
+  staff read who and why. The others stay ticked.
+- **A course with a pass or fail** keeps its mark: it can't be set or taken away any more, and
+  no message is offered. The student page shows no HSU line for past courses, nor for a
+  finished course that nobody marked.
+- **"Enrolled" shows the last marked first.**
+- **"New to HSU"** also stays for a New-form student whose earlier course was never marked
+  and has no result: nothing says they have an account by then.
+- **After unticking within the 48 hours**, the Existing form's edit link opens again only while
+  the term is still open for existing students, as before.
+
+**Set while building ticket 05** (26 Dec 2026, for the owner to confirm)
+
+- **How long somebody has waited** in "Not paid" counts from the last decline, or from when
+  the payment link was last sent. A reminder doesn't start it again.
+- **"Not told yet"** there: after a decline it is about that decline; after a payment link it
+  shows the last message of any kind that asked them to pay (3, 4 or 2).
+- **"Cancel registration" on the student page** is on every course that was registered through a
+  form and has no pass or fail. When a receipt waits or the payment was approved, the popup only
+  says why it can't be cancelled.
+- **Also refused:** when the student already sent late work for that course (Slice 9 can change
+  this). A registration covered by a scholarship can be cancelled; the scholarship itself stays.
+- **What the popup said is what happens.** If the student was marked as enrolled, applied for a
+  scholarship, changed the course or term, or another receipt was declined since the page was
+  opened, nothing is cancelled and staff read what changed.
+- **The reason** can be 500 characters long. All staff, Teachers included, can read it in the
+  student's change history.
+- **After cancelling, staff land on the student's page** with message 6. It stays through a reload,
+  but once they leave the page no button opens it again. The change history still says whether
+  the student was told. Its subject is "{course} · St. Philip College", as for message 5.
+- **"Also delete this student"** is also not offered once anything else is on file about them: a
+  scholarship, an application, late work or a file. An approved payment counts for ever, also
+  when it was undone or its registration was cancelled.
+- **"New to HSU"** goes for somebody who was marked as enrolled, was cancelled, and registers
+  again: they have an account there by then.
+
+**Set while building ticket 06** (26 Dec 2026, for the owner to confirm)
+
+- **When the student's status stays** after "Undo approval": staff changed it since the approval,
+  also when it ended on Active again; another payment of the same student was approved since and
+  still is; or the site doesn't know the status from before. The popup says which one it is.
+  Otherwise it goes back.
+- **Two paid courses, both undone:** newest first, the student is as before both. Oldest first,
+  they stay Active with nothing paid (Active is what they were before the second approval), and
+  staff set the status by hand.
+- **What the popup said is what happens.** If the status was changed since the page was opened,
+  nothing is undone and staff read how it is now. The same when the receipt was undone and
+  approved again meanwhile.
+- **Allowed with a pass or fail**, and for a student who is marked as enrolled on HSU: the result
+  and the mark both stay, and the popup doesn't mention them.
+- **Not possible** once a newer receipt came in or a scholarship covers the course.
+- **The reason** can be 500 characters long, and Teachers can read it too, as for cancelling. The
+  change history shows it; it doesn't say what happened to the status.
+- **A PDF has to be opened again** before the next decision. A picture is still on the page, so its
+  buttons work at once.
+- **Told of a decline, then that the payment is confirmed:** after an undo the page no longer says
+  that they were told of the decline.
+
+**Set while building ticket 07** (26 Dec 2026, for the owner to confirm)
+
+- **"This receipt was already used"** is at the top of the receipt page, above the receipt, with
+  the newest of the earlier ones first. Each says To review, Approved or Declined, as it is now.
+  In "To review" the row says "Already used".
+- **Only the later receipt is marked,** never the first one. When the first is still waiting, its
+  page doesn't say that somebody else sent the same file since.
+- **Both warnings stay** after the receipt was approved or declined. "Reviewed" doesn't mark rows.
+- **"No past courses on file"** goes away as soon as a second course is on file: staff add a past
+  course, or the student registers for another term. It is only on the receipt page, not in the
+  lists and not in "HSU enrollment".
+- **An iPhone picture** is recognised when the same HEIC picture is sent again. Some phones turn it
+  into a JPEG themselves before sending; that file can differ each time, and then nobody is warned.
+
+**Set while building ticket 08** (26 Dec 2026, for the owner to confirm)
+
+- **Another fee in the new term:** who hasn't paid owes the new term's fee, and a receipt that waits
+  is compared with it. An approved payment stays approved, with the amount as it was paid. Another
+  course in the same term never changes the amount.
+- **No reason** has to be written.
+- **Where:** "Change course or term" is beside the payment of every course that was registered through
+  a form and has no pass or fail. Past courses don't have it: staff delete them and add them again.
+- **What is offered:** only courses that a term already has. The popup says that an Admin can add one
+  under Terms and courses. A term counts until its last day is over.
+- **Also refused:** when the student already sent late work for that course (Slice 9 can change this).
+- **What the popup said is what happens.** If the registration was changed, marked as enrolled, paid
+  or finished since the page was opened, or the term's fee changed, nothing is changed and staff
+  read what is different.
+- **The same for whoever still has the old course on screen:** approving or declining a receipt, saving
+  a result, and the student's own edit or cancel are refused once, and the page shows the new course.
+  The student reads "That choice is no longer available. Please choose again." (words approved
+  before).
+- **The recorded choice** follows a new course: it is what the Existing form would write for that
+  course. For a course that form wouldn't offer: a course taken before is "Retake"; any other is
+  "Next course", or "Continue after fail" when the furthest course was failed. A change of only the
+  term keeps the choice, so a warning about a late result stays open until staff deal with it.
+- **Result conflicts** on the student's other courses are raised, reworded or closed with the change.
+  One that staff already checked isn't raised again.
+- **The student's own 48-hour link** goes on with the new course and term. On the Existing form it can
+  only be read when the new term isn't open, as before. On the New form they keep the course that
+  staff picked, also when they change the term.
+- **"New to HSU"** goes for somebody who was marked as enrolled before the change: they have an
+  account there by then.
+- **An approval undone:** undone after the change, the amount due is what was paid; undone before the
+  change, it is the new term's fee.
+
+**Messages staff send** (texts approved by the owner, 26 Dec 2026)
+
+1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·
+   "Hello {name}, your payment for {course} ({term}) is confirmed. Thank you."
+2. Declined: "ሰላም {name}፣ ለ{course} ({term}) የላኩት የክፍያ ደረሰኝ ተቀባይነት አላገኘም። ምክንያት፦
+   {reason} አዲስ የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}" · "Hello {name}, the
+   receipt you sent for {course} ({term}) wasn't accepted. Reason: {reason}
+   Upload a new receipt screenshot with this link: {link}" (Without a ready reason,
+   the sentence "ምክንያት፦ {reason}" · "Reason: {reason}" is left out.)
+3. Not paid yet: "ሰላም {name}፣ ለ{course} ({term}) ተመዝግበዋል፣ ክፍያዎ ግን ገና አልደረሰንም።
+   {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}" · "Hello {name},
+   you're registered for {course} ({term}), but we haven't received your payment
+   yet. Pay {amount} birr and upload a receipt screenshot with this link: {link}"
+4. No scholarship found: "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣
+   ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ
+   ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።" · "Hello {name}, you told us you have a
+   scholarship for {course} ({term}), but we couldn't find it in our records. To
+   continue your registration, pay {amount} birr and upload a receipt screenshot
+   with this link: {link} If you think this is a mistake, contact us."
+
+5. Enrolled on HSU (approved by the owner, 26 Dec 2026): "ሰላም {name}፣ ለ{course} ({term})
+   በHSU ተመዝግበዋል። ኮርሱ በ{date} ይጀምራል። ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦
+   https://learn.holysophia.net" · "Hello {name}, you're enrolled in {course} ({term}) on
+   HSU. The course starts on {date}. Sign in here to find it:
+   https://learn.holysophia.net" (Without the date sentence once the term has started.)
+   For students new to HSU (approved by the owner, 26 Dec 2026) this comes after the date
+   sentence, instead of the sentence before the link: "HSU username-ዎን፣ እንዲሁም password
+   የሚፈጥሩበትን ሊንክ በኢሜይል ልኮልዎታል። እባክዎ ኢሜይልዎን ይመልከቱ፣ spam ውስጥም ይፈልጉ። ከዚያ ኮርሱን ለማግኘት
+   በዚህ ሊንክ ይግቡ፦" · "HSU has emailed you your username and a link to create your password.
+   Please check your email, including the spam folder. Then sign in here to find your
+   course:"
+6. Registration cancelled by staff (approved by the owner, 26 Dec 2026), never with the
+   reason: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።" · "Hello
+   {name}, your registration for {course} ({term}) has been cancelled. If you have any
+   questions, contact us."
+
+Ready reasons for a decline (staff can also write their own):
+
+- "የተከፈለው መጠን ከኮርሱ ክፍያ ያነሰ ነው። የቀረውን ከፍለው የዚያን ደረሰኝ ይጫኑ።" · "The amount is
+  less than the fee. Pay the rest and upload that receipt."
+- "ደረሰኙ በግልጽ አይነበብም።" · "The receipt can't be read clearly."
+- "የተጫነው ፋይል የክፍያ ደረሰኝ አይደለም።" · "The file isn't a payment receipt."
+- "ክፍያው ወደ ሂሳባችን አልገባም።" · "The payment hasn't reached our account."
+
+## Scholarships, Slice 8 (owner, 26 Dec 2026)
+
+Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
+
+- **Given directly:** Admins give a scholarship without an application, from a
+  claim ("I already have a scholarship") or on any student's page, with the course
+  and a short note. The registration goes ahead at once. This is how students who
+  had one before this site get it.
+- **Separate form after V1:** in V1 students apply inside the two registration
+  forms, or an Admin gives it directly. (Changes "a standalone scholarship form also
+  exists".)
+- **Applied and sent a receipt:** the Admin sees "This student already sent a
+  receipt" and decides. Approved: the scholarship covers the course, and the money
+  is given back outside the site. Declined: the receipt is the payment and the
+  student isn't asked to pay again.
+- **Ending one** stops it for later courses. A course already covered stays covered.
+  Given by mistake: "Undo", only until that term starts.
+- **Repeating a course:** the form doesn't change. The student ticks "I already have
+  a scholarship"; the claim warns the Admin that this is a repeat, and the Admin
+  decides.
+- **Next course:** the form doesn't change. The student ticks "I already have a
+  scholarship"; on Submit the site finds it and covers the course at once. If they
+  forgot the tick and paid, the Admin sees a warning.
+- **The thank-you page never changes because of a scholarship.** It would tell
+  anyone who picks that student's name, because there is no sign-in. The same goes
+  for every student page.
+- **Covered by itself:** those students are listed under "Covered automatically",
+  marked "Not told yet", and staff send the ready message.
+- **Approve and Decline only,** no Archive. Decided applications stay under
+  "Reviewed".
+
+**Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
+Amharic first, a switch to English, can be edited before sending.
+
+1. Approved: "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ ተቀባይነት
+   አግኝቷል። ለዚህ ኮርስ ምንም መክፈል አይጠበቅብዎትም። እንኳን ደስ አለዎት።" · "Hello {name},
+   your scholarship application for {course} ({term}) was approved. You don't have
+   to pay anything for this course. Congratulations."
+2. Declined, not paid yet: "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ
+   በዚህ ጊዜ ተቀባይነት አላገኘም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot
+   በዚህ ሊንክ ይጫኑ፦ {link}" · "Hello {name}, your scholarship application for
+   {course} ({term}) wasn't approved this time. To keep your registration, pay
+   {amount} birr and upload the receipt screenshot with this link: {link}"
+3. Declined, receipt already sent: "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት
+   የስኮላርሺፕ ማመልከቻ በዚህ ጊዜ ተቀባይነት አላገኘም። አስቀድመው የላኩት ደረሰኝ እንደ ክፍያዎ
+   ይገመገማል፣ እንደገና መክፈል አያስፈልግዎትም።" · "Hello {name}, your scholarship
+   application for {course} ({term}) wasn't approved this time. The receipt you
+   already sent will be reviewed as your payment, so you don't need to pay again."
+4. Covered (given directly, or the next course): "ሰላም {name}፣ የ{course} ({term})
+   ክፍያዎ በስኮላርሺፕዎ ተሸፍኗል። ለዚህ ኮርስ ምንም መክፈል አይጠበቅብዎትም።" · "Hello
+   {name}, your scholarship covers {course} ({term}). You don't have to pay anything
+   for this course."

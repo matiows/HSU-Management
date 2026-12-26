@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import type { FileKind, StorageProvider } from "@prisma/client";
 import {
   extensionForReceiptMime,
   isHeicMime,
+  isReceiptTempPath,
   receiptFileName,
   receiptFinalPath,
 } from "@/lib/file-rules";
@@ -14,6 +16,9 @@ export const TEMP_UPLOAD_EXPIRES_SECONDS = 2 * 60 * 60;
 /** Abandoned `tmp/` objects are deleted after this age. */
 export const TEMP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/** A download address made for staff stops working after this many seconds. */
+export const DOWNLOAD_LINK_SECONDS = 5 * 60;
+
 const DEFAULT_BUCKET = "hsu-files";
 
 export type StoredFileMetadata = {
@@ -25,8 +30,14 @@ export type StoredFileMetadata = {
   originalName: string;
   mimeType: string;
   sizeBytes: number;
+  sha256: string;
   studentId: string;
 };
+
+/** `StoredFile.sha256`: always of the bytes as they are stored. Exactly the same file gives the same one. */
+export function fileFingerprint(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
 
 export function storageBucket(): string {
   return process.env.SUPABASE_STORAGE_BUCKET?.trim() || DEFAULT_BUCKET;
@@ -68,7 +79,7 @@ export type TempUploadUrl = {
 
 /** Short-lived signed upload URL into a `tmp/…` path (2 hours). */
 export async function createTempUploadUrl(tempPath: string): Promise<Result<TempUploadUrl>> {
-  if (!tempPath.startsWith("tmp/")) {
+  if (!isReceiptTempPath(tempPath)) {
     return fail("Temp uploads must use a path under tmp/.");
   }
   const ensured = await ensurePrivateBucket();
@@ -105,6 +116,14 @@ async function heicToJpeg(bytes: Buffer): Promise<Result<Buffer>> {
   }
 }
 
+/** How many further seconds are tried when a receipt's name is taken. */
+const SAME_SECOND_TRIES = 5;
+
+/** Storage answers this when a file with that name is already there. */
+function isNameTaken(error: { message: string } | null): boolean {
+  return error !== null && /already exists/i.test(error.message);
+}
+
 export type PromoteTempReceiptInput = {
   tempPath: string;
   originalName: string;
@@ -126,7 +145,7 @@ export type PromoteTempReceiptInput = {
 export async function promoteTempReceipt(
   input: PromoteTempReceiptInput,
 ): Promise<Result<StoredFileMetadata>> {
-  if (!input.tempPath.startsWith("tmp/")) {
+  if (!isReceiptTempPath(input.tempPath)) {
     return fail("Only temp paths under tmp/ can be promoted.");
   }
 
@@ -150,26 +169,25 @@ export async function promoteTempReceipt(
   }
 
   const at = input.at ?? new Date();
-  const fileName = receiptFileName({
-    firstName: input.firstName,
-    middleName: input.middleName,
-    lastName: input.lastName,
-    termLabel: input.termLabel,
-    courseCode: input.courseCode,
-    ext,
-    at,
-  });
-  const path = receiptFinalPath({
-    termLabel: input.termLabel,
-    courseCode: input.courseCode,
-    fileName,
-  });
-
-  const { error: uploadError } = await admin.storage.from(bucket).upload(path, bytes, {
-    contentType: mimeType,
-    upsert: false,
-  });
-  if (uploadError) return fail(uploadError.message);
+  const store = async (secondsLater: number) => {
+    const fileName = receiptFileName({
+      firstName: input.firstName,
+      middleName: input.middleName,
+      lastName: input.lastName,
+      termLabel: input.termLabel,
+      courseCode: input.courseCode,
+      ext,
+      at: new Date(at.getTime() + secondsLater * 1000),
+    });
+    const path = receiptFinalPath({ termLabel: input.termLabel, courseCode: input.courseCode, fileName });
+    const { error } = await admin.storage.from(bucket).upload(path, bytes, { contentType: mimeType, upsert: false });
+    return { fileName, path, error };
+  };
+  // A name ends in its second, so a receipt sent in the same second as another takes the next free one.
+  let final = await store(0);
+  for (let later = 1; later <= SAME_SECOND_TRIES && isNameTaken(final.error); later++) final = await store(later);
+  const { fileName, path } = final;
+  if (final.error) return fail(final.error.message);
 
   const { error: removeError } = await admin.storage.from(bucket).remove([input.tempPath]);
   if (removeError) {
@@ -186,8 +204,21 @@ export async function promoteTempReceipt(
     originalName: input.originalName,
     mimeType,
     sizeBytes: bytes.length,
+    sha256: fileFingerprint(bytes),
     studentId: input.studentId,
   });
+}
+
+/**
+ * Address of a private file that anyone can open until it ends (`DOWNLOAD_LINK_SECONDS`): make one
+ * only after checking the role, each time the file is opened, and never store it.
+ */
+export async function createDownloadLink(file: { bucket: string; path: string }): Promise<Result<string>> {
+  const { data, error } = await createAdminClient()
+    .storage.from(file.bucket)
+    .createSignedUrl(file.path, DOWNLOAD_LINK_SECONDS);
+  if (error || !data) return fail(error?.message ?? "Could not create a signed download URL.");
+  return ok(data.signedUrl);
 }
 
 export type CleanupTempsOptions = {

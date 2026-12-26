@@ -2,19 +2,25 @@ import type { StaffRole } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
   canAccess,
+  canCancelRegistration,
+  canChangeCourse,
+  canDeleteStudent,
   canEditStudentProfile,
+  canMarkEnrolled,
   canResolveScholarshipClaim,
+  canUndoApproval,
   sectionsFor,
   type Section,
 } from "@/lib/permissions";
 
 // Exactly the role table in docs/decisions.md (sidebar / home links only).
 const EXPECTED: Record<string, Section[]> = {
-  TEACHER: ["studentDirectory"],
-  ASSISTANT: ["studentDirectory", "paymentReview"],
-  ADMIN: ["studentDirectory", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
+  TEACHER: ["studentDirectory", "hsuEnrollment"],
+  ASSISTANT: ["studentDirectory", "hsuEnrollment", "paymentReview"],
+  ADMIN: ["studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
   SUPER_ADMIN: [
     "studentDirectory",
+    "hsuEnrollment",
     "termsCourses",
     "paymentReview",
     "scholarshipReview",
@@ -48,6 +54,19 @@ describe("role permissions", () => {
     expect(canAccess("TEACHER", "scholarshipReview")).toBe(false);
   });
 
+  it("links Payment review for the roles that may review payments (Slice 7)", () => {
+    for (const role of ["ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
+      expect(sectionsFor(role).find((s) => s.section === "paymentReview")?.href).toBe("/payments");
+    }
+  });
+
+  it("every role opens HSU enrollment; Assistants only look (Slice 7 ticket 04)", () => {
+    for (const role of ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
+      expect(sectionsFor(role).find((s) => s.section === "hsuEnrollment")).toMatchObject({ label: "HSU enrollment", href: "/enrollment" });
+      expect(canMarkEnrolled(role)).toBe(role !== "ASSISTANT");
+    }
+  });
+
   it("Assistants can't set results or manage terms", () => {
     expect(canAccess("ASSISTANT", "resultsStatus")).toBe(false);
     expect(canAccess("ASSISTANT", "termsCourses")).toBe(false);
@@ -71,5 +90,21 @@ describe("role permissions", () => {
     expect(canResolveScholarshipClaim("SUPER_ADMIN")).toBe(true);
     expect(canResolveScholarshipClaim("TEACHER")).toBe(false);
     expect(canResolveScholarshipClaim("ASSISTANT")).toBe(false);
+  });
+
+  it("whoever reviews payments cancels registrations; only Admins and Super Admins delete a student with it", () => {
+    for (const role of ["ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) expect(canCancelRegistration(role)).toBe(true);
+    expect(canCancelRegistration("TEACHER")).toBe(false);
+    for (const role of ["ADMIN", "SUPER_ADMIN"] as const) expect(canDeleteStudent(role)).toBe(true);
+    for (const role of ["TEACHER", "ASSISTANT"] as const) expect(canDeleteStudent(role)).toBe(false);
+  });
+
+  it("only Admins and Super Admins undo an approval (Slice 7 ticket 06)", () => {
+    for (const role of ["ADMIN", "SUPER_ADMIN"] as const) expect(canUndoApproval(role)).toBe(true);
+    for (const role of ["TEACHER", "ASSISTANT"] as const) expect(canUndoApproval(role)).toBe(false);
+  });
+
+  it("all staff change the course or term of a registration (Slice 7 ticket 08)", () => {
+    for (const role of ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) expect(canChangeCourse(role)).toBe(true);
   });
 });

@@ -297,6 +297,7 @@ export async function seedLocalStudents(db: PrismaClient, records: StudentRecord
     result = await db.$transaction(async (tx) => {
       const oldFiles = await tx.storedFile.findMany({ select: { provider: true, bucket: true, path: true } });
       await tx.staffFlag.deleteMany();
+      await tx.studentMessage.deleteMany();
       await tx.paymentSubmission.deleteMany();
       await tx.scholarshipGrant.deleteMany();
       await tx.scholarshipApplicationCourse.deleteMany();

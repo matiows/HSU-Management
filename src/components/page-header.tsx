@@ -1,3 +1,5 @@
+import { StaffLink } from "@/components/staff-link";
+
 /** Title row at the top of a staff page, with optional actions on the right. */
 export function PageHeader({
   title,
@@ -18,6 +20,56 @@ export function PageHeader({
         {children}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** The title row of a section with tabs, each tab a page of its own. */
+export function TabbedHeader<Tab extends string>({
+  title,
+  description,
+  tabs,
+  current,
+  actions,
+}: {
+  title: string;
+  description: string;
+  tabs: readonly { key: Tab; label: string; href: string; count?: number }[];
+  current: Tab;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="border-b border-line">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pb-3">
+        <div className="min-w-0 space-y-0.5">
+          <h1 className="text-15 font-semibold text-brand">{title}</h1>
+          <p className="text-muted">{description}</p>
+        </div>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      </div>
+      <nav aria-label={title} className="-mb-px flex gap-5 overflow-x-auto">
+        {tabs.map((tab) => {
+          const isCurrent = tab.key === current;
+          return (
+            <StaffLink
+              key={tab.key}
+              href={tab.href}
+              aria-current={isCurrent ? "page" : undefined}
+              className={`whitespace-nowrap border-b-2 pb-2 pt-1 transition-colors ${
+                isCurrent ? "border-gold font-medium text-brand" : "border-transparent text-muted hover:text-brand"
+              }`}
+            >
+              {tab.label}
+              {tab.count !== undefined && (
+                <>
+                  {" "}
+                  <span className="tabular ml-0.5 rounded bg-hover px-1.5 text-12 font-medium text-brand">{tab.count}</span>
+                </>
+              )}
+            </StaffLink>
+          );
+        })}
+      </nav>
     </div>
   );
 }

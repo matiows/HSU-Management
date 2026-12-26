@@ -88,7 +88,7 @@ export type TermStart = Pick<TermDates, "startsOn">;
 export const hasStarted = (term: TermStart, now: Date): boolean => term.startsOn <= addisToday(now);
 
 /** True from the day after the term's last day (Addis Ababa time). */
-const hasEnded = (term: TermDates, now: Date): boolean => term.endsOn < addisToday(now);
+export const hasEnded = (term: TermDates, now: Date): boolean => term.endsOn < addisToday(now);
 
 /** For the "Current" / "Upcoming" tag on the student forms. The date is text (`YYYY-MM-DD`), so a saved form keeps it. */
 export type TermStartInfo = { startsOn: string; started: boolean };

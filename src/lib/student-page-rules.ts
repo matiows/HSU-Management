@@ -1,3 +1,5 @@
+import type { PaymentState } from "@/lib/payment-rules";
+
 /**
  * Staff student page: Existing-form feedback on the course-history row it is about, and
  * the "I already have a scholarship" flag (Slice 6). Pure, safe in client components.
@@ -10,14 +12,34 @@ export const SCHOLARSHIP_CLAIM_LABEL = "Says they have a scholarship, but none i
 export const MARK_CHECKED_HINT =
   "This only removes the reminder. It doesn't change the registration or message the student.";
 
+/** Under the "Send payment link" button of a scholarship claim (Slice 7). */
+export const SEND_LINK_HINT =
+  "The registration then waits for payment. You get a message with the link to send to the student.";
+
+/** A claim without a receipt is answered with a payment link; "Mark as checked" is for one that came with a receipt. */
+export function claimNeedsPaymentLink(state: PaymentState): boolean {
+  return state === "WAITING_FOR_SCHOLARSHIP" || state === "NOT_PAID";
+}
+
+const CLAIM_RECEIPT: Record<PaymentState, string> = {
+  PAID: "Receipt approved",
+  TO_REVIEW: "Receipt uploaded, waiting for review",
+  DECLINED: "Receipt declined",
+  NOT_PAID: "No receipt uploaded",
+  WAITING_FOR_SCHOLARSHIP: "No receipt uploaded",
+};
+
 /**
  * Receipt and hold lines of a scholarship claim. The student was told the registration "stays on
- * hold until you pay", so it is on hold exactly when no receipt came with it (owner, 20 Dec 2026).
+ * hold until you pay", so it is on hold exactly while there is no good receipt (owner, 20 Dec 2026).
  */
-export function claimPaymentLines(hasReceipt: boolean): { receipt: string; hold: string; onHold: boolean } {
-  return hasReceipt
-    ? { receipt: "Receipt uploaded, waiting for review", hold: "Not on hold: they paid", onHold: false }
-    : { receipt: "No receipt uploaded", hold: "On hold until they pay or a scholarship is found", onHold: true };
+export function claimPaymentLines(state: PaymentState): { receipt: string; hold: string; onHold: boolean } {
+  const onHold = state !== "PAID" && state !== "TO_REVIEW";
+  return {
+    receipt: CLAIM_RECEIPT[state],
+    hold: onHold ? "On hold until they pay or a scholarship is found" : "Not on hold: they paid",
+    onHold,
+  };
 }
 
 /** `Registration.feedbackAnswers` as the Existing form stores it. */

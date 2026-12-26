@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isReceiptTempPath,
   addisFileTimestamp,
   personNameForFile,
   receiptFileName,
@@ -81,5 +82,23 @@ describe("receipt paths and names", () => {
   it("puts temps under tmp/", () => {
     expect(receiptTempPath("upload-id-1", "heic")).toBe("tmp/upload-id-1.heic");
     expect(receiptTempPath("upload-id-2", ".PDF")).toBe("tmp/upload-id-2.pdf");
+  });
+
+  it("accepts back only a path it can have made, never one that leads out of tmp/ (Slice 7)", () => {
+    expect(isReceiptTempPath(receiptTempPath("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", "jpg"))).toBe(true);
+    for (const path of [
+      "tmp/../HSU/2026-2027_Fall_3/HMA-ETHM-501/receipt/other.jpg",
+      "tmp/a/../../HSU/other.jpg",
+      "tmp/%2e%2e/HSU/other.jpg",
+      "tmp/..",
+      "tmp/",
+      "HSU/other.jpg",
+      "/tmp/a.jpg",
+      "tmp/a.jpg?x=1",
+      "tmp/a.jpg\n",
+      "",
+    ]) {
+      expect(isReceiptTempPath(path), path).toBe(false);
+    }
   });
 });

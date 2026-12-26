@@ -7,8 +7,8 @@ import { Dialog, FormActions, Message } from "@/components/form-parts";
 import { SupportContacts } from "@/components/support-contacts";
 import { studentButtonClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
-import type { ExistingEditChoices, ExistingThankYouView } from "@/lib/existing-student-edit";
-import { selectedCardAfterTermChange, type ExistingThanksLine } from "@/lib/existing-student-rules";
+import type { ExistingEditChoices, ExistingEditErrorCode, ExistingThankYouView } from "@/lib/existing-student-edit";
+import { selectedCardAfterTermChange, untickNeedsReceipt } from "@/lib/existing-student-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
 import { useFocusFirstError } from "../../shared/form-errors";
 import {
@@ -22,6 +22,7 @@ import { clearSavedForm } from "../../shared/saved-form";
 import { termNote, termOptions } from "../../shared/term-options";
 import {
   CancelledPage,
+  SummaryRow,
   ThanksButtons,
   ThanksLeftoverError,
   ThanksStatusBlock,
@@ -79,15 +80,7 @@ export function ExistingThanksPanel({
         </p>
       </header>
 
-      {view.statusLines.length > 0 && (
-        <ThanksStatusBlock>
-          {view.statusLines.map((line) => (
-            <p key={line} data-testid="thanks-status-line">
-              {statusLine(line, t)}
-            </p>
-          ))}
-        </ThanksStatusBlock>
-      )}
+      <ThanksStatusBlock lines={view.statusLines} paymentPath={view.paymentPath} t={t} />
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow label={copy.summary.name} value={summary.fullName} />
@@ -126,35 +119,6 @@ export function ExistingThanksPanel({
 function editKey(view: Shown) {
   const e = view.edit;
   return e ? [e.termId, e.courseId, e.hasScholarship, e.hasReceipt].join(":") : "readonly";
-}
-
-function statusLine(line: ExistingThanksLine, t: Messages) {
-  switch (line) {
-    case "receipt":
-      return t.newForm.thanks.statusReceipt;
-    case "scholarship":
-      return t.newForm.thanks.statusScholarship;
-    case "both":
-      return t.newForm.thanks.statusBoth;
-    case "claim":
-      return t.existingForm.thanks.statusClaim;
-  }
-}
-
-function SummaryRow({ label, value, note }: { label: string; value: string; note?: string | null }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 font-medium text-brand sm:w-28">{label}</dt>
-      <dd className="break-words text-foreground">
-        {value}
-        {note && (
-          <span className="block text-13 text-muted" data-testid="term-note">
-            {note}
-          </span>
-        )}
-      </dd>
-    </div>
-  );
 }
 
 /** Edit term, course or the scholarship tick; cancel. Feedback, answers and receipt stay as sent. */
@@ -199,7 +163,7 @@ function EditableBlock({
   // The current term may be missing from the choices (e.g. nothing else to offer): term and course stay as they are.
   const term = edit.terms.find((x) => x.id === termId) ?? null;
   const cards = term?.cards ?? [];
-  const needsReceipt = !hasScholarship && !edit.hasApplication && !edit.hasReceipt;
+  const needsReceipt = untickNeedsReceipt({ claimsSponsorship: edit.hasScholarship, hasReceipt: edit.hasReceipt }, hasScholarship);
   const fee = term?.fee ?? edit.fee;
   const courseMissing = Boolean(term) && !cards.some((c) => c.courseId === courseId);
   const receiptMissing = needsReceipt && !receipt.ready;
@@ -234,6 +198,7 @@ function EditableBlock({
       const result = await editExistingThanksAction(token, {
         termId: term ? termId : edit.termId,
         courseId: term && courseId ? courseId : edit.courseId,
+        seenTermCourseId: edit.termCourseId,
         hasScholarship,
         bankAccountId: needsReceipt ? bankAccountId || null : null,
         tempReceiptPath: needsReceipt ? receipt.tempPath : null,
@@ -241,8 +206,8 @@ function EditableBlock({
         receiptMimeType: needsReceipt ? receipt.receiptMimeType : null,
       });
       if (!result.ok) {
-        if (result.code === "EXPIRED") {
-          // The page turns read-only and the form goes: the page shows the error instead.
+        if (result.code === "EXPIRED" || CHANGED_MEANWHILE.includes(result.code)) {
+          // The form goes or starts over from what is saved: the page shows the error instead.
           onNotice({ type: "error", text: editError(result.code, result.error, t), testId: "edit-error" });
           router.refresh();
           return;
@@ -261,13 +226,13 @@ function EditableBlock({
   function confirmCancel() {
     onNotice(null);
     startTransition(async () => {
-      const result = await cancelExistingThanksAction(token);
+      const result = await cancelExistingThanksAction(token, edit.termCourseId);
       cancelDialog.current?.close();
       if (!result.ok) {
         // Shown beside Cancel registration (it used to go to the edit form, hidden while that was closed).
         onNotice({
           type: "error",
-          text: result.code === "EXPIRED" ? existing.thanks.expired : copy.missing,
+          text: result.code === "MISSING" ? copy.missing : editError(result.code, result.error, t),
           testId: "cancel-error",
         });
         router.refresh();
@@ -403,9 +368,12 @@ function EditableBlock({
   );
 }
 
-function editError(code: string, error: string, t: Messages): string {
+/** Changed while they were editing: the receipt was sent in another tab or just declined, or staff changed the course or term. */
+const CHANGED_MEANWHILE: readonly ExistingEditErrorCode[] = ["RECEIPT_SENT", "RECEIPT_DECLINED", "MOVED"];
+
+function editError(code: ExistingEditErrorCode, error: string, t: Messages): string {
   if (code === "EXPIRED") return t.existingForm.thanks.expired;
-  if (code === "INELIGIBLE_TERM" || code === "INELIGIBLE_COURSE") return t.existingForm.errors.choiceChanged;
+  if (code.startsWith("INELIGIBLE") || CHANGED_MEANWHILE.includes(code)) return t.existingForm.errors.choiceChanged;
   if (error === "RECEIPT_REQUIRED") return t.existingForm.thanks.untickNeedsReceipt;
   return t.newForm.errors.generic;
 }

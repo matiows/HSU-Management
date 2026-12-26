@@ -203,7 +203,8 @@ function asResult(value: string | undefined): CourseResult | undefined {
   return value && (COURSE_RESULTS as readonly string[]).includes(value) ? (value as CourseResult) : undefined;
 }
 
-function asPage(value: string | undefined): number {
+/** A page number from an address; anything else is the first page. */
+export function asPage(value: string | undefined): number {
   const page = Number.parseInt(value ?? "1", 10);
   return Number.isFinite(page) && page >= 1 ? page : 1;
 }
