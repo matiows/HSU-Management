@@ -1168,7 +1168,14 @@ Adds to **Payment** above.
   warning: "This student is enrolled on HSU. Remove them there too." Refused
   only when the course already has a pass or fail, because cancelling would
   erase that result.
+- **Who ticks "Enrolled on HSU":** Teacher, Admin and Super Admin tick and
+  untick, the same as results and status. Assistants see it but can't change it.
 
-Still to ask: who may tick "Enrolled on HSU", and unticking; a warning when the same
-receipt is uploaded twice; what the review page shows and in what order; the
-Amharic message texts.
+- **Reused receipt:** when a receipt is exactly the same file as an earlier one,
+  the reviewer sees "This receipt was already used" with that student's name and
+  term, and still decides. Students notice nothing. A new screenshot of the same
+  payment isn't caught. (Receipts uploaded since 26 Dec 2026, before this is
+  built, need their fingerprint worked out afterwards.)
+
+Still to ask: what the review page shows and in what order; the Amharic message
+texts.
