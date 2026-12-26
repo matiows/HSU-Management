@@ -1287,8 +1287,10 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
    በዚህ ሊንክ ይግቡ፦" · "HSU has emailed you your username and a link to create your password.
    Please check your email, including the spam folder. Then sign in here to find your
    course:"
-6. Registration cancelled by staff: text waiting for the owner's approval. Never with the
-   reason.
+6. Registration cancelled by staff (approved by the owner, 26 Dec 2026), never with the
+   reason: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።" · "Hello
+   {name}, your registration for {course} ({term}) has been cancelled. If you have any
+   questions, contact us."
 
 Ready reasons for a decline (staff can also write their own):
 
