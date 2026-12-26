@@ -298,6 +298,9 @@ model PaymentSubmission {
   reviewedAt     DateTime?
   createdAt      DateTime            @default(now())
 
+  /// The student's status just before this receipt was approved, so an undo can put it back.
+  statusBeforeApproval StudentStatus?
+
   @@index([status])
 }
 
