@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  alsoDeleted,
   CANCEL_REASON_MAX,
-  cancelStatements,
   canDeleteStudentToo,
   changedSince,
+  ENROLLED_WARNING,
   parseCancelReason,
   whyNotCancelled,
   type CancelStanding,
@@ -78,25 +79,20 @@ describe("why a registration can't be cancelled", () => {
 });
 
 describe("what the popup says", () => {
-  const says = (over: Partial<Parameters<typeof cancelStatements>[0]> = {}) =>
-    cancelStatements({ enrolled: false, declinedReceipts: 0, hasApplication: false, ...over });
+  const says = (over: Partial<Parameters<typeof alsoDeleted>[0]> = {}) => alsoDeleted({ declinedReceipts: 0, hasApplication: false, ...over });
 
-  it("nothing more when there is nothing more", () => {
+  it("nothing more when nothing more is deleted", () => {
     expect(says()).toEqual([]);
   });
 
   it("enrolled on HSU", () => {
-    expect(says({ enrolled: true })).toEqual(["This student is enrolled on HSU. Remove them there too."]);
+    expect(ENROLLED_WARNING).toBe("This student is enrolled on HSU. Remove them there too.");
   });
 
-  it("the declined receipts, counted", () => {
+  it("the declined receipts, counted, and a scholarship application", () => {
     expect(says({ declinedReceipts: 1 })).toEqual(["Their declined receipt is deleted too."]);
     expect(says({ declinedReceipts: 2 })).toEqual(["Their 2 declined receipts are deleted too."]);
-  });
-
-  it("a scholarship application; the warning about HSU comes first", () => {
-    expect(says({ enrolled: true, declinedReceipts: 3, hasApplication: true })).toEqual([
-      "This student is enrolled on HSU. Remove them there too.",
+    expect(says({ declinedReceipts: 3, hasApplication: true })).toEqual([
       "Their 3 declined receipts are deleted too.",
       "Their scholarship application is deleted too.",
     ]);

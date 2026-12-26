@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaClient, type CourseResult, type PaymentStatus, type RegistrationChoice, type StudentSource } from "@prisma/client";
@@ -123,12 +123,62 @@ export async function createWaitingReceipt(
   return { ...place, ...made, payment };
 }
 
+/** The secret address of a student's payment page, as the site makes it. */
+export const newPaymentToken = () => randomBytes(32).toString("base64url");
+
+/** A receipt that staff declined; the student has their payment link since then. */
+export async function addDeclinedReceipt(
+  tag: string,
+  registration: { id: string; studentId: string },
+  staffId: string,
+  { at = new Date(), reason = "unreadable", ownWords }: { at?: Date; reason?: string; ownWords?: string } = {},
+) {
+  const receipt = await addReceipt(tag, registration, { createdAt: new Date(at.getTime() - 60_000) });
+  await db.paymentSubmission.update({
+    where: { id: receipt.id },
+    data: {
+      status: "DECLINED",
+      reviewedById: staffId,
+      reviewedAt: at,
+      reviewReason: ownWords ? null : reason,
+      reviewMessage: ownWords ?? null,
+    },
+  });
+  const { paymentToken } = await db.registration.findUniqueOrThrow({ where: { id: registration.id } });
+  await db.registration.update({
+    where: { id: registration.id },
+    data: { paymentStatus: "DECLINED", paymentToken: paymentToken ?? newPaymentToken() },
+  });
+  return receipt;
+}
+
+/** The student claimed a scholarship they don't have, and an Admin answered with the payment link. */
+export async function addSentPaymentLink(registration: { id: string }, staffId: string, at = new Date()) {
+  await db.registration.update({
+    where: { id: registration.id },
+    data: { paymentStatus: "NOT_SUBMITTED", paymentToken: newPaymentToken() },
+  });
+  await db.auditEntry.create({
+    data: {
+      staffUserId: staffId,
+      action: "registration.sendPaymentLink",
+      entityType: "Registration",
+      entityId: registration.id,
+      before: { paymentStatus: "AWAITING_SCHOLARSHIP" },
+      after: { paymentStatus: "NOT_SUBMITTED" },
+      createdAt: at,
+    },
+  });
+}
+
 /** Removes everything one test made, its files in Storage included. */
 export async function removePaymentData(tag: string) {
   // Receipts sent through the real page lie in the term's folder.
   const sent = await db.storedFile.findMany({ where: { student: { lastName: tag } }, select: { path: true } });
   if (sent.length) await bucket().remove(sent.map((file) => file.path));
   await removeTestData(tag);
+  // A cancelled registration leaves its student behind.
+  await db.student.deleteMany({ where: { lastName: tag, registrations: { none: {} } } });
   const { data } = await bucket().list(folder(tag));
   if (data?.length) await bucket().remove(data.map((file) => `${folder(tag)}/${file.name}`));
 }

@@ -49,14 +49,12 @@ export function whyNotCancelled({ choice, paymentStatus, result, receipts, lateS
 /** What the popup's sentences were built from. The server compares it with how the registration stands by then. */
 export type CancelSeen = { termCourseId: string; enrolled: boolean; declinedReceipts: number; hasApplication: boolean };
 
-/** The popup's sentences about what else has to happen or goes too. */
-export function cancelStatements({
-  enrolled,
-  declinedReceipts,
-  hasApplication,
-}: Omit<CancelSeen, "termCourseId">): string[] {
+/** In the popup when `enrolled`: the site can't do that for them. */
+export const ENROLLED_WARNING = "This student is enrolled on HSU. Remove them there too.";
+
+/** The popup's sentences about what goes with the registration. */
+export function alsoDeleted({ declinedReceipts, hasApplication }: Pick<CancelSeen, "declinedReceipts" | "hasApplication">): string[] {
   return [
-    ...(enrolled ? ["This student is enrolled on HSU. Remove them there too."] : []),
     ...(declinedReceipts === 1 ? ["Their declined receipt is deleted too."] : []),
     ...(declinedReceipts > 1 ? [`Their ${declinedReceipts} declined receipts are deleted too.`] : []),
     ...(hasApplication ? ["Their scholarship application is deleted too."] : []),
