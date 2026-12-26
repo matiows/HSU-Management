@@ -146,17 +146,26 @@ describe("courseCardsForTerm", () => {
   const cards = (registrations: CardRegistration[], termCourseIds = allCourseIds, cat = catalog) =>
     courseCardsForTerm({ catalog: cat, registrations, termCourseIds }).map((c) => [c.courseId, c.kind, c.choice]);
 
-  it("gives a student with no history only the starter course", () => {
-    expect(cards([])).toEqual([["c1", "starter", "NEW_STUDENT"]]);
+  it("lets a student with no history choose any course, in catalog order", () => {
+    const any = [["c1", "starter", "NEW_STUDENT"], ["c2", "choose", "NEXT_COURSE"], ["c3", "choose", "NEXT_COURSE"]];
+    expect(cards([])).toEqual(any);
+    expect(cards([], allCourseIds, [...catalog].reverse())).toEqual(any);
   });
 
-  it("skips a retired first course for the starter card", () => {
-    const cat = [{ id: "c1", sequence: 1, active: false }, ...catalog.slice(1)];
-    expect(cards([], allCourseIds, cat)).toEqual([["c2", "starter", "NEW_STUDENT"]]);
+  it("leaves out a retired course, also when it was the first", () => {
+    const retired = (id: string) => catalog.map((c) => (c.id === id ? { ...c, active: false } : c));
+    expect(cards([], allCourseIds, retired("c1"))).toEqual([["c2", "starter", "NEW_STUDENT"], ["c3", "choose", "NEXT_COURSE"]]);
+    expect(cards([], allCourseIds, retired("c3"))).toEqual([["c1", "starter", "NEW_STUDENT"], ["c2", "choose", "NEXT_COURSE"]]);
   });
 
-  it("drops the starter when it is not in the term", () => {
-    expect(cards([], ["c2", "c3"])).toEqual([]);
+  it("offers a student with no history only what runs in the term", () => {
+    expect(cards([], ["c2", "c3"])).toEqual([["c2", "choose", "NEXT_COURSE"], ["c3", "choose", "NEXT_COURSE"]]);
+    expect(cards([], ["c1"])).toEqual([["c1", "starter", "NEW_STUDENT"]]);
+    expect(cards([], [])).toEqual([]);
+  });
+
+  it("no longer offers every course once one is on file", () => {
+    expect(cards([reg("c1", "UNSET", "2026-11-04")]).map(([id]) => id)).toEqual(["c2", "c1"]);
   });
 
   it("offers only the next course after a pass", () => {
@@ -376,8 +385,8 @@ describe("existingRegistrationBlock", () => {
     ).toEqual({ state: "OK", termIds: ["y"] });
   });
 
-  it("gives a student with no history the starter course terms", () => {
-    expect(block([], [openTerm("x", ["c2"]), openTerm("y", ["c1"])])).toEqual({ state: "OK", termIds: ["y"] });
+  it("gives a student with no history every open term with courses", () => {
+    expect(block([], [openTerm("x", ["c2"]), openTerm("y", ["c1"]), openTerm("z", [])])).toEqual({ state: "OK", termIds: ["x", "y"] });
   });
 });
 

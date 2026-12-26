@@ -90,7 +90,7 @@ export function capSearchResults<T>(rows: T[]): { results: T[]; more: boolean } 
 export type CourseResultValue = "UNSET" | "PASSED" | "FAILED";
 export type ExistingChoice = "NEW_STUDENT" | "NEXT_COURSE" | "CONTINUE_AFTER_FAIL" | "RETAKE";
 /** Neutral card wording: never states a result. */
-export type CourseCardKind = "starter" | "next" | "again";
+export type CourseCardKind = "starter" | "next" | "again" | "choose";
 
 export type CardRegistration = {
   id: string;
@@ -130,9 +130,17 @@ function furthestCourse({ catalog, registrations }: CardsInput) {
 
 /** Cards before the term filter: only active courses, never passed, no duplicates. */
 function candidateCards({ catalog, registrations }: CardsInput): CourseCard[] {
+  // Nothing on file says nothing about what they took: they choose from every course (owner, 26 Dec 2026).
   if (registrations.length === 0) {
     const starter = findStarterCourse(catalog);
-    return starter ? [{ courseId: starter.id, kind: "starter", choice: "NEW_STUDENT" }] : [];
+    return catalog
+      .filter((c) => c.active)
+      .sort((a, b) => a.sequence - b.sequence)
+      .map((c) =>
+        c.id === starter?.id
+          ? { courseId: c.id, kind: "starter", choice: "NEW_STUDENT" }
+          : { courseId: c.id, kind: "choose", choice: "NEXT_COURSE" },
+      );
   }
 
   const furthest = furthestCourse({ catalog, registrations });

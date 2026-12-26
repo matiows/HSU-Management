@@ -399,7 +399,43 @@ test.describe("existing form: wizard", () => {
     await expect(list.getByRole("option").filter({ hasText: tag })).toContainText([first, middle, last].map((t) => t.label));
   });
 
-  test("a student with no history skips feedback and gets the starter course (English)", async ({ page }) => {
+  for (const [lang, copy] of [["am", am], ["en", en]] as const) {
+    test(`a student with no history chooses from every course of the term (${lang})`, async ({ page }) => {
+      const starter = await db.course.findFirstOrThrow({ where: { active: true }, orderBy: { sequence: "asc" } });
+      const others = await createTestCourses([
+        { tag: `${tag}A`, nameEn: `Course A ${tag}` },
+        { tag: `${tag}B`, nameEn: `Course B ${tag}` },
+      ]);
+      const term = await openTerm(tag, [others[1].id, starter.id, others[0].id]);
+      const student = await createExistingStudent(tag);
+
+      await page.goto(`/register/existing?lang=${lang}`);
+      await findAndPick(page, `existing${tag}`);
+      const step = page.getByTestId("course-step");
+      const picker = step.getByTestId("term-picker");
+      if (await picker.isVisible()) await pickOption(picker, term.id);
+
+      const cards = step.getByTestId("course-card");
+      const { cardStarter } = copy.existingForm.courseStep;
+      const name = (course: { nameAm: string; nameEn: string }) => (lang === "am" ? course.nameAm : course.nameEn);
+      await expect(cards).toHaveText([`${name(starter)}${cardStarter}`, name(others[0]), name(others[1])]);
+      for (const card of await cards.all()) await expectRadioMark(card, false);
+      await expectNoSidewaysScroll(page);
+
+      // Nothing is chosen for them.
+      await uploadReceipt(page);
+      await step.getByTestId("submit-existing-form").click();
+      await expectFieldError(step.getByRole("radiogroup"), copy.existingForm.errors.course);
+      await cards.nth(2).click();
+      await expectRadioMark(cards.nth(2), true);
+      await step.getByTestId("submit-existing-form").click();
+      await expect(page).toHaveURL(THANKS_URL, { timeout: 15_000 });
+      const saved = await db.registration.findFirstOrThrow({ where: { studentId: student.id }, include: { termCourse: true } });
+      expect([saved.choice, saved.termCourse.courseId]).toEqual(["NEXT_COURSE", others[1].id]);
+    });
+  }
+
+  test("a student with no history skips feedback; the only course of the term is picked for them (English)", async ({ page }) => {
     const starter = await db.course.findFirstOrThrow({ where: { active: true }, orderBy: { sequence: "asc" } });
     const term = await openTerm(tag, [starter.id]);
     await createExistingStudent(tag);
