@@ -96,6 +96,21 @@ and the "Not told yet" marks. 01 → 02 → 03 → 04 → 05 on one branch,
 `slice-8-scholarships`, merged at the end when the owner says so. Every migration
 only adds.
 
+## From building Slice 7
+
+**To ask the owner before ticket 01 starts:** staff can now change the course or term of a
+registration (Slice 7 ticket 08), and one that is covered by a scholarship stays covered. Does the
+scholarship go with it to any other course?
+
+For whoever builds it:
+
+- **Undo an approval:** any new way of setting a student's status goes into `statusPlan`
+  (`undo-approval.ts`), or an undo doesn't see it.
+- **"Not paid":** a declined application that asks for payment adds its history action to
+  `LINK_SENT` (`not-paid.ts`) and its message to `ASKED_TO_PAY` (`student-message-rules.ts`).
+- **Another course or term:** a new table that repeats a registration's course or term is updated in
+  `moveRegistrationRows`; one that belongs to a registration is deleted in `deleteRegistrationRows`.
+
 ## Status
 
 Approved by the owner 26 Dec 2026, with the choices above. Not started: Slice 7 comes

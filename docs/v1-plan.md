@@ -109,14 +109,16 @@ on `127.0.0.1` / `localhost`.
   students until 1 Feb 2027 (opened at the owner's request, before Payments was
   built). The bank account (confirmed by the owner) and the support contacts are
   on the live site.
-- **Next:** Slice 7, Payments. Spec and 8 tickets in `docs/slices/slice-7/`
+- **Next:** merging Slice 7, Payments, on the owner's word; then Slice 8, Scholarships
+  (`docs/slices/slice-8/`, approved). Spec and 8 tickets of Slice 7 in `docs/slices/slice-7/`
   (approved by the owner 26 Dec 2026), branch `slice-7-payments`. The whole slice
   is built before it is merged (owner, 26 Dec 2026), in
   [PR #19](https://github.com/matiows/HSU-Management/pull/19). Tickets 01 (see
   and approve receipts), 02 (payment page for students), 03 (decline, and tell the
-  student), 04 (enrolled on HSU), 05 (not paid, and cancelling), 06 (undo an approval) and 07
-  (reused receipts) are done; ticket 08 follows. After the release, run the script
-  `fill-receipt-fingerprints` once more on the live site (`docs/setup.md`). Until the
+  student), 04 (enrolled on HSU), 05 (not paid, and cancelling), 06 (undo an approval), 07
+  (reused receipts) and 08 (change course or term) are all done and reviewed. After the release:
+  open one real receipt on the live site, and run the script `fill-receipt-fingerprints` once
+  more there (`docs/setup.md`). Until the
   merge, staff can't see receipts on the live site. Production already has migrations
   `status_before_approval`, `payment_link`, `decline_and_student_messages`, `enrolled_on_hsu` and
   `stored_file_fingerprint`. Slices 7–11 stay in scope for January.

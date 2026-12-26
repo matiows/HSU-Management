@@ -1,5 +1,5 @@
 # 08: Change course or term
-Status: done (branch `slice-7-payments`, commits 37e650d to 226da56; no migration)
+Status: done (branch `slice-7-payments`, commits 37e650d to 226da56, and one correction in review; reviewed; no migration)
 Blocked by: 04, 05
 Type: AFK
 
