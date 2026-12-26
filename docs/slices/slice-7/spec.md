@@ -51,8 +51,8 @@ message texts), **Payment**, and the two "Status after pay" rules near the top.
   one, and approves it. The student becomes Active, and their thank-you page
   says the payment is confirmed.
 - "Approve & next" and "Decline & next" go through the whole list.
-- After a decline the student opens their link, reads the reason and uploads a
-  new receipt, also after registration has closed. Staff see both receipts.
+- After a decline the student opens their link, reads that the receipt wasn't
+  accepted and uploads a new receipt, also after registration has closed. Staff see both receipts.
 - An Admin sends a payment link from the "Scholarship claims" box.
 - "Not paid" lists who still has to pay, and staff can cancel one with a reason.
 - A Teacher filters a term by "Not enrolled on HSU", ticks several students and

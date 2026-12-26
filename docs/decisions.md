@@ -1138,7 +1138,8 @@ closed form because nobody scheduled the next term.
 Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 
 - **Telling the student:** when a receipt is approved or declined, the site
-  writes the message (Amharic; a decline has the reason and the payment link).
+  writes the message (Amharic; a decline has the payment link, and the reason if it
+  is a ready one).
   Staff copy it or open it in their email app and send it themselves. No email
   service in V1; the Telegram bot (Slice 10) can send it later.
 - **"I already have a scholarship", none found:** from the "Scholarship claims"
@@ -1155,6 +1156,13 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   them up and approve when they cover the fee. The site records no amounts. The
   student's pages show nothing extra for this (no missing amount); staff sort that
   out with the student outside the site.
+- **Reasons for a decline stay off the student's pages:** those only say that the
+  receipt wasn't accepted. The message includes a ready reason, because those were
+  written for students. Staff's own words are internal ("Only staff see this") and
+  never go into the message, because staff might write something a student shouldn't
+  read.
+- **Scholarship still open:** the receipt page tells staff, and only them, when the
+  student applied or says they have one, so they can hold the message back.
 - **Declined by mistake:** "Back to review" puts the receipt back in the list, for
   everyone who reviews payments, until the student sends a new one.
 - **Undo approval:** Admin and Super Admin only, with a reason. The receipt goes
@@ -1226,7 +1234,8 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 2. Declined: "ሰላም {name}፣ ለ{course} ({term}) የላኩት የክፍያ ደረሰኝ ተቀባይነት አላገኘም። ምክንያት፦
    {reason} አዲስ የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}" · "Hello {name}, the
    receipt you sent for {course} ({term}) wasn't accepted. Reason: {reason}
-   Upload a new receipt screenshot with this link: {link}"
+   Upload a new receipt screenshot with this link: {link}" (Without a ready reason,
+   the sentence "ምክንያት፦ {reason}" · "Reason: {reason}" is left out.)
 3. Not paid yet: "ሰላም {name}፣ ለ{course} ({term}) ተመዝግበዋል፣ ክፍያዎ ግን ገና አልደረሰንም።
    {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}" · "Hello {name},
    you're registered for {course} ({term}), but we haven't received your payment

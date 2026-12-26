@@ -5,21 +5,31 @@ Type: AFK
 
 ## What it delivers
 Staff decline a bad receipt with a reason, the student uploads a new one through
-their link, and staff tell students about both answers.
+their link, and staff tell students about both answers. The student's pages never
+show the reason (owner, 26 Dec 2026).
 
 ## Acceptance
 - [ ] Decline and "Decline & next" ask for a reason: one of the four ready ones,
-      or staff's own words. Without a reason nothing is saved.
+      or staff's own words, in a box marked "Only staff see this". Without a reason
+      nothing is saved.
 - [ ] Like Approve, both are off until the receipt was seen (`ReceiptGate`,
       ticket 01).
 - [ ] The registration then waits for payment. The student's status doesn't
       change. "Reviewed" shows the declined receipt with its reason.
-- [ ] The payment page shows the reason above the upload: "የላኩት ደረሰኝ ተቀባይነት
-      አላገኘም። ምክንያት፦ {reason}" · "The receipt you sent wasn't accepted. Reason:
-      {reason}". A ready reason follows the page's language. The thank-you page
-      says the same, with the link to the payment page.
+- [ ] The payment page says above the upload: "የላኩት ደረሰኝ ተቀባይነት አላገኘም።" ·
+      "The receipt you sent wasn't accepted." The thank-you page says the same, with
+      the link to the payment page. No reason on either, ready or own words, and none
+      in the data sent to the browser. A test looks for it.
+- [ ] The thank-you page keeps "Your scholarship application was received." for a
+      student who also applied.
+- [ ] The receipt page tells staff when a scholarship is still open: "Scholarship:
+      applied, not decided yet" or "Scholarship: says they have one, not checked yet".
+      Nothing for other students.
 - [ ] The new receipt is reviewed like the first; the earlier one, its reason and
       date stay visible beside it.
+- [ ] Message 2 has the reason only when it is a ready one, in the message's language.
+      With staff's own words it leaves out "ምክንያት፦ {reason}" · "Reason: {reason}", and
+      the words appear nowhere in the message box.
 - [ ] After Approve or Decline staff get message 1 or 2, ready to edit, copy or
       open in the email app. After "& next" it waits in "Reviewed".
 - [ ] Copying a message or opening the email app is remembered: rows in
