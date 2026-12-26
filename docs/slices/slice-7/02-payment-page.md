@@ -1,5 +1,5 @@
 # 02: Payment page for students
-Status: todo
+Status: in progress
 Blocked by: 01
 Type: AFK
 

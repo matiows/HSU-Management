@@ -82,12 +82,15 @@ message texts), **Payment**, and the two "Status after pay" rules near the top.
 
 ## Order and release
 
-01 is merged on its own as soon as it passes, because receipts are waiting.
-Then 02 → 03 → 04 → 05 → 06 → 07 on the same branch, merged after 03 (a decline
-needs all of it) and at the end. Branch: `slice-7-payments`. Every migration
-only adds.
+01 → 02 → 03 → 04 → 05 → 06 → 07 on one branch, `slice-7-payments`, merged once
+at the end when the owner says so (owner, 26 Dec 2026: the whole slice first; no
+receipt had come in yet). Until then the live site is checked for new
+registrations after each ticket; ticket 01 can be released early if receipts come
+in. Every migration only adds, and goes to production as its ticket passes.
 
 ## Status
 
 Approved by the owner 26 Dec 2026, with the choices above and the new student
-sentences in tickets 01, 02 and 03. Ticket 01 in progress.
+sentences in tickets 01, 02 and 03. Ticket 01 done and reviewed
+([PR #19](https://github.com/matiows/HSU-Management/pull/19), open until the slice
+is finished). Ticket 02 in progress.

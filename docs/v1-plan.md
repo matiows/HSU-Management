@@ -102,11 +102,12 @@ on `127.0.0.1` / `localhost`.
   built). The bank account (confirmed by the owner) and the support contacts are
   on the live site.
 - **Next:** Slice 7, Payments. Spec and 7 tickets in `docs/slices/slice-7/`
-  (approved by the owner 26 Dec 2026), branch `slice-7-payments`. Ticket 01 (see
-  and approve receipts) is done and released on its own, because students
-  already send receipts; tickets 02 to 07 are next. Until ticket 03, staff can't
-  decline a receipt; until ticket 06, an approval can't be undone. Production
-  has migration `status_before_approval`. Slices 7–11 stay in scope for January.
+  (approved by the owner 26 Dec 2026), branch `slice-7-payments`. The whole slice
+  is built before it is merged (owner, 26 Dec 2026), in
+  [PR #19](https://github.com/matiows/HSU-Management/pull/19). Ticket 01 (see and
+  approve receipts) is done; tickets 02 to 07 follow one by one. Until the merge,
+  staff can't see receipts on the live site. Production already has migration
+  `status_before_approval`. Slices 7–11 stay in scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live

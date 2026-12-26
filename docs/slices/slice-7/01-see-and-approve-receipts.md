@@ -5,7 +5,7 @@ Type: AFK
 
 ## What it delivers
 The Payment review page: staff see waiting receipts, open one and approve it.
-Released on its own, because students are already sending receipts.
+Released with the rest of the slice (owner, 26 Dec 2026).
 
 ## Acceptance
 **List** (`/payments`)
