@@ -44,6 +44,7 @@ export function CancelRegistration({
   function cancel() {
     const parsed = parseCancelReason(reason);
     if (!parsed.ok) return setError(parsed.error);
+    show(slot, undefined); // an earlier refusal is about that try
     startCancelling(async () => {
       let result: { error: string };
       try {
@@ -89,15 +90,15 @@ export function CancelRegistration({
         ) : (
           <>
             {seen.enrolled ? <Message type="warning">{ENROLLED_WARNING}</Message> : null}
-            <p>
+            <ul className="space-y-1">
               {[
                 ...alsoDeleted(seen),
-                deletes
-                  ? "The student is deleted from the directory too, with everything on file about them."
-                  : "The student stays in the directory and can register again.",
+                deletes ? "The student is deleted from the directory too." : "The student stays in the directory and can register again.",
                 "This can't be undone.",
-              ].join(" ")}
-            </p>
+              ].map((sentence) => (
+                <li key={sentence}>{sentence}</li>
+              ))}
+            </ul>
             <Field label="Reason (only staff see this)" error={error}>
               {(field) => (
                 <textarea

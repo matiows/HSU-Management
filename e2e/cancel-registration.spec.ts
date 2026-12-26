@@ -107,6 +107,10 @@ test("from “Not paid”: a reason first, then the student's page with message 
 
   await expect(page).toHaveURL(`/students/${student.id}?cancelled=${registration.id}`);
   await expectAtTop(page);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Payment review" })).toBeVisible();
+  await expect(row(page, "Payer")).toHaveCount(0);
+  await page.goForward();
   await expect(message6(page)).toBeInViewport();
   await expect(message6(page)).toContainText("Registration cancelled");
   await expect(message6(page)).toContainText(`${place.course.nameEn} (${place.term.label})`);
@@ -138,6 +142,7 @@ test("from “Not paid”: a reason first, then the student's page with message 
   await expect(cancelled).toContainText("nobody answered.");
   await expect(cancelled).toContainText(assistant.name);
 
+  // Back to the list, to go on with the next one.
   await page.goto(LIST);
   await expect(page.getByRole("heading", { name: "Payment review" })).toBeVisible();
   await expect(row(page, "Payer")).toHaveCount(0);
@@ -350,6 +355,38 @@ test("the site can't be reached: the popup stays, with what was typed", async ({
   online = true;
   await inPopup(page, "Cancel registration").click();
   await expect(page).toHaveURL(`/students/${student.id}?cancelled=${registration.id}`);
+});
+
+test("deleting several in a row says so each time, at the top, without an old refusal beside it", async ({ page }) => {
+  test.setTimeout(60_000);
+  const admin = await createTestStaff("ADMIN");
+  const people = [];
+  for (const name of ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho"]) {
+    const made = await register(name, { source: "NEW_FORM", choice: "NEW_STUDENT" });
+    await addSentPaymentLink(made.registration, admin.id);
+    people.push(made);
+  }
+  await signInAndWait(page, admin);
+  await page.goto(LIST);
+  // Refused once, because it went another way meanwhile.
+  await openPopup(page, "Uno");
+  await reasonBox(page).fill("Test entry.");
+  await db.registration.update({ where: { id: people[0].registration.id }, data: { paymentStatus: "PENDING_REVIEW" } });
+  await inPopup(page, "Cancel registration").click();
+  const refused = page.getByTestId("not-paid-message").getByTestId("form-error");
+  await expect(refused).toBeVisible();
+
+  for (const name of ["Ocho", "Siete"]) {
+    await openPopup(page, name);
+    await reasonBox(page).fill("Test entry.");
+    await deleteBox(page).check();
+    await inPopup(page, "Cancel and delete student").click();
+    await expect(row(page, name)).toHaveCount(0);
+    await expect(page.getByTestId("form-success")).toHaveText("Registration cancelled. The student was deleted too.");
+    await expect(page.getByTestId("form-success")).toBeInViewport();
+    await expect(page).toHaveURL(LIST);
+    await expect(refused).toHaveCount(0);
+  }
 });
 
 test("the student's own cancel offers no message 6, nor does an address for another student", async ({ page }) => {

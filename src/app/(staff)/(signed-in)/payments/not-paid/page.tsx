@@ -28,7 +28,7 @@ export default async function NotPaidPage({
   const params = await searchParams;
   const one = (key: string) => [params[key]].flat()[0];
   const page = asPage(one("page"));
-  const messageFor = one("message");
+  const [messageFor, done] = [one("message"), one("done")];
   const [list, open] = await Promise.all([
     listNotPaid(page, { withDelete: canDeleteStudent(staff.role) }),
     messageFor ? notPaidMessage(staff.id, messageFor, await siteAddress()) : null,
@@ -37,7 +37,8 @@ export default async function NotPaidPage({
   return (
     <div className="space-y-5">
       <PaymentsHeader current="not-paid" />
-      <DoneNotice message={one("done") === "student-deleted" ? "Registration cancelled. The student was deleted too." : undefined} />
+      {/* Each one deleted has its own `done`, so the next one says so again. */}
+      <DoneNotice key={done} message={done?.startsWith("deleted-") ? "Registration cancelled. The student was deleted too." : undefined} />
       <ActionMessages key={page}>
         <div className="space-y-3">
           <p className="text-muted">

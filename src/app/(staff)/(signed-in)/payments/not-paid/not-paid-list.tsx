@@ -11,7 +11,7 @@ import { NOT_TOLD, type ReadyMessage } from "@/lib/student-message-rules";
 import { CancelRegistration } from "../../cancel-registration";
 
 // As on "HSU enrollment": beside the sidebar there is room for all four cells from 1280px on.
-const COLUMNS = "grid gap-x-4 gap-y-1.5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_9rem_16.5rem]";
+const COLUMNS = "grid gap-x-4 gap-y-1.5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_8.5rem_17rem]";
 
 /** Who still has to pay. `open`: the message shown under its row; `href`: the page with a row's message open, or none. */
 export function NotPaidList({
@@ -41,7 +41,7 @@ export function NotPaidList({
           return (
             <li key={row.registrationId} data-testid="not-paid-row" className="px-4">
               <div className={`${COLUMNS} items-start py-2.5`}>
-                <span className="flex min-w-0 flex-col items-start gap-1">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <StaffLink
                     href={`/students/${row.studentId}`}
                     className="max-w-full break-words font-medium text-brand underline-offset-2 hover:underline max-lg:py-1"
@@ -58,7 +58,7 @@ export function NotPaidList({
                   <span className="block break-words">{row.courseNameEn}</span>
                   <span className="block break-words text-12 text-muted">{row.termLabel}</span>
                 </span>
-                <span className="flex min-w-0 flex-col items-start gap-1">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="flex" data-testid="not-paid-payment">
                     <PaymentBadge state={row.paymentState} />
                   </span>

@@ -33,5 +33,5 @@ export async function cancelRegistrationAction(
   revalidatePath("/students", "layout");
   if (!result.ok) return { error: result.error };
   const { studentId, studentDeleted } = result.value;
-  redirect(studentDeleted ? "/payments/not-paid?done=student-deleted" : `/students/${studentId}?cancelled=${registrationId}`);
+  redirect(studentDeleted ? `/payments/not-paid?done=deleted-${registrationId}` : `/students/${studentId}?cancelled=${registrationId}`);
 }
