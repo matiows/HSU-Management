@@ -120,11 +120,11 @@ export const datesIn = (year: number) => ({
   endsOn: new Date(Date.UTC(year, 11, 20)),
 });
 
-/** Dates of a term that is running today: started 30 days ago, 30 days to go. */
+/** Dates of a term that is running today: started 20 days ago, 40 to go, so it can be open for 10 more days. */
 export function currentDates() {
   const today = addisToday(new Date()).getTime();
   const days = (count: number) => new Date(today + count * 24 * 60 * 60 * 1000);
-  return { startsOn: days(-30), endsOn: days(30) };
+  return { startsOn: days(-20), endsOn: days(40) };
 }
 
 /** A term (with the given courses) straight in the database. Its dates are the months of its label unless given. */

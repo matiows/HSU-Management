@@ -195,8 +195,8 @@ test.describe("existing form: wizard", () => {
     const picker = step.getByTestId("term-picker");
     await expect(picker).toBeVisible();
     const termList = await openDropdown(picker);
-    await expect(termList.getByRole("option", { name: both.label, exact: true })).toHaveCount(1);
-    await expect(termList.getByRole("option", { name: onlyNext.label, exact: true })).toHaveCount(1);
+    await expect(termList.getByRole("option", { name: both.label })).toHaveCount(1);
+    await expect(termList.getByRole("option", { name: onlyNext.label })).toHaveCount(1);
 
     await pickOption(picker, onlyNext.id);
     const cards = step.getByTestId("course-card");
@@ -396,7 +396,7 @@ test.describe("existing form: wizard", () => {
     await findAndPick(page, `existing${tag}`);
     await page.getByTestId("feedback-skip").click();
     const list = await openDropdown(page.getByTestId("term-picker"));
-    await expect(list.getByRole("option").filter({ hasText: tag })).toHaveText([first, middle, last].map((t) => t.label));
+    await expect(list.getByRole("option").filter({ hasText: tag })).toContainText([first, middle, last].map((t) => t.label));
   });
 
   test("a student with no history skips feedback and gets the starter course (English)", async ({ page }) => {

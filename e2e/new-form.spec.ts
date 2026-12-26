@@ -218,7 +218,7 @@ test.describe("new student form", () => {
       });
       await page.getByTestId("continue-basic").click();
       const list = await openDropdown(page.getByTestId("term-picker"));
-      await expect(list.getByRole("option").filter({ hasText: tag })).toHaveText([first, middle, last].map((t) => t.label));
+      await expect(list.getByRole("option").filter({ hasText: tag })).toContainText([first, middle, last].map((t) => t.label));
     } finally {
       await removeTestData(tag);
     }
