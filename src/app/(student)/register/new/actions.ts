@@ -12,6 +12,7 @@ import {
   parseNewStudentBasicInfo,
 } from "@/lib/new-student-rules";
 import { getSettings } from "@/lib/settings";
+import type { NextOpening } from "@/lib/term-rules";
 
 export type DuplicateCheckResult =
   | { ok: true; duplicate: false }
@@ -71,6 +72,7 @@ export type SubmitFormState =
         supportPhone: string | null;
         supportTelegram: string | null;
       };
+      nextOpening?: NextOpening | null;
     };
 
 export async function submitNewFormAction(input: {
@@ -114,6 +116,7 @@ export async function submitNewFormAction(input: {
       code: result.code,
       error: result.error,
       contacts: result.contacts,
+      nextOpening: result.nextOpening,
     };
   }
 

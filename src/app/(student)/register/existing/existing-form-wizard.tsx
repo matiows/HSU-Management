@@ -5,6 +5,7 @@ import { Message } from "@/components/form-parts";
 import { studentLinkClass } from "@/components/styles";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { fillText, type Lang, type Messages } from "@/i18n";
+import { closedText } from "@/lib/closed-message";
 import type { ExistingPickState } from "@/lib/existing-student";
 import type { WizardBank } from "../shared/payment-parts";
 import { useTopOnChange } from "../shared/form-errors";
@@ -103,7 +104,7 @@ function Wizard({
           {picked.kind === "blocked" ? (
             <div data-testid={`block-${picked.reason.toLowerCase().replace(/_/g, "-")}`}>
               <Message type="info" size="student" testId="block-message">
-                {blockMessage(picked, lang, copy.blocks)}
+                {blockMessage(picked, lang, t)}
               </Message>
             </div>
           ) : (
@@ -131,8 +132,9 @@ function Wizard({
 function blockMessage(
   picked: Extract<Picked, { kind: "blocked" }>,
   lang: Lang,
-  copy: Messages["existingForm"]["blocks"],
+  t: Messages,
 ): string {
+  const copy = t.existingForm.blocks;
   switch (picked.reason) {
     case "FINISHED":
       return copy.finished;
@@ -141,6 +143,6 @@ function blockMessage(
         course: picked.courses.map((c) => (lang === "am" ? c.nameAm : c.nameEn)).join(", "),
       });
     default:
-      return copy.closed;
+      return closedText(copy.closed, picked.nextOpening, t);
   }
 }
