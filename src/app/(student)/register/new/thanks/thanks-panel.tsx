@@ -17,6 +17,7 @@ import { clearSavedForm } from "../../shared/saved-form";
 import { termNote, termOptions } from "../../shared/term-options";
 import {
   CancelledPage,
+  SummaryRow,
   ThanksButtons,
   ThanksLeftoverError,
   ThanksStatusBlock,
@@ -45,6 +46,7 @@ export function ThanksPanel({
   summary,
   termStart,
   statusLines = [],
+  paymentPath = null,
   contacts,
   eligibleTerms,
   currentTermId,
@@ -57,6 +59,7 @@ export function ThanksPanel({
   /** When the term they registered for starts or started; null once it is over. */
   termStart: TermStartInfo | null;
   statusLines?: ThanksLine[];
+  paymentPath?: string | null;
   contacts: SupportContactValues;
   eligibleTerms: ThanksTerm[];
   currentTermId: string;
@@ -93,7 +96,7 @@ export function ThanksPanel({
         </p>
       </header>
 
-      <ThanksStatusBlock lines={statusLines} t={t} />
+      <ThanksStatusBlock lines={statusLines} paymentPath={paymentPath} t={t} />
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow
@@ -127,22 +130,6 @@ export function ThanksPanel({
         <ThanksLeftoverError notice={notice} />
       )}
     </section>
-  );
-}
-
-function SummaryRow({ label, value, note }: { label: string; value: string; note?: string | null }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 font-medium text-brand sm:w-28">{label}</dt>
-      <dd className="text-foreground">
-        {value}
-        {note && (
-          <span className="block text-13 text-muted" data-testid="term-note">
-            {note}
-          </span>
-        )}
-      </dd>
-    </div>
   );
 }
 

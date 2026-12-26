@@ -248,6 +248,10 @@ model Registration {
   /// Edit allowed until this time (and until receipt approved — Track B).
   editTokenExpiresAt DateTime?
 
+  /// Secret in the address of the student's payment page. Made once, the first time staff send the
+  /// link, and never changed. Never for past courses. Keep it out of the audit history and logs.
+  paymentToken String? @unique
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

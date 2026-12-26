@@ -122,6 +122,20 @@ describe("private storage helpers (local only)", () => {
     expect(tempErr).not.toBeNull();
   });
 
+  it("two receipts of the same person in the same second both keep their own file (Slice 7)", async () => {
+    const { registration, courseCode, termLabel } = await openRegistration();
+    const person = { studentId: registration.studentId, firstName: `Twin${randomUUID().slice(0, 6)}`, lastName: "Kebede" };
+    const at = new Date("2027-01-03T10:00:59.000Z");
+    const promote = async () => {
+      const tempPath = `tmp/${randomUUID()}.jpg`;
+      await putTempObject(tempPath, JPEG_BYTES, "image/jpeg");
+      return promoteTempReceipt({ tempPath, originalName: "a.jpg", mimeType: "image/jpeg", ...person, termLabel, courseCode, at });
+    };
+    const results = await Promise.all([promote(), promote(), promote()]);
+    const names = results.map((r) => (r.ok ? r.value.fileName : r.error)).sort();
+    expect(names.map((name) => name.slice(-19))).toEqual(["20270103-130059.jpg", "20270103-130100.jpg", "20270103-130101.jpg"]);
+  });
+
   it("converts HEIC to JPEG bytes and .jpg on promote", async () => {
     const { registration, courseCode, termLabel } = await openRegistration();
     const tempPath = `tmp/${randomUUID()}.heic`;

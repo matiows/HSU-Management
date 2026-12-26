@@ -23,6 +23,8 @@ import {
   deleteRegistrationRows,
   lockForStudent,
   newEditToken,
+  openPaymentPath,
+  receiptRows,
   receiptUploadError,
   removeStoredObjects,
   supportContacts,
@@ -376,6 +378,8 @@ export type ThankYouView =
       /** When their term starts or started; null once it is over. */
       termStart: TermStartInfo | null;
       statusLines: ThanksLine[];
+      /** Their payment page, once staff sent the link and while it still takes a receipt. */
+      paymentPath: string | null;
       eligibleTerms: Array<{ id: string; label: string; fee: number } & TermStartInfo>;
       currentTermId: string;
       contacts: SupportContacts;
@@ -423,7 +427,9 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
     studentId: registration.studentId,
     summary,
     termStart: registeredTermStart(registration.term, now),
-    statusLines: thanksLines(registration),
+    // The New form has no "I already have a scholarship".
+    statusLines: thanksLines({ ...registration, claimOpen: false }),
+    paymentPath: openPaymentPath(registration),
     eligibleTerms: starter
       ? eligibleTerms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started }))
       : [],
@@ -621,14 +627,14 @@ export async function cancelNewFormByToken(
     where: { studentId, id: { not: registration.id } },
   });
   const deleteStudent = otherRegs === 0 && registration.student.source === "NEW_FORM";
-  const storagePaths = registration.payments.map((payment) => payment.receiptFile.path);
-  const fileIds = registration.payments.map((payment) => payment.receiptFile.id);
-  const paymentIds = registration.payments.map((payment) => payment.id);
   const scholarshipIds = registration.scholarshipApplications.map((app) => app.id);
 
+  let storagePaths: string[] = [];
   const state = await db.$transaction(async (tx) => {
     const locked = await lockForStudent(tx, registration, now);
     if (locked !== "editable") return locked;
+    const receipts = await receiptRows(tx, registration.id);
+    storagePaths = receipts.storagePaths;
     await auditedLabeledChangeIn(
       tx,
       {
@@ -638,7 +644,7 @@ export async function cancelNewFormByToken(
         entityId: registration.id,
       },
       async (inner) => {
-        await deleteRegistrationRows(inner, { paymentIds, fileIds, scholarshipIds });
+        await deleteRegistrationRows(inner, { paymentIds: receipts.paymentIds, fileIds: receipts.fileIds, scholarshipIds });
         await inner.registration.delete({ where: { id: registration.id } });
         return {
           before: {

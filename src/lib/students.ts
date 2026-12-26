@@ -10,6 +10,7 @@ import {
   laterRegistrationIdFromNote,
 } from "@/lib/result-conflict-rules";
 import { historyPaymentState, paymentState, type PaymentState } from "@/lib/payment-rules";
+import { lockRegistration } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import {
   formatStudentAuditAction,
@@ -35,6 +36,7 @@ import {
   type DirectoryParams,
 } from "@/lib/student-directory-rules";
 import {
+  claimNeedsPaymentLink,
   feedbackByAboutRegistration,
   noteAfterResolve,
   SCHOLARSHIP_CLAIM_LABEL,
@@ -63,6 +65,7 @@ const STUDENT_NOT_FOUND = "That student is not in the directory.";
 const REGISTRATION_NOT_FOUND = "That course history row was not found.";
 const FLAG_NOT_FOUND = "That conflict flag was not found.";
 const CLAIM_NOT_FOUND = "That scholarship claim flag was not found.";
+const CLAIM_NEEDS_LINK = "This claim has no receipt. Send the payment link instead.";
 const BAD_STATUS = "Choose a valid student status.";
 const BAD_RESULT = "Choose Not set, Passed or Failed.";
 const NO_RESULT_CHANGES = "Change at least one result first.";
@@ -502,30 +505,40 @@ async function resolveFlag(
   notFound: string,
   resolveNote?: string,
 ): Promise<Result<ResolvedFlag>> {
-  const flag = await db.staffFlag.findUnique({
-    where: { id: flagId },
-    include: { registration: { select: { studentId: true } } },
-  });
-  if (!flag || flag.type !== type) return fail(notFound);
-  const resolved = { flagId, studentId: flag.registration.studentId };
-  if (flag.resolved) return ok(resolved);
+  const found = await db.staffFlag.findUnique({ where: { id: flagId }, select: { type: true, registrationId: true } });
+  if (found?.type !== type) return fail(notFound);
 
-  const nextNote = noteAfterResolve(flag.note, resolveNote);
-  await auditedChange(
-    { staffUserId: actorId, action, entityType: "StaffFlag", entityId: flagId },
-    async (tx) => {
-      const updated = await tx.staffFlag.update({
-        where: { id: flagId },
-        data: { resolved: true, resolvedById: actorId, resolvedAt: new Date(), note: nextNote },
-      });
-      return {
-        before: { resolved: false, note: flag.note },
-        after: { resolved: true, note: updated.note, resolvedById: updated.resolvedById },
-        result: resolved,
-      };
-    },
-  );
-  return ok(resolved);
+  return db.$transaction(async (tx) => {
+    const registration = await lockRegistration(tx, found.registrationId);
+    const flag = await tx.staffFlag.findUnique({
+      where: { id: flagId },
+      include: { registration: { select: { studentId: true } } },
+    });
+    if (!registration || !flag) return fail(notFound);
+    const resolved = { flagId, studentId: flag.registration.studentId };
+    if (flag.resolved) return ok(resolved);
+    if (type === "SPONSORSHIP_CLAIM_MISMATCH" && claimNeedsPaymentLink(paymentState(registration.paymentStatus))) {
+      return fail(CLAIM_NEEDS_LINK);
+    }
+
+    const note = noteAfterResolve(flag.note, resolveNote);
+    await auditedChangeIn(
+      tx,
+      { staffUserId: actorId, action, entityType: "StaffFlag", entityId: flagId },
+      async () => {
+        await tx.staffFlag.update({
+          where: { id: flagId },
+          data: { resolved: true, resolvedById: actorId, resolvedAt: new Date(), note },
+        });
+        return {
+          before: { resolved: false, note: flag.note },
+          after: { resolved: true, note, resolvedById: actorId },
+          result: undefined,
+        };
+      },
+    );
+    return ok(resolved);
+  });
 }
 
 /** Teacher+ resolve an unresolved RESULT_CONFLICT flag. */
@@ -539,7 +552,10 @@ export async function resolveResultConflict(
   return resolveFlag(actor.value.id, flagId, "RESULT_CONFLICT", "staffFlag.resolve", FLAG_NOT_FOUND, resolveNote);
 }
 
-/** Admin+ resolve an "I already have a scholarship" (SPONSORSHIP_CLAIM_MISMATCH) flag. */
+/**
+ * Admin+ resolve an "I already have a scholarship" (SPONSORSHIP_CLAIM_MISMATCH) flag that came with a
+ * receipt. Without one the registration would stay on hold for ever: that takes `sendPaymentLink`.
+ */
 export async function resolveScholarshipClaim(
   actorId: string,
   flagId: string,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   MARK_CHECKED_HINT,
+  SEND_LINK_HINT,
   SCHOLARSHIP_CLAIM_LABEL,
+  claimNeedsPaymentLink,
   claimPaymentLines,
   feedbackByAboutRegistration,
   formatFeedbackRating,
@@ -94,6 +96,19 @@ describe("scholarship claim flag", () => {
     expect(noteAfterResolve(null, "  Grant checked  ")).toBe("Resolved: Grant checked");
     expect(noteAfterResolve("Old", "Done")).toBe("Old\nResolved: Done");
     expect(noteAfterResolve("Old", "   ")).toBe("Old");
+  });
+});
+
+describe("what an Admin does with a scholarship claim (Slice 7)", () => {
+  it("without a receipt: send the payment link; with one: mark as checked", () => {
+    const states = ["WAITING_FOR_SCHOLARSHIP", "NOT_PAID", "TO_REVIEW", "PAID", "DECLINED"] as const;
+    expect(states.filter(claimNeedsPaymentLink)).toEqual(["WAITING_FOR_SCHOLARSHIP", "NOT_PAID"]);
+  });
+
+  it("says what sending does", () => {
+    expect(SEND_LINK_HINT).toBe(
+      "The registration then waits for payment. You get a message with the link to send to the student.",
+    );
   });
 });
 

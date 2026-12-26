@@ -22,6 +22,7 @@ import { clearSavedForm } from "../../shared/saved-form";
 import { termNote, termOptions } from "../../shared/term-options";
 import {
   CancelledPage,
+  SummaryRow,
   ThanksButtons,
   ThanksLeftoverError,
   ThanksStatusBlock,
@@ -79,7 +80,7 @@ export function ExistingThanksPanel({
         </p>
       </header>
 
-      <ThanksStatusBlock lines={view.statusLines} t={t} />
+      <ThanksStatusBlock lines={view.statusLines} paymentPath={view.paymentPath} t={t} />
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow label={copy.summary.name} value={summary.fullName} />
@@ -118,22 +119,6 @@ export function ExistingThanksPanel({
 function editKey(view: Shown) {
   const e = view.edit;
   return e ? [e.termId, e.courseId, e.hasScholarship, e.hasReceipt].join(":") : "readonly";
-}
-
-function SummaryRow({ label, value, note }: { label: string; value: string; note?: string | null }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 font-medium text-brand sm:w-28">{label}</dt>
-      <dd className="break-words text-foreground">
-        {value}
-        {note && (
-          <span className="block text-13 text-muted" data-testid="term-note">
-            {note}
-          </span>
-        )}
-      </dd>
-    </div>
-  );
 }
 
 /** Edit term, course or the scholarship tick; cancel. Feedback, answers and receipt stay as sent. */
@@ -220,8 +205,8 @@ function EditableBlock({
         receiptMimeType: needsReceipt ? receipt.receiptMimeType : null,
       });
       if (!result.ok) {
-        if (result.code === "EXPIRED") {
-          // The page turns read-only and the form goes: the page shows the error instead.
+        if (result.code === "EXPIRED" || result.code === "RECEIPT_SENT") {
+          // The form goes or starts over from what is saved: the page shows the error instead.
           onNotice({ type: "error", text: editError(result.code, result.error, t), testId: "edit-error" });
           router.refresh();
           return;
@@ -384,7 +369,7 @@ function EditableBlock({
 
 function editError(code: string, error: string, t: Messages): string {
   if (code === "EXPIRED") return t.existingForm.thanks.expired;
-  if (code === "INELIGIBLE_TERM" || code === "INELIGIBLE_COURSE") return t.existingForm.errors.choiceChanged;
+  if (code === "INELIGIBLE_TERM" || code === "INELIGIBLE_COURSE" || code === "RECEIPT_SENT") return t.existingForm.errors.choiceChanged;
   if (error === "RECEIPT_REQUIRED") return t.existingForm.thanks.untickNeedsReceipt;
   return t.newForm.errors.generic;
 }

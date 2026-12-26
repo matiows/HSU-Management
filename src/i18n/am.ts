@@ -124,6 +124,9 @@ export const am = {
       received: "ምዝገባዎ ተቀብሏል። ማጠቃለያዎ ከታች ይገኛል።",
       statusReceipt: "ደረሰኝዎ ለግምገማ በመጠባበቅ ላይ ነው።",
       statusConfirmed: "ክፍያዎ ተረጋግጧል። እናመሰግናለን።",
+      // With a link to the payment page.
+      statusUnpaid: "ክፍያዎ ገና አልደረሰንም።",
+      uploadReceipt: "ደረሰኝ ይጫኑ",
       statusScholarship: "የስኮላርሺፕ ማመልከቻዎ ተቀብሏል።",
       statusBoth: "ደረሰኝዎ ለግምገማ በመጠባበቅ ላይ ነው፣ የስኮላርሺፕ ማመልከቻዎም ተቀብሏል።",
       readonly: "ይህ ምላሽ ከአሁን በኋላ አይስተካከልም። ማጠቃለያው ከታች ይገኛል።",
@@ -208,6 +211,18 @@ export const am = {
       // While no term is open for them, and theirs is going to open.
       registeredAhead: "ለ{term} አስቀድመው ተመዝግበዋል ({course})።",
       closed: "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን መገኛዎች ይጠቀሙ።",
+    },
+  },
+  paymentPage: {
+    title: "የኮርስ ክፍያ",
+    send: "ደረሰኙን ይላኩ",
+  },
+  // What staff send to a student by email, Telegram or SMS (`student-message-rules.ts` fills it in).
+  staffMessages: {
+    subject: "የኮርስ ክፍያ · St. Philip College",
+    texts: {
+      noScholarship:
+        "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣ ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
     },
   },
 };

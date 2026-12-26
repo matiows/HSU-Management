@@ -108,6 +108,14 @@ async function heicToJpeg(bytes: Buffer): Promise<Result<Buffer>> {
   }
 }
 
+/** How many further seconds are tried when a receipt's name is taken. */
+const SAME_SECOND_TRIES = 5;
+
+/** Storage answers this when a file with that name is already there. */
+function isNameTaken(error: { message: string } | null): boolean {
+  return error !== null && /already exists/i.test(error.message);
+}
+
 export type PromoteTempReceiptInput = {
   tempPath: string;
   originalName: string;
@@ -153,26 +161,25 @@ export async function promoteTempReceipt(
   }
 
   const at = input.at ?? new Date();
-  const fileName = receiptFileName({
-    firstName: input.firstName,
-    middleName: input.middleName,
-    lastName: input.lastName,
-    termLabel: input.termLabel,
-    courseCode: input.courseCode,
-    ext,
-    at,
-  });
-  const path = receiptFinalPath({
-    termLabel: input.termLabel,
-    courseCode: input.courseCode,
-    fileName,
-  });
-
-  const { error: uploadError } = await admin.storage.from(bucket).upload(path, bytes, {
-    contentType: mimeType,
-    upsert: false,
-  });
-  if (uploadError) return fail(uploadError.message);
+  const store = async (secondsLater: number) => {
+    const fileName = receiptFileName({
+      firstName: input.firstName,
+      middleName: input.middleName,
+      lastName: input.lastName,
+      termLabel: input.termLabel,
+      courseCode: input.courseCode,
+      ext,
+      at: new Date(at.getTime() + secondsLater * 1000),
+    });
+    const path = receiptFinalPath({ termLabel: input.termLabel, courseCode: input.courseCode, fileName });
+    const { error } = await admin.storage.from(bucket).upload(path, bytes, { contentType: mimeType, upsert: false });
+    return { fileName, path, error };
+  };
+  // A name ends in its second, so a receipt sent in the same second as another takes the next free one.
+  let final = await store(0);
+  for (let later = 1; later <= SAME_SECOND_TRIES && isNameTaken(final.error); later++) final = await store(later);
+  const { fileName, path } = final;
+  if (final.error) return fail(final.error.message);
 
   const { error: removeError } = await admin.storage.from(bucket).remove([input.tempPath]);
   if (removeError) {

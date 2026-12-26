@@ -15,6 +15,8 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.existingForm.edit": "Edited Existing-form registration",
   "registration.existingForm.cancel": "Cancelled Existing-form registration",
   "registration.approveReceipt": "Approved a receipt",
+  "registration.sendPaymentLink": "Sent a payment link",
+  "registration.paymentPage.receipt": "Uploaded a receipt",
   "staffFlag.resolve": "Marked a result conflict as checked",
   "staffFlag.resolveScholarshipClaim": "Marked a scholarship claim as checked",
 };

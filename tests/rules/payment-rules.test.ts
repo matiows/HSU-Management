@@ -5,6 +5,7 @@ import {
   bankText,
   historyPaymentState,
   PAYMENT_STATE_LABELS,
+  paymentPageState,
   paymentState,
   reviewedText,
   reviewWait,
@@ -45,8 +46,17 @@ describe("payment state of a registration", () => {
 });
 
 describe("status lines on the thank-you pages", () => {
-  const lines = (paymentStatus: PaymentStatus, ticks: { wants?: boolean; claims?: boolean } = {}) =>
-    thanksLines({ paymentStatus, wantsScholarship: ticks.wants ?? false, claimsSponsorship: ticks.claims ?? false });
+  const lines = (
+    paymentStatus: PaymentStatus,
+    { wants = false, claims = false, link = false, claimOpen = claims }: { wants?: boolean; claims?: boolean; link?: boolean; claimOpen?: boolean } = {},
+  ) =>
+    thanksLines({
+      paymentStatus,
+      wantsScholarship: wants,
+      claimsSponsorship: claims,
+      paymentToken: link ? "secret" : null,
+      claimOpen,
+    });
 
   it("a receipt waits for review, then the payment is confirmed", () => {
     expect(lines("PENDING_REVIEW")).toEqual(["receipt"]);
@@ -66,11 +76,38 @@ describe("status lines on the thank-you pages", () => {
     expect(lines("APPROVED", { claims: true })).toEqual(["confirmed", "claim"]);
   });
 
+  it("after an Admin sent the payment link: the payment is missing, and the claim is no longer being checked", () => {
+    const answered = { claims: true, link: true, claimOpen: false };
+    expect(lines("NOT_SUBMITTED", answered)).toEqual(["unpaid"]);
+    expect(lines("PENDING_REVIEW", answered)).toEqual(["receipt"]);
+    expect(lines("APPROVED", answered)).toEqual(["confirmed"]);
+  });
+
+  it("a claim marked as checked keeps its line, as before", () => {
+    expect(lines("PENDING_REVIEW", { claims: true, claimOpen: false })).toEqual(["receipt", "claim"]);
+    // Ticked again after the link was sent: a new claim, which staff do check.
+    expect(lines("PENDING_REVIEW", { claims: true, link: true, claimOpen: true })).toEqual(["receipt", "claim"]);
+  });
+
   it("never says a receipt is waiting when none is", () => {
     for (const status of ["NOT_SUBMITTED", "DECLINED"] as const) {
       expect(lines(status)).toEqual([]);
       expect(lines(status, { wants: true })).toEqual(["scholarship"]);
     }
+  });
+});
+
+describe("the student's payment page", () => {
+  it.each<[PaymentStatus, string]>([
+    ["NOT_SUBMITTED", "upload"],
+    ["PENDING_REVIEW", "review"],
+    ["APPROVED", "paid"],
+    // Never "paid": a student page must not give away that a scholarship exists (owner).
+    ["COVERED_BY_SCHOLARSHIP", "received"],
+    ["AWAITING_SCHOLARSHIP", "received"],
+    ["DECLINED", "received"], // takes a new receipt from ticket 03 on
+  ])("%s shows %s", (status, state) => {
+    expect(paymentPageState(status)).toBe(state);
   });
 });
 

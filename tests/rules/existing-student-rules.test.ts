@@ -510,6 +510,15 @@ describe("parseExistingEdit (the scholarship tick on the edit link)", () => {
     });
   });
 
+  it("once the payment link was sent, no edit makes it wait for a scholarship again", () => {
+    // As the link leaves it: ticked, no receipt.
+    const linkSent = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: false };
+    const outcomes = [true, false].flatMap((hasScholarship) =>
+      [true, false].map((newReceipt) => parseExistingEdit({ current: linkSent, hasScholarship, newReceipt })),
+    );
+    expect(outcomes.flatMap((o) => (o.ok ? [o.value.paymentStatus] : []))).toEqual([null, "PENDING_REVIEW"]);
+  });
+
   it("is exclusive with a scholarship application", () => {
     const applied = { wantsScholarship: true, claimsSponsorship: false, hasReceipt: false };
     expect(parseExistingEdit({ current: applied, hasScholarship: true, newReceipt: false })).toEqual({

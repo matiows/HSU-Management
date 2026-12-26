@@ -20,6 +20,8 @@ import {
   createReceiptRows,
   deleteRegistrationRows,
   lockForStudent,
+  openPaymentPath,
+  receiptRows,
   receiptUploadError,
   removeStoredObjects,
   supportContacts,
@@ -97,6 +99,8 @@ export type ExistingThankYouView =
       /** When their term starts or started; null once it is over. */
       termStart: TermStartInfo | null;
       statusLines: ThanksLine[];
+      /** Their payment page, once staff sent the link and while it still takes a receipt. */
+      paymentPath: string | null;
       contacts: SupportContacts;
       /** `null` when read-only. */
       edit: ExistingEditChoices | null;
@@ -115,18 +119,20 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
     courseNameAm: registration.termCourse.course.nameAm,
     courseNameEn: registration.termCourse.course.nameEn,
   };
-  const statusLines = thanksLines(registration);
+  const claimOpen = registration.flags.some((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH" && !flag.resolved);
+  const shown = {
+    summary,
+    termStart: registeredTermStart(registration.term, now),
+    statusLines: thanksLines({ ...registration, claimOpen }),
+    paymentPath: openPaymentPath(registration),
+    contacts,
+  };
 
-  const termStart = registeredTermStart(registration.term, now);
-
-  if (!canEdit(registration, now)) return { status: "readonly", summary, termStart, statusLines, contacts, edit: null };
+  if (!canEdit(registration, now)) return { status: "readonly", ...shown, edit: null };
 
   return {
     status: "editable",
-    summary,
-    termStart,
-    statusLines,
-    contacts,
+    ...shown,
     edit: {
       terms: await choicesWithout(registration, now),
       termId: registration.termId,
@@ -153,7 +159,8 @@ export type ExistingEditInput = {
   receiptMimeType?: string | null;
 };
 
-export type ExistingEditErrorCode = "EXPIRED" | "INELIGIBLE_TERM" | "INELIGIBLE_COURSE" | "VALIDATION";
+/** `RECEIPT_SENT`: a receipt came in while this edit brought one too. */
+export type ExistingEditErrorCode = "EXPIRED" | "INELIGIBLE_TERM" | "INELIGIBLE_COURSE" | "VALIDATION" | "RECEIPT_SENT";
 
 export type ExistingEditResult =
   | { ok: true }
@@ -258,8 +265,13 @@ export async function editExistingFormByToken(
   }) => ({ studentId: registration.studentId, ...r });
 
   try {
-    const editable = await db.$transaction(async (tx) => {
-      if ((await lockForStudent(tx, registration, now)) !== "editable") return false;
+    const refused = await db.$transaction(async (tx) => {
+      if ((await lockForStudent(tx, registration, now)) !== "editable") return expired;
+      // Read again under the lock: the payment page, or this form in another tab, may have stored a receipt.
+      const receipts = promoted && (await tx.paymentSubmission.count({ where: { registrationId: registration.id } }));
+      if (receipts !== null && receipts > registration.payments.length) {
+        return failEdit("RECEIPT_SENT", "A receipt was already sent for this registration.");
+      }
       await auditedLabeledChangeIn(
         tx,
         {
@@ -344,11 +356,11 @@ export async function editExistingFormByToken(
           };
         },
       );
-      return true;
+      return null;
     });
-    if (!editable) {
+    if (refused) {
       if (promoted) await removeStoredObjects([promoted.path]);
-      return expired;
+      return refused;
     }
   } catch (error) {
     if (promoted) await removeStoredObjects([promoted.path]);
@@ -389,10 +401,12 @@ export async function cancelExistingFormByToken(token: string, now = new Date())
   if (!registration) return missing;
   if (!canEdit(registration, now)) return expired;
 
-  const storagePaths = registration.payments.map((p) => p.receiptFile.path);
+  let storagePaths: string[] = [];
   const state = await db.$transaction(async (tx) => {
     const locked = await lockForStudent(tx, registration, now);
     if (locked !== "editable") return locked;
+    const receipts = await receiptRows(tx, registration.id);
+    storagePaths = receipts.storagePaths;
     await auditedLabeledChangeIn(
       tx,
       {
@@ -404,8 +418,8 @@ export async function cancelExistingFormByToken(token: string, now = new Date())
       async (inner) => {
         await inner.staffFlag.deleteMany({ where: { registrationId: registration.id } });
         await deleteRegistrationRows(inner, {
-          paymentIds: registration.payments.map((p) => p.id),
-          fileIds: registration.payments.map((p) => p.receiptFile.id),
+          paymentIds: receipts.paymentIds,
+          fileIds: receipts.fileIds,
           scholarshipIds: registration.scholarshipApplications.map((a) => a.id),
         });
         await inner.registration.delete({ where: { id: registration.id } });

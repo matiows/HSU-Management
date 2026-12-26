@@ -124,6 +124,8 @@ export const en: Messages = {
       received: "Your registration was received. A short summary is below.",
       statusReceipt: "Your receipt is pending review.",
       statusConfirmed: "Your payment is confirmed. Thank you.",
+      statusUnpaid: "We haven't received your payment yet.",
+      uploadReceipt: "Upload a receipt",
       statusScholarship: "Your scholarship application was received.",
       statusBoth: "Your receipt is pending review, and your scholarship application was received.",
       readonly: "This response can no longer be edited. The summary is below.",
@@ -207,6 +209,17 @@ export const en: Messages = {
       alreadyRegistered: "You're already registered for this term ({course}).",
       registeredAhead: "You're already registered for {term} ({course}).",
       closed: "Registration is not open right now. If you need help, use the contacts below.",
+    },
+  },
+  paymentPage: {
+    title: "Course payment",
+    send: "Send receipt",
+  },
+  staffMessages: {
+    subject: "Course payment · St. Philip College",
+    texts: {
+      noScholarship:
+        "Hello {name}, you told us you have a scholarship for {course} ({term}), but we couldn't find it in our records. To continue your registration, pay {amount} birr and upload a receipt screenshot with this link: {link} If you think this is a mistake, contact us.",
     },
   },
 };

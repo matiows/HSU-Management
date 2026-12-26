@@ -82,6 +82,14 @@ export function receiptTempPath(uploadId: string, ext: string): string {
   return `tmp/${uploadId}.${normalizeExtension(ext)}`;
 }
 
+/**
+ * Only an address `receiptTempPath` can have made. The browser sends it back with the form, and one
+ * like `tmp/../HSU/…` would make another student's receipt count as this upload.
+ */
+export function isReceiptTempPath(path: string): boolean {
+  return /^tmp\/[\w-]+\.\w+$/.test(path);
+}
+
 export const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
 
 export const RECEIPT_MIME_TYPES = [

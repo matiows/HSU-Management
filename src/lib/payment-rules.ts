@@ -29,35 +29,70 @@ export function paymentState(status: PaymentStatus): PaymentState {
   return STATE_OF[status];
 }
 
-/** Past courses added by staff or imported were never paid through this site, whatever their status says. */
 const PAST_COURSE: readonly RegistrationChoice[] = ["STAFF_SELECTED", "IMPORTED_HISTORY"];
+
+/** Past courses added by staff or imported were never paid through this site, whatever their status says. */
+export function isPastCourse(choice: RegistrationChoice): boolean {
+  return PAST_COURSE.includes(choice);
+}
 
 /** The payment state shown on a course of the student page; null for past courses. */
 export function historyPaymentState(registration: {
   choice: RegistrationChoice;
   paymentStatus: PaymentStatus;
 }): PaymentState | null {
-  return PAST_COURSE.includes(registration.choice) ? null : paymentState(registration.paymentStatus);
+  return isPastCourse(registration.choice) ? null : paymentState(registration.paymentStatus);
+}
+
+// ---------- The student's payment page ----------
+
+/** `upload`: still waits for payment, the only state that takes a receipt. `received`: says nothing about payment. */
+export type PaymentPageState = "upload" | "review" | "paid" | "received";
+
+const PAGE_STATE: Record<PaymentStatus, PaymentPageState> = {
+  NOT_SUBMITTED: "upload",
+  DECLINED: "received", // ticket 03: "upload"
+  PENDING_REVIEW: "review",
+  APPROVED: "paid",
+  // A student page never gives away that a scholarship exists (owner), so not "paid".
+  COVERED_BY_SCHOLARSHIP: "received",
+  AWAITING_SCHOLARSHIP: "received",
+};
+
+export function paymentPageState(status: PaymentStatus): PaymentPageState {
+  return PAGE_STATE[status];
+}
+
+/** Whether the payment page takes a receipt now. */
+export function takesReceipt(status: PaymentStatus): boolean {
+  return paymentPageState(status) === "upload";
 }
 
 // ---------- Thank-you pages ----------
 
-/** `both`: a receipt in review and a scholarship application, in one sentence. */
-export type ThanksLine = "confirmed" | "receipt" | "scholarship" | "both" | "claim";
+/** `both`: a receipt in review and a scholarship application, in one sentence. `unpaid`: with a link to the payment page. */
+export type ThanksLine = "confirmed" | "receipt" | "scholarship" | "both" | "claim" | "unpaid";
 
 /** What the thank-you page of either form says about the payment and the scholarship. */
 export function thanksLines(registration: {
   paymentStatus: PaymentStatus;
   wantsScholarship: boolean;
   claimsSponsorship: boolean;
+  /** Set once staff sent the student a payment link. */
+  paymentToken: string | null;
+  /** The "Scholarship claims" box still waits for an Admin. */
+  claimOpen: boolean;
 }): ThanksLine[] {
   const state = paymentState(registration.paymentStatus);
+  const linkSent = registration.paymentToken !== null;
   if (state === "TO_REVIEW" && registration.wantsScholarship) return ["both"];
   const lines: ThanksLine[] = [];
   if (state === "PAID") lines.push("confirmed");
   if (state === "TO_REVIEW") lines.push("receipt");
+  if (state === "NOT_PAID" && linkSent) lines.push("unpaid");
   if (registration.wantsScholarship) lines.push("scholarship");
-  if (registration.claimsSponsorship) lines.push("claim");
+  // Answered with a payment link: "We'll check your scholarship" isn't true any more.
+  if (registration.claimsSponsorship && (registration.claimOpen || !linkSent)) lines.push("claim");
   return lines;
 }
 

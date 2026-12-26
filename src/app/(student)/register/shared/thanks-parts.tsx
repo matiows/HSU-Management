@@ -35,8 +35,19 @@ export function ThanksLeftoverError({ notice }: { notice: ThanksNotice | null })
   return <FormError size="student" message={notice.text} testId={notice.testId} />;
 }
 
-/** The highlighted block that says where the payment and the scholarship stand (`thanksLines`). */
-export function ThanksStatusBlock({ lines, t }: { lines: ThanksLine[]; t: Messages }) {
+/**
+ * The highlighted block that says where the payment and the scholarship stand (`thanksLines`), with
+ * the link to the payment page while that still takes a receipt.
+ */
+export function ThanksStatusBlock({
+  lines,
+  paymentPath = null,
+  t,
+}: {
+  lines: ThanksLine[];
+  paymentPath?: string | null;
+  t: Messages;
+}) {
   if (lines.length === 0) return null;
   const copy = t.newForm.thanks;
   const text: Record<ThanksLine, string> = {
@@ -45,6 +56,7 @@ export function ThanksStatusBlock({ lines, t }: { lines: ThanksLine[]; t: Messag
     scholarship: copy.statusScholarship,
     both: copy.statusBoth,
     claim: t.existingForm.thanks.statusClaim,
+    unpaid: copy.statusUnpaid,
   };
   return (
     <div
@@ -56,6 +68,33 @@ export function ThanksStatusBlock({ lines, t }: { lines: ThanksLine[]; t: Messag
           {text[line]}
         </p>
       ))}
+      {paymentPath && (
+        <Link
+          href={paymentPath}
+          prefetch={false}
+          className={`inline-flex min-h-11 items-center sm:min-h-10 ${studentLinkClass}`}
+          data-testid="payment-page-link"
+        >
+          {copy.uploadReceipt}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** One line of the summary: name, term, course, … */
+export function SummaryRow({ label, value, note }: { label: string; value: string; note?: string | null }) {
+  return (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+      <dt className="shrink-0 font-medium text-brand sm:w-28">{label}</dt>
+      <dd className="min-w-0 break-words text-foreground">
+        {value}
+        {note && (
+          <span className="block text-13 text-muted" data-testid="term-note">
+            {note}
+          </span>
+        )}
+      </dd>
     </div>
   );
 }

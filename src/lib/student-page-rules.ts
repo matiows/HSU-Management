@@ -12,6 +12,15 @@ export const SCHOLARSHIP_CLAIM_LABEL = "Says they have a scholarship, but none i
 export const MARK_CHECKED_HINT =
   "This only removes the reminder. It doesn't change the registration or message the student.";
 
+/** Under the "Send payment link" button of a scholarship claim (Slice 7). */
+export const SEND_LINK_HINT =
+  "The registration then waits for payment. You get a message with the link to send to the student.";
+
+/** A claim without a receipt is answered with a payment link; "Mark as checked" is for one that came with a receipt. */
+export function claimNeedsPaymentLink(state: PaymentState): boolean {
+  return state === "WAITING_FOR_SCHOLARSHIP" || state === "NOT_PAID";
+}
+
 const CLAIM_RECEIPT: Record<PaymentState, string> = {
   PAID: "Receipt approved",
   TO_REVIEW: "Receipt uploaded, waiting for review",

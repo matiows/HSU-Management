@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 import type { PaymentStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isReceiptTempPath } from "@/lib/file-rules";
 import { isEditTokenActive, type EditTokenRegistration } from "@/lib/new-student-rules";
+import { paymentPagePath } from "@/lib/paths";
+import { takesReceipt } from "@/lib/payment-rules";
 import { getSettings } from "@/lib/settings";
 import { storageBucket, type StoredFileMetadata } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase";
@@ -57,6 +60,12 @@ export async function lockForStudent(
   return isEditTokenActive({ ...registration, paymentStatus: locked.paymentStatus }, now) ? "editable" : "ended";
 }
 
+/** For a thank-you page: the student's payment page, once staff sent the link and while it takes a receipt; else null. */
+export function openPaymentPath(registration: { paymentToken: string | null; paymentStatus: PaymentStatus }): string | null {
+  const { paymentToken, paymentStatus } = registration;
+  return paymentToken && takesReceipt(paymentStatus) ? paymentPagePath(paymentToken) : null;
+}
+
 export type ReceiptUploadInput = {
   tempReceiptPath?: string | null;
   originalReceiptName?: string | null;
@@ -69,7 +78,7 @@ export const RECEIPT_MISSING_MESSAGE = "The receipt upload is missing. Please up
 export function receiptUploadError(input: ReceiptUploadInput): string | null {
   const tempReceiptPath = input.tempReceiptPath?.trim();
   if (!tempReceiptPath) return null;
-  if (!tempReceiptPath.startsWith("tmp/")) return RECEIPT_MISSING_MESSAGE;
+  if (!isReceiptTempPath(tempReceiptPath)) return RECEIPT_MISSING_MESSAGE;
   if (!input.originalReceiptName?.trim() || !input.receiptMimeType?.trim()) return RECEIPT_MISSING_MESSAGE;
   return null;
 }
@@ -137,6 +146,22 @@ export async function createScholarshipRows(
     data: { applicationId: application.id, courseId: input.courseId },
   });
   return application;
+}
+
+/**
+ * Every receipt of a registration, for deleting it. Read it after `lockRegistration`, so a receipt
+ * that came in just before isn't missed.
+ */
+export async function receiptRows(tx: Prisma.TransactionClient, registrationId: string) {
+  const payments = await tx.paymentSubmission.findMany({
+    where: { registrationId },
+    select: { id: true, receiptFile: { select: { id: true, path: true } } },
+  });
+  return {
+    paymentIds: payments.map((payment) => payment.id),
+    fileIds: payments.map((payment) => payment.receiptFile.id),
+    storagePaths: payments.map((payment) => payment.receiptFile.path),
+  };
 }
 
 /** Deletes a registration's pending payment, file and scholarship rows (cancel). */

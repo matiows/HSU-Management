@@ -52,6 +52,16 @@ describe("already registered for a term that isn't open yet (auto-opening ticket
   });
 });
 
+describe("payment page and message texts (Slice 7 ticket 02, approved 26 Dec 2026)", () => {
+  it.each([
+    [am, "የኮርስ ክፍያ", "ደረሰኙን ይላኩ", "ክፍያዎ ገና አልደረሰንም።", "ደረሰኝ ይጫኑ"],
+    [en, "Course payment", "Send receipt", "We haven't received your payment yet.", "Upload a receipt"],
+  ])("are word for word as approved", (t, title, send, unpaid, upload) => {
+    expect(t.paymentPage).toEqual({ title, send });
+    expect(t.newForm.thanks).toMatchObject({ statusUnpaid: unpaid, uploadReceipt: upload });
+  });
+});
+
 describe("Amharic wording (UI pass D9–D11, D16, D17)", () => {
   it('uses "ተርም" for term, never "የትምህርት ጊዜ"', () => {
     const old = Object.entries(flatten(am)).filter(([, v]) => String(v).includes("የትምህርት ጊዜ"));
