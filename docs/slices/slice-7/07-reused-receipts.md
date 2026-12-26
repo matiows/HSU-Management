@@ -1,5 +1,5 @@
 # 07: Reused receipts
-Status: todo
+Status: done (branch `slice-7-payments`, commits 11a99e4 to db8a5b6; not reviewed yet; the script still has to run on the live site)
 Blocked by: 01
 Type: AFK
 
