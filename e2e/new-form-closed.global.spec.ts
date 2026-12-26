@@ -8,12 +8,20 @@ import { expectFixedBar, expectNoSidewaysScroll, testTag } from "./helpers";
 
 const db = new PrismaClient();
 
+let saved: { id: string; closesAt: Date | null }[];
+
+/** Every term, also those that open by themselves. The closing times are put back afterwards. */
 async function closeAllRegistrationWindows() {
-  await db.term.updateMany({
-    where: { opensAt: { not: null } },
-    data: { closesAt: new Date(Date.now() - 1000) },
-  });
+  await db.term.updateMany({ data: { closesAt: new Date(Date.now() - 1000) } });
 }
+
+test.beforeEach(async () => {
+  saved = await db.term.findMany({ select: { id: true, closesAt: true } });
+});
+
+test.afterEach(async () => {
+  for (const { id, closesAt } of saved) await db.term.updateMany({ where: { id }, data: { closesAt } });
+});
 
 async function setSupportContacts(tag: string) {
   const values = {

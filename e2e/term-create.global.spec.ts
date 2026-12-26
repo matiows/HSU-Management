@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { dayInput } from "../src/lib/catalog-rules";
-import { academicYears, followingTerm, pickedTerm, suggestedTerm, type TermPick } from "../src/lib/term-rules";
+import { dayInput, describeRegistration } from "../src/lib/catalog-rules";
+import { academicYears, followingTerm, pickedTerm, suggestedTerm, withWindows, type TermPick } from "../src/lib/term-rules";
 import {
   CHECK_WIDTHS,
   createTestCourse,
@@ -44,6 +44,14 @@ function datesOf(pick: TermPick) {
   const { firstDay, lastDay } = pickedTerm(pick)!;
   const shifted = (date: Date, days: number) => dayInput(new Date(date.getTime() + days * 86_400_000));
   return { startsOn: shifted(firstDay, 3), endsOn: shifted(lastDay, -4) };
+}
+
+/** What staff read about a term's registration. New terms open by themselves, so it depends on today and on the other terms. */
+async function registrationOf(pick: TermPick) {
+  const terms = withWindows(await db.term.findMany({ include: { termCourses: true } }));
+  const term = terms.find(({ label }) => label === labelOf(pick))!;
+  expect(term.opensAutomatically).toBe(true);
+  return describeRegistration(term, new Date());
 }
 
 test.beforeEach(async () => {
@@ -131,7 +139,7 @@ for (const width of [1280, 360]) {
       await expect(created).toBeInViewport();
       await expectMessageType(created, "success");
       for (const [index, pick] of picks.slice(0, 2).entries()) {
-        await expect(page.getByTestId("term-row").filter({ hasText: labelOf(pick) })).toContainText("Closed");
+        await expect(page.getByTestId("term-row").filter({ hasText: labelOf(pick) })).toContainText(await registrationOf(pick));
         const saved = await findTermByLabel(labelOf(pick));
         const dates = datesOf(pick);
         expect([dayInput(saved.startsOn), dayInput(saved.endsOn)]).toEqual([dates.startsOn, dates.endsOn]);
@@ -270,7 +278,8 @@ test("one new term opens its own page and says so once; deleting it says so on t
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
   await expect(page).toHaveURL(new RegExp(`/terms-courses/terms/${(await findTermByLabel(label)).id}$`));
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Terms and courses");
-  await expect(page.getByTestId("term-status")).toHaveText("Closed");
+  await expect(page.getByTestId("term-status")).toHaveText(await registrationOf(picks[0]));
+  await expect(page.getByRole("checkbox", { name: "Open automatically" })).toBeChecked();
   await expectDate(page, "Start date", datesOf(picks[0]).startsOn);
   const created = page.getByTestId("form-success").filter({ hasText: "Term created." });
   await expect(created).toBeInViewport();
