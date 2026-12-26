@@ -40,6 +40,11 @@ registration) and "with one term nothing extra shows" (Term dates 03).
 Before Slice 7 (owner, 26 Dec 2026). Branch `auto-opening`, one merge.
 Needed live by 2 Feb 2027. If it isn't, an Admin schedules Spring 3 by hand.
 
+**Before the merge:** Spring 1 2027 opens by hand, so without a planned opening
+the closed forms name Spring 3 ("opens on 2 Feb 2027") and students may think
+Spring 1 isn't offered. Agree with the owner on a planned opening date for
+Spring 1, or merge when it opens.
+
 ## Status
 
 Approved by the owner 26 Dec 2026. Tickets 01 and 02 done.
