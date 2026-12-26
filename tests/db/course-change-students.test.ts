@@ -5,8 +5,8 @@ import { cancelNewFormByToken, editNewFormByToken, getThankYouByToken } from "@/
 import { getReceipt } from "@/lib/payments";
 import { cancelRegistration } from "@/lib/registration-cancel";
 import { ensurePrivateBucket } from "@/lib/storage";
-import { approve, moved, placeOf, tick } from "./course-change-helpers";
-import { addHistory, createCatalog, createStudent, createTermWith, otherFile, registerIn, type Courses } from "./existing-helpers";
+import { approve, moved, placeOf, somebody, tick } from "./course-change-helpers";
+import { addHistory, createCatalog, createTermWith, otherFile, registerIn, type Courses } from "./existing-helpers";
 import { createStaff, db, resetDatabase } from "./helpers";
 import { decline, existingForm, load, newForm, nextNow, sendReceipt, type Made, type Term } from "./registered-helpers";
 
@@ -216,7 +216,7 @@ describe("the receipt page", () => {
     });
 
     it("the Existing form with nothing on file: also after a change", async () => {
-      const student = await createStudent();
+      const student = await somebody();
       const made = await existingForm(place(), {}, student.id, courses.science.id);
       await moved(made.registrationId, closed, courses.bible);
       expect(await checkCourse(made)).toBe(true);

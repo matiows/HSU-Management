@@ -17,8 +17,8 @@ import {
   setRegistrationResult,
 } from "@/lib/students";
 import { undoApproval, undoOffer } from "@/lib/undo-approval";
-import { CHANGE, approve, change, changeEntries, inputFor, moved, offerFor, placeOf, tick } from "./course-change-helpers";
-import { addHistory, createCatalog, createStudent, createTermWith, otherFile, registerIn, type Courses } from "./existing-helpers";
+import { CHANGE, approve, change, changeEntries, inputFor, moved, offerFor, placeOf, somebody, tick } from "./course-change-helpers";
+import { addHistory, createCatalog, createTermWith, otherFile, registerIn, type Courses } from "./existing-helpers";
 import { createStaff, db, resetDatabase } from "./helpers";
 import { UNREADABLE, declined, existingForm, linkSent, load, newForm, nextNow, storedReceipts, type Made, type Term } from "./registered-helpers";
 
@@ -354,7 +354,7 @@ describe("the recorded choice, the result flags and the scholarship application"
   });
 
   it("“Retake” becomes “Continue after fail”, and back", async () => {
-    const student = await createStudent();
+    const student = await somebody();
     await addHistory(student.id, courses.bible.id, "FAILED", "2026-01-01");
     const made = await existingForm(place(), {}, student.id, courses.bible.id);
     expect((await load(made.registrationId))!.choice).toBe("RETAKE");
@@ -380,7 +380,7 @@ describe("the recorded choice, the result flags and the scholarship application"
 
   it("a conflict that still holds names the new course and term; it stays one flag", async () => {
     const teacher = await createStaff("TEACHER");
-    const student = await createStudent();
+    const student = await somebody();
     const bible = await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");
     const science = await addHistory(student.id, courses.science.id, "PASSED", "2026-03-01");
     const made = await existingForm(place(), {}, student.id, courses.apologetics.id); // Next course
@@ -399,7 +399,7 @@ describe("the recorded choice, the result flags and the scholarship application"
 
   it("a new conflict is raised on the earlier course; one that staff checked isn't raised again", async () => {
     const teacher = await createStaff("TEACHER");
-    const student = await createStudent();
+    const student = await somebody();
     const bible = await addHistory(student.id, courses.bible.id, "FAILED", "2026-01-01");
     await addHistory(student.id, courses.science.id, "PASSED", "2026-03-01");
     const made = await existingForm(place(), {}, student.id, courses.bible.id); // Retake: no conflict with the fail
@@ -417,7 +417,7 @@ describe("the recorded choice, the result flags and the scholarship application"
   });
 
   it("failed once and passed later: a plain move raises nothing", async () => {
-    const student = await createStudent();
+    const student = await somebody();
     await addHistory(student.id, courses.bible.id, "FAILED", "2026-01-01");
     await addHistory(student.id, courses.bible.id, "PASSED", "2026-03-01");
     const made = await existingForm(place(), {}, student.id, courses.science.id);
@@ -428,7 +428,7 @@ describe("the recorded choice, the result flags and the scholarship application"
 
   it("moved before the course that has the result: that one no longer looks at it", async () => {
     const teacher = await createStaff("TEACHER");
-    const student = await createStudent();
+    const student = await somebody();
     const middle = await createTermWith([courses.bible.id], { label: "2026-2027: Winter 5 (test-change)", startsOn: "2027-02-01" });
     const bible = await registerIn(student.id, middle, courses.bible.id);
     const made = await registerIn(student.id, closed, courses.science.id); // Next course, later

@@ -1,12 +1,17 @@
+import { randomUUID } from "node:crypto";
 import { changeCourse, courseChangeOffers, type ChangeInput } from "@/lib/course-change";
 import { markEnrolled } from "@/lib/enrollment";
 import { approveReceipt } from "@/lib/payments";
+import { createStudent } from "./existing-helpers";
 import { createStaff, db } from "./helpers";
 import { load, nextNow, type Made, type Term } from "./registered-helpers";
 
 /** Slice 7 ticket 08: staff change the course or term of a registration. */
 
 export const CHANGE = "registration.changeCourse";
+
+/** A student with nothing on file, and a name of their own: files from an earlier run stay in Storage, named after the student. */
+export const somebody = () => createStudent({ firstName: `Abebe${randomUUID().slice(0, 8)}` });
 
 /** What the popup is built from, read now. */
 export async function offerFor(registrationId: string, now = nextNow()) {
