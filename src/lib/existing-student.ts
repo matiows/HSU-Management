@@ -122,7 +122,7 @@ export async function loadExistingContext(studentId: string) {
     db.term.findMany({
       where: { opensAt: { not: null } },
       include: { termCourses: { include: { course: true } } },
-      orderBy: [{ startsOn: "desc" }, { createdAt: "desc" }],
+      orderBy: { startsOn: "desc" },
     }),
   ]);
 

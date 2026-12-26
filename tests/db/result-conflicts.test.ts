@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { laterRegistrationIdFromNote } from "@/lib/result-conflict-rules";
 import { resolveResultConflict, setRegistrationResult } from "@/lib/students";
-import { createStaff, db, resetDatabase } from "./helpers";
+import { createStaff, db, resetDatabase, termDates } from "./helpers";
 
 async function course(code: string, nameEn: string, sequence: number) {
   return db.course.create({ data: { code, nameAm: nameEn, nameEn, sequence } });
@@ -14,6 +14,7 @@ async function term(label: string, courseId: string) {
       academicYear: label.slice(0, 9),
       season: "Fall",
       seasonNumber: 3,
+      ...termDates(label),
       fee: 1600,
       termCourses: { create: [{ courseId }] },
     },

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, createStaff, resetDatabase } from "./helpers";
+import { createStaff, db, resetDatabase, termDates } from "./helpers";
 import { addPastHistory, deleteStaffHistory, updateStudentProfile } from "@/lib/students";
 import { PROFILE_FIELDS, dateToInputValue, type ProfileInput } from "@/lib/student-profile-rules";
 
@@ -27,6 +27,7 @@ async function term(label: string, courseIds: string[], window: { opensAt?: Date
       academicYear: label.slice(0, 9),
       season: "Fall",
       seasonNumber: 3,
+      ...termDates(label),
       fee: 1800,
       ...window,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },

@@ -6,7 +6,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { FieldErrorText } from "./form-parts";
 import { inputClass, studentInputClass } from "./styles";
 
-export type DropdownOption = { value: string; label: string };
+/** A `disabled` option shows in the list but can't be picked; say why in its label. */
+export type DropdownOption = { value: string; label: string; disabled?: boolean };
 
 // The staff box with less padding on the sides (padding classes can't be overridden by adding another).
 const COMPACT_BOX = inputClass.replace("px-2.5", "tabular px-2");
@@ -188,8 +189,9 @@ export function Dropdown({
                   <Select.Item
                     key={option.value}
                     value={option.value}
+                    disabled={option.disabled}
                     data-value={option.value}
-                    className={`flex cursor-default select-none items-center justify-between gap-3 rounded py-1 focus-visible:-outline-offset-2 data-[highlighted]:bg-hover data-[selected]:bg-[#dfe5f1] data-[selected]:font-semibold max-md:min-h-11 ${student ? "min-h-10 px-2.5" : "min-h-8 px-2"}`}
+                    className={`flex cursor-default select-none items-center justify-between gap-3 rounded py-1 focus-visible:-outline-offset-2 data-[disabled]:text-faint data-[highlighted]:bg-hover data-[selected]:bg-[#dfe5f1] data-[selected]:font-semibold max-md:min-h-11 ${student ? "min-h-10 px-2.5" : "min-h-8 px-2"}`}
                   >
                     <Select.ItemText className="min-w-0 break-words">{option.label}</Select.ItemText>
                     <span className="flex size-4 shrink-0 items-center">

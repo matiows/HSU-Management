@@ -16,7 +16,6 @@ import {
   selectedCardAfterTermChange,
   type CardRegistration,
   type ExistingTermRef,
-  type TermOrderRef,
 } from "@/lib/existing-student-rules";
 
 const now = new Date("2026-11-15T12:00:00.000Z");
@@ -28,16 +27,6 @@ const catalog = [
   { id: "c3", sequence: 3, active: true },
 ];
 const allCourseIds = ["c1", "c2", "c3"];
-
-function term(over: Partial<TermOrderRef> & { id?: string } = {}): TermOrderRef {
-  return {
-    startsOn: null,
-    academicYear: "2025-2026",
-    seasonNumber: 1,
-    createdAt: new Date("2025-01-01T00:00:00.000Z"),
-    ...over,
-  };
-}
 
 let regSeq = 0;
 function reg(
@@ -52,7 +41,7 @@ function reg(
     courseId,
     result,
     termId,
-    term: term({ startsOn: new Date(startsOn) }),
+    term: { startsOn: new Date(startsOn) },
   };
 }
 
@@ -136,18 +125,6 @@ describe("latestRegistration", () => {
     const b = reg("c2", "UNSET", "2026-09-01");
     const c = reg("c1", "FAILED", "2025-09-01");
     expect(latestRegistration([a, b, c])?.id).toBe(b.id);
-  });
-
-  it("orders terms without a start date by academic year, season number, then created", () => {
-    const base = { courseId: "c1", result: "UNSET" as const };
-    const r1 = { ...base, id: "y1", termId: "t1", term: term({ academicYear: "2025-2026", seasonNumber: 3 }) };
-    const r2 = { ...base, id: "y2", termId: "t2", term: term({ academicYear: "2026-2027", seasonNumber: 1 }) };
-    const r3 = { ...base, id: "y3", termId: "t3", term: term({ academicYear: "2026-2027", seasonNumber: 2 }) };
-    expect(latestRegistration([r1, r3, r2])?.id).toBe("y3");
-
-    const early = { ...base, id: "e", termId: "t4", term: term({ academicYear: "2026-2027", seasonNumber: 2, createdAt: new Date("2026-01-01") }) };
-    const late = { ...base, id: "l", termId: "t5", term: term({ academicYear: "2026-2027", seasonNumber: 2, createdAt: new Date("2026-02-01") }) };
-    expect(latestRegistration([late, early])?.id).toBe("l");
   });
 
   it("returns null with no registrations", () => {
@@ -238,11 +215,11 @@ describe("courseCardsForTerm", () => {
     expect(cards(history)).toEqual([["c3", "next", "NEXT_COURSE"]]);
   });
 
-  it("goes on from the furthest course whatever the terms say (no start dates, label numbers out of order)", () => {
-    const fall3 = { ...reg("c1", "PASSED", "2026-01-01"), term: term({ academicYear: "2026-2027", seasonNumber: 3 }) };
-    const spring1 = { ...reg("c2", "PASSED", "2026-01-02"), term: term({ academicYear: "2026-2027", seasonNumber: 1 }) };
-    expect(cards([fall3, spring1])).toEqual([["c3", "next", "NEXT_COURSE"]]);
-    expect(cards([spring1, fall3])).toEqual([["c3", "next", "NEXT_COURSE"]]);
+  it("goes on from the furthest course whichever term came first", () => {
+    const later = reg("c1", "PASSED", "2026-11-04");
+    const earlier = reg("c2", "PASSED", "2026-01-07");
+    expect(cards([later, earlier])).toEqual([["c3", "next", "NEXT_COURSE"]]);
+    expect(cards([earlier, later])).toEqual([["c3", "next", "NEXT_COURSE"]]);
   });
 
   it("a failed furthest course can be continued past or retaken, also when an earlier course came later", () => {

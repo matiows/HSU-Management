@@ -1,6 +1,7 @@
 /**
  * Staff date dropdowns (day / month / year), decisions → D19. The three parts
  * travel as one `YYYY-MM-DD` field, so the server keeps reading one value.
+ * Also the day arithmetic for term dates (today in Addis Ababa, halfway day).
  */
 
 /** Each part is "" (not picked) or zero-padded: day "01"–"31", month "01"–"12", year "2026". */
@@ -15,6 +16,7 @@ export const MONTH_CHOICES = MONTH_NAMES.map((name, index) => ({ value: String(i
 
 const FIRST_TERM_YEAR = 2024;
 const ADDIS_OFFSET_MS = 3 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The three parts as one field value: "" when none is picked, otherwise `YYYY-MM-DD` (blanks kept). */
 export function joinDate({ day, month, year }: DateParts): string {
@@ -56,6 +58,21 @@ export function pickDatePart(parts: DateParts, part: DatePart, value: string, { 
 /** The calendar year in Addis Ababa, so the server and the browser offer the same years. */
 export function addisYear(now: Date): number {
   return new Date(now.getTime() + ADDIS_OFFSET_MS).getUTCFullYear();
+}
+
+/** Today's date in Addis Ababa, as a calendar date (UTC midnight, like a term's dates). */
+export function addisToday(now: Date): Date {
+  const addis = new Date(now.getTime() + ADDIS_OFFSET_MS);
+  return new Date(Date.UTC(addis.getUTCFullYear(), addis.getUTCMonth(), addis.getUTCDate()));
+}
+
+/**
+ * The middle day of a stretch of calendar dates: the first day plus half the
+ * number of days, rounded down. Both the first and the last day count.
+ */
+export function halfwayDay(firstDay: Date, lastDay: Date): Date {
+  const days = (lastDay.getTime() - firstDay.getTime()) / DAY_MS + 1;
+  return new Date(firstDay.getTime() + Math.floor(days / 2) * DAY_MS);
 }
 
 /**

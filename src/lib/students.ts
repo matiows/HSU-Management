@@ -190,7 +190,7 @@ export async function directoryFilterOptions() {
   const [courses, terms] = await Promise.all([
     db.course.findMany({ orderBy: { sequence: "asc" }, select: { id: true, nameEn: true, code: true, active: true } }),
     db.term.findMany({
-      orderBy: [{ startsOn: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
+      orderBy: { startsOn: "desc" },
       select: { id: true, label: true },
     }),
   ]);

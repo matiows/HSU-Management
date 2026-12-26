@@ -6,8 +6,10 @@ import { addisInputs, dayInput, windowState } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
-import { getTerm } from "@/lib/terms";
-import { DeleteTermForm, TermForm, WindowPanel, type TermCourseOption } from "../../term-forms";
+import { academicYears, termName } from "@/lib/term-rules";
+import { getTerm, otherTermLabels } from "@/lib/terms";
+import type { TermCourseOption } from "../../term-fields";
+import { DeleteTermForm, TermForm, WindowPanel } from "../../term-forms";
 import { TermStatus } from "../../term-status";
 
 export default async function TermPage({
@@ -24,13 +26,17 @@ export default async function TermPage({
   const term = await getTerm(id);
   if (!term) notFound();
 
-  const state = windowState(term, new Date());
+  const now = new Date();
+  const state = windowState(term, now);
   const registered = term._count.registrations;
   const locked = registered > 0;
 
   // Courses already in the term (retired ones too) plus active courses that could be added.
   const registrations = new Map(term.termCourses.map((tc) => [tc.courseId, tc._count.registrations]));
-  const allCourses = await db.course.findMany({ orderBy: { sequence: "asc" } });
+  const [allCourses, otherLabels] = await Promise.all([
+    db.course.findMany({ orderBy: { sequence: "asc" } }),
+    otherTermLabels(term.id),
+  ]);
   const options: TermCourseOption[] = allCourses
     .filter((course) => course.active || registrations.has(course.id))
     .map((course) => ({
@@ -70,21 +76,24 @@ export default async function TermPage({
         title="Details" roomy
         description={
           locked
-            ? "Students have registered, so the label is locked. Dates, fee and adding courses still work."
+            ? "Students have registered, so the year and term are locked. Dates, fee and adding courses still work."
             : "Everything can change until the first student registers."
         }
       >
         <TermForm
           termId={term.id}
-          labelLocked={locked}
+          label={term.label}
+          pick={{ academicYear: term.academicYear, term: termName(term) }}
           initial={{
-            label: term.label,
             startsOn: dayInput(term.startsOn),
             endsOn: dayInput(term.endsOn),
             fee: String(term.fee),
+            courseIds: inTermIds,
           }}
+          years={academicYears(now, term.academicYear)}
+          existing={otherLabels}
           courses={options}
-          initialCourseIds={inTermIds}
+          locked={locked}
         />
       </SettingsSection>
 

@@ -12,48 +12,13 @@ import {
   parseAddisTime,
   parseDate,
   parseFee,
-  parseTermLabel,
   sortTermsForList,
-  termDatesProblem,
   windowProblem,
   windowState,
   windowsOverlap,
 } from "@/lib/catalog-rules";
 
 const at = (iso: string) => new Date(iso);
-
-describe("term label pasted from Populi", () => {
-  it("reads the year, season and number from the real label", () => {
-    expect(parseTermLabel("2026-2027: Fall 3 (11-12/2026)")).toEqual({
-      ok: true,
-      value: { label: "2026-2027: Fall 3 (11-12/2026)", academicYear: "2026-2027", season: "Fall", seasonNumber: 3 },
-    });
-  });
-
-  it("trims and tidies spaces from a paste", () => {
-    const result = parseTermLabel("  2026-2027:  Spring 1 (1-2/2027)\n");
-    expect(result).toMatchObject({ ok: true, value: { label: "2026-2027: Spring 1 (1-2/2027)", season: "Spring" } });
-  });
-
-  it("accepts any season word, so a real Populi label is never refused", () => {
-    expect(parseTermLabel("2026-2027: Winter 2 (12/2026-1/2027)")).toMatchObject({
-      ok: true,
-      value: { season: "Winter", seasonNumber: 2 },
-    });
-  });
-
-  it("refuses labels that aren't the Populi shape", () => {
-    for (const bad of ["Fall 3", "Backup", "2026-2027 Fall 3 (11-12/2026)", "2026-2027: Fall (11-12/2026)", "2026-2027: Fall 3"]) {
-      expect(parseTermLabel(bad)).toEqual({ ok: false, error: expect.stringMatching(/doesn't look like a Populi term label/) });
-    }
-    expect(parseTermLabel("   ")).toEqual({ ok: false, error: "Paste the term label from Populi." });
-  });
-
-  it("refuses years that don't follow each other, and number 0", () => {
-    expect(parseTermLabel("2026-2028: Fall 3 (11-12/2026)")).toMatchObject({ ok: false, error: expect.stringMatching(/follow each other/) });
-    expect(parseTermLabel("2026-2027: Fall 0 (11-12/2026)")).toMatchObject({ ok: false, error: expect.stringMatching(/1 or more/) });
-  });
-});
 
 describe("course details", () => {
   it("keeps codes of capital letters, digits and hyphens, and tidies names", () => {
@@ -92,16 +57,11 @@ describe("fee", () => {
 });
 
 describe("term dates", () => {
-  it("reads calendar dates and allows blanks", () => {
+  it("reads calendar dates and requires them", () => {
     expect(parseDate("2026-11-02", "start date")).toEqual({ ok: true, value: at("2026-11-02T00:00:00Z") });
-    expect(parseDate("", "start date")).toEqual({ ok: true, value: null });
+    expect(parseDate(" ", "start date")).toEqual({ ok: false, error: "Enter the start date." });
     expect(parseDate("2026-02-30", "start date")).toEqual({ ok: false, error: "Enter a valid start date." });
-  });
-
-  it("refuses an end date before the start date", () => {
-    expect(termDatesProblem(at("2026-11-10T00:00:00Z"), at("2026-11-09T00:00:00Z"))).toMatch(/can't be before/);
-    expect(termDatesProblem(at("2026-11-10T00:00:00Z"), at("2026-11-10T00:00:00Z"))).toBeNull();
-    expect(termDatesProblem(null, at("2026-11-10T00:00:00Z"))).toBeNull();
+    expect(parseDate("2026--30", "end date")).toEqual({ ok: false, error: "Enter a valid end date." });
   });
 });
 
@@ -217,103 +177,32 @@ describe("overlapping windows (warning only)", () => {
 
 describe("terms list order", () => {
   const now = at("2026-12-19T09:00:00Z");
-  let added = 0;
-  const listed = (label: string, over: { startsOn?: string; opensAt?: string; closesAt?: string; createdAt?: string } = {}) => {
-    const parsed = parseTermLabel(label);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return {
-      ...parsed.value,
-      startsOn: over.startsOn ? at(`${over.startsOn}T00:00:00Z`) : null,
-      opensAt: over.opensAt ? at(over.opensAt) : null,
-      closesAt: over.closesAt ? at(over.closesAt) : null,
-      createdAt: over.createdAt ? at(over.createdAt) : new Date(Date.UTC(2026, 0, 1) + added++ * 1000),
-    };
-  };
-  const order = (terms: ReturnType<typeof listed>[]) => sortTermsForList(terms, now).map((t) => t.label);
+  const listed = (name: string, startsOn: string, opensAt?: string, closesAt?: string) => ({
+    name,
+    startsOn: at(`${startsOn}T00:00:00Z`),
+    opensAt: opensAt ? at(opensAt) : null,
+    closesAt: closesAt ? at(closesAt) : null,
+  });
+  const order = (terms: ReturnType<typeof listed>[]) => sortTermsForList(terms, now).map((term) => term.name);
 
-  it("puts open terms first, then scheduled ones, then the rest, dated or not", () => {
+  it("puts open terms first, then scheduled ones, then the rest, each newest first by start date", () => {
     const terms = [
-      listed("2027-2028: Fall 1 (9-10/2027)", { startsOn: "2027-09-01" }),
-      listed("2026-2027: Fall 1 (9-10/2026)"),
-      listed("2026-2027: Spring 1 (1-2/2027)", { startsOn: "2027-01-01", opensAt: "2027-01-01T00:00:00Z" }),
-      listed("2025-2026: Fall 3 (11-12/2025)", { opensAt: "2025-11-01T00:00:00Z", closesAt: "2025-12-01T00:00:00Z" }),
-      listed("2026-2027: Fall 3 (11-12/2026)", { opensAt: "2026-12-01T00:00:00Z" }),
+      listed("closed, old", "2025-11-05", "2025-11-01T00:00:00Z", "2025-12-01T00:00:00Z"),
+      listed("never opened, newest", "2027-09-01"),
+      listed("open, older", "2026-09-02", "2026-12-01T00:00:00Z"),
+      listed("scheduled, older", "2027-01-06", "2027-01-01T00:00:00Z"),
+      listed("open, newer", "2026-11-04", "2026-12-01T00:00:00Z"),
+      listed("scheduled, newer", "2027-03-03", "2027-01-01T00:00:00Z"),
     ];
     const expected = [
-      "2026-2027: Fall 3 (11-12/2026)",
-      "2026-2027: Spring 1 (1-2/2027)",
-      "2027-2028: Fall 1 (9-10/2027)",
-      "2026-2027: Fall 1 (9-10/2026)",
-      "2025-2026: Fall 3 (11-12/2025)",
+      "open, newer",
+      "open, older",
+      "scheduled, newer",
+      "scheduled, older",
+      "never opened, newest",
+      "closed, old",
     ];
     expect(order(terms)).toEqual(expected);
     expect(order([...terms].reverse())).toEqual(expected);
-  });
-
-  it("sorts several open terms newest first", () => {
-    const opensAt = "2026-12-01T00:00:00Z";
-    expect(
-      order([
-        listed("2026-2027: Fall 1 (9-10/2026)", { opensAt }),
-        listed("2026-2027: Fall 3 (11-12/2026)", { opensAt }),
-      ]),
-    ).toEqual(["2026-2027: Fall 3 (11-12/2026)", "2026-2027: Fall 1 (9-10/2026)"]);
-  });
-
-  it("follows the start date even when the label says otherwise", () => {
-    expect(
-      order([
-        listed("2026-2027: Fall 3 (11-12/2026)", { startsOn: "2026-09-01" }),
-        listed("2026-2027: Fall 1 (9-10/2026)", { startsOn: "2026-11-01" }),
-      ]),
-    ).toEqual(["2026-2027: Fall 1 (9-10/2026)", "2026-2027: Fall 3 (11-12/2026)"]);
-  });
-
-  it("without start dates: year, then Fall, Spring, Summer, then number", () => {
-    const newestFirst = [
-      "2027-2028: Fall 1 (9-10/2027)",
-      "2026-2027: Summer 3 (7-8/2027)",
-      "2026-2027: Summer 1 (5-6/2027)",
-      "2026-2027: Spring 3 (3-4/2027)",
-      "2026-2027: Spring 1 (1-2/2027)",
-      "2026-2027: Fall 3 (11-12/2026)",
-      "2026-2027: Fall 1 (9-10/2026)",
-      "2025-2026: Summer 3 (7-8/2026)",
-    ];
-    expect(order([...newestFirst].sort().map((label) => listed(label)))).toEqual(newestFirst);
-  });
-
-  it("slots undated terms between dated ones by their label, whatever order they come in", () => {
-    const terms = [
-      listed("2026-2027: Fall 1 (9-10/2026)", { startsOn: "2026-09-01" }),
-      listed("2026-2027: Fall 3 (11-12/2026)"),
-      listed("2026-2027: Spring 1 (1-2/2027)", { startsOn: "2027-01-01" }),
-      listed("2026-2027: Summer 1 (5-6/2027)"),
-    ];
-    const expected = [terms[3], terms[2], terms[1], terms[0]].map((t) => t.label);
-    expect(order(terms)).toEqual(expected);
-    expect(order([terms[2], terms[0], terms[3], terms[1]])).toEqual(expected);
-  });
-
-  it("an unknown season goes by its number, below the known seasons of that year", () => {
-    expect(
-      order([
-        listed("2026-2027: Winter 1 (12/2026)"),
-        listed("2026-2027: Fall 1 (9-10/2026)"),
-        listed("2026-2027: Winter 2 (1/2027)"),
-        listed("2025-2026: Summer 3 (7-8/2026)"),
-      ]),
-    ).toEqual([
-      "2026-2027: Fall 1 (9-10/2026)",
-      "2026-2027: Winter 2 (1/2027)",
-      "2026-2027: Winter 1 (12/2026)",
-      "2025-2026: Summer 3 (7-8/2026)",
-    ]);
-  });
-
-  it("breaks the last tie by newest added", () => {
-    const early = listed("2026-2027: Fall 3 (a)", { createdAt: "2026-01-01T00:00:00Z" });
-    const late = listed("2026-2027: Fall 3 (b)", { createdAt: "2026-02-01T00:00:00Z" });
-    expect(order([early, late])).toEqual([late.label, early.label]);
   });
 });

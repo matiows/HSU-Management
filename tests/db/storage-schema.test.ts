@@ -1,15 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createStaff, db, registerStudent, resetDatabase } from "./helpers";
+import { createStaff, db, makeTerm, registerStudent, resetDatabase } from "./helpers";
 import { createCourse } from "@/lib/courses";
-import { createTerm, type TermInput } from "@/lib/terms";
-
-const termInput = (label: string): TermInput => ({
-  label,
-  startsOn: "",
-  endsOn: "",
-  fee: "1600",
-  courseIds: [],
-});
 
 beforeEach(async () => {
   await resetDatabase();
@@ -24,13 +15,9 @@ describe("Track B payment schema", () => {
       nameEn: "Bible Study",
     });
     if (!course.ok) throw new Error(course.error);
-    const term = await createTerm(admin.id, {
-      ...termInput("2026-2027: Fall 3 (11-12/2026)"),
-      courseIds: [course.value.courseId],
-    });
-    if (!term.ok) throw new Error(term.error);
+    const termId = await makeTerm(admin.id, "2026-2027: Fall 3 (11-12/2026)", { courseIds: [course.value.courseId] });
 
-    const registration = await registerStudent(term.value.termId, course.value.courseId);
+    const registration = await registerStudent(termId, course.value.courseId);
     await db.registration.update({
       where: { id: registration.id },
       data: { paymentStatus: "AWAITING_SCHOLARSHIP" },
@@ -47,13 +34,9 @@ describe("Track B payment schema", () => {
       nameEn: "Bible Study",
     });
     if (!course.ok) throw new Error(course.error);
-    const term = await createTerm(admin.id, {
-      ...termInput("2026-2027: Fall 3 (11-12/2026)"),
-      courseIds: [course.value.courseId],
-    });
-    if (!term.ok) throw new Error(term.error);
+    const termId = await makeTerm(admin.id, "2026-2027: Fall 3 (11-12/2026)", { courseIds: [course.value.courseId] });
 
-    const registration = await registerStudent(term.value.termId, course.value.courseId);
+    const registration = await registerStudent(termId, course.value.courseId);
     const studentId = registration.studentId;
 
     const file = await db.storedFile.create({
@@ -88,12 +71,8 @@ describe("Track B payment schema", () => {
       nameEn: "Bible Study",
     });
     if (!course.ok) throw new Error(course.error);
-    const term = await createTerm(admin.id, {
-      ...termInput("2026-2027: Fall 3 (11-12/2026)"),
-      courseIds: [course.value.courseId],
-    });
-    if (!term.ok) throw new Error(term.error);
-    const registration = await registerStudent(term.value.termId, course.value.courseId);
+    const termId = await makeTerm(admin.id, "2026-2027: Fall 3 (11-12/2026)", { courseIds: [course.value.courseId] });
+    const registration = await registerStudent(termId, course.value.courseId);
 
     const bank = await db.bankAccount.create({
       data: { bankName: "CBE", accountName: "St. Philip", accountNumber: "1000", sortOrder: 0 },

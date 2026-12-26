@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll } from "vitest";
 import { db } from "@/lib/db";
+import { dayInput } from "@/lib/catalog-rules";
 import { assertLocalDatabase } from "@/lib/local-only";
+import { pickedTerm, type TermRowInput } from "@/lib/term-rules";
+import { createTerms } from "@/lib/terms";
 
 assertLocalDatabase(process.env);
 
@@ -46,6 +49,30 @@ export async function registerStudent(termId: string, courseId: string) {
       amountDue: termCourse.term.fee,
     },
   });
+}
+
+function readLabel(label: string) {
+  const [, academicYear, term] = /^(\d{4}-\d{4}): (\w+ \d+)/.exec(label)!;
+  return { term, ...pickedTerm({ academicYear, term })! };
+}
+
+/** Dates for a test term written straight to the database: the months its label stands for. */
+export function termDates(label: string) {
+  const { firstDay, lastDay } = readLabel(label);
+  return { startsOn: firstDay, endsOn: lastDay };
+}
+
+/** What New term sends for one term, from its Populi label; dates are the label's months. */
+export function termRow(label: string, overrides: Partial<TermRowInput> = {}): TermRowInput {
+  const { academicYear, term, firstDay, lastDay } = readLabel(label);
+  return { academicYear, term, startsOn: dayInput(firstDay), endsOn: dayInput(lastDay), fee: "1600", courseIds: [], ...overrides };
+}
+
+/** One term made through `createTerms`; returns its id. */
+export async function makeTerm(adminId: string, label: string, overrides: Partial<TermRowInput> = {}) {
+  const result = await createTerms(adminId, [termRow(label, overrides)]);
+  if (!result.ok) throw new Error(result.problems?.[0] ?? result.error);
+  return result.value.termIds[0];
 }
 
 export { db };

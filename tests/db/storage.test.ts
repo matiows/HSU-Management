@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createStaff, db, registerStudent, resetDatabase } from "./helpers";
+import { createStaff, db, makeTerm, registerStudent, resetDatabase } from "./helpers";
 import { createCourse } from "@/lib/courses";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { assertLocalSupabase } from "@/lib/local-only";
@@ -15,7 +15,6 @@ import {
   storageBucket,
 } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase";
-import { createTerm, type TermInput } from "@/lib/terms";
 import { seed } from "../../prisma/seed-data";
 
 assertLocalSupabase(process.env);
@@ -27,14 +26,6 @@ const JPEG_BYTES = Buffer.from(
 
 const HEIC_BYTES = readFileSync(join(__dirname, "../fixtures/sample.heic"));
 
-const termInput = (label: string): TermInput => ({
-  label,
-  startsOn: "",
-  endsOn: "",
-  fee: "1600",
-  courseIds: [],
-});
-
 async function openRegistration() {
   const admin = await createStaff("ADMIN");
   const course = await createCourse(admin.id, {
@@ -43,12 +34,8 @@ async function openRegistration() {
     nameEn: "Bible Study",
   });
   if (!course.ok) throw new Error(course.error);
-  const term = await createTerm(admin.id, {
-    ...termInput("2026-2027: Fall 3 (11-12/2026)"),
-    courseIds: [course.value.courseId],
-  });
-  if (!term.ok) throw new Error(term.error);
-  const registration = await registerStudent(term.value.termId, course.value.courseId);
+  const termId = await makeTerm(admin.id, "2026-2027: Fall 3 (11-12/2026)", { courseIds: [course.value.courseId] });
+  const registration = await registerStudent(termId, course.value.courseId);
   return { registration, courseCode: "HMA-ETHM-501", termLabel: "2026-2027: Fall 3 (11-12/2026)" };
 }
 

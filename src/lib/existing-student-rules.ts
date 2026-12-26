@@ -86,22 +86,11 @@ export function capSearchResults<T>(rows: T[]): { results: T[]; more: boolean } 
 
 // ---------- Latest registration ----------
 
-export type TermOrderRef = {
-  startsOn: Date | null;
-  academicYear: string;
-  seasonNumber: number;
-  createdAt: Date;
-};
+export type TermOrderRef = { startsOn: Date };
 
-/** Positive when `a` is newer than `b`. */
+/** Positive when `a` is newer than `b`. Terms never overlap, so the start date decides. */
 export function compareTermsNewer(a: TermOrderRef, b: TermOrderRef): number {
-  if (a.startsOn && b.startsOn) {
-    const diff = a.startsOn.getTime() - b.startsOn.getTime();
-    if (diff !== 0) return diff;
-  }
-  if (a.academicYear !== b.academicYear) return a.academicYear < b.academicYear ? -1 : 1;
-  if (a.seasonNumber !== b.seasonNumber) return a.seasonNumber - b.seasonNumber;
-  return a.createdAt.getTime() - b.createdAt.getTime();
+  return a.startsOn.getTime() - b.startsOn.getTime();
 }
 
 export function latestRegistration<T extends { term: TermOrderRef }>(registrations: T[]): T | null {

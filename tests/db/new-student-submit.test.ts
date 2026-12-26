@@ -2,31 +2,22 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createCourse, setCourseActive } from "@/lib/courses";
 import { getNewFormEligibility, primaryContactTaken, submitNewStudentForm } from "@/lib/new-student";
 import { updateContacts } from "@/lib/settings";
-import { createTerm, openTermNow, type TermInput } from "@/lib/terms";
-import { createStaff, db, resetDatabase } from "./helpers";
+import type { TermRowInput } from "@/lib/term-rules";
+import { openTermNow } from "@/lib/terms";
+import { createStaff, db, makeTerm, resetDatabase } from "./helpers";
 
 const FALL_3 = "2026-2027: Fall 3 (11-12/2026)";
-const SPRING_1 = "2027-2028: Spring 1 (1-2/2027)";
+const SPRING_1 = "2026-2027: Spring 1 (1-2/2027)";
 const now = new Date("2026-11-15T12:00:00.000Z");
 
 let adminId: string;
 let courseIds: string[];
 
-const termInput = (overrides: Partial<TermInput> = {}): TermInput => ({
-  label: FALL_3,
-  startsOn: "",
-  endsOn: "",
-  fee: "1600",
-  courseIds,
-  ...overrides,
-});
-
-async function makeOpenTerm(overrides: Partial<TermInput> = {}) {
-  const result = await createTerm(adminId, termInput(overrides));
-  if (!result.ok) throw new Error(result.error);
-  const opened = await openTermNow(adminId, result.value.termId, true, now);
+async function makeOpenTerm({ label = FALL_3, ...overrides }: Partial<TermRowInput> & { label?: string } = {}) {
+  const termId = await makeTerm(adminId, label, { courseIds, ...overrides });
+  const opened = await openTermNow(adminId, termId, true, now);
   if (!opened.ok) throw new Error(opened.error);
-  return result.value.termId;
+  return termId;
 }
 
 const scholarshipAnswers = {

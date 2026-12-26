@@ -30,6 +30,8 @@ export async function createTermWith(
 ) {
   termCount += 1;
   const startsOn = options.startsOn ?? `2026-12-${String(termCount % 28 + 1).padStart(2, "0")}`;
+  const endsOn = new Date(startsOn);
+  endsOn.setUTCDate(endsOn.getUTCDate() + 55);
   return db.term.create({
     data: {
       label: options.label ?? `2026-2027: Fall ${termCount} (test-${termCount})`,
@@ -37,6 +39,7 @@ export async function createTermWith(
       season: "Fall",
       seasonNumber: termCount,
       startsOn: new Date(startsOn),
+      endsOn,
       fee: options.fee ?? 1600,
       opensAt: options.open ? OPENED : null,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },

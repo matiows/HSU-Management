@@ -99,7 +99,7 @@ export async function getNewFormEligibility(now = new Date()) {
   const terms = await db.term.findMany({
     where: { opensAt: { not: null } },
     include: { termCourses: { select: { courseId: true, id: true } } },
-    orderBy: [{ startsOn: "desc" }, { createdAt: "desc" }],
+    orderBy: { startsOn: "desc" },
   });
   const withCourses = terms.map((term) => ({
     ...term,

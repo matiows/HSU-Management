@@ -3,187 +3,77 @@
 import { useActionState, useState } from "react";
 import {
   ConfirmSubmit,
-  Field,
   FormActions,
   FormWarning,
   SubmitButton,
   buttonClass,
-  checkboxClass,
-  inputClass,
   useSuccessUntilChange,
 } from "@/components/form-parts";
 import { DateSelect } from "@/components/date-select";
 import { Dropdown } from "@/components/dropdown";
-import { StaffLink } from "@/components/staff-link";
 import {
   HOURS,
   PERIODS,
   defaultClock,
   minuteChoices,
-  parseTermLabel,
   type Clock,
   type TimeInput,
 } from "@/lib/catalog-rules";
 import { isRealDate } from "@/lib/date-rules";
+import { pickedTerm, type TermPick } from "@/lib/term-rules";
 import type { Overlap, WindowInput } from "@/lib/terms";
 import {
   closeNowAction,
-  createTermAction,
   deleteTermAction,
   openNowAction,
   scheduleAction,
   updateTermAction,
   type FormState,
 } from "./actions";
+import { TermFields, TermPicker, type TermCourseOption, type TermFieldValues } from "./term-fields";
 
-export type TermCourseOption = {
-  id: string;
-  code: string;
-  nameEn: string;
-  active: boolean;
-  registrations: number;
-};
-
-type TermValues = { label: string; startsOn: string; endsOn: string; fee: string };
-
-function LabelPreview({ label }: { label: string }) {
-  if (!label.trim()) return <p className="text-12 text-faint">Copy it exactly as Populi shows it.</p>;
-  const parsed = parseTermLabel(label);
-  if (!parsed.ok) return <p className="text-12 text-danger">{parsed.error}</p>;
-  const { academicYear, season, seasonNumber } = parsed.value;
-  return (
-    <p data-testid="label-preview" className="text-12 text-muted">
-      Year <span className="font-medium text-brand">{academicYear}</span> · Season{" "}
-      <span className="font-medium text-brand">{season}</span> · Number{" "}
-      <span className="font-medium text-brand">{seasonNumber}</span>
-    </p>
-  );
-}
-
-/** New-term form, or the details form of an existing term (`termId`). */
+/** Details of a term on its own page. Year and term lock once a student has registered (`locked`). */
 export function TermForm({
   termId,
+  label,
+  pick: saved,
   initial,
+  years,
+  existing,
   courses,
-  initialCourseIds,
-  labelLocked = false,
+  locked,
 }: {
-  termId?: string;
-  initial: TermValues;
+  termId: string;
+  label: string;
+  pick: TermPick;
+  initial: TermFieldValues;
+  years: string[];
+  /** Labels of the other terms. */
+  existing: string[];
   courses: TermCourseOption[];
-  initialCourseIds: string[];
-  labelLocked?: boolean;
+  locked: boolean;
 }) {
-  const [state, action] = useActionState<FormState, FormData>(
-    termId ? updateTermAction.bind(null, termId) : createTermAction,
-    undefined,
-  );
-  const values = (state?.values as TermValues | undefined) ?? initial;
-  const chosen = new Set(state?.courseIds ?? initialCourseIds);
-  const [label, setLabel] = useState(initial.label);
+  const [state, action] = useActionState<FormState, FormData>(updateTermAction.bind(null, termId), undefined);
+  const [pick, setPick] = useState(saved);
   const { success, onChange } = useSuccessUntilChange(state);
+  const changed = pick.academicYear !== saved.academicYear || pick.term !== saved.term;
+  const newLabel = changed ? pickedTerm(pick)?.label : undefined;
 
   return (
     <form action={action} onChange={onChange} className="space-y-4">
-
       <div className="space-y-1">
-        <Field label="Term label (paste from Populi)">
-          {labelLocked && <input type="hidden" name="label" value={initial.label} />}
-          <input
-            name="label"
-            required
-            disabled={labelLocked}
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-            placeholder="2026-2027: Fall 3 (11-12/2026)"
-            spellCheck={false}
-            autoComplete="off"
-            className={inputClass}
-          />
-        </Field>
-        {labelLocked ? (
-          <p className="text-12 text-faint">Locked: students have registered in this term.</p>
-        ) : (
-          <LabelPreview label={label} />
-        )}
+        <TermPicker years={years} pick={pick} onPick={setPick} existing={existing} locked={locked} />
+        <p data-testid="term-label" className="text-12 text-faint">
+          {locked ? "Locked: students have registered in this term." : `Label: ${newLabel ?? label}`}
+        </p>
       </div>
-
-      {/* Side by side while both fit whole, otherwise one under the other. */}
-      <div className="flex flex-wrap gap-3">
-        <div className="min-w-[15rem] flex-1">
-          <DateSelect name="startsOn" label="Start date (optional)" years="term" defaultValue={values.startsOn} />
-        </div>
-        <div className="min-w-[15rem] flex-1">
-          <DateSelect name="endsOn" label="End date (optional)" years="term" defaultValue={values.endsOn} />
-        </div>
-      </div>
-
-      <Field
-        label="Fee (birr)"
-        hint={
-          termId
-            ? "Same for every course in this term. A change applies only to registrations made afterwards."
-            : "Same for every course in this term. Filled in from the last term you added."
-        }
-      >
-        <input
-          name="fee"
-          type="number"
-          required
-          min={1}
-          step={1}
-          inputMode="numeric"
-          defaultValue={values.fee}
-          className={`${inputClass} tabular sm:max-w-40`}
-        />
-      </Field>
-
-      <fieldset className="space-y-1.5">
-        <legend className="mb-1 text-12 font-medium text-brand">Courses in this term</legend>
-        {courses.length === 0 && <p className="text-muted">No active courses. Add one on the Courses tab.</p>}
-        <ul className="divide-y divide-line rounded-md border border-line">
-          {courses.map((course) => {
-            const locked = course.registrations > 0;
-            return (
-              <li key={course.id}>
-                <label className="flex items-center gap-2.5 px-3 py-2">
-                  {locked && <input type="hidden" name="courseIds" value={course.id} />}
-                  <input
-                    type="checkbox"
-                    name="courseIds"
-                    value={course.id}
-                    defaultChecked={locked || chosen.has(course.id)}
-                    disabled={locked}
-                    className={checkboxClass}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="font-medium">{course.nameEn}</span>
-                    <span className="text-muted"> · {course.code}</span>
-                    {locked && (
-                      <span className="block text-12 text-faint">
-                        {course.registrations} registered, can&apos;t be removed
-                      </span>
-                    )}
-                  </span>
-                  {!course.active && <span className="shrink-0 text-12 text-faint">Retired</span>}
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      </fieldset>
-
+      <TermFields
+        values={state?.term ?? initial}
+        courses={courses}
+        feeHint="Same for every course in this term. A change applies only to registrations made afterwards."
+      />
       <FormActions error={state?.error} success={success} className="pt-1">
-        {termId ? (
-          <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
-        ) : (
-          <>
-            <SubmitButton pendingText="Creating…">Create term</SubmitButton>
-            <StaffLink href="/terms-courses" className={buttonClass("secondary")}>
-              Cancel
-            </StaffLink>
-          </>
-        )}
+        <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
       </FormActions>
     </form>
   );

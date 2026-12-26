@@ -29,28 +29,7 @@ export function cleanCourse(input: CourseInput): Result<CourseInput> {
   return ok({ code, nameAm, nameEn });
 }
 
-// ---------- Terms ----------
-
-export type TermLabel = { label: string; academicYear: string; season: string; seasonNumber: number };
-
-const LABEL_SHAPE = /^(\d{4})-(\d{4}): (\p{L}+) (\d{1,2}) \(([^()]+)\)$/u;
-
-/** Checks the shape of a label pasted from Populi, e.g. "2026-2027: Fall 3 (11-12/2026)". */
-export function parseTermLabel(raw: string): Result<TermLabel> {
-  const label = collapse(raw);
-  if (!label) return fail("Paste the term label from Populi.");
-  const match = LABEL_SHAPE.exec(label);
-  if (!match) {
-    return fail(
-      'That doesn\'t look like a Populi term label. Copy it exactly as Populi shows it, e.g. "2026-2027: Fall 3 (11-12/2026)".',
-    );
-  }
-  const [, from, to, season, number] = match;
-  if (Number(to) !== Number(from) + 1) return fail("The two years must follow each other, e.g. 2026-2027.");
-  const seasonNumber = Number(number);
-  if (seasonNumber < 1) return fail("The number after the season must be 1 or more.");
-  return ok({ label, academicYear: `${from}-${to}`, season, seasonNumber });
-}
+// ---------- Fee and dates (which term a term is: term-rules.ts) ----------
 
 export function parseFee(raw: string): Result<number> {
   const text = raw.trim();
@@ -69,17 +48,12 @@ function parseDay(text: string): Date | null {
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
 }
 
-/** A calendar date from a date field (blank = none). */
-export function parseDate(raw: string, what: string): Result<Date | null> {
+/** A required calendar date from a date field, e.g. `what` = "start date". */
+export function parseDate(raw: string, what: string): Result<Date> {
   const text = raw.trim();
-  if (!text) return ok(null);
+  if (!text) return fail(`Enter the ${what}.`);
   const date = parseDay(text);
   return date ? ok(date) : fail(`Enter a valid ${what}.`);
-}
-
-export function termDatesProblem(startsOn: Date | null, endsOn: Date | null): string | null {
-  if (startsOn && endsOn && endsOn < startsOn) return "The end date can't be before the start date.";
-  return null;
 }
 
 // ---------- Opening window ----------
@@ -159,41 +133,13 @@ export function closeNowWindow(window: Window, now: Date): Window {
 
 // ---------- Terms list order ----------
 
-type ListedTerm = Window & Omit<TermLabel, "label"> & { startsOn: Date | null; createdAt: Date };
+type ListedTerm = Window & { startsOn: Date };
 
-/** Seasons in the order they run inside one academic year; an unknown one goes before them. */
-const SEASONS = ["fall", "spring", "summer"];
-const seasonRank = (term: ListedTerm) => SEASONS.indexOf(term.season.toLowerCase());
-
-/** Negative when the label of `a` is newer: year, season, number, then newest added. */
-function newerLabelFirst(a: ListedTerm, b: ListedTerm): number {
-  if (a.academicYear !== b.academicYear) return a.academicYear > b.academicYear ? -1 : 1;
-  return (
-    seasonRank(b) - seasonRank(a) || b.seasonNumber - a.seasonNumber || b.createdAt.getTime() - a.createdAt.getTime()
-  );
-}
-
-/**
- * Terms with a start date go by that date, terms without one by their label.
- * The two sorted lists are then merged by label: comparing pairs by date or
- * label in one sort could contradict itself (a before b before c before a).
- */
-function newestFirst<T extends ListedTerm>(terms: T[]): T[] {
-  const dated = terms
-    .filter((term) => term.startsOn)
-    .sort((a, b) => b.startsOn!.getTime() - a.startsOn!.getTime() || newerLabelFirst(a, b));
-  const undated = terms.filter((term) => !term.startsOn).sort(newerLabelFirst);
-  const merged: T[] = [];
-  while (dated.length > 0 && undated.length > 0) {
-    merged.push((newerLabelFirst(dated[0], undated[0]) < 0 ? dated : undated).shift()!);
-  }
-  return [...merged, ...dated, ...undated];
-}
-
-/** Open terms first, then scheduled ones, then the rest; each group newest first. */
+/** Open terms first, then scheduled ones, then the rest; each group newest first by start date. */
 export function sortTermsForList<T extends ListedTerm>(terms: T[], now: Date): T[] {
-  const inState = (state: WindowState["state"]) => terms.filter((term) => windowState(term, now).state === state);
-  return [...newestFirst(inState("open")), ...newestFirst(inState("scheduled")), ...newestFirst(inState("closed"))];
+  const newestFirst = [...terms].sort((a, b) => b.startsOn.getTime() - a.startsOn.getTime());
+  const inState = (state: WindowState["state"]) => newestFirst.filter((term) => windowState(term, now).state === state);
+  return [...inState("open"), ...inState("scheduled"), ...inState("closed")];
 }
 
 // ---------- Display ----------
@@ -238,6 +184,7 @@ export function addisInputs(date: Date | null): TimeInput {
   };
 }
 
-export function dayInput(date: Date | null): string {
-  return date ? date.toISOString().slice(0, 10) : "";
+/** A calendar date as a date field's value. */
+export function dayInput(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }
