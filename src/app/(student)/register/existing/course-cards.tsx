@@ -26,7 +26,8 @@ export function CourseCards({
   function cardText(option: ExistingCardOption) {
     if (option.kind === "next") return copy.cardNext;
     if (option.kind === "again") return copy.cardAgain;
-    return copy.cardStarter;
+    if (option.kind === "starter") return copy.cardStarter;
+    return null;
   }
 
   return (
@@ -40,6 +41,7 @@ export function CourseCards({
       >
         {cards.map((option) => {
           const selected = option.courseId === selectedCourseId;
+          const text = cardText(option);
           return (
             <button
               key={option.courseId}
@@ -68,7 +70,7 @@ export function CourseCards({
                 <span className="block break-words text-15 font-medium text-foreground">
                   {lang === "am" ? option.nameAm : option.nameEn}
                 </span>
-                <span className="block text-13 text-muted">{cardText(option)}</span>
+                {text && <span className="block text-13 text-muted">{text}</span>}
               </span>
             </button>
           );

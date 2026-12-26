@@ -185,11 +185,17 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   later, if wrong-person picks become a problem). If not found: support
   contacts plus a New-form link (Slice 6). Search details under **Existing
   student form (Slice 6)**.
-- Course choice rules: new (or no history) → first active catalog course (by
-  Admin order); passed → next course (after the furthest one taken);
+- Course choice rules: New form → first active catalog course (by Admin
+  order); existing student with no course on file → any active course of the
+  term, they choose (owner, 26 Dec 2026: most of the 117 have no past courses
+  on file, and being offered only the first course was wrong for them);
+  passed → next course (after the furthest one taken);
   failed → retake or continue to next;
   result not set → same course again or next. Earlier failed courses never
   passed since can also be retaken. Shown as course cards (Slice 6).
+- Being in a course means the earlier ones were passed (owner, 26 Dec 2026), also for
+  a student who isn't active. Used when adding course history from HSU's class lists;
+  the terms are the ones right before.
 - Existing students have an "I already have a scholarship from St. Philip
   College" checkbox (New students don't see it; originally "I have
   sponsorship": the college itself is the sponsor). Ticking it with no active
@@ -389,7 +395,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   again" / "The first course in the program".
 - Recorded choice: next after Passed → `NEXT_COURSE`; next after Not set →
   `NEXT_COURSE`; next after Failed → `CONTINUE_AFTER_FAIL`; same or earlier
-  course again → `RETAKE`; no history → `NEW_STUDENT`. Existing
+  course again → `RETAKE`; no history → `NEW_STUDENT` for the first course,
+  `NEXT_COURSE` for another one (its card has no second line). Existing
   result-conflict flags handle later contradictions.
 - Repeating a passed course is not allowed in V1 (after V1: "retake any
   course").
@@ -1168,7 +1175,8 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 - **Undo approval:** Admin and Super Admin only, with a reason. The receipt goes
   back to the review list and the student's status returns to what it was,
   unless someone changed it since. History keeps both. Assistants approve and
-  decline but can't undo.
+  decline but can't undo. Nothing extra when the student was already told that the
+  payment is confirmed; the Admin handles it.
 - **Payment link:** one personal link per registration, showing name, term,
   course and amount. It works until a receipt is approved or the registration is
   cancelled, also after a decline and after registration has closed; after that
@@ -1178,12 +1186,23 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   once). Staff can and should enroll and tick students who haven't paid yet,
   because payment may take time. The site only stores the tick; nothing changes
   on HSU. It has its own page in the menu, "HSU enrollment", not a filter in the
-  Student directory. Once a student is ticked, staff get a ready message to tell
+  Student directory. It opens on the running term until its halfway day, then on the
+  next term; staff can pick any term. A line says when students still wait in the
+  term right before that one, never for older terms. Once a student is ticked, staff get a ready message to tell
   them.
 - **Cancelling a student who is enrolled on HSU** (never paid): allowed, with a
   warning: "This student is enrolled on HSU. Remove them there too." Refused
   only when the course already has a pass or fail, because cancelling would
   erase that result.
+- **Telling a cancelled student:** after cancelling, staff get a ready message (message 6).
+  The reason staff wrote isn't in it.
+- **Finished but never paid:** stays in "Not paid" until they pay, marked as finished.
+  They can't be cancelled, because that would erase the result.
+- **Wrong course or term:** all staff, Teachers too, can change it on the student's page
+  (ticket 08), to any course of a term that isn't over, also when its registration has
+  closed. The receipt and payment stay. Not once the course has a pass or fail. The
+  "Enrolled on HSU" tick is removed, with a reminder to take them out of the old course
+  there. Staff get no message to send; they tell the student themselves.
 - **Fake or test registrations:** staff cancel them like any other. An Admin or
   Super Admin can tick "Also delete this student" in the same popup, offered only
   for someone from the New form with no other course and no approved payment.
@@ -1291,6 +1310,22 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
    scholarship for {course} ({term}), but we couldn't find it in our records. To
    continue your registration, pay {amount} birr and upload a receipt screenshot
    with this link: {link} If you think this is a mistake, contact us."
+
+5. Enrolled on HSU (approved by the owner, 26 Dec 2026): "ሰላም {name}፣ ለ{course} ({term})
+   በHSU ተመዝግበዋል። ኮርሱ በ{date} ይጀምራል። ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦
+   https://learn.holysophia.net" · "Hello {name}, you're enrolled in {course} ({term}) on
+   HSU. The course starts on {date}. Sign in here to find it:
+   https://learn.holysophia.net" (Without the date sentence once the term has started.)
+   For students new to HSU (approved by the owner, 26 Dec 2026) this comes after the date
+   sentence, instead of the sentence before the link: "HSU username-ዎን፣ እንዲሁም password
+   የሚፈጥሩበትን ሊንክ በኢሜይል ልኮልዎታል። እባክዎ ኢሜይልዎን ይመልከቱ፣ spam ውስጥም ይፈልጉ። ከዚያ ኮርሱን ለማግኘት
+   በዚህ ሊንክ ይግቡ፦" · "HSU has emailed you your username and a link to create your password.
+   Please check your email, including the spam folder. Then sign in here to find your
+   course:"
+6. Registration cancelled by staff (approved by the owner, 26 Dec 2026), never with the
+   reason: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።" · "Hello
+   {name}, your registration for {course} ({term}) has been cancelled. If you have any
+   questions, contact us."
 
 Ready reasons for a decline (staff can also write their own):
 

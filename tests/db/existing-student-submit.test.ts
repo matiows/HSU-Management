@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { submitExistingStudentForm, type ExistingFormSubmitInput } from "@/lib/existing-student";
+import { getExistingThankYouByToken } from "@/lib/existing-student-edit";
 import { assertLocalSupabase } from "@/lib/local-only";
 import { ensurePrivateBucket } from "@/lib/storage";
 import { db, resetDatabase } from "./helpers";
@@ -182,6 +183,27 @@ describe("submitExistingStudentForm: registration", () => {
       nextNow(),
     );
     expect(r.ok && (await loadRegistration(r.value.registrationId)).choice).toBe("NEW_STUDENT");
+  });
+
+  it("takes any course of the term from a student with no history, who can still change it", async () => {
+    const student = await createStudent();
+    const term = await createTermWith([courses.bible.id, courses.science.id, courses.apologetics.id], { open: true });
+    const send = (courseId: string) =>
+      submitExistingStudentForm(
+        input({ studentId: student.id, termId: term.id, courseId, considerMe: true, scholarshipAnswers: answers }),
+        nextNow(),
+      );
+    const sent = await send(courses.apologetics.id);
+    if (!sent.ok) throw new Error(sent.error);
+    const saved = await db.registration.findUniqueOrThrow({ where: { id: sent.value.registrationId }, include: { termCourse: true } });
+    expect([saved.choice, saved.termCourse.courseId]).toEqual(["NEXT_COURSE", courses.apologetics.id]);
+
+    const view = await getExistingThankYouByToken(sent.value.editToken, nextNow());
+    expect(view.status === "editable" && view.edit?.terms[0].cards.map((c) => c.courseId)).toEqual([
+      courses.bible.id,
+      courses.science.id,
+      courses.apologetics.id,
+    ]);
   });
 
   it("records CONTINUE_AFTER_FAIL and RETAKE after a fail", async () => {

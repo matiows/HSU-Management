@@ -79,14 +79,16 @@ message texts), **Payment**, and the two "Status after pay" rules near the top.
 | 05 | [Not paid, and cancelling](05-not-paid-and-cancel.md) | 03, 04 | AFK |
 | 06 | [Undo an approval](06-undo-approval.md) | 01 | AFK |
 | 07 | [Reused receipts](07-reused-receipts.md) | 01 | AFK |
+| 08 | [Change course or term](08-change-course-or-term.md) | 04, 05 | AFK |
 
 ## Order and release
 
-01 → 02 → 03 → 04 → 05 → 06 → 07 on one branch, `slice-7-payments`, merged once
+01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 on one branch, `slice-7-payments`, merged once
 at the end when the owner says so (owner, 26 Dec 2026: the whole slice first; no
 receipt had come in yet). Until then the live site is checked for new
 registrations after each ticket; ticket 01 can be released early if receipts come
-in. Every migration only adds, and goes to production as its ticket passes.
+in. Every migration only adds, and goes to production as its ticket passes. After the
+release, open one real receipt on the live site: production Storage was never checked.
 
 ## Status
 

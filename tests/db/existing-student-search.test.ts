@@ -243,11 +243,15 @@ describe("getExistingPickState", () => {
     expect(state.kind === "ok" && state.terms.map((t) => t.id)).toEqual([other.id]);
   });
 
-  it("gives a student with no history the starter course and no previous course", async () => {
+  it("gives a student with no history every course of the term and no previous course", async () => {
     const student = await createStudent();
-    await createTermWith([courses.bible.id], { open: true });
+    await createTermWith([courses.apologetics.id, courses.bible.id, courses.science.id], { open: true });
     const state = await getExistingPickState(student.id, NOW);
     expect(state.kind === "ok" && state.previous).toBeNull();
-    expect(state.kind === "ok" && state.terms[0].cards.map((c) => c.choice)).toEqual(["NEW_STUDENT"]);
+    expect(state.kind === "ok" && state.terms[0].cards.map((c) => [c.courseId, c.choice])).toEqual([
+      [courses.bible.id, "NEW_STUDENT"],
+      [courses.science.id, "NEXT_COURSE"],
+      [courses.apologetics.id, "NEXT_COURSE"],
+    ]);
   });
 });

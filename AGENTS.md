@@ -52,6 +52,9 @@ Start here (every new chat):
   18 Dec 2026). Migrations must be additive so the live code keeps working;
   one that drops or renames anything needs the owner's yes first. Report
   what was applied.
+- **Data the owner approves goes to both databases too** (terms, course history;
+  owner, 26 Dec 2026): try it on a separate local copy, then production, then
+  the main local database. Tests empty that one, so load it again after them.
 - Browsers never talk to the database; the Next.js server does, and checks roles.
 - Secrets live in gitignored `.env*` files and Vercel settings only.
 - `/.research/` holds real student data and HSU page captures. It is

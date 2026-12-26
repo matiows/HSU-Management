@@ -16,6 +16,8 @@ An Admin puts a receipt that was approved by mistake back in the review list.
 - [ ] History keeps the approval and the undo, with both names and the reason.
 - [ ] The student's thank-you and payment pages say "pending review" again.
 - [ ] A second undo at the same moment changes nothing.
+- [ ] Nothing extra when the student was already told that the payment is confirmed: no
+      warning and no message (owner, 26 Dec 2026: the Admin handles it).
 - [ ] Rule, database and browser tests (desktop and 360px).
 
 ## Notes
