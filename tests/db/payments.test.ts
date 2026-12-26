@@ -9,6 +9,7 @@ import {
 } from "@/lib/existing-student-edit";
 import { assertLocalSupabase } from "@/lib/local-only";
 import { cancelNewFormByToken, editNewFormByToken, getThankYouByToken, submitNewStudentForm } from "@/lib/new-student";
+import { paymentLinkMessage } from "@/lib/payment-link";
 import {
   approveReceipt,
   countReceiptsToReview,
@@ -19,6 +20,7 @@ import {
   receiptFileLink,
 } from "@/lib/payments";
 import { DOWNLOAD_LINK_SECONDS, ensurePrivateBucket, storageBucket } from "@/lib/storage";
+import { receiptMessage } from "@/lib/student-messages";
 import { getStudentPage, listStudentChangeHistory } from "@/lib/students";
 import { createStaff, db, resetDatabase } from "./helpers";
 import {
@@ -104,6 +106,51 @@ async function waiting(options: ReceiptData & { studentStatus?: StudentStatus; n
   const payment = await addReceipt(registration, receiptData);
   return { student, registration, payment };
 }
+
+describe("a student cancels while staff open the page", () => {
+  /** Students send a receipt and cancel without a break while `read` runs over and over. */
+  async function whileStudentsComeAndGo(data: ReceiptData, read: (made: { receiptId: string; registrationId: string }) => Promise<unknown>) {
+    let isReading = true;
+    let newest = { receiptId: "", registrationId: "" };
+    const comeAndGo = async () => {
+      while (isReading) {
+        const { student, registration, payment } = await waiting(data);
+        await db.registration.update({ where: { id: registration.id }, data: { paymentToken: randomUUID(), paymentStatus: "NOT_SUBMITTED" } });
+        newest = { receiptId: payment.id, registrationId: registration.id };
+        // Long enough for a read of this very receipt to have started.
+        await new Promise((resolve) => setTimeout(resolve, Math.random() * 6));
+        // In one go, as the student's own cancel does.
+        await db.$transaction([
+          db.paymentSubmission.delete({ where: { id: payment.id } }),
+          db.storedFile.delete({ where: { id: payment.receiptFileId } }),
+          db.registration.delete({ where: { id: registration.id } }),
+          db.student.delete({ where: { id: student.id } }),
+        ]);
+      }
+    };
+    const students = Promise.all([comeAndGo(), comeAndGo(), comeAndGo()]);
+    try {
+      // Several at a time, so some start right before a student goes.
+      for (let i = 0; i < 150; i++) await Promise.all([1, 2, 3, 4].map(() => read(newest)));
+    } finally {
+      isReading = false;
+      await students;
+    }
+  }
+
+  it("“To review” still loads", () => whileStudentsComeAndGo({}, listReceiptsToReview));
+
+  it("“Reviewed” still loads", () => whileStudentsComeAndGo({ status: "DECLINED", reviewedAt: NOW }, () => listReviewedReceipts(1)));
+
+  it("the receipt is there or not, never an error", () => whileStudentsComeAndGo({}, ({ receiptId }) => getReceipt(receiptId)));
+
+  it("so are the messages about a receipt and with the payment link", async () => {
+    const admin = await createStaff("ADMIN");
+    await whileStudentsComeAndGo({ status: "DECLINED", reviewedAt: NOW }, ({ receiptId, registrationId }) =>
+      Promise.all([receiptMessage(admin.id, receiptId, "https://x.test"), paymentLinkMessage(admin.id, registrationId, "https://x.test")]),
+    );
+  });
+});
 
 const approvals = () => db.auditEntry.findMany({ where: { action: "registration.approveReceipt" } });
 

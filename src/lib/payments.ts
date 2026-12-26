@@ -1,7 +1,7 @@
 import type { Prisma, StudentStatus } from "@prisma/client";
 import { paymentsActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import { parseDeclineReason, type DeclineInput, type StoredReason } from "@/lib/decline-rules";
 import { ensurePaymentToken } from "@/lib/payment-link";
 import { alreadyReviewedText, canGoBackToReview, type Review } from "@/lib/payment-rules";
@@ -79,11 +79,9 @@ function toRow({ id, createdAt, registration }: Prisma.PaymentSubmissionGetPaylo
 
 /** Receipts waiting for review, oldest first. */
 export async function listReceiptsToReview(): Promise<ReceiptRow[]> {
-  const receipts = await db.paymentSubmission.findMany({
-    where: { status: "PENDING" },
-    orderBy: OLDEST_FIRST,
-    select: rowSelect,
-  });
+  const receipts = await readAtOnce((tx) =>
+    tx.paymentSubmission.findMany({ where: { status: "PENDING" }, orderBy: OLDEST_FIRST, select: rowSelect }),
+  );
   return receipts.map(toRow);
 }
 
@@ -101,21 +99,24 @@ export type ReviewedRow = ReceiptRow &
 /** Reviewed receipts, newest review first, 50 per page. */
 export async function listReviewedReceipts(page: number) {
   const where = { status: { not: "PENDING" } } satisfies Prisma.PaymentSubmissionWhereInput;
-  const total = await db.paymentSubmission.count({ where });
-  const pageCount = Math.max(1, Math.ceil(total / REVIEWED_PAGE_SIZE));
-  const safePage = Math.min(Math.max(1, page), pageCount);
-  const receipts = await db.paymentSubmission.findMany({
-    where,
-    orderBy: [{ reviewedAt: "desc" }, { id: "desc" }],
-    skip: (safePage - 1) * REVIEWED_PAGE_SIZE,
-    take: REVIEWED_PAGE_SIZE,
-    select: {
-      ...rowSelect,
-      ...reviewSelect,
-      ...reasonSelect,
-      ...toldSelect,
-      registration: { select: { ...rowSelect.registration.select, ...standingSelect } },
-    },
+  const { total, pageCount, safePage, receipts } = await readAtOnce(async (tx) => {
+    const total = await tx.paymentSubmission.count({ where });
+    const pageCount = Math.max(1, Math.ceil(total / REVIEWED_PAGE_SIZE));
+    const safePage = Math.min(Math.max(1, page), pageCount);
+    const receipts = await tx.paymentSubmission.findMany({
+      where,
+      orderBy: [{ reviewedAt: "desc" }, { id: "desc" }],
+      skip: (safePage - 1) * REVIEWED_PAGE_SIZE,
+      take: REVIEWED_PAGE_SIZE,
+      select: {
+        ...rowSelect,
+        ...reviewSelect,
+        ...reasonSelect,
+        ...toldSelect,
+        registration: { select: { ...rowSelect.registration.select, ...standingSelect } },
+      },
+    });
+    return { total, pageCount, safePage, receipts };
   });
   const rows: ReviewedRow[] = receipts.map(({ registration, messages, ...receipt }) => ({
     ...toRow({ ...receipt, registration }),
@@ -155,28 +156,30 @@ export async function nextReceiptToReview(receiptId: string): Promise<string | n
 
 /** One receipt with everything the reviewer compares; null when it is gone (the student cancelled). */
 export async function getReceipt(receiptId: string) {
-  const receipt = await db.paymentSubmission.findUnique({
-    where: { id: receiptId },
-    select: {
-      ...rowSelect,
-      ...reviewSelect,
-      ...reasonSelect,
-      ...toldSelect,
-      bankAccount: { select: { bankName: true, accountNumber: true } },
-      receiptFile: { select: { mimeType: true } },
-      registration: {
-        select: {
-          ...rowSelect.registration.select,
-          amountDue: true,
-          paymentStatus: true,
-          student: { select: { ...studentNameParts, id: true, phone: true, email: true } },
-          payments: { select: { id: true, createdAt: true, ...reviewSelect, ...reasonSelect }, orderBy: NEWEST_FIRST },
-          scholarshipApplications: { where: { status: "PENDING" }, select: { id: true }, take: 1 },
-          flags: { where: { type: "SPONSORSHIP_CLAIM_MISMATCH", resolved: false }, select: { id: true }, take: 1 },
+  const receipt = await readAtOnce((tx) =>
+    tx.paymentSubmission.findUnique({
+      where: { id: receiptId },
+      select: {
+        ...rowSelect,
+        ...reviewSelect,
+        ...reasonSelect,
+        ...toldSelect,
+        bankAccount: { select: { bankName: true, accountNumber: true } },
+        receiptFile: { select: { mimeType: true } },
+        registration: {
+          select: {
+            ...rowSelect.registration.select,
+            amountDue: true,
+            paymentStatus: true,
+            student: { select: { ...studentNameParts, id: true, phone: true, email: true } },
+            payments: { select: { id: true, createdAt: true, ...reviewSelect, ...reasonSelect }, orderBy: NEWEST_FIRST },
+            scholarshipApplications: { where: { status: "PENDING" }, select: { id: true }, take: 1 },
+            flags: { where: { type: "SPONSORSHIP_CLAIM_MISMATCH", resolved: false }, select: { id: true }, take: 1 },
+          },
         },
       },
-    },
-  });
+    }),
+  );
   if (!receipt) return null;
   const { registration } = receipt;
   const { id, phone, email } = registration.student;

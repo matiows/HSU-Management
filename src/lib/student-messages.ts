@@ -1,7 +1,7 @@
 import type { Prisma, StaffUser } from "@prisma/client";
 import { enrollmentActor, paymentsActor, scholarshipClaimActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import { readyReason, type DeclineReason } from "@/lib/decline-rules";
 import { fullStudentName } from "@/lib/existing-student-rules";
 import { paymentPagePath } from "@/lib/paths";
@@ -85,22 +85,24 @@ export function readyMessage({
  */
 export async function receiptMessage(actorId: string, receiptId: string, address: string): Promise<ReadyMessage | null> {
   if (!(await paymentsActor(actorId)).ok) return null;
-  const receipt = await db.paymentSubmission.findUnique({
-    where: { id: receiptId },
-    select: {
-      status: true,
-      reviewedAt: true,
-      reviewReason: true,
-      messages: { select: toldMessageSelect },
-      registrationId: true,
-      registration: {
-        select: {
-          ...messageRegistrationSelect,
-          payments: { select: { id: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
+  const receipt = await readAtOnce((tx) =>
+    tx.paymentSubmission.findUnique({
+      where: { id: receiptId },
+      select: {
+        status: true,
+        reviewedAt: true,
+        reviewReason: true,
+        messages: { select: toldMessageSelect },
+        registrationId: true,
+        registration: {
+          select: {
+            ...messageRegistrationSelect,
+            payments: { select: { id: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
+          },
         },
       },
-    },
-  });
+    }),
+  );
   if (!receipt) return null;
   const { registration, registrationId } = receipt;
   const kind = receiptMessageKind({

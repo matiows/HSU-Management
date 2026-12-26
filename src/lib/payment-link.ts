@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { scholarshipClaimActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
-import { db } from "@/lib/db";
+import { db, readAtOnce } from "@/lib/db";
 import { isPastCourse } from "@/lib/payment-rules";
 import { lockRegistration, newEditToken } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
@@ -100,10 +100,12 @@ export async function paymentLinkMessage(
   address: string,
 ): Promise<ReadyMessage | null> {
   if (!(await scholarshipClaimActor(actorId)).ok) return null;
-  const registration = await db.registration.findUnique({
-    where: { id: registrationId },
-    select: { ...messageRegistrationSelect, messages: { where: { kind: "noScholarship" }, select: toldMessageSelect } },
-  });
+  const registration = await readAtOnce((tx) =>
+    tx.registration.findUnique({
+      where: { id: registrationId },
+      select: { ...messageRegistrationSelect, messages: { where: { kind: "noScholarship" }, select: toldMessageSelect } },
+    }),
+  );
   // A declined receipt has its own message (`receiptMessage`).
   if (!registration?.paymentToken || registration.paymentStatus !== "NOT_SUBMITTED") return null;
   return readyMessage({
