@@ -1,6 +1,7 @@
 # 03: No surprises
 Status: done (Terms tab f8e4e10, Existing form 8f8b591, the question's rules
-bfac275, asked on every form 59de5db)
+bfac275, asked on every form 59de5db, closing by the
+schedule form 5809a1e, column width ba92091)
 Blocked by: 01, 02
 Type: AFK
 
@@ -22,6 +23,9 @@ registered for the next term reads that, not another term's date.
 - [x] The same question when a save on the term's page opens the term by its
       automatic time: new dates, a first course, or automatic opening turned
       back on.
+- [x] The schedule form also asks before a save closes a term that is open by
+      its automatic time, e.g. "Open automatically" unticked (owner, 26 Dec
+      2026, after the first build). "Close now" stays one click.
 - [x] Cancel saves nothing and keeps what the Admin entered. One save asks at
       most one question: what is asked today about the closing date and about
       two terms open at once is part of the same one.
@@ -51,5 +55,5 @@ registered for the next term reads that, not another term's date.
   second version of the rule. Check it on the server inside `lockTerms`, like
   `updateTerm` does with `confirmed`.
 - The usual "already registered" message, while a term is open, stays as it is.
-- The owner confirms the student sentence before the merge.
+- The owner confirmed the student sentence (26 Dec 2026).
 - No database change.

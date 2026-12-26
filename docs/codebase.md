@@ -106,8 +106,9 @@ a slice may change them with a new migration.
   `describeRegistration` (`describeRegistrationShort` in the Terms tab),
   `describeOpening`, `describeClosing`.
 - **Asked before saving a term** (`src/lib/save-question-rules.ts`, pure): no
-  save may open registration by its automatic time, or move another term's
-  automatic opening, before the Admin confirmed it. Any new way to change a
+  save may open registration by its automatic time, close a term that is open by
+  it, or move another term's automatic opening, before the Admin confirmed it
+  ("Close now" is one click). Any new way to change a
   term's dates, courses or window has to ask too. `createTerms`, `updateTerm`,
   `setTermWindow` and `deleteTerm` give `createQuestion` / `updateQuestion` /
   `scheduleQuestion` / `deleteQuestion` **every** term as saved and as planned;

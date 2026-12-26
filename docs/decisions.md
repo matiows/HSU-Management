@@ -1102,12 +1102,16 @@ closed form because nobody scheduled the next term.
   - Nothing is asked when no opening changes: times set by an Admin, automatic
     opening off, terms past their halfway day. "Open now" and an opening time
     picked by hand ask nothing new.
+  - Unticking "Open automatically" while a term is open by itself closes it as
+    soon as it is saved, so that asks first too (owner, 26 Dec 2026), and so
+    does clearing an opening time when the automatic one is still to come.
+    "Close now" stays one click.
   - The Terms tab shows only the opening dates, e.g. "New 2 Feb 2027 · Existing
     22 Feb 2027"; times and the closing date are on the term's page.
   - No term open for existing students, and already registered in one that is
     going to open for them: "You're already registered for {term} ({course})." ·
-    "ለ{term} አስቀድመው ተመዝግበዋል ({course})።" with the support contacts (the owner
-    confirms the wording before the merge).
+    "ለ{term} አስቀድመው ተመዝግበዋል ({course})።" with the support contacts (wording
+    confirmed by the owner, 26 Dec 2026).
 - Set while building ticket 03 (26 Dec 2026, for the owner to confirm):
   - The Admin confirms what they read. When the save would do something else by
     then (another Admin changed a term, or the opening day has come), that is

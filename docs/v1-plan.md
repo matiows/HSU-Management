@@ -95,7 +95,9 @@ on `127.0.0.1` / `localhost`.
   (26 Dec 2026).
 - **Next:** Next term opens automatically (owner, 26 Dec 2026), 3 tickets in
   `docs/slices/auto-opening/`; needed live by 2 Feb 2027. Branch
-  `auto-opening`: 01 and 02 built, 03 todo, not merged yet. Production has migration
+  `auto-opening`,
+  [PR #18](https://github.com/matiows/HSU-Management/pull/18): all three built,
+  not merged yet. Production has migration
   `opening_times_per_form` (applied 26 Dec 2026).
 - **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
   January.
