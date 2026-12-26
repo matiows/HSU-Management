@@ -1,5 +1,5 @@
 # 01: See and approve receipts
-Status: todo
+Status: in progress
 Blocked by: none
 Type: AFK
 

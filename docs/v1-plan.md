@@ -103,8 +103,8 @@ on `127.0.0.1` / `localhost`.
   so Slice 7 is urgent. The bank account (confirmed by the owner) and the
   support contacts are on the live site.
 - **Next:** Slice 7, Payments. Spec and 7 tickets in `docs/slices/slice-7/`
-  (written 26 Dec 2026, waiting for the owner's approval), branch
-  `slice-7-payments`. Ticket 01 is released on its own. Slices 7–11 stay in
+  (approved by the owner 26 Dec 2026), branch `slice-7-payments`. Ticket 01 is
+  released on its own. Slices 7–11 stay in
   scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,

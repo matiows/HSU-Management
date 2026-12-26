@@ -87,4 +87,5 @@ only adds.
 
 ## Status
 
-Written 26 Dec 2026, waiting for the owner's approval.
+Approved by the owner 26 Dec 2026, with the choices above and the new student
+sentences in tickets 01, 02 and 03. Ticket 01 in progress.
