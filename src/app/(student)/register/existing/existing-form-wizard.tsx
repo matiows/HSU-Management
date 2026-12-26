@@ -135,13 +135,14 @@ function blockMessage(
   t: Messages,
 ): string {
   const copy = t.existingForm.blocks;
+  const course = picked.courses.map((c) => (lang === "am" ? c.nameAm : c.nameEn)).join(", ");
   switch (picked.reason) {
     case "FINISHED":
       return copy.finished;
     case "ALREADY_REGISTERED":
-      return fillText(copy.alreadyRegistered, {
-        course: picked.courses.map((c) => (lang === "am" ? c.nameAm : c.nameEn)).join(", "),
-      });
+      return fillText(copy.alreadyRegistered, { course });
+    case "REGISTERED_AHEAD":
+      return fillText(copy.registeredAhead, { term: picked.registeredTerm ?? "", course });
     default:
       return closedText(copy.closed, picked.nextOpening, t);
   }

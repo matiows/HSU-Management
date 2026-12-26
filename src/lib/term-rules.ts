@@ -132,6 +132,16 @@ export function withWindows<T extends TermDates & { termCourses: readonly unknow
 /** Student forms: open terms, soonest start first. */
 export const soonestFirst = <T extends TermStart>(terms: readonly T[]): T[] => [...terms].sort(compareTerms);
 
+/** Of these terms, the one that opens soonest for a form, and when; null when none is going to open. */
+export function nextToOpen<T extends TermWindow>(terms: readonly T[], form: StudentForm, now: Date): { term: T; opensAt: Date } | null {
+  const planned = soonestFirst(terms).flatMap((term) => {
+    const window = windowState(term, form, now);
+    return window.state === "scheduled" ? [{ term, opensAt: window.opensAt }] : [];
+  });
+  // Opening at the same moment: the sort keeps the term that starts first in front.
+  return planned.sort((a, b) => a.opensAt.getTime() - b.opensAt.getTime())[0] ?? null;
+}
+
 /** The term a closed form names, and the day it opens in Addis Ababa, as text (`YYYY-MM-DD`). */
 export type NextOpening = { label: string; opensOn: string };
 
@@ -144,14 +154,9 @@ export function nextOpening(
   form: StudentForm,
   now: Date,
 ): NextOpening | null {
-  const planned = soonestFirst(terms).flatMap((term) => {
-    const window = windowState(term, form, now);
-    return window.state === "scheduled" ? [{ label: term.label, opensAt: window.opensAt }] : [];
-  });
-  // Opening at the same moment: the sort keeps the term that starts first in front.
-  const [first] = planned.sort((a, b) => a.opensAt.getTime() - b.opensAt.getTime());
+  const next = nextToOpen(terms, form, now);
   // The day in Addis Ababa: midnight there is still the day before in UTC.
-  return first ? { label: first.label, opensOn: addisInputs(first.opensAt).date } : null;
+  return next && { label: next.term.label, opensOn: addisInputs(next.opensAt).date };
 }
 
 /** One group after the other; past terms newest first, every other group soonest first. */

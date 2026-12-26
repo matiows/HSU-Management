@@ -204,6 +204,8 @@ export const am = {
     blocks: {
       finished: "በፕሮግራሙ ያሉትን ኮርሶች በሙሉ አጠናቀዋል።",
       alreadyRegistered: "ለዚህ ተርም አስቀድመው ተመዝግበዋል ({course})።",
+      // While no term is open for them, and theirs is going to open.
+      registeredAhead: "ለ{term} አስቀድመው ተመዝግበዋል ({course})።",
       closed: "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን መገኛዎች ይጠቀሙ።",
     },
   },

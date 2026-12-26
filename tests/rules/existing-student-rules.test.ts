@@ -321,6 +321,44 @@ describe("existingRegistrationBlock", () => {
     });
   });
 
+  it("names the term they are registered in that is going to open for existing students", () => {
+    const at = (iso: string) => new Date(iso);
+    const automatic = (id: string, startsOn: string, endsOn: string, previous: { startsOn: Date; endsOn: Date } | null): ExistingTermRef => ({
+      ...CLOSED,
+      id,
+      startsOn: at(startsOn),
+      endsOn: at(endsOn),
+      previous,
+      opensAutomatically: true,
+      courseIds: allCourseIds,
+    });
+    const spring1 = { ...automatic("spring1", "2027-01-04", "2027-02-28", null), opensAutomatically: false };
+    const spring3 = automatic("spring3", "2027-03-01", "2027-04-25", spring1); // new 2 Feb, existing 22 Feb
+    const summer1 = automatic("summer1", "2027-05-03", "2027-06-27", spring3); // existing 26 Apr
+    const terms = [spring1, spring3, summer1];
+    const inSpring3 = reg("c1", "UNSET", "2027-03-01", "spring3");
+    const on = (day: string, history: CardRegistration[], list = terms) => block(history, list, catalog, at(`${day}T09:00:00Z`));
+
+    expect(on("2027-02-10", [inSpring3])).toEqual({ state: "REGISTERED_AHEAD", termId: "spring3", courseId: "c1" });
+    // From 22 Feb their term is open: the usual message. Once it closes, the next one is news to them.
+    expect(on("2027-02-22", [inSpring3])).toMatchObject({ state: "ALREADY_REGISTERED" });
+    expect(on("2027-03-30", [inSpring3])).toEqual({ state: "NO_OPEN_TERM" });
+    // Only a term that is running or over, or no term at all.
+    expect(on("2027-02-10", [reg("c1", "UNSET", "2027-01-04", "spring1")])).toEqual({ state: "NO_OPEN_TERM" });
+    expect(on("2027-02-10", [])).toEqual({ state: "NO_OPEN_TERM" });
+    // Registered in a term that isn't going to open for them.
+    for (const change of [{ opensAutomatically: false }, { closesAt: at("2027-02-09T09:00:00Z") }]) {
+      expect(on("2027-02-10", [inSpring3], [spring1, { ...spring3, ...change }, summer1])).toEqual({ state: "NO_OPEN_TERM" });
+    }
+    // Another term is open for them: they can register there.
+    const open = { ...automatic("other", "2027-02-08", "2027-04-30", null), opensAt: at("2027-02-01T09:00:00Z") };
+    expect(on("2027-02-10", [inSpring3], [...terms, open])).toEqual({ state: "OK", termIds: ["other"] });
+    // In two of them: the one that opens first.
+    const inSummer1 = reg("c2", "UNSET", "2027-05-03", "summer1");
+    expect(on("2027-02-10", [inSummer1, inSpring3])).toMatchObject({ termId: "spring3" });
+    expect(on("2027-02-10", [inSummer1])).toEqual({ state: "REGISTERED_AHEAD", termId: "summer1", courseId: "c2" });
+  });
+
   it("hides only the terms already registered when several are open", () => {
     const history = [reg("c1", "PASSED", "2026-01-01"), reg("c2", "UNSET", "2026-11-01", "a")];
     expect(block(history, [openTerm("a"), openTerm("b")])).toEqual({ state: "OK", termIds: ["b"] });

@@ -97,9 +97,11 @@ export type ExistingPickState =
   | {
       kind: "blocked";
       student: PickedStudent;
-      reason: "FINISHED" | "NO_OPEN_TERM" | "ALREADY_REGISTERED" | "NOTHING_RUNNING";
-      /** The courses they're already registered for (ALREADY_REGISTERED only). */
+      reason: "FINISHED" | "NO_OPEN_TERM" | "REGISTERED_AHEAD" | "ALREADY_REGISTERED" | "NOTHING_RUNNING";
+      /** The courses they're already registered for (ALREADY_REGISTERED, and the one of REGISTERED_AHEAD). */
       courses: CourseNames[];
+      /** The label of the term they're registered in that isn't open for them yet (REGISTERED_AHEAD only). */
+      registeredTerm: string | null;
       /** The next term they can register for, if an opening is planned (NO_OPEN_TERM only). */
       nextOpening: NextOpening | null;
     }
@@ -184,15 +186,20 @@ export function pickStateFromContext(
   const block = existingRegistrationBlock(input);
 
   if (block.state !== "OK") {
-    const courses =
-      block.state === "ALREADY_REGISTERED"
-        ? block.registered.map(({ courseId }) => {
-            const course = catalog.find((c) => c.id === courseId)!;
-            return { nameAm: course.nameAm, nameEn: course.nameEn };
-          })
-        : [];
-    const nextOpening = block.state === "NO_OPEN_TERM" ? nextExistingOpening(input) : null;
-    return { kind: "blocked", student: picked, reason: block.state, courses, nextOpening };
+    const registered =
+      block.state === "ALREADY_REGISTERED" ? block.registered : block.state === "REGISTERED_AHEAD" ? [block] : [];
+    const courses = registered.map(({ courseId }) => {
+      const course = catalog.find((c) => c.id === courseId)!;
+      return { nameAm: course.nameAm, nameEn: course.nameEn };
+    });
+    return {
+      kind: "blocked",
+      student: picked,
+      reason: block.state,
+      courses,
+      registeredTerm: block.state === "REGISTERED_AHEAD" ? terms.find((t) => t.id === block.termId)!.label : null,
+      nextOpening: block.state === "NO_OPEN_TERM" ? nextExistingOpening(input) : null,
+    };
   }
 
   const previous = feedbackRegistration(student.registrations, now);

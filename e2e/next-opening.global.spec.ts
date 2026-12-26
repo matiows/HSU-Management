@@ -1,7 +1,5 @@
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
-import { am } from "../src/i18n/am";
-import { en } from "../src/i18n/en";
 import { formatDay } from "../src/lib/catalog-rules";
 import { addisToday } from "../src/lib/date-rules";
 import { createExistingStudent, ensureSupportContacts, findAndPick, useOwnNetwork } from "./existing-helpers";
@@ -35,13 +33,14 @@ const TEXT = {
   am: {
     opens: (term: string, date: string) => `የ${term} ምዝገባ በ${date} ይከፈታል። እርዳታ ከፈለጉ ከታች ያሉትን መገኛዎች ይጠቀሙ።`,
     upcoming: (date: string) => `ቀጣይ፣ በ${date} ይጀምራል`,
+    registered: (term: string, course: string) => `ለ${term} አስቀድመው ተመዝግበዋል (${course})።`,
   },
   en: {
     opens: (term: string, date: string) => `Registration for ${term} opens on ${date}. If you need help, use the contacts below.`,
     upcoming: (date: string) => `Upcoming, starts ${date}`,
+    registered: (term: string, course: string) => `You're already registered for ${term} (${course}).`,
   },
 };
-const COPY = { am, en };
 
 let tag: string;
 let saved: { id: string; closesAt: Date | null }[];
@@ -60,10 +59,18 @@ test.afterEach(async () => {
   await db.student.deleteMany({ where: { firstName: { in: [`Existing${tag}`, `New${tag}`] } } });
 });
 
-/** The next term: it starts in 10 days, so existing students can register in 3; new ones in 2. */
-async function nextTerm() {
-  const starter = await db.course.findFirstOrThrow({ where: { active: true }, orderBy: { sequence: "asc" } });
-  await createTestTerm(testTermLabel(tag), [starter.id], { startsOn: day(-1), endsOn: day(-1) });
+const starterCourse = () => db.course.findFirstOrThrow({ where: { active: true }, orderBy: { sequence: "asc" } });
+
+/** The next term: it starts in 10 days, so existing students can register in 3; new ones in 2. `registered` was in the term before it. */
+async function nextTerm(registered?: { id: string }) {
+  const starter = await starterCourse();
+  const over = await createTestTerm(testTermLabel(tag), [starter.id], { startsOn: day(-1), endsOn: day(-1) });
+  if (registered) {
+    const termCourse = await db.termCourse.findFirstOrThrow({ where: { termId: over.id } });
+    await db.registration.create({
+      data: { studentId: registered.id, termId: over.id, termCourseId: termCourse.id, choice: "NEW_STUDENT", feeAmount: 1600, amountDue: 1600 },
+    });
+  }
   return createTestTerm(testTermLabel(tag, "Spring", 3), [starter.id], {
     automatic: true,
     newOpensAt: midnight(2),
@@ -86,8 +93,8 @@ for (const width of [1280, 360]) {
 
     test(`a closed form names the next term and its own opening date (${lang}, ${width}px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 740 });
-      const term = await nextTerm();
-      await createExistingStudent(tag);
+      // Registered in the term that is over: the next one is still news to them.
+      const term = await nextTerm(await createExistingStudent(tag));
       const [newDay, existingDay] = [formatDay(day(2)), formatDay(day(3))];
 
       await page.goto(`/register/new?lang=${lang}`);
@@ -101,7 +108,7 @@ for (const width of [1280, 360]) {
       await expectClosedMessage(page, "block-message", TEXT[other].opens(term.label, existingDay));
     });
 
-    test(`one open term: new students see when it starts; the Existing form doesn't send them back later (${lang}, ${width}px)`, async ({ page }) => {
+    test(`one open term: new students see when it starts; the Existing form then says they are registered (${lang}, ${width}px)`, async ({ page }) => {
       test.setTimeout(60_000);
       await page.setViewportSize({ width, height: 740 });
       const term = await nextTerm();
@@ -151,10 +158,15 @@ for (const width of [1280, 360]) {
       await page.keyboard.press("Escape");
       await expectNoSidewaysScroll(page);
 
-      // Registered in the only term that is coming: the usual message, not "opens on …".
+      // Registered in the next term before existing students can: they read that, not when the term after it opens.
+      const starter = await starterCourse();
+      await createTestTerm(testTermLabel(tag, "Summer", 1), [starter.id], { automatic: true, startsOn: day(70), endsOn: day(125) });
       await page.goto(`/register/existing?lang=${lang}`);
       await findAndPick(page, `New${tag}`);
-      await expectClosedMessage(page, "block-message", COPY[lang].existingForm.blocks.closed);
+      const course = { am: starter.nameAm, en: starter.nameEn };
+      await expectClosedMessage(page, "block-message", TEXT[lang].registered(term.label, course[lang]));
+      await page.getByTestId("language-switch").click();
+      await expectClosedMessage(page, "block-message", TEXT[other].registered(term.label, course[other]));
     });
   }
 }

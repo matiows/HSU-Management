@@ -221,15 +221,24 @@ describe("what a closed form says about the next opening", () => {
     expect(await existingForm(student.id, after)).toEqual(["NO_OPEN_TERM", null]);
   });
 
-  it("a student who registered on the New form isn't told that their own term opens later", async () => {
+  it("a student who registered on the New form reads that they are registered, not when a later term opens", async () => {
     await term(SPRING_1, { automatic: false });
     const spring3 = await term(SPRING_3);
-    const registered = await newStudent(spring3, FEB_10);
-    if (!registered.ok) throw new Error(registered.error);
-    expect(await existingForm(registered.value.studentId, FEB_10)).toEqual(["NO_OPEN_TERM", null]);
     await term(SUMMER_1);
-    expect(await existingForm(registered.value.studentId, FEB_10)).toEqual(["NO_OPEN_TERM", { label: SUMMER_1, opensOn: "2027-04-26" }]);
-    expect(await existingForm(registered.value.studentId, FEB_22)).toEqual(["ALREADY_REGISTERED", null]);
+    const registered = await newStudent(spring3, at("2027-02-05T09:00:00Z"));
+    if (!registered.ok) throw new Error(registered.error);
+    const { studentId } = registered.value;
+    const bible = { nameEn: "Bible Study", nameAm: "መጽሐፍ ቅዱስ ጥናት" };
+    expect(await getExistingPickState(studentId, FEB_10)).toMatchObject({
+      kind: "blocked",
+      reason: "REGISTERED_AHEAD",
+      registeredTerm: SPRING_3,
+      courses: [bible],
+      nextOpening: null,
+    });
+    // Once their term is open for existing students: the usual message. Once it is closed: the next opening.
+    expect(await getExistingPickState(studentId, FEB_22)).toMatchObject({ reason: "ALREADY_REGISTERED", registeredTerm: null, courses: [bible] });
+    expect(await existingForm(studentId, at("2027-04-10T09:00:00Z"))).toEqual(["NO_OPEN_TERM", { label: SUMMER_1, opensOn: "2027-04-26" }]);
   });
 
   it("only a term with a course for them: the starter course, or a card", async () => {
