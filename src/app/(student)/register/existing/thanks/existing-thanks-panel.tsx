@@ -19,7 +19,7 @@ import {
   type WizardBank,
 } from "../../shared/payment-parts";
 import { clearSavedForm } from "../../shared/saved-form";
-import { termOptions } from "../../shared/term-options";
+import { termNote, termOptions } from "../../shared/term-options";
 import {
   CancelledPage,
   ThanksButtons,
@@ -69,7 +69,7 @@ export function ExistingThanksPanel({
     );
   }
 
-  const { summary } = view;
+  const { summary, termStart } = view;
   return (
     <section className="space-y-5" data-testid="existing-form-thanks">
       <header className="space-y-1">
@@ -92,7 +92,11 @@ export function ExistingThanksPanel({
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="thanks-summary">
         <SummaryRow label={copy.summary.name} value={summary.fullName} />
         {summary.email.trim() && <SummaryRow label={copy.summary.email} value={summary.email} />}
-        <SummaryRow label={copy.summary.term} value={summary.termLabel} />
+        <SummaryRow
+          label={copy.summary.term}
+          value={summary.termLabel}
+          note={termStart && termNote(termStart, t.newForm.courseStep)}
+        />
         <SummaryRow label={copy.summary.course} value={lang === "am" ? summary.courseNameAm : summary.courseNameEn} />
       </dl>
 
@@ -137,11 +141,18 @@ function statusLine(line: ExistingThanksLine, t: Messages) {
   }
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function SummaryRow({ label, value, note }: { label: string; value: string; note?: string | null }) {
   return (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
       <dt className="shrink-0 font-medium text-brand sm:w-28">{label}</dt>
-      <dd className="break-words text-foreground">{value}</dd>
+      <dd className="break-words text-foreground">
+        {value}
+        {note && (
+          <span className="block text-13 text-muted" data-testid="term-note">
+            {note}
+          </span>
+        )}
+      </dd>
     </div>
   );
 }
