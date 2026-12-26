@@ -11,7 +11,7 @@ import { SectionHeader } from "./section-header";
 import { TermListStatus } from "./term-status";
 
 /** Columns from 1024px. Registration is as wide as its longest text, so that stays on one line. */
-const columns = "lg:grid-cols-[minmax(0,1fr)_2.75rem_3.25rem_4.25rem_15.5rem_0.875rem]";
+const columns = "lg:grid-cols-[minmax(0,1fr)_2.75rem_3.25rem_4.25rem_16rem_0.875rem]";
 
 /** The message after an action that ended on this page: "deleted", or "created-3" for several new terms. */
 function doneMessage(done?: string) {
@@ -60,8 +60,8 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
                 className={`group grid items-center gap-x-4 gap-y-1 px-4 py-2.5 transition-colors hover:bg-canvas ${columns}`}
               >
                 <span className="min-w-0">
-                  <span className="block font-medium lg:truncate">{term.label}</span>
-                  <span data-testid="term-dates" className="tabular block text-12 text-muted lg:truncate">
+                  <span className="block font-medium">{term.label}</span>
+                  <span data-testid="term-dates" className="tabular block text-12 text-muted">
                     {formatDay(term.startsOn)} – {formatDay(term.endsOn)}
                   </span>
                 </span>

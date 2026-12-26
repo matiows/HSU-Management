@@ -318,23 +318,26 @@ test.describe("terms list", () => {
 
   test("a term that opens later shows only the dates: one line on desktop, at most two on a phone", async ({ page, isMobile }) => {
     const course = await createTestCourse(tag);
-    // The longest it gets: two-digit days for both forms.
+    // The longest it gets: two-digit days in September, the only month with four letters.
     const term = await createTestTerm(`2110-2111: Fall 3 (e2e-${tag})`, [course.id], {
-      newOpensAt: new Date("2110-10-20T06:00:00Z"),
-      existingOpensAt: new Date("2110-10-25T06:00:00Z"),
+      newOpensAt: new Date("2110-09-20T06:00:00Z"),
+      existingOpensAt: new Date("2110-09-28T06:00:00Z"),
     });
     await signInAdmin(page, "/terms-courses");
-    const status = page.getByTestId("term-row").filter({ hasText: tag }).getByTestId("term-status");
-    await expect(status).toHaveText("New 20 Oct 2110 · Existing 25 Oct 2110");
+    const row = page.getByTestId("term-row").filter({ hasText: tag });
+    const status = row.getByTestId("term-status");
+    await expect(status).toHaveText("New 20 Sept 2110 · Existing 28 Sept 2110");
     for (const width of isMobile ? [360] : [768, 1024, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await linesOf(status), `lines at ${width}px`).toBeLessThanOrEqual(isMobile ? 2 : 1);
+      const cut = await row.getByText(term.label).evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(cut, `the term's name is cut off at ${width}px`).toBe(false);
       await expectNoSidewaysScroll(page);
     }
     // The term's own page keeps the times and the closing date.
     await page.goto(`/terms-courses/terms/${term.id}`);
     await expect(page.getByTestId("term-status")).toHaveText(
-      "Opens on 20 Oct 2110, 9:00 AM for new students and 25 Oct 2110, 9:00 AM for existing students, closes 1 Dec 2110, 11:59 PM",
+      "Opens on 20 Sept 2110, 9:00 AM for new students and 28 Sept 2110, 9:00 AM for existing students, closes 1 Dec 2110, 11:59 PM",
     );
   });
 });
