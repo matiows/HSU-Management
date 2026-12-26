@@ -93,4 +93,4 @@ in. Every migration only adds, and goes to production as its ticket passes.
 Approved by the owner 26 Dec 2026, with the choices above and the new student
 sentences in tickets 01, 02 and 03. Ticket 01 done and reviewed
 ([PR #19](https://github.com/matiows/HSU-Management/pull/19), open until the slice
-is finished). Ticket 02 in progress.
+is finished), and ticket 02 too. Ticket 03 in progress.

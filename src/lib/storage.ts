@@ -2,6 +2,7 @@ import type { FileKind, StorageProvider } from "@prisma/client";
 import {
   extensionForReceiptMime,
   isHeicMime,
+  isReceiptTempPath,
   receiptFileName,
   receiptFinalPath,
 } from "@/lib/file-rules";
@@ -71,7 +72,7 @@ export type TempUploadUrl = {
 
 /** Short-lived signed upload URL into a `tmp/…` path (2 hours). */
 export async function createTempUploadUrl(tempPath: string): Promise<Result<TempUploadUrl>> {
-  if (!tempPath.startsWith("tmp/")) {
+  if (!isReceiptTempPath(tempPath)) {
     return fail("Temp uploads must use a path under tmp/.");
   }
   const ensured = await ensurePrivateBucket();
@@ -137,7 +138,7 @@ export type PromoteTempReceiptInput = {
 export async function promoteTempReceipt(
   input: PromoteTempReceiptInput,
 ): Promise<Result<StoredFileMetadata>> {
-  if (!input.tempPath.startsWith("tmp/")) {
+  if (!isReceiptTempPath(input.tempPath)) {
     return fail("Only temp paths under tmp/ can be promoted.");
   }
 

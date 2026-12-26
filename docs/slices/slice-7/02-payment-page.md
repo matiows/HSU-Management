@@ -1,5 +1,5 @@
 # 02: Payment page for students
-Status: done (branch slice-7-payments, commits 9675b72 to a0daf07; its migration is on the local database only)
+Status: done (branch slice-7-payments, commits 9675b72 to a0daf07; reviewed; its migration is on production)
 Blocked by: 01
 Type: AFK
 

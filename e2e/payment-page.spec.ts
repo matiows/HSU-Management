@@ -209,6 +209,17 @@ test.describe("the payment page", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
   });
+
+  for (const formName of ["new", "existing"] as const) {
+    test(`the ${formName} form's thank-you address stays a secret too`, async ({ page }) => {
+      const { registration } = await linkSent();
+      const response = (await page.goto(`/register/${formName}/thanks/${registration.editToken}`))!;
+      await expect(page.getByTestId("thanks-summary")).toBeVisible();
+      expect(response.headers()["cache-control"]).toMatch(/no-store|no-cache/);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
+    });
+  }
 });
 
 const claimBox = (page: Page) => page.getByTestId("scholarship-claim-list");

@@ -1,5 +1,5 @@
 # 03: Decline, and tell the student
-Status: todo
+Status: in progress
 Blocked by: 02
 Type: AFK
 
@@ -25,8 +25,8 @@ show the reason (owner, 26 Dec 2026).
 - [ ] The receipt page tells staff when a scholarship is still open: "Scholarship:
       applied, not decided yet" or "Scholarship: says they have one, not checked yet".
       Nothing for other students.
-- [ ] The new receipt is reviewed like the first; the earlier one, its reason and
-      date stay visible beside it.
+- [ ] The new receipt is reviewed like the first; beside it staff see the earlier one,
+      its reason and date.
 - [ ] Message 2 has the reason only when it is a ready one, in the message's language.
       With staff's own words it leaves out "ምክንያት፦ {reason}" · "Reason: {reason}", and
       the words appear nowhere in the message box.

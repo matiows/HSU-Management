@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createStaff, db, makeTerm, registerStudent, resetDatabase } from "./helpers";
+import { removeReceiptTempAction } from "@/app/(student)/register/shared/receipt-actions";
 import { createCourse } from "@/lib/courses";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { assertLocalSupabase } from "@/lib/local-only";
@@ -54,6 +55,31 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await resetDatabase();
+});
+
+describe("an address made up to reach another student's receipt", () => {
+  const stored = `HSU/test-${randomUUID()}/receipt/someone.jpg`;
+  const madeUp = `tmp/../${stored}`;
+  const files = () => createAdminClient().storage.from(storageBucket());
+
+  it("is refused for a receipt, an upload and Remove, and the stored receipt stays", async () => {
+    await putTempObject(stored, JPEG_BYTES, "image/jpeg");
+    const copied = await promoteTempReceipt({
+      tempPath: madeUp,
+      originalName: "receipt.jpg",
+      mimeType: "image/jpeg",
+      studentId: "nobody",
+      firstName: "Made",
+      lastName: "Up",
+      termLabel: "2026-2027: Fall 3 (11-12/2026)",
+      courseCode: "HMA-ETHM-501",
+    });
+    const upload = await createTempUploadUrl(madeUp);
+    const removed = await removeReceiptTempAction(madeUp);
+    expect([copied.ok, upload.ok, removed.ok]).toEqual([false, false, false]);
+    expect((await files().download(stored)).error).toBeNull();
+    await files().remove([stored]);
+  });
 });
 
 describe("private storage helpers (local only)", () => {
