@@ -745,7 +745,7 @@ const ROW_HAS_RECORDS = "That row has payments, scholarship or late-submission r
 /**
  * Teacher+ add a past course row: a term that has started + catalog course + result. If the course
  * isn't on a term that is not open, it's added to the term first (audited); on an open term it's
- * blocked.
+ * blocked. The result gets the same conflict check as any other saved result.
  */
 export async function addPastHistory(
   actorId: string,
@@ -811,6 +811,7 @@ export async function addPastHistory(
             paymentStatus: "NOT_SUBMITTED",
           },
         });
+        await syncResultConflictFlags(tx, { id: registration.id, studentId, term }, result, actor.value.id);
         return {
           before: null,
           after: {

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { laterRegistrationIdFromNote } from "@/lib/result-conflict-rules";
 import {
+  addPastHistory,
+  deleteStaffHistory,
   resolveResultConflict,
   saveStudentResults,
   setRegistrationResult,
@@ -264,5 +266,21 @@ describe("result conflict flags", () => {
     expect(saved).toEqual({ ok: true, value: { saved: 2 } });
     expect(await openFlags(first.id)).toHaveLength(1);
     expect(await openFlags(second.id)).toEqual([]);
+  });
+
+  it("Add past course history checks the result it saves against later terms", async () => {
+    const { teacher, student, bible, firstTerm, secondTerm, register } = await addedInTheWrongOrder("wo4");
+    const second = await register(secondTerm, "NEXT_COURSE", "2026-01-01");
+
+    const failed = await addPastHistory(teacher.id, student.id, { termId: firstTerm.id, courseId: bible.id, result: "FAILED" });
+    if (!failed.ok) throw new Error(failed.error);
+    const flags = await openFlags(failed.value.registrationId);
+    expect(flags.map((flag) => laterRegistrationIdFromNote(flag.note))).toEqual([second.id]);
+
+    // A result that fits the later course raises nothing.
+    await deleteStaffHistory(teacher.id, failed.value.registrationId);
+    const passed = await addPastHistory(teacher.id, student.id, { termId: firstTerm.id, courseId: bible.id, result: "PASSED" });
+    if (!passed.ok) throw new Error(passed.error);
+    expect(await db.staffFlag.count()).toBe(0);
   });
 });
