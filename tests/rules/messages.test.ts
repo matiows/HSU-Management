@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { am, amStaffMessages } from "@/i18n/am";
 import { en, enStaffMessages } from "@/i18n/en";
-import { DEFAULT_LANG, fillText, getMessages, getStaffMessages, otherLang, parseLang } from "@/i18n";
+import { DEFAULT_LANG, fillText, getMessages, otherLang, parseLang } from "@/i18n";
 
 function flatten(obj: object, prefix = ""): Record<string, unknown> {
   return Object.entries(obj).reduce<Record<string, unknown>>((acc, [key, value]) => {
@@ -45,7 +45,6 @@ describe("messages staff send to students", () => {
     const [amFlat, enFlat] = [flatten(amStaffMessages), flatten(enStaffMessages)];
     expect(Object.keys(amFlat).sort()).toEqual(Object.keys(enFlat).sort());
     for (const text of [...Object.values(amFlat), ...Object.values(enFlat)]) expect(String(text).trim()).not.toBe("");
-    expect([getStaffMessages("am"), getStaffMessages("en")]).toEqual([amStaffMessages, enStaffMessages]);
   });
 
   it("aren't part of the student text: student pages carry all of that in their page data", () => {

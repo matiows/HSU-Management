@@ -7,10 +7,9 @@ import { fullStudentName } from "@/lib/existing-student-rules";
 import { paymentPagePath } from "@/lib/paths";
 import { lockRegistration } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
+import { isMessageKind, messageTexts } from "@/lib/staff-message-texts";
 import {
-  isMessageKind,
   lastTold,
-  messageTexts,
   receiptMessageKind,
   type MessageAbout,
   type ReadyMessage,

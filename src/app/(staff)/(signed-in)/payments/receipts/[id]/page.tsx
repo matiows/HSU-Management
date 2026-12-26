@@ -8,12 +8,13 @@ import { StaffLink } from "@/components/staff-link";
 import { StudentMessageBox } from "@/components/student-message-box";
 import { buttonClass } from "@/components/styles";
 import { formatAddis } from "@/lib/catalog-rules";
-import { openScholarshipText, reasonText } from "@/lib/decline-rules";
+import { openScholarshipText } from "@/lib/decline-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
 import { bankText, RECEIPT_STATUS_LABELS, reviewedText } from "@/lib/payment-rules";
 import { getReceipt } from "@/lib/payments";
 import { canAccess } from "@/lib/permissions";
 import { siteAddress } from "@/lib/site-address";
+import { declineReasonOptions, reasonText } from "@/lib/staff-message-texts";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { alreadyToldText } from "@/lib/student-message-rules";
@@ -120,7 +121,7 @@ export default async function ReceiptPage({
                     {reason && <p className="whitespace-pre-line break-words">{reason}</p>}
                   </div>
                 ) : (
-                  <ReviewForm receiptId={receipt.id} amountDue={receipt.amountDue} />
+                  <ReviewForm receiptId={receipt.id} amountDue={receipt.amountDue} reasons={declineReasonOptions()} />
                 )}
                 {receipt.canGoBack && <BackToReviewButton receiptId={receipt.id} />}
                 {/* Also once it waits again: whoever reviews it next may have to tell them it was a mistake. */}

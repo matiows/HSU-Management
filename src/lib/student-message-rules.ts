@@ -1,31 +1,15 @@
-import { fillText, getStaffMessages, type Lang, type StaffMessages } from "@/i18n";
+import type { Lang } from "@/i18n";
+import type { StaffMessages } from "@/i18n/am";
 import { formatAddisDayMonth } from "@/lib/catalog-rules";
-import type { DeclineReason } from "@/lib/decline-rules";
 import type { ReviewedReceipt } from "@/lib/payment-rules";
 
 /**
  * Messages staff send to a student themselves, by copying the text or opening it in their email app
- * (Slice 7), and whether somebody did. The words are for students, so they live in `src/i18n`
- * (`amStaffMessages`); this fills them in. For staff pages only. Pure: safe in client components.
+ * (Slice 7), and whether somebody did. The texts are in `staff-message-texts.ts`. Pure: safe in
+ * client components.
  */
 
 export type StudentMessageKind = keyof StaffMessages["texts"];
-
-export function isMessageKind(kind: string): kind is StudentMessageKind {
-  return Object.hasOwn(getStaffMessages("en").texts, kind);
-}
-
-export type MessageFacts = {
-  name: string;
-  courseNameAm: string;
-  courseNameEn: string;
-  termLabel: string;
-  amountDue: number;
-  /** The student's payment page, as a full address. */
-  link: string;
-  /** `paymentDeclined` only: a ready reason, or null when staff wrote their own words, which are never sent. */
-  reason: DeclineReason | null;
-};
 
 export type MessageText = { subject: string; body: string };
 
@@ -46,24 +30,6 @@ export type ReadyMessage = {
   /** The last time somebody took this message to send it. */
   told: Told | null;
 };
-
-export function messageTexts(kind: StudentMessageKind, facts: MessageFacts): Record<Lang, MessageText> {
-  const text = (lang: Lang): MessageText => {
-    const { subject, texts, reasonSentence, declineReasons } = getStaffMessages(lang);
-    return {
-      subject,
-      body: fillText(facts.reason ? texts[kind] : texts[kind].replace(` ${reasonSentence}`, ""), {
-        name: facts.name,
-        course: lang === "am" ? facts.courseNameAm : facts.courseNameEn,
-        term: facts.termLabel,
-        amount: facts.amountDue.toLocaleString("en-US"),
-        link: facts.link,
-        ...(facts.reason && { reason: declineReasons[facts.reason] }),
-      }),
-    };
-  };
-  return { am: text("am"), en: text("en") };
-}
 
 // ---------- Which message a reviewed receipt offers ----------
 
@@ -95,8 +61,10 @@ export function lastTold(
     .reduce<Told | null>((last, told) => (last && last.at >= told.at ? last : told), null);
 }
 
+export const NOT_TOLD = "Not told yet";
+
 export function toldText(told: Told | null): string {
-  return told ? `Message: ${formatAddisDayMonth(told.at)} by ${told.by}` : "Not told yet";
+  return told ? `Message: ${formatAddisDayMonth(told.at)} by ${told.by}` : NOT_TOLD;
 }
 
 /**

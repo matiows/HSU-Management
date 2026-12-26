@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { amStaffMessages } from "@/i18n/am";
 import {
-  DECLINE_REASONS,
   OWN_WORDS,
   OWN_WORDS_MAX,
+  READY_REASONS,
   openScholarshipText,
   parseDeclineReason,
   readyReason,
-  reasonText,
 } from "@/lib/decline-rules";
+import { declineReasonOptions, reasonText } from "@/lib/staff-message-texts";
 
 /** Slice 7 ticket 03: why a receipt is declined, in words for staff. */
 
 describe("the reason for a decline", () => {
   it("staff choose from the four ready ones, in the approved order", () => {
-    expect(DECLINE_REASONS.map(({ value, label }) => [value, label])).toEqual([
+    expect([...READY_REASONS].sort()).toEqual(Object.keys(amStaffMessages.declineReasons).sort());
+    expect(declineReasonOptions().map(({ value, label }) => [value, label])).toEqual([
       ["lessThanFee", "The amount is less than the fee. Pay the rest and upload that receipt."],
       ["unreadable", "The receipt can't be read clearly."],
       ["notAReceipt", "The file isn't a payment receipt."],

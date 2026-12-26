@@ -4,19 +4,27 @@ import { useId, useRef, useState, useTransition } from "react";
 import { useShowMessage } from "@/components/action-messages";
 import { Dialog, Field, FieldErrorText, fieldErrorProps } from "@/components/form-parts";
 import { buttonClass, textareaClass } from "@/components/styles";
-import { DECLINE_REASONS, OWN_WORDS, OWN_WORDS_MAX, parseDeclineReason } from "@/lib/decline-rules";
+import { OWN_WORDS, OWN_WORDS_MAX, parseDeclineReason } from "@/lib/decline-rules";
+import type { ReasonOption } from "@/lib/staff-message-texts";
 import { declineReceiptAction, type ReviewThen } from "../../actions";
 import { ReviewCountdown, useReceiptGate } from "./receipt-gate";
 
 const LABELS: Record<ReviewThen, string> = { stay: "Decline", next: "Decline & next" };
-const CHOICES = [...DECLINE_REASONS, { value: OWN_WORDS, label: "Another reason" }];
 
 /**
  * Decline, or decline and go on: both ask for the reason in a popup. Closing it keeps what was
  * picked and typed. A server refusal (someone reviewed it meanwhile) closes it too and shows in the
  * page's "receipt" slot, where the receipt's new state is.
  */
-export function DeclineButtons({ receiptId, amountDue }: { receiptId: string; amountDue: number }) {
+export function DeclineButtons({
+  receiptId,
+  amountDue,
+  reasons,
+}: {
+  receiptId: string;
+  amountDue: number;
+  reasons: ReasonOption[];
+}) {
   const show = useShowMessage();
   const off = !useReceiptGate().wait.ready;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -66,7 +74,7 @@ export function DeclineButtons({ receiptId, amountDue }: { receiptId: string; am
           <legend className="pb-1 text-muted">
             Pick a reason. The student&apos;s pages never show it; a ready reason goes into the message you send them.
           </legend>
-          {CHOICES.map(({ value, label }) => (
+          {[...reasons, { value: OWN_WORDS, label: "Another reason" }].map(({ value, label }) => (
             <label key={value} className="flex min-h-8 cursor-pointer items-start gap-2 py-1.5">
               <input
                 type="radio"

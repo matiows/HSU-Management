@@ -1,5 +1,5 @@
 import { formatAddis } from "@/lib/catalog-rules";
-import { reasonText } from "@/lib/decline-rules";
+import { reasonText } from "@/lib/staff-message-texts";
 
 export const STUDENT_HISTORY_PAGE_SIZE = 20;
 

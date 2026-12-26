@@ -224,9 +224,9 @@ export const am = {
 export type Messages = typeof am;
 
 /**
- * What staff send to a student by email, Telegram or SMS (`student-message-rules.ts` fills it in).
+ * What staff send to a student by email, Telegram or SMS (`staff-message-texts.ts` fills it in).
  * Not part of `am`: a student page carries every text of `am` in its page data, and the reasons for
- * a decline must never be there.
+ * a decline must never be there. Only for the server: use it through `staff-message-texts.ts`.
  */
 export const amStaffMessages = {
   subject: "የኮርስ ክፍያ · St. Philip College",

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { isMessageKind, messageTexts } from "@/lib/staff-message-texts";
 import {
   alreadyToldText,
-  isMessageKind,
   lastTold,
   mailtoHref,
-  messageTexts,
   receiptMessageKind,
   receiptToldText,
   toldText,
