@@ -1269,6 +1269,14 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
    continue your registration, pay {amount} birr and upload a receipt screenshot
    with this link: {link} If you think this is a mistake, contact us."
 
+5. Enrolled on HSU (approved by the owner, 26 Dec 2026): "ሰላም {name}፣ ለ{course} ({term})
+   በHSU ተመዝግበዋል። ኮርሱ በ{date} ይጀምራል። ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦
+   https://learn.holysophia.net" · "Hello {name}, you're enrolled in {course} ({term}) on
+   HSU. The course starts on {date}. Sign in here to find it:
+   https://learn.holysophia.net" (Without the date sentence once the term has started.)
+   For students new to HSU it also says that HSU emails them their username and a link to
+   create a password, so they should check their email (owner; wording to be approved).
+
 Ready reasons for a decline (staff can also write their own):
 
 - "የተከፈለው መጠን ከኮርሱ ክፍያ ያነሰ ነው። የቀረውን ከፍለው የዚያን ደረሰኝ ይጫኑ።" · "The amount is
