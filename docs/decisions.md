@@ -1213,6 +1213,26 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   as it did before.
 - **Teachers** see the payment state on the student page, but not the receipt.
 
+**Set while building ticket 02** (26 Dec 2026, for the owner to confirm)
+
+- **"Mark as checked" is refused for a claim without a receipt**, also on the
+  server: it would close the box while the registration stays on hold for ever.
+- **The message appears at the top of the student's page** after "Send payment
+  link" and stays through a reload. Once the Admin leaves the page, no
+  button opens it again until "Not paid" is built (ticket 05). Each language keeps its own
+  edits; a reload starts from the ready text.
+- **A registration covered by a scholarship** (not possible before Slice 8): the
+  payment page takes no receipt and says only "Your registration was received. A
+  short summary is below." It never mentions a scholarship or a payment.
+- **After the link was sent**, the student's thank-you page no longer says "We'll
+  check your scholarship", also not once the receipt is approved: the claim was
+  answered.
+- **The student's 48-hour edit link keeps working** while the payment link is out.
+  A changed term shows on the payment page with its amount. If a receipt came in
+  meanwhile, a second one from the edit form is refused with "That choice is no
+  longer available. Please choose again." (the closest approved text).
+- **Links in messages** always use the live address, also from a preview.
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026)
 
 1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·
