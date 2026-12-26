@@ -33,6 +33,7 @@ export default async function NewFormThanksPage({
         contacts={view.contacts}
         eligibleTerms={view.eligibleTerms}
         currentTermId={view.currentTermId}
+        termCourseId={view.termCourseId}
       />
     );
   }
@@ -48,6 +49,7 @@ export default async function NewFormThanksPage({
       contacts={view.contacts}
       eligibleTerms={[]}
       currentTermId=""
+      termCourseId=""
     />
   );
 }

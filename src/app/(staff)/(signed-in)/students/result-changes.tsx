@@ -7,7 +7,10 @@ import { COURSE_RESULT_OPTIONS } from "@/lib/student-directory-rules";
 import { saveResultsAction, type FormState } from "./actions";
 
 /** A Course history row as saved. */
-export type SavedResult = { id: string; result: string; courseNameEn: string; termLabel: string };
+export type SavedResult = { id: string; termCourseId: string; result: string; courseNameEn: string; termLabel: string };
+
+/** What a pick belongs to: once staff change a row's course or term, a result picked for the old one is dropped. */
+const pickKey = ({ id, termCourseId }: SavedResult) => `${id}:${termCourseId}`;
 
 type ResultChanges = {
   /** The result each row shows: the one picked, or else the saved one. */
@@ -50,16 +53,18 @@ export function ResultChangesProvider({
   // someone else isn't undone by it.
   useEffect(() => {
     setPicked((current) =>
-      Object.fromEntries(rows.filter((row) => (current[row.id] ?? row.result) !== row.result).map((row) => [row.id, current[row.id]])),
+      Object.fromEntries(
+        rows.map((row) => [pickKey(row), current[pickKey(row)] ?? row.result]).filter(([, result], index) => result !== rows[index].result),
+      ),
     );
   }, [rows]);
 
-  const shown = (row: SavedResult) => picked[row.id] ?? row.result;
+  const shown = (row: SavedResult) => picked[pickKey(row)] ?? row.result;
   const changes = rows.filter((row) => shown(row) !== row.result).map((row) => ({ ...row, next: shown(row) }));
 
   function pick(row: SavedResult, result: string) {
     onChange();
-    setPicked((current) => ({ ...current, [row.id]: result }));
+    setPicked((current) => ({ ...current, [pickKey(row)]: result }));
   }
 
   return (
@@ -78,6 +83,7 @@ export function SaveResultsForm() {
       {changes.map((change) => (
         <span key={change.id} hidden>
           <input type="hidden" name="registrationId" value={change.id} />
+          <input type="hidden" name="termCourseId" value={change.termCourseId} />
           <input type="hidden" name="result" value={change.next} />
         </span>
       ))}

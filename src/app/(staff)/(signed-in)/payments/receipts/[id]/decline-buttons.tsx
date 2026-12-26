@@ -7,7 +7,7 @@ import { Dialog, Field, FieldErrorText, fieldErrorProps } from "@/components/for
 import { buttonClass, textareaClass } from "@/components/styles";
 import { OWN_WORDS, OWN_WORDS_MAX, parseDeclineReason } from "@/lib/decline-rules";
 import type { ReasonOption } from "@/lib/staff-message-texts";
-import { declineReceiptAction, type ReviewState, type ReviewThen } from "../../actions";
+import { declineReceiptAction, type ReviewSeen, type ReviewState, type ReviewThen } from "../../actions";
 import { ReviewCountdown, useReceiptGate } from "./receipt-gate";
 
 const LABELS: Record<ReviewThen, string> = { stay: "Decline", next: "Decline & next" };
@@ -19,11 +19,11 @@ const LABELS: Record<ReviewThen, string> = { stay: "Decline", next: "Decline & n
  */
 export function DeclineButtons({
   receiptId,
-  amountDue,
+  seen,
   reasons,
 }: {
   receiptId: string;
-  amountDue: number;
+  seen: ReviewSeen;
   reasons: ReasonOption[];
 }) {
   const show = useShowMessage();
@@ -49,7 +49,7 @@ export function DeclineButtons({
     startTransition(async () => {
       let result: ReviewState;
       try {
-        result = await declineReceiptAction(receiptId, { amountDue, reason, ownWords, then });
+        result = await declineReceiptAction(receiptId, { ...seen, reason, ownWords, then });
       } catch (failure) {
         unstable_rethrow(failure); // going on to the next receipt arrives here too, as a redirect
         return setError("Nothing was saved. Check your connection and try again.");

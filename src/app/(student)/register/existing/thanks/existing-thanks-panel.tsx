@@ -198,6 +198,7 @@ function EditableBlock({
       const result = await editExistingThanksAction(token, {
         termId: term ? termId : edit.termId,
         courseId: term && courseId ? courseId : edit.courseId,
+        seenTermCourseId: edit.termCourseId,
         hasScholarship,
         bankAccountId: needsReceipt ? bankAccountId || null : null,
         tempReceiptPath: needsReceipt ? receipt.tempPath : null,
@@ -205,7 +206,7 @@ function EditableBlock({
         receiptMimeType: needsReceipt ? receipt.receiptMimeType : null,
       });
       if (!result.ok) {
-        if (result.code === "EXPIRED" || RECEIPT_CHANGED.includes(result.code)) {
+        if (result.code === "EXPIRED" || CHANGED_MEANWHILE.includes(result.code)) {
           // The form goes or starts over from what is saved: the page shows the error instead.
           onNotice({ type: "error", text: editError(result.code, result.error, t), testId: "edit-error" });
           router.refresh();
@@ -225,13 +226,13 @@ function EditableBlock({
   function confirmCancel() {
     onNotice(null);
     startTransition(async () => {
-      const result = await cancelExistingThanksAction(token);
+      const result = await cancelExistingThanksAction(token, edit.termCourseId);
       cancelDialog.current?.close();
       if (!result.ok) {
         // Shown beside Cancel registration (it used to go to the edit form, hidden while that was closed).
         onNotice({
           type: "error",
-          text: result.code === "EXPIRED" ? existing.thanks.expired : copy.missing,
+          text: result.code === "MISSING" ? copy.missing : editError(result.code, result.error, t),
           testId: "cancel-error",
         });
         router.refresh();
@@ -367,12 +368,12 @@ function EditableBlock({
   );
 }
 
-/** The receipt changed while they were editing: sent in another tab, or just declined. */
-const RECEIPT_CHANGED: readonly ExistingEditErrorCode[] = ["RECEIPT_SENT", "RECEIPT_DECLINED"];
+/** Changed while they were editing: the receipt was sent in another tab or just declined, or staff changed the course or term. */
+const CHANGED_MEANWHILE: readonly ExistingEditErrorCode[] = ["RECEIPT_SENT", "RECEIPT_DECLINED", "MOVED"];
 
 function editError(code: ExistingEditErrorCode, error: string, t: Messages): string {
   if (code === "EXPIRED") return t.existingForm.thanks.expired;
-  if (code.startsWith("INELIGIBLE") || RECEIPT_CHANGED.includes(code)) return t.existingForm.errors.choiceChanged;
+  if (code.startsWith("INELIGIBLE") || CHANGED_MEANWHILE.includes(code)) return t.existingForm.errors.choiceChanged;
   if (error === "RECEIPT_REQUIRED") return t.existingForm.thanks.untickNeedsReceipt;
   return t.newForm.errors.generic;
 }

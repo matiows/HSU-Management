@@ -5,7 +5,7 @@ import { useShowMessage } from "@/components/action-messages";
 import { FormActions, SubmitButton } from "@/components/form-parts";
 import { buttonClass } from "@/components/styles";
 import type { ReasonOption } from "@/lib/staff-message-texts";
-import { approveReceiptAction, backToReviewAction, type ReviewState } from "../../actions";
+import { approveReceiptAction, backToReviewAction, type ReviewSeen, type ReviewState } from "../../actions";
 import { DeclineButtons } from "./decline-buttons";
 import { ReviewCountdown, ReviewHint, useReceiptGate } from "./receipt-gate";
 
@@ -19,11 +19,11 @@ const offClass = "disabled:pointer-events-none";
  */
 export function ReviewForm({
   receiptId,
-  amountDue,
+  seen,
   reasons,
 }: {
   receiptId: string;
-  amountDue: number;
+  seen: ReviewSeen;
   /** The ready reasons for a decline: props, because their words stay on the server. */
   reasons: ReasonOption[];
 }) {
@@ -38,8 +38,8 @@ export function ReviewForm({
   return (
     <div className="space-y-2" data-testid="review-form">
       <form action={action}>
-        {/* What the reviewer compared the receipt with; a review is refused if it changed since. */}
-        <input type="hidden" name="amountDue" value={amountDue} />
+        <input type="hidden" name="amountDue" value={seen.amountDue} />
+        <input type="hidden" name="termCourseId" value={seen.termCourseId} />
         <FormActions>
           <SubmitButton name="then" value="stay" pendingText="Approving…" disabled={off} className={offClass}>
             Approve
@@ -51,7 +51,7 @@ export function ReviewForm({
           </SubmitButton>
         </FormActions>
       </form>
-      <DeclineButtons receiptId={receiptId} amountDue={amountDue} reasons={reasons} />
+      <DeclineButtons receiptId={receiptId} seen={seen} reasons={reasons} />
       <ReviewHint />
     </div>
   );

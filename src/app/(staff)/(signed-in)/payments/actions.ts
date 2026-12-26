@@ -15,18 +15,24 @@ export type ReviewState = { error?: string; message?: string } | undefined;
 /** After a review: stay on the receipt, or open the next waiting one (the list once there is none). */
 export type ReviewThen = "stay" | "next";
 
+/** What the reviewer compared the receipt with; a review is refused if it changed since. */
+export type ReviewSeen = { amountDue: number; termCourseId: string };
+
 export async function approveReceiptAction(receiptId: string, _state: ReviewState, formData: FormData): Promise<ReviewState> {
   const amountDue = Number.parseInt(String(formData.get("amountDue")), 10) || 0;
+  const termCourseId = String(formData.get("termCourseId"));
   const then = formData.get("then") === "next" ? "next" : "stay";
-  return review(receiptId, "approved", then, (staffId) => approveReceipt(staffId, receiptId, amountDue));
+  return review(receiptId, "approved", then, (staffId) => approveReceipt(staffId, receiptId, amountDue, undefined, termCourseId));
 }
 
 export async function declineReceiptAction(
   receiptId: string,
-  { amountDue, reason, ownWords, then }: DeclineInput & { amountDue: number; then: ReviewThen },
+  { amountDue, termCourseId, reason, ownWords, then }: DeclineInput & ReviewSeen & { then: ReviewThen },
 ): Promise<ReviewState> {
   const input = { reason: String(reason), ownWords: String(ownWords) };
-  return review(receiptId, "declined", then, (staffId) => declineReceipt(staffId, receiptId, Number(amountDue) || 0, input));
+  return review(receiptId, "declined", then, (staffId) =>
+    declineReceipt(staffId, receiptId, Number(amountDue) || 0, input, undefined, String(termCourseId)),
+  );
 }
 
 export async function backToReviewAction(receiptId: string): Promise<ReviewState> {

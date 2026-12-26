@@ -50,6 +50,7 @@ export function ThanksPanel({
   contacts,
   eligibleTerms,
   currentTermId,
+  termCourseId,
 }: {
   lang: Lang;
   t: Messages;
@@ -63,6 +64,8 @@ export function ThanksPanel({
   contacts: SupportContactValues;
   eligibleTerms: ThanksTerm[];
   currentTermId: string;
+  /** Goes back with an edit or a cancel: refused when staff changed the course or term since. */
+  termCourseId: string;
 }) {
   const copy = t.newForm.thanks;
   const courseName = summary ? (lang === "am" ? summary.courseNameAm : summary.courseNameEn) : "";
@@ -122,6 +125,7 @@ export function ThanksPanel({
           summary={summary}
           eligibleTerms={eligibleTerms}
           currentTermId={currentTermId}
+          termCourseId={termCourseId}
           notice={notice}
           onNotice={setNotice}
           onCancelled={() => setJustCancelled(true)}
@@ -139,6 +143,7 @@ function EditableBlock({
   summary,
   eligibleTerms,
   currentTermId,
+  termCourseId,
   notice,
   onNotice,
   onCancelled,
@@ -148,6 +153,7 @@ function EditableBlock({
   summary: ThanksSummary;
   eligibleTerms: ThanksTerm[];
   currentTermId: string;
+  termCourseId: string;
   notice: ThanksNotice | null;
   onNotice: (notice: ThanksNotice | null) => void;
   onCancelled: () => void;
@@ -161,7 +167,10 @@ function EditableBlock({
   const [lastName, setLastName] = useState(summary.lastName);
   const [phone, setPhone] = useState(summary.phone);
   const [email, setEmail] = useState(summary.email);
-  const [termId, setTermId] = useState(currentTermId);
+  // A term picked before staff changed the registration was picked over something else: it's dropped.
+  const [picked, setPicked] = useState({ termId: currentTermId, over: termCourseId });
+  const termId = picked.over === termCourseId ? picked.termId : currentTermId;
+  const setTermId = (id: string) => setPicked({ termId: id, over: termCourseId });
   const [fieldErrors, setFieldErrors] = useState<BasicInfoField[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -210,6 +219,7 @@ function EditableBlock({
         phone,
         email,
         termId: eligibleTerms.some((term) => term.id === termId) ? termId : currentTermId,
+        seenTermCourseId: termCourseId,
       });
       if (!result.ok) {
         if (result.code === "EXPIRED") {
@@ -219,6 +229,8 @@ function EditableBlock({
           return;
         }
         setError(newFormErrorText(result, t));
+        // The page and the form show what it is now, and keep what was typed.
+        if (result.code === "MOVED") router.refresh();
         return;
       }
       setEditing(false);
@@ -230,7 +242,7 @@ function EditableBlock({
   function confirmCancel() {
     onNotice(null);
     startTransition(async () => {
-      const result = await cancelThanksAction(token);
+      const result = await cancelThanksAction(token, termCourseId);
       cancelDialog.current?.close();
       if (!result.ok) {
         onNotice({ type: "error", text: newFormErrorText(result, t), testId: "cancel-error" });

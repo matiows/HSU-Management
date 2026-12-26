@@ -12,6 +12,7 @@ export async function editExistingThanksAction(token: string, input: ExistingEdi
   return editExistingFormByToken(String(token ?? ""), {
     termId: String(input.termId ?? ""),
     courseId: String(input.courseId ?? ""),
+    seenTermCourseId: String(input.seenTermCourseId ?? ""),
     hasScholarship: Boolean(input.hasScholarship),
     bankAccountId: input.bankAccountId ?? null,
     tempReceiptPath: input.tempReceiptPath ?? null,
@@ -20,6 +21,6 @@ export async function editExistingThanksAction(token: string, input: ExistingEdi
   });
 }
 
-export async function cancelExistingThanksAction(token: string): Promise<ExistingCancelResult> {
-  return cancelExistingFormByToken(String(token ?? ""));
+export async function cancelExistingThanksAction(token: string, seenTermCourseId: string): Promise<ExistingCancelResult> {
+  return cancelExistingFormByToken(String(token ?? ""), undefined, String(seenTermCourseId ?? ""));
 }

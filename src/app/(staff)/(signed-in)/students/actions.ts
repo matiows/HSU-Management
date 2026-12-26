@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { NO_ACCESS } from "@/lib/auth-messages";
-import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
+import { changeCourse, type ChangeInput } from "@/lib/course-change";
+import { canAccess, canChangeCourse, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
 import { sendPaymentLink } from "@/lib/payment-link";
 import { requireStaff } from "@/lib/staff-session";
 import {
@@ -57,18 +58,43 @@ export async function setStatusAction(
   return { message: "Status updated." };
 }
 
-/** Course history → Save results: `registrationId` and `result` come in pairs, one per changed row. */
+/** Changes the course or term of a registration, on what the popup said (`ChangeInput`). */
+export async function changeCourseAction(registrationId: string, { termCourseId, amountDue, seen }: ChangeInput): Promise<FormState> {
+  const staff = await requireStaff();
+  if (!canChangeCourse(staff.role)) return { error: NO_ACCESS };
+  const result = await changeCourse(staff.id, String(registrationId), {
+    termCourseId: String(termCourseId),
+    amountDue: Number(amountDue),
+    seen: {
+      termCourseId: String(seen.termCourseId),
+      enrolled: Boolean(seen.enrolled),
+      paid: Boolean(seen.paid),
+      amountDue: Number(seen.amountDue),
+    },
+  });
+  // Also when refused: the registration isn't as the page showed it.
+  for (const section of ["/students", "/payments", "/enrollment"]) revalidatePath(section, "layout");
+  if (!result.ok) return { error: result.error };
+  const { courseNameEn, termLabel, tickRemoved } = result.value;
+  const enrolled = tickRemoved ? " The student is in “Not enrolled” again. Take them out of the old course on HSU." : "";
+  return { message: `Changed to ${courseNameEn} · ${termLabel}.${enrolled}` };
+}
+
+/** Course history → Save results: `registrationId`, `termCourseId` and `result`, once per changed row. */
 export async function saveResultsAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireResultsEditor();
   if (!actor) return { error: NO_ACCESS };
   const results = formData.getAll("result").map(String);
+  const termCourseIds = formData.getAll("termCourseId").map(String);
   const changes = formData.getAll("registrationId").map((id, index) => ({
     registrationId: String(id),
+    termCourseId: termCourseIds[index] ?? "",
     result: results[index] ?? "",
   }));
   const result = await saveStudentResults(actor.id, studentId, changes);
-  if (!result.ok) return { error: result.error };
+  // Also when refused: a row is gone or for another course.
   refreshStudent(studentId);
+  if (!result.ok) return { error: result.error };
   const { saved } = result.value;
   return { message: `${saved} result${saved === 1 ? "" : "s"} saved.` };
 }

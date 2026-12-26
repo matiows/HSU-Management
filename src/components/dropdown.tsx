@@ -14,6 +14,7 @@ export type DropdownOption = { value: string; label: string; note?: string; disa
 
 // The staff box with less padding on the sides (padding classes can't be overridden by adding another).
 const COMPACT_BOX = inputClass.replace("px-2.5", "tabular px-2");
+const WRAPPING_BOX = `h-auto min-h-8 py-1.5 ${inputClass.replace("h-8 ", "")}`;
 
 function OptionText({ label, note }: DropdownOption) {
   if (!note) return label;
@@ -44,6 +45,8 @@ function enterValue(input: HTMLInputElement, value: string) {
  * Student pages use `size="student"` (bigger text and rows, long text wraps
  * instead of being cut off) and pass their own message as `error`.
  *
+ * Staff pages do the same with `wrap`, needed for a `note`.
+ *
  * `compact` boxes (date and time parts) have less padding so short choices
  * such as "Sep" or "PM" fit in a narrow box; `invalid` + `describedBy` mark a
  * box wrong when the message is shown by the control around it.
@@ -63,6 +66,7 @@ export function Dropdown({
   error,
   disabled = false,
   compact = false,
+  wrap = false,
   invalid = false,
   describedBy,
   onInvalid,
@@ -87,6 +91,7 @@ export function Dropdown({
   error?: string | null;
   disabled?: boolean;
   compact?: boolean;
+  wrap?: boolean;
   invalid?: boolean;
   /** The id of a message shown outside the dropdown, e.g. under a whole date. */
   describedBy?: string;
@@ -177,9 +182,9 @@ export function Dropdown({
           data-testid={testId}
           data-dropdown={name}
           data-value={current}
-          className={`${student ? `${studentInputClass} py-2 sm:py-1.5` : compact ? COMPACT_BOX : inputClass} flex items-center justify-between text-left aria-[invalid=true]:border-danger data-[popup-open]:border-brand ${compact ? "gap-1" : "gap-2"}`}
+          className={`${student ? `${studentInputClass} py-2 sm:py-1.5` : compact ? COMPACT_BOX : wrap ? WRAPPING_BOX : inputClass} flex items-center justify-between text-left aria-[invalid=true]:border-danger data-[popup-open]:border-brand ${compact ? "gap-1" : "gap-2"}`}
         >
-          <span className={`min-w-0 ${student ? "break-words" : "truncate"} ${chosen ? "" : "text-faint"}`}>{chosen ? <OptionText {...chosen} /> : placeholder}</span>
+          <span className={`min-w-0 ${student || wrap ? "break-words" : "truncate"} ${chosen ? "" : "text-faint"}`}>{chosen ? <OptionText {...chosen} /> : placeholder}</span>
           {/* The icon has empty space inside it; pulling it out lines the arrow up with the padding. */}
           <ChevronDown aria-hidden className="-mr-1 size-4 shrink-0 text-muted" />
         </Select.Trigger>

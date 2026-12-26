@@ -132,7 +132,11 @@ export default async function ReceiptPage({
                     {reason && <p className="whitespace-pre-line break-words">{reason}</p>}
                   </div>
                 ) : (
-                  <ReviewForm receiptId={receipt.id} amountDue={receipt.amountDue} reasons={declineReasonOptions()} />
+                  <ReviewForm
+                    receiptId={receipt.id}
+                    seen={{ amountDue: receipt.amountDue, termCourseId: receipt.termCourseId }}
+                    reasons={declineReasonOptions()}
+                  />
                 )}
                 {receipt.canGoBack && <BackToReviewButton receiptId={receipt.id} />}
                 {review && undo && (

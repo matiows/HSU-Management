@@ -6,6 +6,7 @@ import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-head
 import { PaymentBadge } from "@/components/payment-badge";
 import { StaffLink } from "@/components/staff-link";
 import { StudentMessageBox } from "@/components/student-message-box";
+import { courseChangeOffers } from "@/lib/course-change";
 import { enrollmentMessage } from "@/lib/enrollment";
 import {
   canAccess,
@@ -26,6 +27,7 @@ import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/stude
 import { getStudentPage, listStudentChangeHistory, pastHistoryOptions } from "@/lib/students";
 import { CancelRegistration } from "../../cancel-registration";
 import { ArriveHere } from "../arrive-here";
+import { ChangeCourse } from "../change-course";
 import { ChangeHistoryPanel } from "../change-history";
 import { EnrollmentButton } from "../enrollment-button";
 import { HistoryRow, ResultChangedNote, ResultChangesProvider, ResultPicker, SaveResultsForm } from "../result-changes";
@@ -114,9 +116,10 @@ export default async function StudentPage({
   const canMark = canMarkEnrolled(staff.role);
   const canCancel = canCancelRegistration(staff.role);
   const [{ id }, { message: messageFor, enrolled: enrolledFor, cancelled: cancelledFor }] = await Promise.all([params, searchParams]);
-  const [student, changeHistory, cancelMessage] = await Promise.all([
+  const [student, changeHistory, courseChanges, cancelMessage] = await Promise.all([
     getStudentPage(id, { withDelete: canDeleteStudent(staff.role) }),
     listStudentChangeHistory(id, 1),
+    courseChangeOffers(staff.id, id),
     cancelledFor ? cancelledMessage(staff.id, cancelledFor, id) : null,
   ]);
 
@@ -132,7 +135,8 @@ export default async function StudentPage({
     );
   }
 
-  const { profile, history, conflicts, scholarshipClaims } = student;
+  const { profile, conflicts, scholarshipClaims } = student;
+  const history = student.history.map((row) => ({ ...row, courseChange: courseChanges.get(row.id) }));
   const linkSentFor = history.find((row) => row.id === messageFor)?.id;
   const linkMessage =
     linkSentFor && canResolveClaims ? await paymentLinkMessage(staff.id, linkSentFor, await siteAddress()) : null;
@@ -384,6 +388,7 @@ export default async function StudentPage({
                               Open receipt
                             </StaffLink>
                           ) : null}
+                          {row.courseChange ? <ChangeCourse offer={row.courseChange} studentName={student.name} /> : null}
                           {canCancel && row.cancel ? <CancelRegistration offer={row.cancel} studentName={student.name} slot="history" /> : null}
                         </div>
                       ) : null}
