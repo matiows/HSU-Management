@@ -1177,7 +1177,9 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   payment state beside each name, and an "Enrolled on HSU" tick (several at
   once). Staff can and should enroll and tick students who haven't paid yet,
   because payment may take time. The site only stores the tick; nothing changes
-  on HSU.
+  on HSU. It has its own page in the menu, "HSU enrollment", not a filter in the
+  Student directory. Once a student is ticked, staff get a ready message to tell
+  them.
 - **Cancelling a student who is enrolled on HSU** (never paid): allowed, with a
   warning: "This student is enrolled on HSU. Remove them there too." Refused
   only when the course already has a pass or fail, because cancelling would
