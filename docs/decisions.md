@@ -37,15 +37,15 @@ ask, don't assume. When a new decision is made, add it here.
 ### Terms (Slice 2)
 
 > **Term dates slice** (owner, 19 Dec 2026): picking the year and term instead
-> of pasting the label, and required dates, are built (ticket 01, 26 Dec 2026);
-> see **Term dates and order** at the end of this file. The list order below
-> still changes with ticket 02.
+> of pasting the label, and required dates, are built (ticket 01, 26 Dec 2026),
+> and so is the order of terms (ticket 02); see **Term dates and order** at the
+> end of this file.
 
 - The Admin picks the academic year and the term and enters both dates; the
   site writes the label. Replaces pasting the label from Populi and optional
   dates.
-- List order (changed in the UI/UX pass, 19 Dec 2026): open terms first, then
-  scheduled ones, then the rest; each group newest first by start date.
+- List order (Term dates ticket 02, replaces the UI/UX pass order): open →
+  current → upcoming (soonest first) → past (newest first).
 - Editable and deletable until the first student registers. After that the
   year and term (so the label) are locked and the term can't be deleted;
   dates, fee and adding courses stay editable, and a course with registrations
@@ -343,12 +343,10 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 
 **Feedback (optional step 2)**
 
-> **Changing in the Term dates slice** (owner, 26 Dec 2026; not built yet): only
-> about a term that has already started. See **Term dates and order**.
-
-- Shown whenever the student has a previous registration, whatever its
-  result. "How was {course}?" 1–5 rating + "Anything we could improve?" (max
-  1000 characters). Both optional; Skip moves on.
+- Shown whenever the student has a registration in a term that has already
+  started (Term dates ticket 02), whatever its result; about the newest such
+  term. None: no feedback step. "How was {course}?" 1–5 rating + "Anything we
+  could improve?" (max 1000 characters). Both optional; Skip moves on.
 - Staff read it on the student page, on the course-history row it is about.
   Stored with the new registration; cancelling the registration deletes it.
   A staff feedback list / report is after V1.
@@ -364,9 +362,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   order among all they have taken, whichever term it was in. Retaking an
   earlier course never moves a student back, and missing term dates don't
   matter.
-- "Latest" registration (used for the feedback question) = newest term by
-  start date (terms without one: by academic year, then season number, then
-  when the term was added).
+- "Latest" registration = newest term by start date. The feedback question
+  counts only terms that have started; the course cards count upcoming terms
+  too.
 - Cards (a single card is preselected; with several the student taps one):
   - The next course after the furthest one (catalog order), whatever the
     furthest one's result.
@@ -631,7 +629,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   Each row opens the student page. Name: title (when set) + first / middle /
   last. Empty latest course cell: "No course yet". Filled cell: English course
   name · term label · result (Not set / Passed / Failed). Latest registration
-  for that cell is the one with the newest of its createdAt / updatedAt.
+  for that cell is the one in the newest term, by start date (Term dates
+  ticket 02; it was the last one added or edited).
 
 - Batch pass/fail: available only when **both** course and term filters are
   set. Checkboxes on the list; "select all" means the current page only.
@@ -648,16 +647,18 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Student status: all six values (active, graduated, not active, withdrawal
   submitted, prospective, deferred). Teacher+ change with a confirm. One
   student at a time.
-- Course history: newest first. Each row shows term, course, result, and
-  registration choice (new / next / retake / …). Payment and scholarship
+- Course history: newest term first, by start date (Term dates ticket 02).
+  Editing a result doesn't move its row. Each row shows term, course, result,
+  and registration choice (new / next / retake / …). Payment and scholarship
   details wait for Slices 7–8.
 - Pass/fail on a history row: Teacher+ choose Not set / Passed / Failed, with
   a short confirm. Audited. Changing a result never auto-edits a later
   registration.
 - Result conflict: when the saved result contradicts how a **later**
-  registration chose its course (e.g. they took "next course" after this one
-  and this one is then marked Failed; or they chose retake /
-  continue-after-fail and this one is then marked Passed), create a
+  registration (in a later term, not added later; Term dates ticket 02) chose
+  its course (e.g. they took "next course" after this one and this one is then
+  marked Failed; or they chose retake / continue-after-fail and this one is
+  then marked Passed), create a
   `RESULT_CONFLICT` staff flag on the registration whose result was just
   saved, show it on the student page and on that history row. One
   unresolved flag per conflicting later registration; each flag’s note
@@ -672,9 +673,10 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   Retake, Continue after fail, Staff-added history, Imported history.
 - Date of birth: show as e.g. 3 Jan 1998; Super Admin edits with a date
   picker.
-- Add past course history (for the 117 and corrections): Teacher+ pick an
-  existing term and a catalog course, set result in the same step; choice =
-  staff-selected history; fee snapshot = that term's fee; payment status =
+- Add past course history (for the 117 and corrections): Teacher+ pick a term
+  that has started (Term dates ticket 02) and a catalog course, set result in
+  the same step (it gets the result-conflict check like any saved result);
+  choice = staff-selected history; fee snapshot = that term's fee; payment status =
   not submitted; amount due = fee. Still one course per student per term. If
   the course is not yet on that term and the term is **not** open for
   registration, saving adds the course to the term (audited). If the term is
@@ -831,7 +833,8 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   still applies on Enter or Apply). On phones the filters fold behind a
   "Filters" button showing how many are set, e.g. "Filters (2)"; desktop
   unchanged.
-- **D14 Terms list order:** open terms first, then scheduled, then the rest;
+- **D14 Terms list order** (replaced by Term dates ticket 02, see **Term dates
+  and order**)**:** open terms first, then scheduled, then the rest;
   each newest first by start date (open-before-scheduled added while building
   ticket 11, 19 Dec 2026). Replaces the order under Terms (Slice 2). The order
   by label for terms without a start date is gone: since Term dates ticket 01
@@ -919,6 +922,9 @@ order. Spec and tickets: `docs/slices/term-dates/`.
 - Current = start and end dates include today (Addis Ababa, both days
   included). Upcoming = not started. Past = ended. Open = registration is
   open. A term that is open and current shows once, under open.
+- Several open terms go soonest start first, and so do upcoming terms in the
+  Term filter, as on the student forms (set while building ticket 02, 26 Dec
+  2026).
 - Terms tab: open → current → upcoming (soonest first) → past (newest first).
 - Directory Term filter: open → current → past (newest first) → upcoming.
 - Add past course history: current → past (newest first). A term that hasn't

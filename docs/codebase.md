@@ -10,8 +10,8 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Local sample data | `prisma/seed-data.ts` (`npm run db:seed`); optional student scenarios: `scripts/seed-local-half-students.ts` → `scripts/local-student-seed.ts` (see `docs/setup.md`) |
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
-| Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, latest registration (feedback only), course cards + `choice` from the furthest course in catalog order, block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
-| Terms (Term dates slice) | Rules `src/lib/term-rules.ts`: the six terms and their Populi label (`pickedTerm`), academic years offered, the term New term suggests, the checks on dates (`checkTermRows`: one message or null per row). Day arithmetic (`addisToday`, `halfwayDay`) in `date-rules.ts`; opening window and list order in `catalog-rules.ts`. Server `src/lib/terms.ts` (`createTerms` stores all rows or none, `updateTerm`; both take a lock so two Admins can't save overlapping terms). Pages `terms-courses/`: `new-terms-form.tsx` (one or several rows), `term-fields.tsx` (year / term picker and fields shared with the term page), `term-forms.tsx` (details, opening window, delete) |
+| Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, course cards + `choice` from the furthest course in catalog order, which registration the feedback question is about (`feedbackRegistration`: only terms that have started), block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
+| Terms (Term dates slice) | Rules `src/lib/term-rules.ts`: the six terms and their Populi label (`pickedTerm`), academic years offered, the term New term suggests, the checks on dates (`checkTermRows`: one message or null per row), and the order of terms (see Patterns → Order of terms). Day arithmetic (`addisToday`, `halfwayDay`) in `date-rules.ts`; opening window (`windowState`, the one place "open" is decided) in `catalog-rules.ts`. Server `src/lib/terms.ts` (`createTerms` stores all rows or none, `updateTerm`; both take a lock so two Admins can't save overlapping terms). Pages `terms-courses/`: `new-terms-form.tsx` (one or several rows), `term-fields.tsx` (year / term picker and fields shared with the term page), `term-forms.tsx` (details, opening window, delete) |
 | Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock` (bank blocks with Copy; file control hidden once a receipt is uploaded), `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/form-errors.tsx` (`useFocusFirstError`, `useTopOnChange`, `FormErrorLine`), `register/shared/thanks-parts.tsx` (`ThanksStatusBlock`, `CancelledPage`), `register/shared/receipt-actions.ts` (temp receipt upload / remove), `register/shared/saved-form.ts` (language switch keeps the form: saved to `sessionStorage` on the switch click, taken out by the next page; a new form field must be added to the wizard's snapshot and initial state) |
 | Wrong address (404) | `src/components/not-found-page.tsx` (both languages at once), used by `src/app/global-not-found.tsx` (unmatched addresses; needs `experimental.globalNotFound` in `next.config.mjs`) and `src/app/(staff)/not-found.tsx` (staff pages calling `notFound()`) |
 | Student text | `src/i18n/am.ts`, `src/i18n/en.ts` (only place for student-facing words) |
@@ -71,7 +71,8 @@ a slice may change them with a new migration.
   a provider holds the picked values, rows with their own forms read it, and one
   form outside the table (`SettingsSection actions={…}`, top right) saves them
   with `saveStudentResults` (all or none). Every way of setting a result goes
-  through `setResultIn` in `students.ts` (audit row + conflict check). Browser
+  through `setResultIn` in `students.ts` (audit row + conflict check; Add past
+  course history, which creates the row, runs the same check itself). Browser
   tests: `saveResults(page, count)`. Rows line up from 1024px because their
   cells are `lg:contents` with the text in two shared, baseline-aligned lines.
 - **Several records in one form** (New term, `terms-courses/new-terms-form.tsx`):
@@ -80,6 +81,15 @@ a slice may change them with a new migration.
   message or null per row), and each message shows in its own row with a
   summary beside the button. The rows remount after a refusal, so they start
   from what was sent.
+- **Order of terms** (`src/lib/term-rules.ts`): never order a list of
+  terms or a student's registrations by `createdAt`, `updatedAt` or the label; use
+  the shared rule.
+  `termState(term, now)` = open / current / upcoming / past, `hasStarted`,
+  `compareTerms` (above 0 = later term). Lists: `termsTabOrder`,
+  `termFilterOrder` (directory), `pastHistoryTerms` (only started ones),
+  `soonestFirst` (student forms). Registrations: `newestTermFirst`,
+  `latestRegistration` (upcoming terms count). The order of *students* in the
+  directory is by last activity (`studentActivityAt`), not by term.
 - **Dropdowns**: `<Dropdown name label options …>`
   (`src/components/dropdown.tsx`, on Base UI's Select), never `<select>`.
   Works like one in a form: sends `name`, fires the form's `onChange`, follows
@@ -142,7 +152,9 @@ a slice may change them with a new migration.
 - `e2e/helpers.ts`: `createTestStaff`, `signInAndWait`, `testTag` and
   `removeTestData` (unique data per test so tests run in parallel),
   `createTestCourse(s)`, `createTestTerm` (invented label in a far-off year;
-  dates are the label's months unless given), `expectNoSidewaysScroll`,
+  dates are the label's months unless given, so the term is upcoming and two of
+  them are in no fixed order: give `datesIn(year)` or `currentDates()` when the
+  order matters or the term must have started), `expectNoSidewaysScroll`,
   `expectContactsOnceAtBottom`.
 - Tests that create a term through the New term page need a real term, so they
   live in `e2e/term-create.global.spec.ts` (alone, sets 360px itself, deletes
