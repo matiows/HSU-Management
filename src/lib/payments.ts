@@ -1,15 +1,15 @@
-import type { Prisma, StudentStatus } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { paymentsActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
 import { parseDeclineReason, type DeclineInput, type StoredReason } from "@/lib/decline-rules";
 import { ensurePaymentToken } from "@/lib/payment-link";
-import { alreadyReviewedText, canGoBackToReview, type Review } from "@/lib/payment-rules";
-import { lockRegistration } from "@/lib/registration-submit";
+import { alreadyReviewedText, canGoBackToReview, statusOncePaid, type Review } from "@/lib/payment-rules";
+import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import { createDownloadLink } from "@/lib/storage";
 import { formatStudentName } from "@/lib/student-directory-rules";
-import { lastTold, receiptToldText } from "@/lib/student-message-rules";
+import { receiptToldText, toldOfDecline } from "@/lib/student-message-rules";
 import { toldMessageSelect } from "@/lib/student-messages";
 
 // Payment review (Slice 7): the receipts students uploaded, and approving or declining them. For
@@ -20,7 +20,7 @@ export const REVIEWED_PAGE_SIZE = 50;
 export const REGISTRATION_CANCELLED = "This registration was cancelled.";
 const FILE_NOT_FOUND = "This receipt's file could not be found.";
 const NO_WAY_BACK = "This receipt can't go back to review any more. Nothing was changed.";
-const NEW_RECEIPT_CAME = "The student already sent a new receipt. Nothing was changed.";
+export const NEW_RECEIPT_CAME = "The student already sent a new receipt. Nothing was changed.";
 
 /** The order of the review list. The id settles receipts that came in at the same moment. */
 const OLDEST_FIRST = [{ createdAt: "asc" }, { id: "asc" }] satisfies Prisma.PaymentSubmissionOrderByWithRelationInput[];
@@ -47,11 +47,11 @@ const reviewSelect = {
 
 const reasonSelect = { reviewReason: true, reviewMessage: true } satisfies Prisma.PaymentSubmissionSelect;
 
-/** Who took a message about this receipt to send it (`lastTold`). */
+/** Who took a message about this receipt to send it. */
 const toldSelect = { messages: { select: toldMessageSelect } } satisfies Prisma.PaymentSubmissionSelect;
 
 /** Newest first; the id settles receipts that came in at the same moment. */
-const NEWEST_FIRST = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.PaymentSubmissionOrderByWithRelationInput[];
+export const NEWEST_FIRST = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.PaymentSubmissionOrderByWithRelationInput[];
 
 /** How a receipt's registration stands now: its payment, and its last receipt. */
 const standingSelect = {
@@ -198,7 +198,7 @@ export async function getReceipt(receiptId: string) {
       paymentStatus: registration.paymentStatus,
     }),
     /** When the student was told that this receipt wasn't accepted, also once it is back in review. */
-    toldDeclined: lastTold(receipt.messages, "paymentDeclined"),
+    toldDeclined: toldOfDecline(receipt.messages),
     /** A scholarship that could still cover the course; the reviewer may want to hold a message back. */
     openScholarship: {
       applied: registration.scholarshipApplications.length > 0,
@@ -231,7 +231,7 @@ export async function receiptFileLink(actorId: string, receiptId: string): Promi
 }
 
 /** The registration a receipt belongs to; null when it is gone (cancelled). */
-async function ownerOf(receiptId: string) {
+export async function receiptOwner(receiptId: string) {
   const receipt = await readAtOnce((tx) =>
     tx.paymentSubmission.findUnique({
       where: { id: receiptId },
@@ -269,23 +269,22 @@ export async function approveReceipt(
 ): Promise<Result<{ studentId: string }>> {
   const actor = await paymentsActor(actorId);
   if (!actor.ok) return actor;
-  const owner = await ownerOf(receiptId);
+  const owner = await receiptOwner(receiptId);
   if (!owner) return fail(REGISTRATION_CANCELLED);
   const { registrationId, studentId } = owner;
 
   return db.$transaction(async (tx) => {
     const registration = await lockRegistration(tx, registrationId);
     if (!registration) return fail(REGISTRATION_CANCELLED);
-    const [student] = await tx.$queryRaw<{ status: StudentStatus }[]>`
-      SELECT "status"::text FROM "Student" WHERE "id" = ${studentId} FOR NO KEY UPDATE`;
+    const statusBefore = await lockStudentStatus(tx, studentId);
 
     const { count } = await tx.paymentSubmission.updateMany({
       where: stillWaiting(receiptId, amountSeen),
-      data: { status: "APPROVED", reviewedById: actor.value.id, reviewedAt: now, statusBeforeApproval: student.status },
+      data: { status: "APPROVED", reviewedById: actor.value.id, reviewedAt: now, statusBeforeApproval: statusBefore },
     });
     if (count === 0) return fail(await whyNotReviewed(tx, receiptId, registration.amountDue));
 
-    const studentStatus: StudentStatus = student.status === "GRADUATED" ? "GRADUATED" : "ACTIVE";
+    const studentStatus = statusOncePaid(statusBefore);
     await auditedChangeIn(
       tx,
       {
@@ -296,7 +295,7 @@ export async function approveReceipt(
       },
       async () => {
         await tx.registration.update({ where: { id: registrationId }, data: { paymentStatus: "APPROVED" } });
-        if (studentStatus !== student.status) {
+        if (studentStatus !== statusBefore) {
           await tx.student.update({ where: { id: studentId }, data: { status: studentStatus } });
         }
         const ids = { studentId, paymentId: receiptId };
@@ -305,7 +304,7 @@ export async function approveReceipt(
             ...ids,
             receiptStatus: "PENDING",
             paymentStatus: registration.paymentStatus,
-            studentStatus: student.status,
+            studentStatus: statusBefore,
           },
           after: { ...ids, receiptStatus: "APPROVED", paymentStatus: "APPROVED", studentStatus },
           result: undefined,
@@ -333,7 +332,7 @@ export async function declineReceipt(
   if (!actor.ok) return actor;
   const reason = parseDeclineReason(input);
   if (!reason.ok) return reason;
-  const owner = await ownerOf(receiptId);
+  const owner = await receiptOwner(receiptId);
   if (!owner) return fail(REGISTRATION_CANCELLED);
   const { registrationId, studentId } = owner;
 
@@ -378,7 +377,7 @@ export async function declineReceipt(
 export async function backToReview(actorId: string, receiptId: string): Promise<Result<{ studentId: string }>> {
   const actor = await paymentsActor(actorId);
   if (!actor.ok) return actor;
-  const owner = await ownerOf(receiptId);
+  const owner = await receiptOwner(receiptId);
   if (!owner) return fail(REGISTRATION_CANCELLED);
   const { registrationId, studentId } = owner;
 

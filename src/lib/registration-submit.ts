@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { PaymentStatus, Prisma } from "@prisma/client";
+import type { PaymentStatus, Prisma, StudentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { isReceiptTempPath } from "@/lib/file-rules";
 import { isEditTokenActive, type EditTokenRegistration } from "@/lib/new-student-rules";
@@ -44,6 +44,16 @@ export async function lockRegistration(tx: Prisma.TransactionClient, registratio
   const [locked] = await tx.$queryRaw<LockedRegistration[]>`
     SELECT "paymentStatus"::text, "amountDue", "enrolledOnHsuAt" FROM "Registration" WHERE "id" = ${registrationId} FOR UPDATE`;
   return locked ?? null;
+}
+
+/**
+ * Locks a student until the transaction ends and reads their status as it is now. After
+ * `lockRegistration`, always in that order, or two changes could wait for each other for ever.
+ */
+export async function lockStudentStatus(tx: Prisma.TransactionClient, studentId: string): Promise<StudentStatus> {
+  const [{ status }] = await tx.$queryRaw<{ status: StudentStatus }[]>`
+    SELECT "status"::text FROM "Student" WHERE "id" = ${studentId} FOR NO KEY UPDATE`;
+  return status;
 }
 
 /**

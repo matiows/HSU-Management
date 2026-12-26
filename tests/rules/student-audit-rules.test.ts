@@ -63,6 +63,19 @@ describe("change history of a registration that staff cancelled (Slice 7 ticket 
   });
 });
 
+describe("change history of an approval that was undone (Slice 7 ticket 06)", () => {
+  const UNDO = "registration.undoApproval";
+
+  it("says so, with the reason", () => {
+    expect(formatStudentAuditAction(UNDO)).toBe("Undid the approval of a receipt");
+    expect(studentAuditDetail(UNDO, { reason: "Wrong student.\nSame name.", studentStatus: "PROSPECTIVE" })).toBe("Reason: Wrong student.\nSame name.");
+  });
+
+  it("an entry it can't read is left without a detail", () => {
+    for (const odd of [null, "text", {}, { reason: 5 }]) expect(studentAuditDetail(UNDO, odd)).toBeNull();
+  });
+});
+
 describe("change history labels for the payment link (Slice 7)", () => {
   it("names who sent the link and where the receipt came from", () => {
     expect(formatStudentAuditAction("registration.sendPaymentLink")).toBe("Sent a payment link");

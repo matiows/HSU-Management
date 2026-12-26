@@ -84,6 +84,16 @@ export function receiptToldText(
   return told || receiptMessageKind(receipt) ? toldText(told) : null;
 }
 
+/**
+ * When the student was told that this receipt wasn't accepted. null once they were told that the
+ * payment is confirmed: that is what they know now, also when that approval was undone.
+ */
+export function toldOfDecline(messages: Parameters<typeof lastTold>[0]): Told | null {
+  const declined = lastTold(messages, "paymentDeclined");
+  const confirmed = lastTold(messages, "paymentApproved");
+  return declined && confirmed && confirmed.at >= declined.at ? null : declined;
+}
+
 /** Beside "Back to review", and on the receipt once it waits again: the student then needs to hear it was a mistake. */
 export function alreadyToldText({ at, by }: Told): string {
   return `The student was already told on ${formatAddisDayMonth(at)}, by ${by}, that this receipt wasn't accepted.`;

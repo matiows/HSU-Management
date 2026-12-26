@@ -21,6 +21,7 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.approveReceipt": "Approved a receipt",
   "registration.declineReceipt": "Declined a receipt",
   "registration.backToReview": "Put a receipt back to review",
+  "registration.undoApproval": "Undid the approval of a receipt",
   "registration.studentMessage": "Copied or opened a message to the student",
   "registration.sendPaymentLink": "Sent a payment link",
   "registration.paymentPage.receipt": "Uploaded a receipt",
@@ -44,18 +45,19 @@ const courseText = ({ course, term }: Record<string, unknown>): string | null =>
 
 /**
  * What else the change history says: the reason for a decline, which leaves the receipt on "Back to
- * review", the course an HSU mark was about, and everything about a registration that staff
- * cancelled: nothing else is left of it.
+ * review", or for undoing an approval, the course an HSU mark was about, and everything about a
+ * registration that staff cancelled: nothing else is left of it.
  */
 export function studentAuditDetail(action: string, after: unknown, before?: unknown): string | null {
   const stored = fields(after);
   if (action === "registration.declineReceipt") {
     return reasonText({ reviewReason: text(stored.reviewReason), reviewMessage: text(stored.reviewMessage) });
   }
+  const reason = text(stored.reason);
+  if (action === "registration.undoApproval") return reason && `Reason: ${reason}`;
   if (action === "registration.markEnrolled" || action === "registration.markNotEnrolled") return courseText(stored);
   if (action === "registration.staffCancel") {
     const gone = fields(before);
-    const reason = text(stored.reason);
     return [courseText(gone), reason && `Reason: ${reason}`, cancelledStanding(gone)].filter(Boolean).join("\n") || null;
   }
   return null;

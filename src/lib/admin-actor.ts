@@ -6,6 +6,7 @@ import {
   canEditStudentProfile,
   canMarkEnrolled,
   canResolveScholarshipClaim,
+  canUndoApproval,
 } from "@/lib/permissions";
 import { fail, ok, type Result } from "@/lib/result";
 
@@ -50,6 +51,15 @@ export const PAYMENTS_ONLY = "Only Assistants, Admins and Super Admins can revie
 export async function paymentsActor(actorId: string): Promise<Result<StaffUser>> {
   const actor = await db.staffUser.findUnique({ where: { id: actorId } });
   if (!actor || !actor.active || !canAccess(actor.role, "paymentReview")) return fail(PAYMENTS_ONLY);
+  return ok(actor);
+}
+
+export const UNDO_ONLY = "Only Admins and Super Admins can undo an approval.";
+
+/** The active Admin or Super Admin undoing an approval. */
+export async function undoActor(actorId: string): Promise<Result<StaffUser>> {
+  const actor = await db.staffUser.findUnique({ where: { id: actorId } });
+  if (!actor || !actor.active || !canUndoApproval(actor.role)) return fail(UNDO_ONLY);
   return ok(actor);
 }
 

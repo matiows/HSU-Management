@@ -105,6 +105,11 @@ export function canResolveScholarshipClaim(role: StaffRole): boolean {
   return role === "ADMIN" || role === "SUPER_ADMIN";
 }
 
+/** Approving is one click for everyone who reviews payments; only Admins and Super Admins take it back (Slice 7). */
+export function canUndoApproval(role: StaffRole): boolean {
+  return role === "ADMIN" || role === "SUPER_ADMIN";
+}
+
 /** Whoever reviews payments cancels a registration that is never paid (Slice 7). */
 export function canCancelRegistration(role: StaffRole): boolean {
   return canAccess(role, "paymentReview");

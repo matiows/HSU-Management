@@ -1,4 +1,4 @@
-import type { PaymentReviewStatus, PaymentStatus, RegistrationChoice } from "@prisma/client";
+import type { PaymentReviewStatus, PaymentStatus, RegistrationChoice, StudentStatus } from "@prisma/client";
 import { formatAddis } from "@/lib/catalog-rules";
 
 /**
@@ -153,6 +153,19 @@ export function canGoBackToReview({ status, newest, paymentStatus }: ReviewedRec
   if (status !== "DECLINED" || !newest) return false;
   const state = paymentState(paymentStatus);
   return state !== "TO_REVIEW" && state !== "PAID";
+}
+
+/**
+ * Whether an approval can still be undone ("Undo approval"): while the registration is paid with this
+ * receipt. Not when a newer one came in, which would make two that wait for review.
+ */
+export function canBeUndone({ status, newest, paymentStatus }: ReviewedReceipt): boolean {
+  return status === "APPROVED" && newest && paymentStatus === "APPROVED";
+}
+
+/** What an approval does to the student's status. */
+export function statusOncePaid(status: StudentStatus): StudentStatus {
+  return status === "GRADUATED" ? "GRADUATED" : "ACTIVE";
 }
 
 // ---------- Seeing the receipt before reviewing it ----------

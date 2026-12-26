@@ -7,6 +7,7 @@ import {
   canEditStudentProfile,
   canMarkEnrolled,
   canResolveScholarshipClaim,
+  canUndoApproval,
   sectionsFor,
   type Section,
 } from "@/lib/permissions";
@@ -95,5 +96,10 @@ describe("role permissions", () => {
     expect(canCancelRegistration("TEACHER")).toBe(false);
     for (const role of ["ADMIN", "SUPER_ADMIN"] as const) expect(canDeleteStudent(role)).toBe(true);
     for (const role of ["TEACHER", "ASSISTANT"] as const) expect(canDeleteStudent(role)).toBe(false);
+  });
+
+  it("only Admins and Super Admins undo an approval (Slice 7 ticket 06)", () => {
+    for (const role of ["ADMIN", "SUPER_ADMIN"] as const) expect(canUndoApproval(role)).toBe(true);
+    for (const role of ["TEACHER", "ASSISTANT"] as const) expect(canUndoApproval(role)).toBe(false);
   });
 });

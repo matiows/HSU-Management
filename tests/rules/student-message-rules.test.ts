@@ -7,6 +7,7 @@ import {
   mailtoHref,
   receiptMessageKind,
   receiptToldText,
+  toldOfDecline,
   toldText,
 } from "@/lib/student-message-rules";
 
@@ -236,6 +237,15 @@ describe("told or not told yet", () => {
     // Declined, told, put back to review and declined again at 09:00.
     expect(lastTold(messages, "paymentDeclined", at("09:00"))).toBeNull();
     expect(lastTold(messages, "paymentDeclined", at("08:00"))).not.toBeNull();
+  });
+
+  it("told of a decline, unless they heard since that the payment is confirmed (an approval that was undone)", () => {
+    const declined = sent("paymentDeclined", at("08:00"), "Decliner");
+    expect(toldOfDecline([])).toBeNull();
+    expect(toldOfDecline([declined, sent("enrolledOnHsu", at("09:00"))])).toEqual({ at: at("08:00"), by: "Decliner" });
+    expect(toldOfDecline([sent("paymentApproved", at("09:00")), declined])).toBeNull();
+    // Declined again after that, and told again.
+    expect(toldOfDecline([sent("paymentApproved", at("07:00")), declined])).toEqual({ at: at("08:00"), by: "Decliner" });
   });
 
   it("a row in Reviewed: told, not told yet, or nothing left to tell", () => {
