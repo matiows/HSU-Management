@@ -128,8 +128,10 @@ test.describe("our own dropdown", () => {
     const last = list.getByRole("option").last();
     await expect(last).toBeFocused();
     await expect(last).toBeInViewport();
-    const value = (await last.getAttribute("data-value"))!;
-    await page.keyboard.press("Enter");
+    // Choose this test's own last term: the very last one may be another test's, gone by the next page.
+    const own = list.getByRole("option").filter({ hasText: tag }).last();
+    const value = (await own.getAttribute("data-value"))!;
+    await own.click();
     await expect(page).toHaveURL((url) => url.searchParams.get("termId") === value);
     await openFilters(page);
     await openDropdown(box);

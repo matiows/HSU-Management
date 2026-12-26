@@ -5,6 +5,7 @@ import { PrismaClient, type StaffRole } from "@prisma/client";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Messages } from "../src/i18n";
+import { addisToday } from "../src/lib/date-rules";
 import { assertLocalDatabase } from "../src/lib/local-only";
 import { pickedTerm } from "../src/lib/term-rules";
 
@@ -111,6 +112,19 @@ export function readTermLabel(label: string) {
   const { firstDay, lastDay } =
     pickedTerm({ academicYear, term: `${season} ${number}` }) ?? pickedTerm({ academicYear, term: "Fall 3" })!;
   return { academicYear, season, seasonNumber: Number(number), firstDay, lastDay };
+}
+
+/** Dates of a term in the given year (1 Nov – 20 Dec), for tests where the order of terms matters. */
+export const datesIn = (year: number) => ({
+  startsOn: new Date(Date.UTC(year, 10, 1)),
+  endsOn: new Date(Date.UTC(year, 11, 20)),
+});
+
+/** Dates of a term that is running today: started 30 days ago, 30 days to go. */
+export function currentDates() {
+  const today = addisToday(new Date()).getTime();
+  const days = (count: number) => new Date(today + count * 24 * 60 * 60 * 1000);
+  return { startsOn: days(-30), endsOn: days(30) };
 }
 
 /** A term (with the given courses) straight in the database. Its dates are the months of its label unless given. */

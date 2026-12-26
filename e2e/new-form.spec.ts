@@ -4,12 +4,14 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   createTestCourse,
   createTestTerm,
+  datesIn,
   expectAtTop,
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
   expectThanksLayout,
   keepThenCancel,
+  openDropdown,
   pickOption,
   removeTestData,
   scrollToEnd,
@@ -194,6 +196,29 @@ test.describe("new student form", () => {
       await expect(page.getByText("Phone number", { exact: true })).toBeVisible();
       await expect(page.getByTestId("continue-basic")).toHaveText("Continue");
       await expectNoSidewaysScroll(page);
+    } finally {
+      await removeTestData(tag);
+    }
+  });
+
+  test("open terms are listed by start date, soonest first", async ({ page }) => {
+    const tag = testTag();
+    const starter = await ensureStarterCourse(tag);
+    const open = (year: number) =>
+      createTestTerm(testTermLabel(tag), [starter.id], { opensAt: new Date(Date.now() - 60_000), ...datesIn(year) });
+    try {
+      const [last, first, middle] = [await open(2093), await open(2091), await open(2092)];
+      await page.goto("/register/new?lang=en");
+      await fillBasic(page, {
+        firstName: "Order",
+        middleName: "Of",
+        lastName: "Terms",
+        phone: `0966${`${Date.now()}`.slice(-6)}`,
+        email: `order-${tag.toLowerCase()}@example.com`,
+      });
+      await page.getByTestId("continue-basic").click();
+      const list = await openDropdown(page.getByTestId("term-picker"));
+      await expect(list.getByRole("option").filter({ hasText: tag })).toHaveText([first, middle, last].map((t) => t.label));
     } finally {
       await removeTestData(tag);
     }

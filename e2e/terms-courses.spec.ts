@@ -1,13 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addisInputs } from "../src/lib/catalog-rules";
+import { addisInputs, formatDay } from "../src/lib/catalog-rules";
 import { addisYear } from "../src/lib/date-rules";
 import {
   createTestCourse,
   createTestCourses,
   createTestStaff,
   createTestTerm,
+  currentDates,
   CHECK_WIDTHS,
   dateField,
+  datesIn,
   dropdown,
   dropdownChoices,
   expectBoxesFit,
@@ -278,23 +280,29 @@ test.describe("term date dropdowns", () => {
 });
 
 test.describe("terms list", () => {
-  test("shows open terms first, each with its dates", async ({ page }) => {
+  test("shows open, current, upcoming (soonest first), then past terms (newest first), each with its dates", async ({ page }) => {
     const course = await createTestCourse(tag);
     const term = (year: number, options = {}) =>
       createTestTerm(`${year}-${year + 1}: Fall 3 (e2e-${tag})`, [course.id], options);
-    const oldest = await term(2101);
-    const newest = await term(2102, { startsOn: new Date("2102-11-03T00:00:00Z") });
-    const scheduled = await term(2100, { opensAt: new Date("2099-12-01T00:00:00Z") });
-    const open = await term(2099, { opensAt: new Date(Date.now() - 60_000) });
+    const pastOlder = await term(2001, datesIn(2001));
+    const upcomingLater = await term(2102, { startsOn: new Date("2102-11-03T00:00:00Z") });
+    const upcomingSooner = await term(2100, { opensAt: new Date("2099-12-01T00:00:00Z") });
+    const pastNewer = await term(2002, datesIn(2002));
+    const current = await term(2098, currentDates());
+    const open = await term(2101, { opensAt: new Date(Date.now() - 60_000) });
 
     await signInAdmin(page, "/terms-courses");
     const rows = page.getByTestId("term-row").filter({ hasText: tag });
-    await expect(rows).toHaveText([open, scheduled, newest, oldest].map((t) => new RegExp(`^${t.label.slice(0, 9)}`)));
+    await expect(rows).toHaveText(
+      [open, current, upcomingSooner, upcomingLater, pastNewer, pastOlder].map((t) => new RegExp(`^${t.label.slice(0, 9)}`)),
+    );
     await expect(rows.getByTestId("term-dates")).toHaveText([
-      "1 Nov 2099 – 31 Dec 2099",
+      "1 Nov 2101 – 31 Dec 2101",
+      `${formatDay(current.startsOn)} – ${formatDay(current.endsOn)}`,
       "1 Nov 2100 – 31 Dec 2100",
       "3 Nov 2102 – 31 Dec 2102",
-      "1 Nov 2101 – 31 Dec 2101",
+      "1 Nov 2002 – 20 Dec 2002",
+      "1 Nov 2001 – 20 Dec 2001",
     ]);
     await expectNoSidewaysScroll(page);
   });

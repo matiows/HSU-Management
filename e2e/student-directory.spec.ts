@@ -6,8 +6,10 @@ import {
   createTestCourse,
   createTestStaff,
   createTestTerm,
+  currentDates,
   CHECK_WIDTHS,
   dateField,
+  datesIn,
   dropdown,
   dropdownChoices,
   expectBoxesFit,
@@ -17,6 +19,7 @@ import {
   expectNoSidewaysScroll,
   expectPicked,
   expectTapArea,
+  openDropdown,
   openSidebar,
   pickDate,
   pickOption,
@@ -504,8 +507,8 @@ test.describe("batch pass/fail", () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     const course = await createTestCourse(`${tag}Col`, `Column Bible ${tag}`);
     const later = await createTestCourse(`${tag}Lat`, `Later ${tag}`);
-    const term = await createTestTerm(testTermLabel(`${tag}col`), [course.id]);
-    const laterTerm = await createTestTerm(testTermLabel(`${tag}lat`, "Spring"), [later.id]);
+    const term = await createTestTerm(testTermLabel(`${tag}col`), [course.id], datesIn(2020));
+    const laterTerm = await createTestTerm(testTermLabel(`${tag}lat`, "Spring"), [later.id], datesIn(2021));
     const results = { Ann: "UNSET", Ben: "PASSED", Cal: "FAILED" } as const;
     for (const [firstName, result] of Object.entries(results)) {
       const student = await createDirectoryStudent({ firstName });
@@ -639,32 +642,24 @@ test.describe("student status and result", () => {
     test.setTimeout(60_000);
     const bible = await createTestCourse(`${tag}B`, `Conflict Bible ${tag}`);
     const science = await createTestCourse(`${tag}S`, `Conflict Science ${tag}`);
-    const firstTerm = await createTestTerm(testTermLabel(`${tag}f`), [bible.id]);
-    const secondTerm = await createTestTerm(testTermLabel(`${tag}s`), [science.id]);
+    const firstTerm = await createTestTerm(testTermLabel(`${tag}f`), [bible.id], datesIn(2020));
+    const secondTerm = await createTestTerm(testTermLabel(`${tag}s`), [science.id], datesIn(2021));
     const student = await createDirectoryStudent({
       firstName: "Conflict",
       lastName: `Flag${tag}`,
       status: "ACTIVE",
     });
-    const first = await registerStudent(student.id, firstTerm.id, bible.id, "UNSET");
-    await db.registration.update({
-      where: { id: first.id },
-      data: { createdAt: new Date("2025-11-01"), updatedAt: new Date("2025-11-01") },
-    });
+    // Added in the wrong order: the later term decides, not the later row.
     const later = await registerStudent(student.id, secondTerm.id, science.id, "UNSET");
-    await db.registration.update({
-      where: { id: later.id },
-      data: {
-        choice: "NEXT_COURSE",
-        createdAt: new Date("2026-11-01"),
-        updatedAt: new Date("2026-11-01"),
-      },
-    });
+    await db.registration.update({ where: { id: later.id }, data: { choice: "NEXT_COURSE" } });
+    await registerStudent(student.id, firstTerm.id, bible.id, "UNSET");
 
     await signInAndWait(page, await createTestStaff("TEACHER"));
     await page.goto(`/students/${student.id}`);
 
-    const firstRow = page.getByTestId("history-row").filter({ hasText: `Conflict Bible ${tag}` });
+    const rows = page.getByTestId("history-row");
+    await expect(rows).toContainText([`Conflict Science ${tag}`, `Conflict Bible ${tag}`]);
+    const firstRow = rows.filter({ hasText: `Conflict Bible ${tag}` });
     await pickOption(dropdown(firstRow, "result"), "FAILED");
     await saveResults(page);
 
@@ -673,6 +668,8 @@ test.describe("student status and result", () => {
     await expect(flag).toContainText(`Conflict Science ${tag}`);
     await expectMessageType(flag, "warning");
     await expect(firstRow.getByTestId("history-conflict")).toContainText("result conflict");
+    // The row that was just edited stays where its term puts it.
+    await expect(rows).toContainText([`Conflict Science ${tag}`, `Conflict Bible ${tag}`]);
 
     const form = flag.getByTestId("mark-checked-form");
     const button = form.getByRole("button", { name: "Mark as checked" });
@@ -827,8 +824,11 @@ test.describe("profile edit and past history", () => {
     test.setTimeout(90_000);
     const onTerm = await createTestCourse(`${tag}O`, `OnTerm ${tag}`);
     const missing = await createTestCourse(`${tag}M`, `Missing ${tag}`);
-    const closedTerm = await createTestTerm(testTermLabel(`${tag}c`), [onTerm.id]);
-    const openTerm = await createTestTerm(testTermLabel(`${tag}o`), [onTerm.id], { opensAt: new Date("2020-01-01T00:00:00.000Z") });
+    const closedTerm = await createTestTerm(testTermLabel(`${tag}c`), [onTerm.id], datesIn(2020));
+    const openTerm = await createTestTerm(testTermLabel(`${tag}o`), [onTerm.id], {
+      ...currentDates(),
+      opensAt: new Date("2020-01-01T00:00:00.000Z"),
+    });
     const student = await createDirectoryStudent({ firstName: "Hist", lastName: `Add${tag}` });
 
     await signInAndWait(page, await createTestStaff("TEACHER"));
@@ -856,6 +856,29 @@ test.describe("profile edit and past history", () => {
     expect(await db.termCourse.count({ where: { termId: closedTerm.id } })).toBe(2);
     const reg = await db.registration.findFirstOrThrow({ where: { studentId: student.id } });
     expect(reg).toMatchObject({ choice: "STAFF_SELECTED", result: "PASSED", feeAmount: 1600, amountDue: 1600, paymentStatus: "NOT_SUBMITTED" });
+  });
+
+  test("Add past course history offers only terms that have started; the Term filter offers all, upcoming last", async ({ page }) => {
+    const term = (letter: string, dates = {}) => createTestTerm(testTermLabel(`${tag}${letter}`), [], dates);
+    const upcoming = await term("up");
+    const older = await term("old", datesIn(2020));
+    const newer = await term("new", datesIn(2021));
+    const current = await term("cur", currentDates());
+    const student = await createDirectoryStudent({ firstName: "Terms", lastName: `Offered${tag}` });
+    await signInAndWait(page, await createTestStaff("TEACHER"));
+
+    await page.goto(`/students/${student.id}`);
+    await expect(page.getByText("can add a past course for any term that has started.")).toBeVisible();
+    await expect(page.getByText("Newest term first.")).toBeVisible();
+    const offered = await openDropdown(dropdown(page.getByTestId("add-history-form"), "termId"));
+    await expect(offered.getByRole("option").filter({ hasText: tag })).toHaveText([current, newer, older].map((t) => t.label));
+
+    await page.goto("/students");
+    await openFilters(page);
+    const filter = await openDropdown(dropdown(page, "termId"));
+    await expect(filter.getByRole("option").filter({ hasText: tag })).toHaveText(
+      [current, newer, older, upcoming].map((t) => t.label),
+    );
   });
 
   test("Teacher deletes a staff-added row but cannot delete a student-form row", async ({ page }) => {
@@ -894,7 +917,7 @@ test.describe("student page layout", () => {
   /** A student with a real-looking term and course, and one flag of each kind. */
   async function setup(contact: { phone?: string; email?: string } = {}) {
     const course = await createTestCourse(`${tag}-ETHM-502`, `Science and Religion ${tag}`);
-    const term = await createTestTerm(testTermLabel(tag, "Spring"), [course.id]);
+    const term = await createTestTerm(testTermLabel(tag, "Spring"), [course.id], datesIn(2020));
     const student = await createDirectoryStudent({ firstName: "Layout", ...contact });
     const registration = await registerStudent(student.id, term.id, course.id, "PASSED");
     await db.staffFlag.createMany({
