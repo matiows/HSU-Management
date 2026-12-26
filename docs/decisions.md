@@ -90,8 +90,10 @@ automatically** at the end of this file.
   closed automatically. The warning compares the same form's times: a term open
   for new students only doesn't overlap one open for existing students only.
 - When more than one term is open, the student form asks which term (only
-  then). When none is open, students see a fixed "registration is closed"
-  message plus the support contacts (wording with the form wording).
+  then). When none is open, students see a "registration is not open" message
+  plus the support contacts, or, when an opening is planned, which term opens
+  and on what day (auto-opening ticket 02; see **Next term opens
+  automatically**).
 
 ## Student forms
 
@@ -149,8 +151,9 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   soft-merge.
 - **Starter course:** new students always get the **first active catalog
   course** by Admin order (today Bible Study). Not hardcoded to a code. Only
-  open terms that include that course are offered. If none: same closed-style
-  message + support contacts as when registration is closed. When several
+  open terms that include that course are offered. If none: same closed
+  message + support contacts as when registration is closed (with the opening
+  date when one is planned, auto-opening ticket 02). When several
   such terms are open, the course step asks which term; course itself is
   fixed to the starter.
 - **On submit:** `source = NEW_FORM`, status `prospective`, registration
@@ -462,7 +465,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - No open term, and "none of their courses is running", share one message:
   "Registration is not open right now. If you need help, use the contacts
   below." · "በአሁኑ ሰዓት ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን
-  መገኛዎች ይጠቀሙ።" + contacts.
+  መገኛዎች ይጠቀሙ።" + contacts. Since 26 Dec 2026, "no open term" says when
+  registration opens instead, if an opening is planned (auto-opening
+  ticket 02); "none of their courses is running" keeps this message.
 - Search-step copy approved as written in `existingForm` (`src/i18n/am.ts`,
   `en.ts`): box label, hint, too-short hint, "Click your name to continue.",
   refine (more than 10), New-form link, Amharic not-found and too-many
@@ -970,11 +975,12 @@ order. Spec and tickets: `docs/slices/term-dates/`.
   same time. A saved closing time that ends up after the halfway day stays
   stored; the earlier of the two counts. A scheduled term shows both dates
   ("Opens on …, closes …").
-- When students can choose between several terms, each shows a tag and its
-  start date: "Current" · በመካሄድ ላይ, "Upcoming" · ቀጣይ, e.g. "Upcoming, starts
-  4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·
-  በ{date} ተጀምሯል. The date stays in English in both languages, e.g.
-  በ4 Jan 2027 ይጀምራል (owner, 19 Dec 2026).
+- On the student forms and their thank-you pages every term shows a tag and its
+  start date, also when only one is open (auto-opening ticket 02, 26 Dec 2026;
+  before, only with several terms to choose from): "Current" · በመካሄድ ላይ,
+  "Upcoming" · ቀጣይ, e.g. "Upcoming, starts 4 Jan 2027". Date part: "starts
+  {date}" · በ{date} ይጀምራል, "started {date}" · በ{date} ተጀምሯል. The date stays in
+  English in both languages, e.g. በ4 Jan 2027 ይጀምራል (owner, 19 Dec 2026).
 
 ## UI fixes, second review (owner, 19 Dec 2026)
 
@@ -1025,10 +1031,9 @@ Spec and tickets: `docs/slices/ui-fixes/`. Built (all 10 tickets) in
 
 ## Next term opens automatically (owner, 26 Dec 2026)
 
-Spec and tickets: `docs/slices/auto-opening/`. Ticket 01 is built (the opening
-times and the staff pages, 26 Dec 2026). Ticket 02 is not built yet: students
-don't see the opening date while their form is closed, nor when the term starts
-if only one is open.
+Spec and tickets: `docs/slices/auto-opening/`. Both tickets are built (26 Dec
+2026): 01 the opening times and the staff pages, 02 what students see (the
+opening date while their form is closed, and when the term starts).
 
 Why: the registration link may be shared early, and it shouldn't lead to a
 closed form because nobody scheduled the next term.
@@ -1065,3 +1070,21 @@ closed form because nobody scheduled the next term.
     just doesn't open); one that is open or scheduled by an Admin can't.
   - While a term is open for one form only, its page shows both "Open now" and
     "Close now".
+- The closed message with an opening planned (wording approved by the owner,
+  26 Dec 2026), followed by the usual "If you need help" sentence and the
+  contacts: "Registration for {term} opens on {date}." · "የ{term} ምዝገባ በ{date}
+  ይከፈታል።", e.g. "የ2026-2027: Spring 3 (3-4/2027) ምዝገባ በ22 Feb 2027 ይከፈታል።"
+  - Each form uses its own opening time. The date is the day in Addis Ababa,
+    without the time, also when an Admin set another time than 12:00 AM.
+  - It names the term that opens soonest for that form, and only one the
+    student could register for: with the starter course (New form), or with a
+    course card for them and not one they are registered in already (Existing
+    form). When there is none, the usual closed message shows.
+  - "Finished", "already registered" and "none of your courses is running" stay
+    as they were.
+- Set while building ticket 02 (26 Dec 2026, for the owner to confirm):
+  - A New form that closes while the student is filling it in says the same
+    when they press Submit.
+  - On the thank-you pages the start date shows under the term in the summary,
+    also with several terms open and after the edit link has ended. Once the
+    term is over it goes, because "Current" would then be wrong.

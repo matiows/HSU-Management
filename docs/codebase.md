@@ -107,9 +107,18 @@ a slice may change them with a new migration.
   that move the closing date: `updateTerm` saves nothing and returns
   `{ saved: false, closing }` until it is called with `confirmed`
   (`ClosingDialog` in `term-forms.tsx` asks).
-- **Terms a student chooses from**: `termOptions(terms, copy)`
-  (`register/shared/term-options.ts`) adds the "Current" / "Upcoming" line when
-  there are two or more; the server sends `termStartInfo(term, now)`.
+- **Terms a student sees**: always with the "Current" / "Upcoming" line, also a
+  single one. `termOptions(terms, copy)` for a dropdown, `termNote(term, copy)`
+  for plain text (both in `register/shared/term-options.ts`; plain text has the
+  test id `term-note`). The server sends `termStartInfo(term, now)`, or
+  `registeredTermStart(term, now)` for the term of a registration (null once it
+  is over).
+- **A closed student form** names the next opening: `nextNewFormOpening` /
+  `nextExistingOpening` (the terms this student could register for) →
+  `nextOpening` (`term-rules.ts`; soonest for that form, date already as the day
+  in Addis Ababa). Text: `closedText(usual, next, t)` (`closed-message.ts`).
+  An opening time is a moment: never pass it to `formatDay`, which would print
+  the day before for 12:00 AM; use `addisInputs(moment).date` or `formatAddis`.
 - **Dropdowns**: `<Dropdown name label options …>`
   (`src/components/dropdown.tsx`, on Base UI's Select), never `<select>`.
   Works like one in a form: sends `name`, fires the form's `onChange`, follows
@@ -182,6 +191,8 @@ a slice may change them with a new migration.
   `expectContactsOnceAtBottom`.
 - When a term opens by itself depends on the term before it, so browser tests
   about it use a far-off year, or run alone (`e2e/opening-times.global.spec.ts`).
+  The closed messages show only when no term at all is open, so their tests
+  close every other term and run alone too (`e2e/next-opening.global.spec.ts`).
 - Tests that create a term through the New term page need a real term, so they
   live in `e2e/term-create.global.spec.ts` (alone, sets 360px itself, deletes
   the terms it made). Run just that file with
