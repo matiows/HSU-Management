@@ -1175,7 +1175,8 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 - **Undo approval:** Admin and Super Admin only, with a reason. The receipt goes
   back to the review list and the student's status returns to what it was,
   unless someone changed it since. History keeps both. Assistants approve and
-  decline but can't undo.
+  decline but can't undo. Nothing extra when the student was already told that the
+  payment is confirmed; the Admin handles it.
 - **Payment link:** one personal link per registration, showing name, term,
   course and amount. It works until a receipt is approved or the registration is
   cancelled, also after a decline and after registration has closed; after that
@@ -1185,7 +1186,8 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   once). Staff can and should enroll and tick students who haven't paid yet,
   because payment may take time. The site only stores the tick; nothing changes
   on HSU. It has its own page in the menu, "HSU enrollment", not a filter in the
-  Student directory. Once a student is ticked, staff get a ready message to tell
+  Student directory. It opens on the running term until its halfway day, then on the
+  next term; staff can pick any term. Once a student is ticked, staff get a ready message to tell
   them.
 - **Cancelling a student who is enrolled on HSU** (never paid): allowed, with a
   warning: "This student is enrolled on HSU. Remove them there too." Refused

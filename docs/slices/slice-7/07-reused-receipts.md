@@ -19,8 +19,9 @@ and when a student chose their course themselves.
       changes nothing. It runs locally first, then once on the live site.
 - [ ] On the receipt: "No past courses on file. Check that this is the right course."
       for a registration from the Existing student form whose student has no other
-      course on file (they chose from every course; owner, 26 Dec 2026). Not for
-      students from the New form. Approving stays possible.
+      course on file (they chose from every course; owner, 26 Dec 2026). Also for someone
+      who first came through the New form and was cancelled. Not for a registration made
+      with the New form. Approving stays possible.
 - [ ] Rule, database and browser tests (desktop and 360px).
 
 ## Notes

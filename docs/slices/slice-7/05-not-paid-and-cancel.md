@@ -36,7 +36,8 @@ Admin)
 - [ ] After such a delete the student is gone from the directory, and the audit
       history still holds who, when, why and which student.
 - [ ] Afterwards the course no longer counts as taken: the Existing form offers it
-      again, and the payment link says it is no longer valid.
+      again (with nothing else on file: every course, also for someone who came through
+      the New form; owner, 26 Dec 2026), and the payment link says it is no longer valid.
 - [ ] A receipt sent at the same moment isn't lost: the cancel is refused.
 - [ ] After cancelling, message 6 is ready to edit, copy or open in the email app, without
       the reason. Not after "Also delete this student".

@@ -10,8 +10,9 @@ them off, and tell them.
 ## Acceptance
 **Page "HSU enrollment"** (in the menu for all staff; owner, 26 Dec 2026: its own page
 instead of a filter in the Student directory)
-- [ ] Opens on the current term; another term can be picked. Tabs "Not enrolled" with
-      the count, and "Enrolled".
+- [ ] Opens on the running term until its halfway day, and from then on the next term
+      (owner, 26 Dec 2026: the term registration is for). Between two terms: the next
+      one. Any term can be picked. Tabs "Not enrolled" with the count, and "Enrolled".
 - [ ] "Not enrolled": every registration made through a student form that isn't ticked
       yet, oldest first, with course, payment state, phone, email, and "New to HSU"
       where they need an account there first. Past courses added by staff or imported aren't
@@ -39,7 +40,8 @@ instead of a filter in the Student directory)
 
 ## Notes
 - Migration: `Registration.enrolledOnHsuAt`, `enrolledOnHsuById`.
-- "Current term": the one running, else the next to start. Use the term rules.
+- The halfway day comes from the term rules (automatic opening uses it too), not from
+  whether a term is open: an Admin can open or close terms at other times.
 - Role check like results (`resultsStatusActor`); the edit link rule is
   `isEditTokenActive`, used by both forms.
 - Copy the batch list (`batch-results.tsx`) and the tabs of Payment review.
