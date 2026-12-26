@@ -38,6 +38,15 @@ export async function scholarshipClaimActor(actorId: string): Promise<Result<Sta
   return ok(actor);
 }
 
+export const PAYMENTS_ONLY = "Only Assistants, Admins and Super Admins can review payments.";
+
+/** The active Assistant, Admin or Super Admin opening or reviewing a receipt. */
+export async function paymentsActor(actorId: string): Promise<Result<StaffUser>> {
+  const actor = await db.staffUser.findUnique({ where: { id: actorId } });
+  if (!actor || !actor.active || !canAccess(actor.role, "paymentReview")) return fail(PAYMENTS_ONLY);
+  return ok(actor);
+}
+
 export function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }

@@ -14,6 +14,9 @@ export const TEMP_UPLOAD_EXPIRES_SECONDS = 2 * 60 * 60;
 /** Abandoned `tmp/` objects are deleted after this age. */
 export const TEMP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/** A download address made for staff stops working after this many seconds. */
+export const DOWNLOAD_LINK_SECONDS = 5 * 60;
+
 const DEFAULT_BUCKET = "hsu-files";
 
 export type StoredFileMetadata = {
@@ -188,6 +191,18 @@ export async function promoteTempReceipt(
     sizeBytes: bytes.length,
     studentId: input.studentId,
   });
+}
+
+/**
+ * Address of a private file that anyone can open until it ends (`DOWNLOAD_LINK_SECONDS`): make one
+ * only after checking the role, each time the file is opened, and never store it.
+ */
+export async function createDownloadLink(file: { bucket: string; path: string }): Promise<Result<string>> {
+  const { data, error } = await createAdminClient()
+    .storage.from(file.bucket)
+    .createSignedUrl(file.path, DOWNLOAD_LINK_SECONDS);
+  if (error || !data) return fail(error?.message ?? "Could not create a signed download URL.");
+  return ok(data.signedUrl);
 }
 
 export type CleanupTempsOptions = {
