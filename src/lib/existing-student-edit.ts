@@ -40,6 +40,8 @@ async function loadByToken(token: string) {
   if (!token) return null;
   const registration = await db.registration.findUnique({
     where: { editToken: token },
+    // Students never learn who enrolled them.
+    omit: { enrolledOnHsuById: true },
     include: {
       student: true,
       term: { include: { termCourses: { select: { id: true } } } },

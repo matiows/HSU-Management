@@ -315,10 +315,14 @@ export async function markNotEnrolled(actorId: string, picked: readonly PickedSt
 // ---------- Telling the student ----------
 
 /**
- * Message 5 for a student who is marked, for staff who may mark; null otherwise and once the course
- * has a result.
+ * Message 5 for a student who is marked, with their name as staff know it, for staff who may mark;
+ * null otherwise and once the course has a result.
  */
-export async function enrollmentMessage(actorId: string, registrationId: string, now = new Date()): Promise<ReadyMessage | null> {
+export async function enrollmentMessage(
+  actorId: string,
+  registrationId: string,
+  now = new Date(),
+): Promise<(ReadyMessage & { studentName: string }) | null> {
   if (!(await enrollmentActor(actorId)).ok) return null;
   const registration = await db.registration.findUnique({
     where: { id: registrationId },
@@ -328,13 +332,13 @@ export async function enrollmentMessage(actorId: string, registrationId: string,
       ...enrolledToldSelect,
       term: { select: { label: true, startsOn: true } },
       student: {
-        select: { ...messageRegistrationSelect.student.select, source: true, registrations: { select: historySelect } },
+        select: { ...messageRegistrationSelect.student.select, title: true, source: true, registrations: { select: historySelect } },
       },
     },
   });
   if (!registration?.enrolledOnHsuAt || registration.result !== "UNSET") return null;
   const { term, student } = registration;
-  return readyMessage({
+  const message = readyMessage({
     about: { registrationId, receiptId: null, kind: "enrolledOnHsu" },
     registration,
     address: null,
@@ -342,4 +346,5 @@ export async function enrollmentMessage(actorId: string, registrationId: string,
     newToHsu: newToHsu(registration, student),
     told: lastTold(registration.messages, "enrolledOnHsu", registration.enrolledOnHsuAt),
   });
+  return { ...message, studentName: formatStudentName(student) };
 }

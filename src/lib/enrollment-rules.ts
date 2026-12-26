@@ -78,22 +78,15 @@ export function isNewToHsu(source: StudentSource, registration: HsuRegistration,
 /** A student picked in the list, with the course in a term (`termCourseId`) and the name staff had in front of them. */
 export type PickedStudent = { registrationId: string; termCourseId: string; name: string };
 
-/** One checkbox's value. */
-export function pickedValue({ registrationId, termCourseId, name }: PickedStudent): string {
-  return JSON.stringify({ registrationId, termCourseId, name });
-}
-
-/** Back from the form. A value that can't be read makes it nobody: never mark only a part of what was picked. */
-export function pickedStudents(values: readonly unknown[]): PickedStudent[] {
-  try {
-    return values.map((value) => {
-      const { registrationId, termCourseId, name } = JSON.parse(String(value)) as Record<string, unknown>;
-      if (typeof registrationId !== "string" || typeof termCourseId !== "string" || typeof name !== "string") throw new Error();
-      return { registrationId, termCourseId, name };
-    });
-  } catch {
-    return [];
-  }
+/** Reads them as a browser sent them. One that can't be read makes it nobody: never mark only a part of what was picked. */
+export function pickedStudents(sent: unknown): PickedStudent[] {
+  if (!Array.isArray(sent)) return [];
+  const read = sent.flatMap((student) => {
+    const { registrationId, termCourseId, name } = (student ?? {}) as Record<string, unknown>;
+    if (typeof registrationId !== "string" || typeof termCourseId !== "string" || typeof name !== "string") return [];
+    return [{ registrationId, termCourseId, name }];
+  });
+  return read.length === sent.length ? read : [];
 }
 
 /** "Marked by Sara, 3 Jan 2027, 4:05 PM" */

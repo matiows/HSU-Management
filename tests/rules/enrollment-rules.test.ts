@@ -5,7 +5,6 @@ import {
   isNewToHsu,
   markedText,
   pickedStudents,
-  pickedValue,
   refusalText,
   termBefore,
   waitingBeforeText,
@@ -193,20 +192,18 @@ describe("why nothing was changed", () => {
   });
 });
 
-describe("the students picked in the list", () => {
+describe("the students picked in the list, as the browser sends them", () => {
   const abebe = { registrationId: "r1", termCourseId: "tc1", name: "Abebe “A” Kebede" };
 
-  it("come back from the form as they were on the page", () => {
-    expect(pickedStudents([pickedValue(abebe), pickedValue({ ...abebe, registrationId: "r2" })])).toEqual([abebe, { ...abebe, registrationId: "r2" }]);
-    // Only what the check needs, however much the row holds.
-    expect(pickedValue({ ...abebe, phone: "0911223344" } as typeof abebe)).not.toContain("0911223344");
+  it("are read as they were on the page, without anything else", () => {
+    expect(pickedStudents([abebe, { ...abebe, registrationId: "r2", phone: "0911223344" }])).toEqual([abebe, { ...abebe, registrationId: "r2" }]);
   });
 
-  it("anything else is nobody, never half of the list", () => {
-    for (const odd of ["", "r1", "null", "[]", "{}", '{"registrationId":5,"termCourseId":"x","name":"y"}']) {
-      expect(pickedStudents([pickedValue(abebe), odd]), odd).toEqual([]);
+  it("anything that can't be read is nobody, never only a part of the list", () => {
+    for (const odd of [null, "r1", [], {}, { ...abebe, registrationId: 5 }, { ...abebe, termCourseId: { not: "" } }, { registrationId: "r1" }]) {
+      expect(pickedStudents([abebe, odd]), JSON.stringify(odd)).toEqual([]);
     }
-    expect(pickedStudents([])).toEqual([]);
+    for (const odd of [undefined, null, "r1", abebe]) expect(pickedStudents(odd)).toEqual([]);
   });
 });
 

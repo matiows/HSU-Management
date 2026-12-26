@@ -393,6 +393,8 @@ export type ThankYouView =
 async function loadRegistrationByToken(token: string) {
   return db.registration.findUnique({
     where: { editToken: token },
+    // Students never learn who enrolled them.
+    omit: { enrolledOnHsuById: true },
     include: {
       student: true,
       term: true,
