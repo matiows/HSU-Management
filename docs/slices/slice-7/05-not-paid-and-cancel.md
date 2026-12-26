@@ -13,8 +13,8 @@ registration.
       payment link, oldest first, with how long they have waited, "Enrolled on
       HSU" where ticked, and the last message ("Not told yet" or its date).
 - [ ] Uploading a receipt or an approval takes a student off the list.
-- [ ] "Send payment link" gives message 3 (not paid yet), or message 2 with the
-      reason after a decline.
+- [ ] "Send payment link" gives message 3 (not paid yet), or message 2 after a
+      decline (with the reason only if it is a ready one, as in ticket 03).
 
 **Cancel registration** (here and on the student page; Assistant, Admin, Super
 Admin)

@@ -51,12 +51,12 @@ message texts), **Payment**, and the two "Status after pay" rules near the top.
   one, and approves it. The student becomes Active, and their thank-you page
   says the payment is confirmed.
 - "Approve & next" and "Decline & next" go through the whole list.
-- After a decline the student opens their link, reads the reason and uploads a
-  new receipt, also after registration has closed. Staff see both receipts.
+- After a decline the student opens their link, reads that the receipt wasn't
+  accepted and uploads a new receipt, also after registration has closed. Staff see both receipts.
 - An Admin sends a payment link from the "Scholarship claims" box.
 - "Not paid" lists who still has to pay, and staff can cancel one with a reason.
-- A Teacher filters a term by "Not enrolled on HSU", ticks several students and
-  they leave the list, paid or not.
+- A Teacher opens "HSU enrollment", ticks several students and they leave the "Not
+  enrolled" list, paid or not. A message for each is ready.
 - An Admin undoes a wrong approval.
 - Uploading the same file twice warns the reviewer.
 
@@ -75,7 +75,7 @@ message texts), **Payment**, and the two "Status after pay" rules near the top.
 | 01 | [See and approve receipts](01-see-and-approve-receipts.md) | none | AFK |
 | 02 | [Payment page for students](02-payment-page.md) | 01 | AFK |
 | 03 | [Decline, and tell the student](03-decline-and-tell.md) | 02 | AFK |
-| 04 | [Enrolled on HSU](04-enrolled-on-hsu.md) | 01 | AFK |
+| 04 | [Enrolled on HSU](04-enrolled-on-hsu.md) | 01, 03 | AFK |
 | 05 | [Not paid, and cancelling](05-not-paid-and-cancel.md) | 03, 04 | AFK |
 | 06 | [Undo an approval](06-undo-approval.md) | 01 | AFK |
 | 07 | [Reused receipts](07-reused-receipts.md) | 01 | AFK |

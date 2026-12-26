@@ -1,0 +1,63 @@
+# 01: See applications and approve
+Status: todo
+Blocked by: Slice 7
+Type: AFK
+
+## What it delivers
+The Scholarship review page: Admins see who is waiting, read an application and
+approve it. The course is covered.
+
+## Acceptance
+**Who**
+- [ ] "Scholarship review" is in the menu for Admin and Super Admin. A Teacher or
+      an Assistant doesn't see it, and a direct visit is refused on the server.
+
+**List**
+- [ ] Tab "To review": applications and open "I already have a scholarship" claims
+      together, oldest first, with student, term, course, how long it has waited and
+      which of the two it is. The tab shows the count.
+- [ ] An application opens its page; a claim opens the claims box on the student's
+      page.
+- [ ] Tab "Reviewed": applications, newest first, with who decided and when.
+
+**One application**
+- [ ] Shows the answers with their questions in English, the student with contact
+      details, term, course, fee, and the student's courses with results.
+- [ ] A student who also sent a receipt: "This student already sent a receipt", its
+      payment state and a link to it.
+- [ ] A student who already has a scholarship: a warning that says so.
+
+**Approve**
+- [ ] The course is covered: amount due 0, "Covered by scholarship" everywhere staff
+      see the payment state, the student Active unless Graduated. All of it or
+      nothing, with one entry in History that says who approved it.
+- [ ] With a receipt, the page says after approving that the money must be given back
+      outside the site. The receipt leaves "To review" in Payment review and can't be
+      approved or declined any more, also from a page that was already open.
+- [ ] Two Admins at the same moment: one decision counts; the other reads who
+      decided. A receipt approved at the same moment: whichever comes first counts,
+      never both.
+- [ ] The student's edit link ends. Their thank-you page keeps the same sentences as
+      before; it never says "Your payment is confirmed" for a scholarship.
+- [ ] Message 1 is ready to edit, copy or open in the email app. "Reviewed" shows
+      "Not told yet" or the date and who.
+
+**Elsewhere**
+- [ ] `/scholarship` is gone (page not found, with the contacts).
+- [ ] Rule, database and browser tests (desktop and 360px).
+
+## Notes
+- Migration, on `ScholarshipGrant`: `registrationId` (`String? @unique`, the
+  registration it covers; emptied when that is deleted), `carriedFromId`, `note`,
+  `paymentStatusBefore`, `studentStatusBefore`. Tickets 03 to 05 use them.
+- New: `src/lib/scholarship-review-rules.ts`, `src/lib/scholarships.ts`,
+  `src/app/(staff)/(signed-in)/scholarships/`; `href` in `permissions.ts`. Copy
+  Payment review: `TabbedHeader`, `Pager`, `ReceiptList`, message box.
+- One function covers a registration (`coverRegistration`). Tickets 03 and 04 call
+  it too. It takes `lockRegistration`, then the student row, like `approveReceipt`.
+- Trap: `STATE_OF` in `payment-rules.ts` maps `COVERED_BY_SCHOLARSHIP` to "Paid",
+  so `thanksLines` would say "Your payment is confirmed". It needs its own state.
+- Trap: "To review" in Payment review goes by the receipt's status only, and so does
+  `approveReceipt`. Both must also look at the registration.
+- Trap: `isEditTokenActive` knows only `APPROVED`.
+- `ScholarshipStatus.ARCHIVED` stays in the database, unused.
