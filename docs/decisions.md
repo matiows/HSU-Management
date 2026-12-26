@@ -543,16 +543,18 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   on the Existing form is built in Slice 8; Slice 6 always shows the full fee.
 - Form: 2 short structured questions + 3 short paragraphs. New-form working
   wording and keys are under **Track B** (owner may edit in testing).
-- Inside registration it's the conditional step 3 above. A standalone
-  scholarship form also exists (anytime / staff-sent links), following the same
-  course rules as the Existing form (next after the furthest course taken).
+- Inside registration it's the conditional step 3 above. ~~A standalone
+  scholarship form also exists (anytime / staff-sent links)~~: after V1 (owner,
+  26 Dec 2026), following the same course rules as the Existing form (next after the
+  furthest course taken).
 - Which course they can apply for: New → first active catalog course (by Admin
   order); passed → next; failed → failed course or next; result not set →
   previous and/or next. "Next" = after the furthest course taken, as on the
   Existing form (19 Dec 2026).
 - Approve and Decline each have a default message; staff can edit it for that
-  one send without changing the saved default. Archive is silent.
-- Review: Admin + Super Admin only; reviewers can see archives.
+  one send without changing the saved default. ~~Archive is silent.~~ No Archive
+  (owner, 26 Dec 2026).
+- Review: Admin + Super Admin only.
 
 ## Late submissions
 
@@ -1239,3 +1241,56 @@ Ready reasons for a decline (staff can also write their own):
 - "ደረሰኙ በግልጽ አይነበብም።" · "The receipt can't be read clearly."
 - "የተጫነው ፋይል የክፍያ ደረሰኝ አይደለም።" · "The file isn't a payment receipt."
 - "ክፍያው ወደ ሂሳባችን አልገባም።" · "The payment hasn't reached our account."
+
+## Scholarships, Slice 8 (owner, 26 Dec 2026)
+
+Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
+
+- **Given directly:** Admins give a scholarship without an application, from a
+  claim ("I already have a scholarship") or on any student's page, with the course
+  and a short note. The registration goes ahead at once. This is how students who
+  had one before this site get it.
+- **Separate form after V1:** in V1 students apply inside the two registration
+  forms, or an Admin gives it directly. (Changes "a standalone scholarship form also
+  exists".)
+- **Applied and sent a receipt:** the Admin sees "This student already sent a
+  receipt" and decides. Approved: the scholarship covers the course, and the money
+  is given back outside the site. Declined: the receipt is the payment and the
+  student isn't asked to pay again.
+- **Ending one** stops it for later courses. A course already covered stays covered.
+  Given by mistake: "Undo", only until that term starts.
+- **Repeating a course:** the form doesn't change. The student ticks "I already have
+  a scholarship"; the claim warns the Admin that this is a repeat, and the Admin
+  decides.
+- **Next course:** the form doesn't change. The student ticks "I already have a
+  scholarship"; on Submit the site finds it and covers the course at once. If they
+  forgot the tick and paid, the Admin sees a warning.
+- **The thank-you page never changes because of a scholarship.** It would tell
+  anyone who picks that student's name, because there is no sign-in. The same goes
+  for every student page.
+- **Covered by itself:** those students are listed under "Covered automatically",
+  marked "Not told yet", and staff send the ready message.
+- **Approve and Decline only,** no Archive. Decided applications stay under
+  "Reviewed".
+
+**Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
+Amharic first, a switch to English, can be edited before sending.
+
+1. Approved: "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ ተቀባይነት
+   አግኝቷል። ለዚህ ኮርስ ምንም መክፈል አይጠበቅብዎትም። እንኳን ደስ አለዎት።" · "Hello {name},
+   your scholarship application for {course} ({term}) was approved. You don't have
+   to pay anything for this course. Congratulations."
+2. Declined, not paid yet: "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ
+   በዚህ ጊዜ ተቀባይነት አላገኘም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot
+   በዚህ ሊንክ ይጫኑ፦ {link}" · "Hello {name}, your scholarship application for
+   {course} ({term}) wasn't approved this time. To keep your registration, pay
+   {amount} birr and upload the receipt screenshot with this link: {link}"
+3. Declined, receipt already sent: "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት
+   የስኮላርሺፕ ማመልከቻ በዚህ ጊዜ ተቀባይነት አላገኘም። አስቀድመው የላኩት ደረሰኝ እንደ ክፍያዎ
+   ይገመገማል፣ እንደገና መክፈል አያስፈልግዎትም።" · "Hello {name}, your scholarship
+   application for {course} ({term}) wasn't approved this time. The receipt you
+   already sent will be reviewed as your payment, so you don't need to pay again."
+4. Covered (given directly, or the next course): "ሰላም {name}፣ የ{course} ({term})
+   ክፍያዎ በስኮላርሺፕዎ ተሸፍኗል። ለዚህ ኮርስ ምንም መክፈል አይጠበቅብዎትም።" · "Hello
+   {name}, your scholarship covers {course} ({term}). You don't have to pay anything
+   for this course."

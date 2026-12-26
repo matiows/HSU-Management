@@ -159,15 +159,12 @@ on `127.0.0.1` / `localhost`.
   ready messages staff send, "Not paid" list with cancelling, "Enrolled on HSU"
   tick, undo by Admins, warning about a reused receipt. Approve sets the student
   to Active (unless Graduated) and ends the edit window.
-- [ ] **8. Scholarships:** Admin review of applications (New and Existing
-  form, plus the standalone `/scholarship` form), full grants only in V1
-  (partial % after V1), grant applied on the Existing form, carry-over to the
-  next course as a new grant (including "continue after fail"; never a
-  retake, which raises a staff flag).
-  **Ask the owner in the grill** (raised 19 Dec 2026): the other half of the
-  "Scholarship claims" box (see Slice 7). Proposed, not decided: when the
-  claim is real, grant the scholarship from that box so the registration goes
-  ahead; the real actions replace Resolve.
+- [ ] **8. Scholarships:** spec and 5 tickets in `docs/slices/slice-8/` (waiting for
+  the owner's approval): Admin review of applications from both forms, a
+  scholarship given directly (from a claim or a student's page), full only in V1
+  (partial % after V1), the next course covered on Submit (including "continue after
+  fail"; never a repeated course), ending and undoing. The separate scholarship form
+  comes after V1. Starts after Slice 7.
 - [ ] **9. Late submissions:** find self, course + week 1–8 + type, why late,
   PDF/images; Telegram username for audio/video; staff list.
 - [ ] **10. Student Telegram bot:** connect link, payment and scholarship
