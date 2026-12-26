@@ -59,17 +59,20 @@ ask, don't assume. When a new decision is made, add it here.
 
 ### Opening registration (Slice 2)
 
-> **Changing** (owner, 26 Dec 2026; not built yet): terms will open by
-> themselves, at a different time for each form. See **Next term opens
-> automatically** at the end of this file. Until it is built, the text below
-> describes the live behaviour.
+Updated 26 Dec 2026 (auto-opening ticket 01): terms open by themselves, at a
+different time for each form. The rule and the reasons are in **Next term opens
+automatically** at the end of this file.
 
-- Each term has an optional opening window: "opens at" and "closes at"
-  (Gregorian calendar, Addis Ababa time). Open whenever now is inside the
-  window, and never past the term's halfway day (Term dates ticket 03; see
-  **Term dates and order** → Registration closes by halfway); no closing time
-  means open until then. "Open now" sets the opening time to now; "Close now"
-  sets the closing time to now.
+- Each term has an opening time for new students, one for existing students,
+  and one closing time for both (Gregorian calendar, Addis Ababa time). A form
+  is open from its opening time until the closing time, and never past the
+  term's halfway day (Term dates ticket 03; see **Term dates and order** →
+  Registration closes by halfway); no closing time means open until then.
+- An opening time is automatic unless an Admin sets it. An Admin can go back to
+  the automatic time, or turn automatic opening off for the term; then a form
+  opens only at a time an Admin sets or with "Open now".
+- "Open now" sets both opening times to now; "Close now" sets the closing time
+  to now, so neither form opens again by itself.
 - Times use the 12-hour clock with AM / PM, both when entered and when shown
   (e.g. "Open until 1 Dec 2026, 6:00 PM"). Admins pick the time from three
   dropdowns: hour (1–12), minutes (00, 15, 30, 45) and AM / PM. A saved time
@@ -80,10 +83,12 @@ ask, don't assume. When a new decision is made, add it here.
   of that minute); the Admin can change it.
 - "Addis Ababa time" is written in the description where times are set, not
   next to every time shown.
-- A term needs at least one course to be opened or scheduled.
+- A term needs at least one course to be opened or scheduled, and never opens
+  by itself without one.
 - Several terms may be open at once. Overlapping windows, or opening while
   another term is open, show a warning (not a block); the other term is never
-  closed automatically.
+  closed automatically. The warning compares the same form's times: a term open
+  for new students only doesn't overlap one open for existing students only.
 - When more than one term is open, the student form asks which term (only
   then). When none is open, students see a fixed "registration is closed"
   message plus the support contacts (wording with the form wording).
@@ -1020,7 +1025,10 @@ Spec and tickets: `docs/slices/ui-fixes/`. Built (all 10 tickets) in
 
 ## Next term opens automatically (owner, 26 Dec 2026)
 
-Spec and tickets: `docs/slices/auto-opening/`. Not built yet.
+Spec and tickets: `docs/slices/auto-opening/`. Ticket 01 is built (the opening
+times and the staff pages, 26 Dec 2026). Ticket 02 is not built yet: students
+don't see the opening date while their form is closed, nor when the term starts
+if only one is open.
 
 Why: the registration link may be shared early, and it shouldn't lead to a
 closed form because nobody scheduled the next term.
@@ -1048,3 +1056,12 @@ closed form because nobody scheduled the next term.
 - New students also see the opening date when their form is closed and an
   opening is planned.
 - Built before Payments (owner's choice).
+- Set while building ticket 01 (26 Dec 2026, for the owner to confirm):
+  - A closing time picked by an Admin must be after each form's opening time,
+    automatic ones too.
+  - With no term before it, a term doesn't open by itself for either form; the
+    term page says why.
+  - A term that hasn't opened by itself yet can lose its last course (it then
+    just doesn't open); one that is open or scheduled by an Admin can't.
+  - While a term is open for one form only, its page shows both "Open now" and
+    "Close now".
