@@ -13,6 +13,7 @@ import { formatFeeAmount } from "@/lib/payment-display-rules";
 import { bankText, RECEIPT_STATUS_LABELS, reviewedText } from "@/lib/payment-rules";
 import { getReceipt } from "@/lib/payments";
 import { canAccess } from "@/lib/permissions";
+import { CHECK_COURSE } from "@/lib/receipt-warning-rules";
 import { siteAddress } from "@/lib/site-address";
 import { declineReasonOptions, reasonText } from "@/lib/staff-message-texts";
 import { requireStaff } from "@/lib/staff-session";
@@ -24,6 +25,7 @@ import { OpenReceipt, ReceiptGate } from "./receipt-gate";
 import { ReceiptPicture } from "./receipt-picture";
 import { BackToReviewButton, ReviewForm } from "./review-form";
 import { UndoApproval } from "./undo-approval";
+import { UsedBefore } from "./used-before";
 
 const STATUS_TONES = { PENDING: "warning", APPROVED: "success", DECLINED: "danger" } as const;
 
@@ -76,6 +78,7 @@ export default async function ReceiptPage({
             </div>
           </PageHeader>
           <DoneNotice message={done === "approved" || done === "declined" ? NEXT_ONE[done] : undefined} />
+          <UsedBefore receipts={receipt.usedBefore} linkClass={textLink} />
 
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <section aria-label="Receipt" className="min-w-0 space-y-3">
@@ -111,6 +114,11 @@ export default async function ReceiptPage({
                 <Detail label="Came in">{formatAddis(receipt.receivedAt)}</Detail>
               </dl>
 
+              {receipt.checkCourse && (
+                <Message type="warning" testId="check-course">
+                  {CHECK_COURSE}
+                </Message>
+              )}
               {scholarship && (
                 <Message type="info" testId="open-scholarship">
                   {scholarship}

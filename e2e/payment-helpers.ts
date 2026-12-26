@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaClient, type CourseResult, type PaymentStatus, type RegistrationChoice, type StudentSource } from "@prisma/client";
@@ -78,14 +78,20 @@ export async function createRegistration(
   return { student, registration: created, studentName: `${name} ${tag}` };
 }
 
-/** A waiting receipt on a registration, its file really in local Storage. */
+/** A picture of a receipt that no other test sends: what follows a picture's end isn't shown. */
+export const ownPicture = () => Buffer.concat([readFileSync(join(__dirname, FILES.picture.path)), randomBytes(16)]);
+
+/**
+ * A waiting receipt on a registration, its file really in local Storage, stored as the site does it.
+ * Each one is a file of its own; give two the same `body` for a receipt that was used twice.
+ */
 export async function addReceipt(
   tag: string,
   registration: { id: string; studentId: string },
   options: { createdAt?: Date; file?: keyof typeof FILES; body?: Buffer } = {},
 ) {
   const { path: source, ext, mimeType } = FILES[options.file ?? "picture"];
-  const body = options.body ?? readFileSync(join(__dirname, source));
+  const body = options.body ?? Buffer.concat([readFileSync(join(__dirname, source)), randomBytes(16)]);
   const fileName = `${randomUUID()}.${ext}`;
   const path = `${folder(tag)}/${fileName}`;
   const { error } = await bucket().upload(path, body, { contentType: mimeType });
@@ -104,6 +110,7 @@ export async function addReceipt(
           originalName: `slip.${ext}`,
           mimeType,
           sizeBytes: body.length,
+          sha256: createHash("sha256").update(body).digest("hex"),
           student: { connect: { id: registration.studentId } },
         },
       },

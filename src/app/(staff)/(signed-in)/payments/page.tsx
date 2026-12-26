@@ -1,8 +1,10 @@
 import { DoneNotice } from "@/components/done-notice";
 import { NoAccess } from "@/components/no-access";
+import { StatusBadge } from "@/components/page-header";
 import { waitedText } from "@/lib/payment-rules";
 import { listReceiptsToReview } from "@/lib/payments";
 import { canAccess } from "@/lib/permissions";
+import { USED_BEFORE_MARK } from "@/lib/receipt-warning-rules";
 import { requireStaff } from "@/lib/staff-session";
 import { PaymentsHeader } from "./payments-header";
 import { ReceiptList } from "./receipt-list";
@@ -25,10 +27,17 @@ export default async function ReceiptsToReviewPage({ searchParams }: { searchPar
         lastColumn="Waiting"
         columns="md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_8rem_0.875rem]"
         cell={(row) => (
-          <>
-            <span className="md:sr-only">Waiting </span>
-            {waitedText(row.receivedAt, now)}
-          </>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              <span className="md:sr-only">Waiting </span>
+              {waitedText(row.receivedAt, now)}
+            </span>
+            {row.usedBefore && (
+              <span className="flex" data-testid="used-before-mark">
+                <StatusBadge tone="warning">{USED_BEFORE_MARK}</StatusBadge>
+              </span>
+            )}
+          </span>
         )}
       />
     </div>
