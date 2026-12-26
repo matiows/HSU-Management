@@ -11,9 +11,9 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
 | Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, course cards + `choice` from the furthest course in catalog order, which registration the feedback question is about (`feedbackRegistration`: only terms that have started), block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
-| Payment review (Slice 7) | Rules `src/lib/payment-rules.ts` (payment state and its words, what the thank-you pages say, "Approved by …", waiting time). Server `src/lib/payments.ts` (lists, `getReceipt`, `nextReceiptToReview`, `approveReceipt`, `receiptFileLink`). Pages `payments/`: `page.tsx` (To review), `reviewed/`, `receipts/[id]` (one receipt; `ReceiptGate` keeps the review buttons off until it was seen, rule `reviewWait`), `receipts/[id]/file` (the only way to the file). A student page whose address is a secret adds `SECRET_PAGE` to its metadata; a file path from the browser must pass `isReceiptTempPath` |
+| Payment review (Slice 7) | Rules `src/lib/payment-rules.ts` (payment state and its words, what the thank-you pages say, "Approved by …", waiting time). Server `src/lib/payments.ts` (lists, `getReceipt`, `nextReceiptToReview`, `approveReceipt`, `declineReceipt`, `backToReview`, `receiptFileLink`). Reasons for a decline: `src/lib/decline-rules.ts` (keys, checks), their words in `staff-message-texts.ts`; see Patterns → Reasons stay with staff. Pages `payments/`: `page.tsx` (To review), `reviewed/`, `receipts/[id]` (one receipt; `review-form.tsx`, `decline-buttons.tsx` with the popup; `ReceiptGate` keeps the review buttons off until it was seen, rule `reviewWait`), `receipts/[id]/file` (the only way to the file). A student page whose address is a secret adds `SECRET_PAGE` to its metadata; a file path from the browser must pass `isReceiptTempPath` |
 | Payment link (Slice 7) | Staff side `src/lib/payment-link.ts` (`ensurePaymentToken`, `sendPaymentLink` for a scholarship claim, `paymentLinkMessage`). Student side `src/lib/payment-page.ts` (`getPaymentPage`, `submitPaymentReceipt`; actor "Payment page") and `register/payment/[token]` (`payment-panel.tsx`, built from `PaymentBlock`). What it shows: `paymentPageState` / `takesReceipt` in `payment-rules.ts` |
-| Messages staff send to students | Texts `staffMessages` in `src/i18n`, filled in by `src/lib/student-message-rules.ts` (`messageTexts(kind, facts)`, `mailtoHref`); the box `src/components/student-message-box.tsx` (edit, language, copy, email app); the site's full address `src/lib/site-address.ts` |
+| Messages staff send to students | Texts `amStaffMessages` / `enStaffMessages` in `src/i18n`, filled in by `src/lib/staff-message-texts.ts` (`messageTexts`, server only). Rules `src/lib/student-message-rules.ts` (which message a reviewed receipt offers, told or not told, `mailtoHref`). Server `src/lib/student-messages.ts` (`receiptMessage`, `readyMessage`, `recordStudentMessage`; table `StudentMessage`, `SENT_BY` = who may send which). The box `src/components/student-message-box.tsx` (edit, language, copy, email app; remembers who took it through `student-message-actions.ts`); the site's full address `src/lib/site-address.ts` |
 | Terms (Term dates slice) | Rules `src/lib/term-rules.ts`: the six terms and their Populi label (`pickedTerm`), academic years offered, the term New term suggests, the checks on dates (`checkTermRows`: one message or null per row), and the order of terms (see Patterns → Order of terms). Day arithmetic (`addisToday`, `halfwayDay`) in `date-rules.ts`; when each form opens (`windowState`, the one place "open" is decided; see Patterns → Open for registration) in `catalog-rules.ts`. Server `src/lib/terms.ts` (`createTerms` stores all rows or none, `updateTerm`, `deleteTerm`, `setTermWindow`; all take a lock so two Admins can't save overlapping terms). What an Admin is asked before a save: `src/lib/save-question-rules.ts` (see Patterns → Asked before saving a term). Pages `terms-courses/`: `new-terms-form.tsx` (one or several rows), `term-fields.tsx` (year / term picker and fields shared with the term page), `term-forms.tsx` (details, opening times, delete), `save-question.tsx` (the popup with the question), `term-status.tsx` (`TermListStatus`: the short status in the list; `TermStatus` and the list of both opening times on the term's page) |
 | Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock` (bank blocks with Copy; file control hidden once a receipt is uploaded), `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/form-errors.tsx` (`useFocusFirstError`, `useTopOnChange`, `FormErrorLine`), `register/shared/thanks-parts.tsx` (`ThanksStatusBlock` (lines from `thanksLines`), `SummaryRow`, `CancelledPage`), `register/shared/receipt-actions.ts` (temp receipt upload / remove), `register/shared/saved-form.ts` (language switch keeps the form: saved to `sessionStorage` on the switch click, taken out by the next page; a new form field must be added to the wizard's snapshot and initial state) |
 | Wrong address (404) | `src/components/not-found-page.tsx` (both languages at once), used by `src/app/global-not-found.tsx` (unmatched addresses; needs `experimental.globalNotFound` in `next.config.mjs`) and `src/app/(staff)/not-found.tsx` (staff pages calling `notFound()`) |
@@ -41,7 +41,8 @@ Slice 6 (Existing form: find yourself, feedback, course cards, payment and
 the "I already have a scholarship" tick, thank-you / edit / cancel; staff see
 feedback and resolve the scholarship-claim flag), the UI/UX pass and the UI
 fixes (shared messages, dropdowns, dates, password field, fixed bars), and
-Slice 7 tickets 01 and 02 (staff see and approve receipts; the student's payment page and its link). The schema still has draft tables for later slices
+Slice 7 tickets 01 to 03 (staff see, approve and decline receipts and tell the
+student; the student's payment page and its link). The schema still has draft tables for later slices
 (`PaymentSubmission`, `Scholarship*`, `LateSubmission`, `StoredFile`, …);
 a slice may change them with a new migration.
 
@@ -153,10 +154,26 @@ a slice may change them with a new migration.
   secret only with `ensurePaymentToken`, after `lockRegistration`. It is a
   password: never in the change history, a log, or a staff page's own address.
   Links in messages start with `siteAddress()`, never with the request's `Host`.
-- **A message to a student**: add its text to `staffMessages.texts` in `am.ts` and
-  `en.ts`, make the `StudentMessage` on the server, show it with
-  `<StudentMessageBox message={…}>`. When the button that led to it goes away,
-  redirect with the registration's id (`/students/{id}?message={registrationId}`).
+- **A message to a student**: add its text to `texts` in `amStaffMessages` and
+  `enStaffMessages`, and who may send it to `SENT_BY`; make the box's data on the
+  server with `readyMessage({ about, … })`, show it with
+  `<StudentMessageBox key={message.texts.en.body} message={message}>`. `about` says
+  what is remembered when somebody copies it (`StudentMessage.kind` is the text's key:
+  never rename one). Was it sent? `lastTold(messages, kind, since)` + `toldText`. When the
+  button that led to it goes away, redirect with the registration's id
+  (`/students/{id}?message={registrationId}`).
+- **Reasons stay with staff**: a student never reads why a receipt was declined
+  (`reviewReason`, `reviewMessage`). Queries that run for students `select` only what they
+  need, never whole `payments` rows. Every student page carries all of `am` / `en` in its
+  page data, so staff texts are separate exports, read only through
+  `staff-message-texts.ts` (`server-only`: a build fails if browser code imports it, because
+  scripts are shared between pages). Staff's client components get such words as props.
+  Tests: `tests/db/decline-reasons-stay-internal.test.ts` (watches the queries), and
+  "no reason reaches the browser" in `e2e/payment-decline.spec.ts` (every page, answer and
+  script; needs a production build to check the scripts).
+- **Does the student have a receipt?** `countsAsReceipt(status)`: a declined one is none.
+- **Deleting a registration** also deletes its `StudentMessage` rows
+  (`deleteRegistrationRows`, `deleteStaffHistory`, `removeTestData` in the browser tests).
 - **Private files**: a page links to a route on this site (`receipts/[id]/file`),
   which checks the role every time and sends on to `createDownloadLink` (signed,
   5 minutes, not cached). Never put a signed address in a page, and show pictures
@@ -222,7 +239,9 @@ a slice may change them with a new migration.
   only with `{ automatic: true }`, here and in `createTestTerm`; the site's own
   default is on. Database tests empty the local
   database; run `npm run db:seed` afterwards for sample data. Vitest changes
-  the order of the files, so each file must start from its own data.
+  the order of the files, so each file must start from its own data. A file that
+  leaves an open term behind changes what browser tests see (`db:seed` removes nothing):
+  end it with `afterAll(resetDatabase)`.
 - `e2e/helpers.ts`: `createTestStaff`, `signInAndWait`, `testTag` and
   `removeTestData` (unique data per test so tests run in parallel),
   `createTestCourse(s)`, `createTestTerm` (invented label in a far-off year;
@@ -246,7 +265,7 @@ a slice may change them with a new migration.
 - `e2e/payment-helpers.ts`: registrations with a real receipt in local Storage
   (`createWaitingReceipt`, `addReceipt`), or with a payment link
   (`createRegistration(…, { paymentToken })`); clean up with `removePaymentData(tag)`.
-  "Approve & next" goes through every waiting receipt, so its tests run alone
+  "Approve & next" and "Decline & next" go through every waiting receipt, so their tests run alone
   (`e2e/payments.global.spec.ts`).
 - `tests/db/existing-helpers.ts`: Existing-form fixtures (catalog, terms,
   history, temp receipts in local Storage). `e2e/existing-helpers.ts`:

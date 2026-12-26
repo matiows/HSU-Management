@@ -1249,6 +1249,29 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   longer available. Please choose again." (the closest approved text).
 - **Links in messages** always use the live address, also from a preview.
 
+**Set while building ticket 03** (26 Dec 2026, for the owner to confirm)
+
+- **The amount changed meanwhile:** Decline is refused then too, as Approve is.
+- **Staff's own words** can be 500 characters long. All staff, Teachers included, can
+  read the reason of a decline in the student's change history.
+- **"Back to review"** asks nothing first: declining again undoes it. It also works
+  after the student ticked "I already have a scholarship" or an Admin sent the
+  payment link; the claim itself stays as it is. Once a receipt waits again, its page
+  keeps saying that the student was told it wasn't accepted.
+- **Every "Copy message" or "Open in email app" counts as told**, with one line in the
+  student's change history each time. The site can't know whether it was really sent.
+  If the site can't note it, the message can still be sent and staff read that.
+- **"Not told yet" shows only while there is something to tell.** A declined receipt
+  that nobody told the student about shows nothing once they sent a new one.
+- **A new decline or approval of the same receipt** starts at "Not told yet" again.
+- **After a decline, "We'll check your scholarship." goes** if an Admin had already
+  checked the claim; while the claim is open it stays.
+- **On the 48-hour edit link after a decline** the student can change the term or
+  course without sending a receipt there; the new receipt goes through the payment
+  page. If the receipt is declined at the very moment they untick the scholarship, they
+  read "That choice is no longer available. Please choose again." (the closest approved
+  text).
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026)
 
 1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·
