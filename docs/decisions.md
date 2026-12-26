@@ -1050,8 +1050,9 @@ closed form because nobody scheduled the next term.
   the support contacts.
 - Both forms always show when the term starts, also with one open term.
 - Both forms still close at the term's halfway day.
-- Spring 1 2027 is opened by an Admin once Payments is ready; automatic
-  opening starts with Spring 3 2027.
+- Spring 1 2027 is opened by an Admin; automatic opening starts with Spring 3
+  2027. (First planned for when Payments is ready; the owner had it opened on
+  26 Dec 2026, before that.)
 - "Open now" and "Close now" act on both forms. A term closed by hand doesn't
   open again by itself.
 - Closing a term early doesn't move the next term's opening: it stays the day
@@ -1129,3 +1130,42 @@ closed form because nobody scheduled the next term.
     and "New open · Existing closed" when only one form is open or going to open.
     On tablets (below 1024px) the list uses the phone layout.
   - Already registered in several such terms: the one that opens first is named.
+
+## Payments, Slice 7 (owner, 26 Dec 2026; grill in progress)
+
+Adds to **Payment** above.
+
+- **Telling the student:** when a receipt is approved or declined, the site
+  writes the message (Amharic; a decline has the reason and the payment link).
+  Staff copy it or open it in their email app and send it themselves. No email
+  service in V1; the Telegram bot (Slice 10) can send it later.
+- **"I already have a scholarship", none found:** from the "Scholarship claims"
+  box the Admin sends a payment link. The registration stays and waits for
+  payment; it isn't cancelled.
+- **Never paid:** a "Not paid" list, oldest first. Staff send the payment link
+  again or cancel the registration with a reason. Cancelling removes it, as when
+  the student cancels, so the course no longer counts as taken; History keeps
+  who, when and why. Nothing is cancelled automatically. (Why it matters: the
+  Existing form counts every registration as a course taken, paid or not.)
+- **Paid too little:** Decline with a ready reason ("The amount is less than the
+  fee"). The message asks for the missing amount and a receipt for it through
+  the same link. The earlier receipt stays visible beside the new one; staff add
+  them up and approve when they cover the fee. The site records no amounts.
+- **Undo approval:** Admin and Super Admin only, with a reason. The receipt goes
+  back to the review list and the student's status returns to what it was,
+  unless someone changed it since. History keeps both. Assistants approve and
+  decline but can't undo.
+- **Payment link:** one personal link per registration, showing name, term,
+  course and amount. It works until a receipt is approved or the registration is
+  cancelled, also after a decline and after registration has closed; after that
+  it says so and takes no uploads.
+- **Enrolling on HSU:** a list per term of everyone not enrolled yet, with the
+  payment state beside each name, and an "Enrolled on HSU" tick (several at
+  once). Staff can and should enroll and tick students who haven't paid yet,
+  because payment may take time. The site only stores the tick; nothing changes
+  on HSU.
+
+Still to ask: cancelling an unpaid registration of a student already enrolled on
+HSU; who may tick "Enrolled on HSU", and unticking; a warning when the same
+receipt is uploaded twice; what the review page shows and in what order; the
+Amharic message texts.

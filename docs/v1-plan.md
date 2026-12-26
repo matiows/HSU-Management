@@ -93,14 +93,17 @@ on `127.0.0.1` / `localhost`.
   Dates come from HSU's calendar; the six terms before Fall 3 2026, and its
   start date, were worked out from it. The owner confirmed all of them
   (26 Dec 2026).
-- **Next:** Next term opens automatically (owner, 26 Dec 2026), 3 tickets in
-  `docs/slices/auto-opening/`; needed live by 2 Feb 2027. Branch
-  `auto-opening`,
-  [PR #18](https://github.com/matiows/HSU-Management/pull/18): all three built,
-  not merged yet. Production has migration
-  `opening_times_per_form` (applied 26 Dec 2026).
-- **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
-  January.
+- **Done:** Next term opens automatically (owner, 26 Dec 2026), all 3 tickets,
+  merged in [PR #18](https://github.com/matiows/HSU-Management/pull/18) on
+  26 Dec 2026. Spec and tickets in `docs/slices/auto-opening/`. Production has
+  migration `opening_times_per_form`.
+- **Live since 26 Dec 2026:** Spring 1 2027 is open for new and existing
+  students until 1 Feb 2027 (opened at the owner's request, before Payments is
+  built). Receipts come in, but the staff site can't show or approve them yet,
+  so Slice 7 is urgent. The live site has no support contacts yet.
+- **Next:** Slice 7, Payments. Branch `slice-7-payments`; grill in progress,
+  answers in `docs/decisions.md` → Payments, Slice 7. Slices 7–11 stay in scope
+  for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
