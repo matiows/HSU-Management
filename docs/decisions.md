@@ -1291,6 +1291,25 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   read "That choice is no longer available. Please choose again." (the closest approved
   text).
 
+**Set while building ticket 04** (26 Dec 2026, for the owner to confirm)
+
+- **Subject of message 5** (no approved text yet): "{course} · St. Philip College", in both
+  languages, with the course name in the language of the message.
+- **No next term on the site:** the page stays on the last term there is.
+- **"Mark as enrolled" and "Mark as not enrolled" ask nothing first**: the other button
+  undoes it.
+- **All or none:** if one of the ticked students can't be marked (a colleague was first, the
+  course got a result, the student changed course or term, or cancelled), nobody is, and
+  staff read who and why. The others stay ticked.
+- **A course with a pass or fail** keeps its mark: it can't be set or taken away any more, and
+  no message is offered. The student page shows no HSU line for past courses, nor for a
+  finished course that nobody marked.
+- **"Enrolled" shows the last marked first.**
+- **"New to HSU"** also stays for a New-form student whose earlier course was never marked
+  and has no result: nothing says they have an account by then.
+- **After unticking within the 48 hours**, the Existing form's edit link opens again only while
+  the term is still open for existing students, as before.
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026)
 
 1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·
