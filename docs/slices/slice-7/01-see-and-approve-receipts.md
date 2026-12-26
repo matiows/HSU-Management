@@ -1,5 +1,5 @@
 # 01: See and approve receipts
-Status: in progress
+Status: done (branch slice-7-payments, commits 974d884 to 289dab8; not on production yet)
 Blocked by: none
 Type: AFK
 
@@ -9,42 +9,42 @@ Released on its own, because students are already sending receipts.
 
 ## Acceptance
 **List** (`/payments`)
-- [ ] "Payment review" in the sidebar and on the home page works for Assistant,
+- [x] "Payment review" in the sidebar and on the home page works for Assistant,
       Admin and Super Admin. A Teacher doesn't see it; a direct visit shows "no
       access".
-- [ ] Tab "To review", with the number waiting: oldest first; each row shows the
+- [x] Tab "To review", with the number waiting: oldest first; each row shows the
       student, term, course and how long it has waited. Empty: "No receipts to
       review."
-- [ ] Tab "Reviewed": newest first, 50 per page, with who approved it and when.
+- [x] Tab "Reviewed": newest first, 50 per page, with who approved it and when.
 
 **One receipt**
-- [ ] The receipt is shown large: pictures on the page, a PDF on the page or in a
+- [x] The receipt is shown large: pictures on the page, a PDF on the page or in a
       new tab. Beside it: student (link to their page), phone, email, term,
       course, amount due, the bank they picked (or "Not picked"), when it came
       in, and earlier receipts of the same registration.
-- [ ] The file opens only for signed-in staff who may review payments, through an
+- [x] The file opens only for signed-in staff who may review payments, through an
       address that stops working within minutes.
-- [ ] Approve, and "Approve & next", which opens the next oldest one. After the
+- [x] Approve, and "Approve & next", which opens the next oldest one. After the
       last one: back on the list with "All receipts are reviewed."
 
 **What approving does**
-- [ ] The receipt and the registration become paid. The student becomes Active,
+- [x] The receipt and the registration become paid. The student becomes Active,
       unless Graduated. The edit link ends. One history entry holds all of it.
-- [ ] Two people approve at the same moment: it counts once; the second reads who
+- [x] Two people approve at the same moment: it counts once; the second reads who
       already reviewed it. Cancelled by the student meanwhile: "This registration
       was cancelled."
-- [ ] The status from before the approval is stored (ticket 06 needs it).
+- [x] The status from before the approval is stored (ticket 06 needs it).
 
 **Elsewhere**
-- [ ] Both thank-you pages say "ክፍያዎ ተረጋግጧል። እናመሰግናለን።" · "Your payment is
+- [x] Both thank-you pages say "ክፍያዎ ተረጋግጧል። እናመሰግናለን።" · "Your payment is
       confirmed. Thank you." once it is approved, instead of "pending review".
-- [ ] Each course on the student page shows its payment state: Paid, Receipt to
+- [x] Each course on the student page shows its payment state: Paid, Receipt to
       review, Receipt declined, Not paid, Waiting for scholarship. Past courses
       added by staff or imported show none. Everyone who may review payments can
       open the receipt from there.
-- [ ] The "Scholarship claims" box no longer says "waiting for review" once the
+- [x] The "Scholarship claims" box no longer says "waiting for review" once the
       receipt is approved.
-- [ ] Rule, database and browser tests (desktop and 360px).
+- [x] Rule, database and browser tests (desktop and 360px).
 
 ## Notes
 - Migration: `PaymentSubmission.statusBeforeApproval` (`StudentStatus?`).

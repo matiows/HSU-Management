@@ -1182,6 +1182,27 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   it has waited. Opening one shows the receipt large beside the amount due and
   earlier receipts, with Approve, Approve & next, Decline and Decline & next.
 
+**Set while building ticket 01** (26 Dec 2026, for the owner to confirm)
+
+- **"Approve & next"** opens the next one in line after the receipt just
+  approved, and goes back to skipped ones only at the end. So a bad receipt that
+  can't be declined yet doesn't come back after every approval.
+- **Approve asks nothing first** (no popup). A wrong approval can't be reversed on
+  the site before ticket 06.
+- **The amount changed meanwhile:** if the student changes their registration while
+  a reviewer has the receipt open and the amount due is different, Approve is
+  refused, with the new amount, so staff check again.
+- **Student edits or cancels at the same moment as an approval:** whichever comes
+  first counts. After the approval, the student's edit or cancel is refused like
+  any ended edit link.
+- **PDF receipts** open in a new tab, not on the page. A receipt's address stops
+  working after 5 minutes; opening it again from the page makes a new one.
+- **Thank-you page once approved, with more than a receipt:** the confirmed
+  sentence, then "Your scholarship application was received." or "We'll check your
+  scholarship." The second one stays after an Admin marked the claim as checked,
+  as it did before.
+- **Teachers** see the payment state on the student page, but not the receipt.
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026)
 
 1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·

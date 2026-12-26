@@ -11,19 +11,20 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
 | Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, course cards + `choice` from the furthest course in catalog order, which registration the feedback question is about (`feedbackRegistration`: only terms that have started), block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
+| Payment review (Slice 7) | Rules `src/lib/payment-rules.ts` (payment state and its words, what the thank-you pages say, "Approved by …", waiting time). Server `src/lib/payments.ts` (lists, `getReceipt`, `nextReceiptToReview`, `approveReceipt`, `receiptFileLink`). Pages `payments/`: `page.tsx` (To review), `reviewed/`, `receipts/[id]` (one receipt), `receipts/[id]/file` (the only way to the file) |
 | Terms (Term dates slice) | Rules `src/lib/term-rules.ts`: the six terms and their Populi label (`pickedTerm`), academic years offered, the term New term suggests, the checks on dates (`checkTermRows`: one message or null per row), and the order of terms (see Patterns → Order of terms). Day arithmetic (`addisToday`, `halfwayDay`) in `date-rules.ts`; when each form opens (`windowState`, the one place "open" is decided; see Patterns → Open for registration) in `catalog-rules.ts`. Server `src/lib/terms.ts` (`createTerms` stores all rows or none, `updateTerm`, `deleteTerm`, `setTermWindow`; all take a lock so two Admins can't save overlapping terms). What an Admin is asked before a save: `src/lib/save-question-rules.ts` (see Patterns → Asked before saving a term). Pages `terms-courses/`: `new-terms-form.tsx` (one or several rows), `term-fields.tsx` (year / term picker and fields shared with the term page), `term-forms.tsx` (details, opening times, delete), `save-question.tsx` (the popup with the question), `term-status.tsx` (`TermListStatus`: the short status in the list; `TermStatus` and the list of both opening times on the term's page) |
-| Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock` (bank blocks with Copy; file control hidden once a receipt is uploaded), `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/form-errors.tsx` (`useFocusFirstError`, `useTopOnChange`, `FormErrorLine`), `register/shared/thanks-parts.tsx` (`ThanksStatusBlock`, `CancelledPage`), `register/shared/receipt-actions.ts` (temp receipt upload / remove), `register/shared/saved-form.ts` (language switch keeps the form: saved to `sessionStorage` on the switch click, taken out by the next page; a new form field must be added to the wizard's snapshot and initial state) |
+| Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock` (bank blocks with Copy; file control hidden once a receipt is uploaded), `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/form-errors.tsx` (`useFocusFirstError`, `useTopOnChange`, `FormErrorLine`), `register/shared/thanks-parts.tsx` (`ThanksStatusBlock` (lines from `thanksLines`), `CancelledPage`), `register/shared/receipt-actions.ts` (temp receipt upload / remove), `register/shared/saved-form.ts` (language switch keeps the form: saved to `sessionStorage` on the switch click, taken out by the next page; a new form field must be added to the wizard's snapshot and initial state) |
 | Wrong address (404) | `src/components/not-found-page.tsx` (both languages at once), used by `src/app/global-not-found.tsx` (unmatched addresses; needs `experimental.globalNotFound` in `next.config.mjs`) and `src/app/(staff)/not-found.tsx` (staff pages calling `notFound()`) |
 | Student text | `src/i18n/am.ts`, `src/i18n/en.ts` (only place for student-facing words) |
 | Staff sign-in, first password, sign-out | `src/app/(staff)/` |
-| Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page) |
+| Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page), `payments` |
 | Staff layout, sidebar, breadcrumbs | `src/components/staff-shell.tsx` (`TRAILS` for breadcrumbs) |
 | Roles and sidebar sections | `src/lib/permissions.ts` (`canAccess(role, section)`; `studentDirectory` for all roles; one-off helpers such as `canEditStudentProfile`, `canResolveScholarshipClaim`), server-side actor checks in `src/lib/admin-actor.ts` |
 | Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`); list UI in `students/`: `directory-filters.tsx` (dropdowns apply on change, fold on phones; address from `directoryHref`), `student-row.tsx` (columns and cells shared by the normal list and `batch-results.tsx`); `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; scholarship-claim flag: "Says they have a scholarship, but none is on file"). Flags: warning boxes with "Mark as checked" (`MarkCheckedForm` in `student-forms.tsx`, note behind "Add a note"); `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+) share `resolveFlag` in `students.ts` |
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
-| Shared UI | `src/components/page-header.tsx` (`PageHeader`, `SettingsSection` (`wide` for full-width tables, `roomy` for a 32rem panel; title above the fields below 1024px), `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components). **Student pages** use the student size: `studentButtonClass`, `studentInputClass`, `studentTextareaClass`, `studentCheckboxClass`, `studentLinkClass`, `<Field size="student">`, `<Dialog size="student">`; text `text-14` / `text-15`, hints `text-13`. Focus outline (`globals.css`): navy, gold inside `.on-navy`; white popups hanging from a navy bar need `.on-light` |
+| Shared UI | `src/components/pager.tsx` (`Pager`: "Showing 1–50 of 120", Previous / Next), `page-header.tsx` (`PageHeader`, `TabbedHeader` for a section with tabs, `SettingsSection` (`wide` for full-width tables, `roomy` for a 32rem panel; title above the fields below 1024px), `StatusBadge`), `form-parts.tsx` (fields, buttons, messages, warnings, confirm popup, dialog), `styles.ts` (class helpers usable from server components). **Student pages** use the student size: `studentButtonClass`, `studentInputClass`, `studentTextareaClass`, `studentCheckboxClass`, `studentLinkClass`, `<Field size="student">`, `<Dialog size="student">`; text `text-14` / `text-15`, hints `text-13`. Focus outline (`globals.css`): navy, gold inside `.on-navy`; white popups hanging from a navy bar need `.on-light` |
 | Receipt file names / paths | `src/lib/file-rules.ts` (term slug, sanitize, Addis timestamp) |
 | Private Storage (signed temp upload, promote, HEIC→JPEG, tmp cleanup) | `src/lib/storage.ts`; cron `src/app/api/cron/cleanup-temp-files/route.ts` (`CRON_SECRET`) |
 | Default why-we-charge notes | `src/lib/payment-note-defaults.ts` (seeded into Settings) |
@@ -37,7 +38,8 @@ payment, scholarship step, thank-you / edit / cancel, private Storage),
 Slice 6 (Existing form: find yourself, feedback, course cards, payment and
 the "I already have a scholarship" tick, thank-you / edit / cancel; staff see
 feedback and resolve the scholarship-claim flag), the UI/UX pass and the UI
-fixes (shared messages, dropdowns, dates, password field, fixed bars). The schema still has draft tables for later slices
+fixes (shared messages, dropdowns, dates, password field, fixed bars), and
+Slice 7 ticket 01 (staff see and approve receipts). The schema still has draft tables for later slices
 (`PaymentSubmission`, `Scholarship*`, `LateSubmission`, `StoredFile`, …);
 a slice may change them with a new migration.
 
@@ -134,6 +136,18 @@ a slice may change them with a new migration.
   An existing student who is registered in a term that is going to open for them
   gets the block `REGISTERED_AHEAD` instead (`existing-student-rules.ts`, with
   `nextToOpen`).
+- **Is it paid?** `Registration.paymentStatus` decides, never "has a receipt":
+  `paymentState(status)`, and `historyPaymentState(registration)` for a course in
+  a history (null for past courses, which are `NOT_SUBMITTED` too).
+- **Changing a registration's payment, or a student's own edit or cancel**: lock
+  the registration first (`lockRegistration`, or `lockForStudent` for the student
+  forms, both in `registration-submit.ts`), then the student. Otherwise a cancel
+  or an edit that is just running could delete or un-pay what staff approved.
+  Reviewing is one conditional update on `status: PENDING`, never read-then-write.
+- **Private files**: a page links to a route on this site (`receipts/[id]/file`),
+  which checks the role every time and sends on to `createDownloadLink` (signed,
+  5 minutes, not cached). Never put a signed address in a page, and show pictures
+  with a plain `<img>`: `next/image` would keep copies.
 - **Dropdowns**: `<Dropdown name label options …>`
   (`src/components/dropdown.tsx`, on Base UI's Select), never `<select>`.
   Works like one in a form: sends `name`, fires the form's `onChange`, follows
@@ -216,6 +230,10 @@ a slice may change them with a new migration.
   live in `e2e/term-create.global.spec.ts` (alone, sets 360px itself, deletes
   the terms it made). Run just that file with
   `npx playwright test --project=global-state --no-deps e2e/term-create.global.spec.ts`.
+- `e2e/payment-helpers.ts`: registrations with a real receipt in local Storage
+  (`createWaitingReceipt`, `addReceipt`); clean up with `removePaymentData(tag)`.
+  "Approve & next" goes through every waiting receipt, so its tests run alone
+  (`e2e/payments.global.spec.ts`).
 - `tests/db/existing-helpers.ts`: Existing-form fixtures (catalog, terms,
   history, temp receipts in local Storage). `e2e/existing-helpers.ts`:
   `useOwnNetwork` (own `x-forwarded-for`, so the search limit never trips
