@@ -723,6 +723,43 @@ test.describe("registration closes by halfway", () => {
     expect(dayInput((await findTermByLabel(term.label)).endsOn)).toBe(`${year}-12-20`);
   });
 
+  test("dates that move the next term's opening ask first, in the same question; Cancel saves nothing", async ({ page }) => {
+    const [course, extra] = [await createTestCourse(tag), await createTestCourse(`${tag}X`)];
+    const term = await createTestTerm(testTermLabel(tag), [course.id], { opensAt: new Date(Date.now() - 60_000) });
+    const year = Number(term.label.slice(0, 4));
+    const next = await createTestTerm(`${year}-${year + 1}: Spring 1 (e2e-${tag})`, [course.id], { automatic: true });
+    await signInAdmin(page, `/terms-courses/terms/${term.id}`);
+    const save = page.getByRole("button", { name: "Save changes" });
+    const extraCourse = page.getByRole("checkbox", { name: new RegExp(extra.nameEn) });
+
+    await pickOption(dateField(page, "End date").day, "20");
+    await extraCourse.check();
+    await save.click();
+    const question = page.getByRole("dialog", { name: "Change the registration dates?" });
+    await expect(question.getByTestId("question-line")).toHaveText([
+      `With these dates, registration closes on 26 Nov ${year}, 11:59 PM instead of 1 Dec ${year}, 11:59 PM.`,
+      `${next.label} opens for new students on 27 Nov ${year} instead of 2 Dec ${year}.`,
+    ]);
+    await expectNoSidewaysScroll(page);
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(question).toBeHidden();
+    await expectDate(page, "End date", `${year}-12-20`);
+    await expect(extraCourse).toBeChecked();
+    const before = await findTermByLabel(term.label);
+    expect([dayInput(before.endsOn), before.termCourses.length]).toEqual([`${year}-12-31`, 1]);
+
+    await save.click();
+    await question.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByTestId("form-success").filter({ hasText: "Changes saved." })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const after = await findTermByLabel(term.label);
+    expect([dayInput(after.endsOn), after.termCourses.length]).toEqual([`${year}-12-20`, 2]);
+
+    // Deleting it moves the next one too, and asks once.
+    await page.getByRole("button", { name: "Delete term" }).click();
+    await expect(page.getByRole("dialog", { name: `Delete ${term.label}?` }).getByTestId("question-line")).toContainText([next.label]);
+  });
+
   test("dates that would end registration before a scheduled opening are refused", async ({ page }) => {
     const course = await createTestCourse(tag);
     const label = testTermLabel(tag);

@@ -130,8 +130,8 @@ describe("a term nobody touched", () => {
   });
 
   it("is what New term makes; the first term of all doesn't open by itself", async () => {
-    const result = await createTerms(adminId, [row(SPRING_1), row(SPRING_3)], JAN_10);
-    if (!result.ok) throw new Error(result.error);
+    const result = await createTerms(adminId, [row(SPRING_1), row(SPRING_3)], false, JAN_10);
+    if (!result.ok || !result.value.saved) throw new Error("Not saved");
     const [spring1, spring3] = result.value.termIds;
     const never = { time: "Doesn't open by itself", how: "There is no term before this one" };
     expect(await times(spring1)).toEqual({ new: never, existing: never });
@@ -303,7 +303,7 @@ describe("when another term changes", () => {
     expect(await summer()).toEqual(automatic("30 Mar 2027, 12:00 AM"));
     await updateTerm(adminId, spring3, row(SPRING_3, { endsOn: "2027-04-18" }), true, JAN_10);
     expect(await summer()).toEqual(automatic("26 Mar 2027, 12:00 AM"));
-    expect(await deleteTerm(adminId, spring3)).toEqual({ ok: true, value: undefined });
+    expect(await deleteTerm(adminId, spring3, true)).toEqual({ ok: true, value: { saved: true } });
     expect(await summer()).toEqual(automatic("2 Feb 2027, 12:00 AM"));
 
     await openTermNow(adminId, spring1, true, JAN_10);
@@ -446,7 +446,7 @@ describe("a term without courses", () => {
     expect(await times(spring3)).toEqual({ new: never, existing: never });
     expect(await offered("new", FEB_10)).toEqual([]);
     expect((await listTerms(FEB_10)).map(({ label }) => label)).toEqual([SPRING_1, SPRING_3]);
-    await updateTerm(adminId, spring3, row(SPRING_3), false, FEB_10);
+    await updateTerm(adminId, spring3, row(SPRING_3), true, FEB_10);
     expect(await offered("new", FEB_10)).toEqual([SPRING_3]);
   });
 
@@ -487,7 +487,11 @@ describe("warnings about two terms open at once", () => {
       ok: true,
       value: {
         saved: false,
-        overlaps: [{ label: SPRING_1, description: "Open until 1 Feb 2027, 11:59 PM (overlaps for existing students only)" }],
+        question: {
+          closing: null,
+          openings: [],
+          overlaps: [{ label: SPRING_1, description: "Open until 1 Feb 2027, 11:59 PM (overlaps for existing students only)" }],
+        },
       },
     });
     expect(await openTermNow(adminId, spring3, false, JAN_10)).toEqual({
@@ -507,7 +511,7 @@ describe("warnings about two terms open at once", () => {
     const later = row(SPRING_1, { startsOn: "2027-01-08" });
     expect(await updateTerm(adminId, spring1, later, false, JAN_10)).toMatchObject({
       ok: true,
-      value: { saved: false, closing: { effect: "moves", overlaps: [] } },
+      value: { saved: false, question: { closing: { effect: "moves" }, openings: [{ label: SPRING_3, effect: "moves" }], overlaps: [] } },
     });
   });
 });
@@ -520,7 +524,7 @@ describe("new dates for a term that opens by itself", () => {
     const question = await updateTerm(adminId, spring3, shorter, false, JAN_10);
     expect(question).toMatchObject({
       ok: true,
-      value: { saved: false, closing: { effect: "moves", to: at("2027-03-25T20:59:59.999Z"), overlaps: [] } },
+      value: { saved: false, question: { closing: { effect: "moves", to: at("2027-03-25T20:59:59.999Z") }, openings: [], overlaps: [] } },
     });
     expect(await updateTerm(adminId, spring3, shorter, true, JAN_10)).toEqual({ ok: true, value: { saved: true } });
     expect(await offered("new", at("2027-03-25T20:59:59Z"))).toEqual([SPRING_3]);

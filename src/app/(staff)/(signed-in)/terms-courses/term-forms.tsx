@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import {
-  ConfirmSubmit,
-  Dialog,
   FormActions,
   FormWarning,
+  ON_SCREEN_MARGINS,
   SubmitButton,
   buttonClass,
   checkboxClass,
+  useBringOnScreen,
   useSuccessUntilChange,
 } from "@/components/form-parts";
 import { DateSelect } from "@/components/date-select";
@@ -18,15 +18,15 @@ import {
   HOURS,
   PERIODS,
   defaultClock,
-  formatAddis,
   minuteChoices,
   type Clock,
   type StudentForm,
   type TimeInput,
 } from "@/lib/catalog-rules";
 import { isRealDate } from "@/lib/date-rules";
+import { openingLines, questionText, type SaveQuestion } from "@/lib/save-question-rules";
 import { pickedTerm, type TermPick } from "@/lib/term-rules";
-import type { ClosingQuestion, Overlap, WindowInput } from "@/lib/terms";
+import type { WindowInput } from "@/lib/terms";
 import {
   closeNowAction,
   deleteTermAction,
@@ -35,6 +35,7 @@ import {
   updateTermAction,
   type FormState,
 } from "./actions";
+import { ConfirmButton, OverlapList, QuestionDialog, QuestionLines } from "./save-question";
 import { TermFields, TermPicker, type TermCourseOption, type TermFieldValues } from "./term-fields";
 
 /** Details of a term on its own page. Year and term lock once a student has registered (`locked`). */
@@ -80,98 +81,10 @@ export function TermForm({
       <FormActions error={state?.error} success={success} className="pt-1">
         <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
       </FormActions>
-      {state?.closing && <ClosingDialog question={state.closing} />}
+      {state?.question && (
+        <QuestionDialog question={state.question} {...questionText(state.question, { verb: "Save", plain: "Save changes" })} />
+      )}
     </form>
-  );
-}
-
-/** What the new dates do to registration, in plain words. */
-function closingText({ effect, from, to }: ClosingQuestion): { title: string; body: string; confirm: string } {
-  const [before, after] = [formatAddis(from), formatAddis(to)];
-  switch (effect) {
-    case "closes":
-      return {
-        title: "Close registration now?",
-        body: `With these dates, the closing date is ${after} instead of ${before}. That has passed, so registration closes as soon as you save.`,
-        confirm: "Save and close registration",
-      };
-    case "opens":
-      return {
-        title: "Open registration again?",
-        body: `With these dates, registration closes on ${after} instead of ${before}. It is closed now and opens again as soon as you save.`,
-        confirm: "Save and open registration",
-      };
-    case "opens_early":
-      return {
-        title: "Open registration now?",
-        body: `With these dates, registration closes on ${after} instead of ${before}. It isn't open yet and opens as soon as you save.`,
-        confirm: "Save and open registration",
-      };
-    case "stays_closed":
-      return {
-        title: "Change the closing date?",
-        body: `With these dates, the closing date is ${after} instead of ${before}. Registration is closed now and stays closed.`,
-        confirm: "Save changes",
-      };
-    default:
-      return {
-        title: "Change the closing date?",
-        body: `With these dates, registration closes on ${after} instead of ${before}.`,
-        confirm: "Save changes",
-      };
-  }
-}
-
-/** Opens by itself when the server asks; nothing is saved until the Admin confirms. */
-function ClosingDialog({ question }: { question: ClosingQuestion }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, [question]);
-  const { title, body, confirm } = closingText(question);
-  return (
-    // Own wrapper: the form's `space-y-*` margins would otherwise override the dialog's centring.
-    <div>
-      <Dialog dialogRef={dialog} title={title}>
-        <p className="text-muted">{body}</p>
-        {question.overlaps.length > 0 && (
-          <div className="space-y-2">
-            <p className="font-medium">Another term is then open at the same time:</p>
-            <OverlapList overlaps={question.overlaps} />
-          </div>
-        )}
-        <div className="flex flex-wrap justify-end gap-2 pt-1">
-          <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("secondary")}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            name="confirmed"
-            value="1"
-            onClick={() => dialog.current?.close()}
-            className={buttonClass("primary")}
-          >
-            {confirm}
-          </button>
-        </div>
-      </Dialog>
-    </div>
-  );
-}
-
-function OverlapList({ overlaps }: { overlaps: Overlap[] }) {
-  return (
-    <>
-      <ul className="list-disc space-y-0.5 pl-4">
-        {overlaps.map((overlap) => (
-          <li key={overlap.label}>
-            <span className="font-medium">{overlap.label}</span>
-            <span className="text-muted">: {overlap.description}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="text-muted">Students will choose between the open terms. The other term stays as it is.</p>
-    </>
   );
 }
 
@@ -213,6 +126,8 @@ export function WindowPanel({
     { state: undefined, round: 0 },
   );
   const scheduleState = schedule.state;
+  // The round whose question the Admin cancelled; what they picked stays.
+  const [cancelled, setCancelled] = useState(0);
   const scheduleResult = useSuccessUntilChange(scheduleState);
 
   return (
@@ -268,13 +183,8 @@ export function WindowPanel({
           whyNotAutomatic={whyNotAutomatic}
           onChange={scheduleResult.onChange}
         />
-        {scheduleState?.overlaps && (
-          <FormWarning title="This window overlaps another term's registration window:">
-            <OverlapList overlaps={scheduleState.overlaps} />
-            <button type="submit" name="confirmed" value="1" className={buttonClass("secondary", "", "sm")}>
-              Save anyway
-            </button>
-          </FormWarning>
+        {scheduleState?.question && cancelled !== schedule.round && (
+          <ScheduleQuestion question={scheduleState.question} onCancel={() => setCancelled(schedule.round)} />
         )}
         <FormActions error={scheduleState?.error} success={scheduleResult.success}>
           <SubmitButton variant="secondary" pendingText="Saving…">
@@ -282,6 +192,32 @@ export function WindowPanel({
           </SubmitButton>
         </FormActions>
       </form>
+    </div>
+  );
+}
+
+const OVERLAPS = "This window overlaps another term's registration window:";
+
+/** Asked above the button: a form that opens right away by its automatic time, and terms open at the same time. */
+function ScheduleQuestion({ question, onCancel }: { question: SaveQuestion; onCancel: () => void }) {
+  const opens = question.openings.length > 0;
+  const { title, lines, confirm } = questionText(question, { verb: "Save", plain: "Save anyway" });
+  const box = useBringOnScreen<HTMLDivElement>(question);
+  return (
+    <div ref={box} className={ON_SCREEN_MARGINS}>
+      <FormWarning title={opens ? title : OVERLAPS}>
+        <QuestionLines lines={lines} />
+        {opens && question.overlaps.length > 0 && <p className="font-medium">{OVERLAPS}</p>}
+        {question.overlaps.length > 0 && <OverlapList overlaps={question.overlaps} />}
+        <div className="flex flex-wrap gap-2">
+          <ConfirmButton question={question} className={buttonClass("secondary", "", "sm")}>
+            {confirm}
+          </ConfirmButton>
+          <button type="button" onClick={onCancel} className={buttonClass("secondary", "", "sm")}>
+            Cancel
+          </button>
+        </div>
+      </FormWarning>
     </div>
   );
 }
@@ -434,20 +370,29 @@ function TimeRow({
   );
 }
 
+/** The server is asked first, so that the popup says what deleting does to the terms that stay. */
 export function DeleteTermForm({ termId, label }: { termId: string; label: string }) {
-  const [state, action] = useActionState<FormState, FormData>(() => deleteTermAction(termId), undefined);
+  const [state, action] = useActionState<FormState, FormData>(deleteTermAction.bind(null, termId), undefined);
   return (
     <form action={action}>
       <FormActions error={state?.error}>
-        <ConfirmSubmit
-          variant="danger"
-          title={`Delete ${label}?`}
-          body="The term and its course list are removed. This is possible only because nobody has registered in it yet."
-          confirmText="Delete term"
-        >
+        <SubmitButton variant="danger" pendingText="One moment…">
           Delete term
-        </ConfirmSubmit>
+        </SubmitButton>
       </FormActions>
+      {state?.question && (
+        <QuestionDialog
+          question={state.question}
+          title={`Delete ${label}?`}
+          lines={openingLines(state.question.openings, "this term is deleted")}
+          confirm="Delete term"
+          danger
+        >
+          <p className="text-muted">
+            The term and its course list are removed. This is possible only because nobody has registered in it yet.
+          </p>
+        </QuestionDialog>
+      )}
     </form>
   );
 }

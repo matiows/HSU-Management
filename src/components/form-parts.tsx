@@ -263,7 +263,7 @@ export function useBringOnScreen<T extends HTMLElement>(shown: unknown) {
   return ref;
 }
 
-const ON_SCREEN_MARGINS = "scroll-mt-20 scroll-mb-4";
+export const ON_SCREEN_MARGINS = "scroll-mt-20 scroll-mb-4";
 
 /** A whole-form error. Screen readers read it out at once; it stays until the next try. */
 export function FormError({

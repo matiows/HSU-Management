@@ -193,8 +193,11 @@ export function deleteQuestion(saved: readonly PlannedTerm[], planned: readonly 
   return withOverlaps(before, after, openingChanges(before, after, now), now);
 }
 
-/** What the confirm button sends back, so that only the question the Admin saw counts as confirmed. */
-export const questionKey = (question: SaveQuestion): string => JSON.stringify(question);
+/**
+ * What the confirm button sends back, so that only what the Admin read counts as confirmed.
+ * Without the overlaps: they are a warning, and saving changes nothing about the other term.
+ */
+export const questionKey = ({ closing, openings }: SaveQuestion): string => JSON.stringify({ closing, openings });
 
 // ---------- In words ----------
 

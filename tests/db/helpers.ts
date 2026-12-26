@@ -77,8 +77,9 @@ export async function makeTerm(
   label: string,
   { automatic = false, ...overrides }: Partial<TermRowInput> & { automatic?: boolean } = {},
 ) {
-  const result = await createTerms(adminId, [termRow(label, overrides)]);
+  const result = await createTerms(adminId, [termRow(label, overrides)], true);
   if (!result.ok) throw new Error(result.problems?.[0] ?? result.error);
+  if (!result.value.saved) throw new Error("Not saved");
   const [id] = result.value.termIds;
   if (!automatic) await db.term.update({ where: { id }, data: { opensAutomatically: false } });
   return id;

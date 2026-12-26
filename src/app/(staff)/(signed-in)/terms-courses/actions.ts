@@ -14,6 +14,7 @@ import {
   updateContacts,
   updatePaymentNote,
 } from "@/lib/settings";
+import type { Overlap, SaveQuestion } from "@/lib/save-question-rules";
 import { requireStaff } from "@/lib/staff-session";
 import {
   closeTermNow,
@@ -22,8 +23,7 @@ import {
   openTermNow,
   setTermWindow,
   updateTerm,
-  type ClosingQuestion,
-  type Overlap,
+  type Confirmed,
   type WindowInput,
 } from "@/lib/terms";
 import type { TermRowInput } from "@/lib/term-rules";
@@ -32,10 +32,10 @@ export type FormState =
   | {
       error?: string;
       message?: string;
-      /** Other terms open at the same time; the form offers to save anyway. */
+      /** Open now: other terms open at the same time; the form offers to open anyway. */
       overlaps?: Overlap[];
-      /** New dates would move the closing date; nothing is saved until the Admin confirms. */
-      closing?: ClosingQuestion;
+      /** What saving would do to registration; nothing is saved until the Admin confirms it. */
+      question?: SaveQuestion;
       values?: Record<string, string>;
       /** What the Admin entered for a term, shown again after a refusal or a question. */
       term?: TermRowInput;
@@ -46,7 +46,8 @@ export type FormState =
 
 /** A term on the New term page, with its message after a refusal. */
 export type NewTermRow = TermRowInput & { problem: string | null };
-export type NewTermsState = { error: string; rows?: NewTermRow[] } | undefined;
+/** `rows`: what the Admin entered, shown again after a refusal or a question. */
+export type NewTermsState = { error?: string; question?: SaveQuestion; rows?: NewTermRow[] } | undefined;
 
 async function requireAdmin() {
   const staff = await requireStaff();
@@ -54,6 +55,9 @@ async function requireAdmin() {
 }
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "");
+
+/** The question the Admin confirmed (`ConfirmButton`), or false for a first try. */
+const confirmedIn = (formData: FormData): Confirmed => text(formData, "confirmed") || false;
 
 function refresh() {
   revalidatePath("/terms-courses", "layout");
@@ -79,10 +83,11 @@ export async function createTermsAction(formData: FormData): Promise<NewTermsSta
   if (!actor) return { error: NO_ACCESS };
   const rows: TermRowInput[] = [];
   while (formData.has(`${rows.length}.academicYear`)) rows.push(readTerm(formData, `${rows.length}.`));
-  const result = await createTerms(actor.id, rows);
+  const result = await createTerms(actor.id, rows, confirmedIn(formData));
   if (!result.ok) {
     return { error: result.error, rows: rows.map((row, index) => ({ ...row, problem: result.problems?.[index] ?? null })) };
   }
+  if (!result.value.saved) return { question: result.value.question, rows: rows.map((row) => ({ ...row, problem: null })) };
   refresh();
   const { termIds } = result.value;
   redirect(termIds.length === 1 ? `/terms-courses/terms/${termIds[0]}?done=created` : `/terms-courses?done=created-${termIds.length}`);
@@ -92,18 +97,19 @@ export async function updateTermAction(termId: string, _state: FormState, formDa
   const actor = await requireAdmin();
   if (!actor) return { error: NO_ACCESS };
   const term = readTerm(formData);
-  const result = await updateTerm(actor.id, termId, term, formData.get("confirmed") === "1");
+  const result = await updateTerm(actor.id, termId, term, confirmedIn(formData));
   if (!result.ok) return { error: result.error, term };
-  if (!result.value.saved) return { closing: result.value.closing, term };
+  if (!result.value.saved) return { question: result.value.question, term };
   refresh();
   return { message: "Changes saved." };
 }
 
-export async function deleteTermAction(termId: string): Promise<FormState> {
+export async function deleteTermAction(termId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   if (!actor) return { error: NO_ACCESS };
-  const result = await deleteTerm(actor.id, termId);
+  const result = await deleteTerm(actor.id, termId, confirmedIn(formData));
   if (!result.ok) return { error: result.error };
+  if (!result.value.saved) return { question: result.value.question };
   refresh();
   redirect("/terms-courses?done=deleted");
 }
@@ -141,9 +147,9 @@ export async function scheduleAction(termId: string, _state: FormState, formData
     opens: { new: time("newOpens"), existing: time("existingOpens") },
     closes: time("closes"),
   };
-  const result = await setTermWindow(actor.id, termId, input, formData.get("confirmed") === "1");
+  const result = await setTermWindow(actor.id, termId, input, confirmedIn(formData));
   if (!result.ok) return { error: result.error, window: input };
-  if (!result.value.saved) return { overlaps: result.value.overlaps, window: input };
+  if (!result.value.saved) return { question: result.value.question, window: input };
   refresh();
   return { message: "Schedule saved." };
 }

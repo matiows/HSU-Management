@@ -87,6 +87,13 @@ async function fillDates(row: Page | Locator, { startsOn, endsOn }: { startsOn: 
   await pickDate(row, "End date", endsOn);
 }
 
+/** Whether a new term opens right away, and so asks first, depends on today; that has its own test (save-question.global.spec.ts). */
+async function continuePastQuestion(page: Page) {
+  const question = page.getByRole("dialog");
+  await expect(question.or(page.getByTestId("form-success")).first()).toBeVisible();
+  if (await question.isVisible()) await question.getByRole("button", { name: /^Create/ }).click();
+}
+
 for (const width of [1280, 360]) {
   test.describe(`New term at ${width}px`, () => {
     test("opens with the next missing term; Add another term adds the following one; a row can be removed", async ({ page }) => {
@@ -133,6 +140,7 @@ for (const width of [1280, 360]) {
       await fillDates(second, datesOf(picks[1]));
       await expectNoSidewaysScroll(page);
       await page.getByRole("button", { name: "Create 2 terms" }).click();
+      await continuePastQuestion(page);
 
       await expect(page).toHaveURL("/terms-courses");
       const created = page.getByTestId("form-success").filter({ hasText: "2 terms created." });
@@ -191,6 +199,7 @@ for (const width of [1280, 360]) {
 
       await fillDates(second, secondDates);
       await create.click();
+      await continuePastQuestion(page);
       await expect(page).toHaveURL("/terms-courses");
       expect(await db.term.count({ where: { id: { notIn: before } } })).toBe(2);
       expect((await findTermByLabel(labelOf(picks[0]))).fee).toBe(1650);
@@ -275,6 +284,7 @@ test("one new term opens its own page and says so once; deleting it says so on t
   const label = labelOf(picks[0]);
   await fillDates(page, datesOf(picks[0]));
   await page.getByRole("button", { name: "Create term" }).click();
+  await continuePastQuestion(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
   await expect(page).toHaveURL(new RegExp(`/terms-courses/terms/${(await findTermByLabel(label)).id}$`));
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Terms and courses");

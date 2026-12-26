@@ -348,5 +348,7 @@ describe("what the Admin confirmed", () => {
     expect(questionKey(remove("spring3", at("2027-01-11T09:00:00Z")))).toBe(questionKey(question));
     expect(questionKey(structuredClone(question))).toBe(questionKey(question));
     expect(questionKey(remove("spring3", FEB_10))).not.toBe(questionKey(question));
+    // A term that opened meanwhile changes the warning, not what was confirmed.
+    expect(questionKey({ ...question, overlaps: [{ label: "Another term", description: "Open" }] })).toBe(questionKey(question));
   });
 });
