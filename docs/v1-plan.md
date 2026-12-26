@@ -52,6 +52,12 @@ on `127.0.0.1` / `localhost`.
   (phones confirmed) loaded into production on 17 Dec 2026 with the owner's
   yes, after migration `student_profile_fields`. Loaded by a one-off script;
   one audit entry records the load.
+- **Done (outside the slice plan):** course history of 23 of them, from the
+  owner's HSU class lists of Fall 3 (11-12/2026), loaded into production on
+  26 Dec 2026 with the owner's yes: 16 current courses without a result, and
+  30 earlier ones as passed (being in a course means the earlier ones were
+  passed; terms: the ones right before). The other 94 have no course on file
+  and choose their course on the Existing form (pull request 20).
 - **Parked:** Slice 3, CSV import, until after V1 (owner's decision, 17 Dec
   2026). Results and status are entered by hand in the student directory
   (Slice 4).
