@@ -11,9 +11,10 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
 | Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, course cards + `choice` from the furthest course in catalog order, which registration the feedback question is about (`feedbackRegistration`: only terms that have started), block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
-| Payment review (Slice 7) | Rules `src/lib/payment-rules.ts` (payment state and its words, what the thank-you pages say, "Approved by …", waiting time). Server `src/lib/payments.ts` (lists, `getReceipt`, `nextReceiptToReview`, `approveReceipt`, `declineReceipt`, `backToReview`, `receiptFileLink`). Reasons for a decline: `src/lib/decline-rules.ts` (keys, checks), their words in `staff-message-texts.ts`; see Patterns → Reasons stay with staff. Pages `payments/`: `page.tsx` (To review), `reviewed/`, `receipts/[id]` (one receipt; `review-form.tsx`, `decline-buttons.tsx` with the popup; `ReceiptGate` keeps the review buttons off until it was seen, rule `reviewWait`), `receipts/[id]/file` (the only way to the file). A student page whose address is a secret adds `SECRET_PAGE` to its metadata; a file path from the browser must pass `isReceiptTempPath` |
+| Payment review (Slice 7) | Rules `src/lib/payment-rules.ts` (payment state and its words, what the thank-you pages say, "Approved by …", waiting time). Server `src/lib/payments.ts` (lists, `getReceipt`, `nextReceiptToReview`, `approveReceipt`, `declineReceipt`, `backToReview`, `receiptFileLink`). Reasons for a decline: `src/lib/decline-rules.ts` (keys, checks), their words in `staff-message-texts.ts`; see Patterns → Reasons stay with staff. Pages `payments/`: `page.tsx` (To review), `not-paid/`, `reviewed/`, `receipts/[id]` (one receipt; `review-form.tsx`, `decline-buttons.tsx` with the popup; `ReceiptGate` keeps the review buttons off until it was seen, rule `reviewWait`), `receipts/[id]/file` (the only way to the file). A student page whose address is a secret adds `SECRET_PAGE` to its metadata; a file path from the browser must pass `isReceiptTempPath` |
 | Payment link (Slice 7) | Staff side `src/lib/payment-link.ts` (`ensurePaymentToken`, `sendPaymentLink` for a scholarship claim, `paymentLinkMessage`). Student side `src/lib/payment-page.ts` (`getPaymentPage`, `submitPaymentReceipt`; actor "Payment page") and `register/payment/[token]` (`payment-panel.tsx`, built from `PaymentBlock`). What it shows: `paymentPageState` / `takesReceipt` in `payment-rules.ts` |
 | HSU enrollment (Slice 7) | Rules `src/lib/enrollment-rules.ts` (`enrollmentTerm`: the term the page opens on, `termBefore`, `isNewToHsu`, why somebody can't be marked, addresses). Server `src/lib/enrollment.ts` (lists, `markEnrolled` / `markNotEnrolled`: all or none, `enrollmentMessage`, `courseEnrollment` for the student page). Pages `enrollment/` and `enrollment/enrolled`, both `enrollment-page.tsx`; the lists with tick boxes `enrollment-lists.tsx`; student page `students/enrollment-button.tsx`. Who may: `canMarkEnrolled`, `enrollmentActor` |
+| Not paid, and cancelling (Slice 7) | Who still has to pay: `src/lib/not-paid.ts` (list, waiting time, `notPaidMessage`), page `payments/not-paid/`. Staff cancel a registration: rules `src/lib/cancel-rules.ts` (when it is refused, the popup's sentences, `changedSince`, who can be deleted), server `src/lib/registration-cancel.ts` (`cancelOffer` = what the popup is built from, `cancelRegistration`, `cancelledMessage`), button and popup `(signed-in)/cancel-registration.tsx` with its action. What is left of a cancelled registration: `src/lib/cancelled-registrations.ts`. Who may: `canCancelRegistration`, `canDeleteStudent`, `cancelActor` |
 | Messages staff send to students | Texts `amStaffMessages` / `enStaffMessages` in `src/i18n`, filled in by `src/lib/staff-message-texts.ts` (`messageTexts`, server only). Rules `src/lib/student-message-rules.ts` (which message a reviewed receipt offers, told or not told, `mailtoHref`). Server `src/lib/student-messages.ts` (`receiptMessage`, `readyMessage`, `recordStudentMessage`; table `StudentMessage`, `SENT_BY` = who may send which). The box `src/components/student-message-box.tsx` (edit, language, copy, email app; remembers who took it through `student-message-actions.ts`); the site's full address `src/lib/site-address.ts` |
 | Terms (Term dates slice) | Rules `src/lib/term-rules.ts`: the six terms and their Populi label (`pickedTerm`), academic years offered, the term New term suggests, the checks on dates (`checkTermRows`: one message or null per row), and the order of terms (see Patterns → Order of terms). Day arithmetic (`addisToday`, `halfwayDay`) in `date-rules.ts`; when each form opens (`windowState`, the one place "open" is decided; see Patterns → Open for registration) in `catalog-rules.ts`. Server `src/lib/terms.ts` (`createTerms` stores all rows or none, `updateTerm`, `deleteTerm`, `setTermWindow`; all take a lock so two Admins can't save overlapping terms). What an Admin is asked before a save: `src/lib/save-question-rules.ts` (see Patterns → Asked before saving a term). Pages `terms-courses/`: `new-terms-form.tsx` (one or several rows), `term-fields.tsx` (year / term picker and fields shared with the term page), `term-forms.tsx` (details, opening times, delete), `save-question.tsx` (the popup with the question), `term-status.tsx` (`TermListStatus`: the short status in the list; `TermStatus` and the list of both opening times on the term's page) |
 | Shared by New and Existing forms | `src/lib/registration-submit.ts` (contacts, edit token, receipt checks, receipt / scholarship rows, deletes, Storage removal); `register/shared/payment-parts.tsx` (`useReceiptUpload`, `PaymentBlock` (bank blocks with Copy; file control hidden once a receipt is uploaded), `TickBox`, `TickConfirmDialog`, `ScholarshipQuestions`), `register/shared/form-errors.tsx` (`useFocusFirstError`, `useTopOnChange`, `FormErrorLine`), `register/shared/thanks-parts.tsx` (`ThanksStatusBlock` (lines from `thanksLines`), `SummaryRow`, `CancelledPage`), `register/shared/receipt-actions.ts` (temp receipt upload / remove), `register/shared/saved-form.ts` (language switch keeps the form: saved to `sessionStorage` on the switch click, taken out by the next page; a new form field must be added to the wizard's snapshot and initial state) |
@@ -42,8 +43,9 @@ Slice 6 (Existing form: find yourself, feedback, course cards, payment and
 the "I already have a scholarship" tick, thank-you / edit / cancel; staff see
 feedback and resolve the scholarship-claim flag), the UI/UX pass and the UI
 fixes (shared messages, dropdowns, dates, password field, fixed bars), and
-Slice 7 tickets 01 to 04 (staff see, approve and decline receipts and tell the
-student; the student's payment page and its link; who is enrolled on HSU). The schema still has draft tables for later slices
+Slice 7 tickets 01 to 05 (staff see, approve and decline receipts and tell the
+student; the student's payment page and its link; who is enrolled on HSU; who still
+has to pay, and cancelling a registration). The schema still has draft tables for later slices
 (`PaymentSubmission`, `Scholarship*`, `LateSubmission`, `StoredFile`, …);
 a slice may change them with a new migration.
 
@@ -170,8 +172,8 @@ a slice may change them with a new migration.
   Queries for students leave out who did it (`omit: { enrolledOnHsuById: true }`).
 - **A list that shows students** next to registrations or receipts: read it inside
   `readAtOnce((tx) => …)` (`src/lib/db.ts`). Prisma loads the students with a second query; if one
-  cancels in between, the page fails with "Inconsistent query result". The two lists in
-  `payments.ts` don't do this yet.
+  cancels in between, the page fails with "Inconsistent query result". The same goes for one
+  registration, receipt or flag read together with what it belongs to.
 - **Several registrations in one change**: `lockRegistrations(tx, ids)` locks them in a fixed
   order (two colleagues can't block each other); check all of them, then save all or none.
 - **Reasons stay with staff**: a student never reads why a receipt was declined
@@ -186,6 +188,21 @@ a slice may change them with a new migration.
 - **Does the student have a receipt?** `countsAsReceipt(status)`: a declined one is none.
 - **Deleting a registration** also deletes its `StudentMessage` rows
   (`deleteRegistrationRows`, `deleteStaffHistory`, `removeTestData` in the browser tests).
+  `deleteRegistrationRows` takes its flags too, also the result conflicts on other courses that
+  name it. A new table that hangs on a registration must be added there, or make the cancel
+  refuse (`whyNotCancelled`, as for late submissions).
+- **After staff cancel a registration** only its audit entry `registration.staffCancel` is left.
+  Whoever still needs to know something reads it there (`cancelled-registrations.ts`: message 6,
+  "New to HSU"), so what is in `CancelledBefore` keeps its names. Never a token in it.
+- **What a popup said is what happens**: `CancelOffer.seen` goes back to the server with the
+  answer. If it isn't true any more, nothing is changed and staff read what is different.
+- **Who still has to pay** (`NOT_PAID` in `not-paid.ts`): declined, or `NOT_SUBMITTED` with a
+  `paymentToken`. They wait since the last decline, or since the last audit entry in `LINK_SENT`.
+  A new way of asking a student to pay adds its audit action there and its message to `ASKED_TO_PAY`.
+- **Anything about several courses of one student** (results and their conflicts):
+  `lockStudentRegistrations` first, then read again; a cancel may have come first.
+- **A student can be deleted now** (`student.staffDelete`): a change to a student goes through
+  `unlessDeleted` in `students.ts`; saving something new for one can fail with `isMissingParent`.
 - **Private files**: a page links to a route on this site (`receipts/[id]/file`),
   which checks the role every time and sends on to `createDownloadLink` (signed,
   5 minutes, not cached). Never put a signed address in a page, and show pictures
@@ -276,9 +293,11 @@ a slice may change them with a new migration.
   `npx playwright test --project=global-state --no-deps e2e/term-create.global.spec.ts`.
 - `e2e/payment-helpers.ts`: registrations with a real receipt in local Storage
   (`createWaitingReceipt`, `addReceipt`), or with a payment link
-  (`createRegistration(…, { paymentToken })`); clean up with `removePaymentData(tag)`.
+  (`createRegistration(…, { paymentToken })`), declined (`addDeclinedReceipt`) or asked to pay
+  (`addSentPaymentLink`); clean up with `removePaymentData(tag)`.
   "Approve & next" and "Decline & next" go through every waiting receipt, so their tests run alone
-  (`e2e/payments.global.spec.ts`).
+  (`e2e/payments.global.spec.ts`). `tests/db/registered-helpers.ts` does the same for database
+  tests, through the real forms.
 - `tests/db/existing-helpers.ts`: Existing-form fixtures (catalog, terms,
   history, temp receipts in local Storage). `e2e/existing-helpers.ts`:
   `useOwnNetwork` (own `x-forwarded-for`, so the search limit never trips

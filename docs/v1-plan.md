@@ -114,7 +114,8 @@ on `127.0.0.1` / `localhost`.
   is built before it is merged (owner, 26 Dec 2026), in
   [PR #19](https://github.com/matiows/HSU-Management/pull/19). Tickets 01 (see
   and approve receipts), 02 (payment page for students), 03 (decline, and tell the
-  student) and 04 (enrolled on HSU) are done; tickets 05 to 08 follow one by one. Until the
+  student), 04 (enrolled on HSU) and 05 (not paid, and cancelling) are done; tickets 06 to
+  08 follow one by one. Until the
   merge, staff can't see receipts on the live site. Production already has migrations
   `status_before_approval`, `payment_link`, `decline_and_student_messages` and `enrolled_on_hsu`. Slices 7–11 stay in scope for January.
 - **Waiting on the owner:** late

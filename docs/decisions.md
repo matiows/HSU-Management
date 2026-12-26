@@ -1254,7 +1254,7 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   server: it would close the box while the registration stays on hold for ever.
 - **The message appears at the top of the student's page** after "Send payment
   link" and stays through a reload. Once the Admin leaves the page, no
-  button opens it again until "Not paid" is built (ticket 05). Each language keeps its own
+  button opens it again; "Not paid" (ticket 05) has message 3 for them. Each language keeps its own
   edits; a reload starts from the ready text.
 - **A registration covered by a scholarship** (not possible before Slice 8): the
   payment page takes no receipt and says only "Your registration was received. A
@@ -1309,6 +1309,31 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   and has no result: nothing says they have an account by then.
 - **After unticking within the 48 hours**, the Existing form's edit link opens again only while
   the term is still open for existing students, as before.
+
+**Set while building ticket 05** (26 Dec 2026, for the owner to confirm)
+
+- **How long somebody has waited** in "Not paid" counts from the last decline, or from when
+  the payment link was last sent. A reminder doesn't start it again.
+- **"Not told yet"** there: after a decline it is about that decline; after a payment link it
+  shows the last message of any kind that asked them to pay (3, 4 or 2).
+- **"Cancel registration" on the student page** is on every course that was registered through a
+  form and has no pass or fail. When a receipt waits or the payment was approved, the popup only
+  says why it can't be cancelled.
+- **Also refused:** when the student already sent late work for that course (Slice 9 can change
+  this). A registration covered by a scholarship can be cancelled; the scholarship itself stays.
+- **What the popup said is what happens.** If the student was marked as enrolled, applied for a
+  scholarship, changed the course or term, or another receipt was declined since the page was
+  opened, nothing is cancelled and staff read what changed.
+- **The reason** can be 500 characters long. All staff, Teachers included, can read it in the
+  student's change history.
+- **After cancelling, staff land on the student's page** with message 6. It stays through a reload,
+  but once they leave the page no button opens it again. The change history still says whether
+  the student was told. Its subject is "{course} · St. Philip College", as for message 5.
+- **"Also delete this student"** is also not offered once anything else is on file about them: a
+  scholarship, an application, late work or a file. An approved payment counts for ever, also
+  when it was undone or its registration was cancelled.
+- **"New to HSU"** goes for somebody who was marked as enrolled, was cancelled, and registers
+  again: they have an account there by then.
 
 **Messages staff send** (texts approved by the owner, 26 Dec 2026)
 
