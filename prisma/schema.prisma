@@ -57,6 +57,7 @@ model StaffUser {
   grantsGiven        ScholarshipGrant[]       @relation("GrantGivenBy")
   grantsRevoked      ScholarshipGrant[]       @relation("GrantRevokedBy")
   flagsResolved      StaffFlag[]
+  studentMessages    StudentMessage[]
   auditEntries       AuditEntry[]
 }
 
@@ -259,6 +260,7 @@ model Registration {
   scholarshipApplications ScholarshipApplication[]
   lateSubmissions         LateSubmission[]
   flags                   StaffFlag[]
+  messages                StudentMessage[]
 
   @@unique([studentId, termId])
   @@index([termCourseId])
@@ -296,6 +298,10 @@ model PaymentSubmission {
   receiptFile    StoredFile          @relation(fields: [receiptFileId], references: [id])
   amountExpected Int
   status         PaymentReviewStatus @default(PENDING)
+  /// Why it was declined: the key of a ready reason (`declineReasons` in src/i18n), or null when staff
+  /// wrote their own words in `reviewMessage`. Never loaded for a student page.
+  reviewReason   String?
+  /// Staff's own words, only for staff ("Only staff see this").
   reviewMessage  String?
   reviewedById   String?
   reviewedBy     StaffUser?          @relation("PaymentReviewer", fields: [reviewedById], references: [id])
@@ -305,7 +311,30 @@ model PaymentSubmission {
   /// The student's status just before this receipt was approved, so an undo can put it back.
   statusBeforeApproval StudentStatus?
 
+  messages StudentMessage[]
+
   @@index([status])
+}
+
+// ---------- Messages staff send to students ----------
+
+/// One row each time staff copied a ready message or opened it in their email app, so two people don't
+/// message the same student. The site sends nothing itself, so it can't know whether it was really sent.
+model StudentMessage {
+  id             String             @id @default(cuid())
+  registrationId String
+  registration   Registration       @relation(fields: [registrationId], references: [id])
+  /// The receipt the message is about, if any.
+  receiptId      String?
+  receipt        PaymentSubmission? @relation(fields: [receiptId], references: [id])
+  /// Which ready message: a key of `texts` in the staff messages of src/i18n. Text, so a new message needs no migration.
+  kind           String
+  staffUserId    String
+  staffUser      StaffUser          @relation(fields: [staffUserId], references: [id])
+  createdAt      DateTime           @default(now())
+
+  @@index([registrationId])
+  @@index([receiptId])
 }
 
 // ---------- Scholarships ----------

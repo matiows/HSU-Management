@@ -7,8 +7,8 @@ import { Dialog, FormActions, Message } from "@/components/form-parts";
 import { SupportContacts } from "@/components/support-contacts";
 import { studentButtonClass } from "@/components/styles";
 import type { Lang, Messages } from "@/i18n";
-import type { ExistingEditChoices, ExistingThankYouView } from "@/lib/existing-student-edit";
-import { selectedCardAfterTermChange } from "@/lib/existing-student-rules";
+import type { ExistingEditChoices, ExistingEditErrorCode, ExistingThankYouView } from "@/lib/existing-student-edit";
+import { selectedCardAfterTermChange, untickNeedsReceipt } from "@/lib/existing-student-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
 import { useFocusFirstError } from "../../shared/form-errors";
 import {
@@ -163,7 +163,7 @@ function EditableBlock({
   // The current term may be missing from the choices (e.g. nothing else to offer): term and course stay as they are.
   const term = edit.terms.find((x) => x.id === termId) ?? null;
   const cards = term?.cards ?? [];
-  const needsReceipt = !hasScholarship && !edit.hasApplication && !edit.hasReceipt;
+  const needsReceipt = untickNeedsReceipt({ claimsSponsorship: edit.hasScholarship, hasReceipt: edit.hasReceipt }, hasScholarship);
   const fee = term?.fee ?? edit.fee;
   const courseMissing = Boolean(term) && !cards.some((c) => c.courseId === courseId);
   const receiptMissing = needsReceipt && !receipt.ready;
@@ -205,7 +205,7 @@ function EditableBlock({
         receiptMimeType: needsReceipt ? receipt.receiptMimeType : null,
       });
       if (!result.ok) {
-        if (result.code === "EXPIRED" || result.code === "RECEIPT_SENT") {
+        if (result.code === "EXPIRED" || RECEIPT_CHANGED.includes(result.code)) {
           // The form goes or starts over from what is saved: the page shows the error instead.
           onNotice({ type: "error", text: editError(result.code, result.error, t), testId: "edit-error" });
           router.refresh();
@@ -367,9 +367,12 @@ function EditableBlock({
   );
 }
 
-function editError(code: string, error: string, t: Messages): string {
+/** The receipt changed while they were editing: sent in another tab, or just declined. */
+const RECEIPT_CHANGED: readonly ExistingEditErrorCode[] = ["RECEIPT_SENT", "RECEIPT_DECLINED"];
+
+function editError(code: ExistingEditErrorCode, error: string, t: Messages): string {
   if (code === "EXPIRED") return t.existingForm.thanks.expired;
-  if (code === "INELIGIBLE_TERM" || code === "INELIGIBLE_COURSE" || code === "RECEIPT_SENT") return t.existingForm.errors.choiceChanged;
+  if (code.startsWith("INELIGIBLE") || RECEIPT_CHANGED.includes(code)) return t.existingForm.errors.choiceChanged;
   if (error === "RECEIPT_REQUIRED") return t.existingForm.thanks.untickNeedsReceipt;
   return t.newForm.errors.generic;
 }

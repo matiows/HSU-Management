@@ -46,12 +46,15 @@ export function historyPaymentState(registration: {
 
 // ---------- The student's payment page ----------
 
-/** `upload`: still waits for payment, the only state that takes a receipt. `received`: says nothing about payment. */
-export type PaymentPageState = "upload" | "review" | "paid" | "received";
+/**
+ * `upload` and `declined` (the last receipt wasn't accepted) wait for payment: the two that take a
+ * receipt. `received`: says nothing about payment.
+ */
+export type PaymentPageState = "upload" | "declined" | "review" | "paid" | "received";
 
 const PAGE_STATE: Record<PaymentStatus, PaymentPageState> = {
   NOT_SUBMITTED: "upload",
-  DECLINED: "received", // ticket 03: "upload"
+  DECLINED: "declined",
   PENDING_REVIEW: "review",
   APPROVED: "paid",
   // A student page never gives away that a scholarship exists (owner), so not "paid".
@@ -65,20 +68,29 @@ export function paymentPageState(status: PaymentStatus): PaymentPageState {
 
 /** Whether the payment page takes a receipt now. */
 export function takesReceipt(status: PaymentStatus): boolean {
-  return paymentPageState(status) === "upload";
+  const state = paymentPageState(status);
+  return state === "upload" || state === "declined";
+}
+
+/** A receipt that waits or was approved. A declined one is no receipt any more: the student still has to pay. */
+export function countsAsReceipt(status: PaymentReviewStatus): boolean {
+  return status !== "DECLINED";
 }
 
 // ---------- Thank-you pages ----------
 
-/** `both`: a receipt in review and a scholarship application, in one sentence. `unpaid`: with a link to the payment page. */
-export type ThanksLine = "confirmed" | "receipt" | "scholarship" | "both" | "claim" | "unpaid";
+/**
+ * `both`: a receipt in review and a scholarship application, in one sentence. `unpaid` and `declined`:
+ * with a link to the payment page.
+ */
+export type ThanksLine = "confirmed" | "receipt" | "scholarship" | "both" | "claim" | "unpaid" | "declined";
 
 /** What the thank-you page of either form says about the payment and the scholarship. */
 export function thanksLines(registration: {
   paymentStatus: PaymentStatus;
   wantsScholarship: boolean;
   claimsSponsorship: boolean;
-  /** Set once staff sent the student a payment link. */
+  /** Set once staff sent the student a payment link, or declined a receipt. */
   paymentToken: string | null;
   /** The "Scholarship claims" box still waits for an Admin. */
   claimOpen: boolean;
@@ -90,6 +102,7 @@ export function thanksLines(registration: {
   if (state === "PAID") lines.push("confirmed");
   if (state === "TO_REVIEW") lines.push("receipt");
   if (state === "NOT_PAID" && linkSent) lines.push("unpaid");
+  if (state === "DECLINED") lines.push("declined");
   if (registration.wantsScholarship) lines.push("scholarship");
   // Answered with a payment link: "We'll check your scholarship" isn't true any more.
   if (registration.claimsSponsorship && (registration.claimOpen || !linkSent)) lines.push("claim");
@@ -120,6 +133,25 @@ export function reviewedText({ status, reviewedBy, reviewedAt }: Review): string
 /** For whoever reviews a receipt just after someone else did. */
 export function alreadyReviewedText(review: Review): string {
   return `Already reviewed. ${reviewedText(review)}. Nothing was changed.`;
+}
+
+/** A reviewed receipt and how its registration stands now. */
+export type ReviewedReceipt = {
+  status: PaymentReviewStatus;
+  /** The student's last receipt for this registration. */
+  newest: boolean;
+  /** Of the registration. */
+  paymentStatus: PaymentStatus;
+};
+
+/**
+ * Whether a decline can still be taken back ("Back to review"): until the student sends a new
+ * receipt, and not once the registration was settled another way.
+ */
+export function canGoBackToReview({ status, newest, paymentStatus }: ReviewedReceipt): boolean {
+  if (status !== "DECLINED" || !newest) return false;
+  const state = paymentState(paymentStatus);
+  return state !== "TO_REVIEW" && state !== "PAID";
 }
 
 // ---------- Seeing the receipt before reviewing it ----------

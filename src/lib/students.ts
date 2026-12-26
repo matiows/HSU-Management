@@ -14,6 +14,7 @@ import { lockRegistration } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import {
   formatStudentAuditAction,
+  studentAuditDetail,
   formatStudentAuditWhen,
   STUDENT_HISTORY_PAGE_SIZE,
 } from "@/lib/student-audit-rules";
@@ -884,6 +885,7 @@ export async function deleteStaffHistory(
     { staffUserId: actor.value.id, action: "registration.deleteHistory", entityType: "Registration", entityId: registrationId },
     async (tx) => {
       await tx.staffFlag.deleteMany({ where: { registrationId } });
+      await tx.studentMessage.deleteMany({ where: { registrationId } });
       await tx.registration.delete({ where: { id: registrationId } });
       return {
         before: {
@@ -905,6 +907,8 @@ export type StudentChangeEntry = {
   id: string;
   action: string;
   summary: string;
+  /** A second line, e.g. why a receipt was declined. */
+  detail: string | null;
   staffName: string;
   whenLabel: string;
   createdAt: Date;
@@ -970,6 +974,7 @@ export async function listStudentChangeHistory(
       id: row.id,
       action: row.action,
       summary: formatStudentAuditAction(row.action),
+      detail: studentAuditDetail(row.action, row.after),
       staffName: row.staffUser?.name ?? row.actorLabel ?? "Unknown",
       whenLabel: formatStudentAuditWhen(row.createdAt),
       createdAt: row.createdAt,

@@ -311,6 +311,19 @@ describe("deleteStaffHistory", () => {
     expect(audit.before).toMatchObject({ studentId: s.id, choice: "STAFF_SELECTED", result: "PASSED" });
   });
 
+  it("takes the messages remembered for it along", async () => {
+    const teacher = await createStaff("TEACHER");
+    const c = await course("C-1");
+    const t = await term("2025-2026: Fall 1 (msg)", [c.id]);
+    const s = await student();
+    const added = await addPastHistory(teacher.id, s.id, { termId: t.id, courseId: c.id, result: "PASSED" });
+    if (!added.ok) throw new Error("setup failed");
+    const { registrationId } = added.value;
+    await db.studentMessage.create({ data: { registrationId, kind: "noScholarship", staffUserId: teacher.id } });
+    expect((await deleteStaffHistory(teacher.id, registrationId)).ok).toBe(true);
+    expect(await db.studentMessage.count()).toBe(0);
+  });
+
   it("cannot delete a registration made by a student form or an import", async () => {
     const teacher = await createStaff("TEACHER");
     const c = await course("C-1");

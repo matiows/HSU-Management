@@ -1,4 +1,4 @@
-import type { Messages } from "./am";
+import type { Messages, StaffMessages } from "./am";
 
 export const en: Messages = {
   site: {
@@ -125,6 +125,7 @@ export const en: Messages = {
       statusReceipt: "Your receipt is pending review.",
       statusConfirmed: "Your payment is confirmed. Thank you.",
       statusUnpaid: "We haven't received your payment yet.",
+      statusDeclined: "The receipt you sent wasn't accepted.",
       uploadReceipt: "Upload a receipt",
       statusScholarship: "Your scholarship application was received.",
       statusBoth: "Your receipt is pending review, and your scholarship application was received.",
@@ -215,11 +216,22 @@ export const en: Messages = {
     title: "Course payment",
     send: "Send receipt",
   },
-  staffMessages: {
-    subject: "Course payment · St. Philip College",
-    texts: {
-      noScholarship:
-        "Hello {name}, you told us you have a scholarship for {course} ({term}), but we couldn't find it in our records. To continue your registration, pay {amount} birr and upload a receipt screenshot with this link: {link} If you think this is a mistake, contact us.",
-    },
+};
+
+export const enStaffMessages: StaffMessages = {
+  subject: "Course payment · St. Philip College",
+  texts: {
+    paymentApproved: "Hello {name}, your payment for {course} ({term}) is confirmed. Thank you.",
+    paymentDeclined:
+      "Hello {name}, the receipt you sent for {course} ({term}) wasn't accepted. Reason: {reason} Upload a new receipt screenshot with this link: {link}",
+    noScholarship:
+      "Hello {name}, you told us you have a scholarship for {course} ({term}), but we couldn't find it in our records. To continue your registration, pay {amount} birr and upload a receipt screenshot with this link: {link} If you think this is a mistake, contact us.",
+  },
+  reasonSentence: "Reason: {reason}",
+  declineReasons: {
+    lessThanFee: "The amount is less than the fee. Pay the rest and upload that receipt.",
+    unreadable: "The receipt can't be read clearly.",
+    notAReceipt: "The file isn't a payment receipt.",
+    notArrived: "The payment hasn't reached our account.",
   },
 };

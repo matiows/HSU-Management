@@ -126,6 +126,8 @@ export const am = {
       statusConfirmed: "ክፍያዎ ተረጋግጧል። እናመሰግናለን።",
       // With a link to the payment page.
       statusUnpaid: "ክፍያዎ ገና አልደረሰንም።",
+      // Never with a reason: that stays with staff (owner, 26 Dec 2026).
+      statusDeclined: "የላኩት ደረሰኝ ተቀባይነት አላገኘም።",
       uploadReceipt: "ደረሰኝ ይጫኑ",
       statusScholarship: "የስኮላርሺፕ ማመልከቻዎ ተቀብሏል።",
       statusBoth: "ደረሰኝዎ ለግምገማ በመጠባበቅ ላይ ነው፣ የስኮላርሺፕ ማመልከቻዎም ተቀብሏል።",
@@ -217,14 +219,33 @@ export const am = {
     title: "የኮርስ ክፍያ",
     send: "ደረሰኙን ይላኩ",
   },
-  // What staff send to a student by email, Telegram or SMS (`student-message-rules.ts` fills it in).
-  staffMessages: {
-    subject: "የኮርስ ክፍያ · St. Philip College",
-    texts: {
-      noScholarship:
-        "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣ ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
-    },
-  },
 };
 
 export type Messages = typeof am;
+
+/**
+ * What staff send to a student by email, Telegram or SMS (`student-message-rules.ts` fills it in).
+ * Not part of `am`: a student page carries every text of `am` in its page data, and the reasons for
+ * a decline must never be there.
+ */
+export const amStaffMessages = {
+  subject: "የኮርስ ክፍያ · St. Philip College",
+  texts: {
+    paymentApproved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።",
+    paymentDeclined:
+      "ሰላም {name}፣ ለ{course} ({term}) የላኩት የክፍያ ደረሰኝ ተቀባይነት አላገኘም። ምክንያት፦ {reason} አዲስ የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
+    noScholarship:
+      "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣ ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
+  },
+  /** Left out of `paymentDeclined` when staff wrote their own words: those are never sent. */
+  reasonSentence: "ምክንያት፦ {reason}",
+  /** The ready reasons for a decline. The keys are stored (`PaymentSubmission.reviewReason`): never rename one. */
+  declineReasons: {
+    lessThanFee: "የተከፈለው መጠን ከኮርሱ ክፍያ ያነሰ ነው። የቀረውን ከፍለው የዚያን ደረሰኝ ይጫኑ።",
+    unreadable: "ደረሰኙ በግልጽ አይነበብም።",
+    notAReceipt: "የተጫነው ፋይል የክፍያ ደረሰኝ አይደለም።",
+    notArrived: "ክፍያው ወደ ሂሳባችን አልገባም።",
+  },
+};
+
+export type StaffMessages = typeof amStaffMessages;

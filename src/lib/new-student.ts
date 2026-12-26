@@ -397,7 +397,6 @@ async function loadRegistrationByToken(token: string) {
       student: true,
       term: true,
       termCourse: { include: { course: true } },
-      payments: { include: { receiptFile: true } },
       scholarshipApplications: true,
     },
   });
@@ -644,7 +643,12 @@ export async function cancelNewFormByToken(
         entityId: registration.id,
       },
       async (inner) => {
-        await deleteRegistrationRows(inner, { paymentIds: receipts.paymentIds, fileIds: receipts.fileIds, scholarshipIds });
+        await deleteRegistrationRows(inner, {
+          registrationId: registration.id,
+          paymentIds: receipts.paymentIds,
+          fileIds: receipts.fileIds,
+          scholarshipIds,
+        });
         await inner.registration.delete({ where: { id: registration.id } });
         return {
           before: {

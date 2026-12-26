@@ -1,4 +1,5 @@
 import { formatAddis } from "@/lib/catalog-rules";
+import { reasonText } from "@/lib/decline-rules";
 
 export const STUDENT_HISTORY_PAGE_SIZE = 20;
 
@@ -15,6 +16,9 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.existingForm.edit": "Edited Existing-form registration",
   "registration.existingForm.cancel": "Cancelled Existing-form registration",
   "registration.approveReceipt": "Approved a receipt",
+  "registration.declineReceipt": "Declined a receipt",
+  "registration.backToReview": "Put a receipt back to review",
+  "registration.studentMessage": "Copied or opened a message to the student",
   "registration.sendPaymentLink": "Sent a payment link",
   "registration.paymentPage.receipt": "Uploaded a receipt",
   "staffFlag.resolve": "Marked a result conflict as checked",
@@ -24,6 +28,16 @@ const ACTION_LABELS: Record<string, string> = {
 /** Plain-English label for a student-related audit action. */
 export function formatStudentAuditAction(action: string): string {
   return ACTION_LABELS[action] ?? action;
+}
+
+/** What else the change history says: the reason for a decline, which leaves the receipt on "Back to review". */
+export function studentAuditDetail(action: string, after: unknown): string | null {
+  if (action !== "registration.declineReceipt" || !after || typeof after !== "object") return null;
+  const { reviewReason, reviewMessage } = after as Record<string, unknown>;
+  return reasonText({
+    reviewReason: typeof reviewReason === "string" ? reviewReason : null,
+    reviewMessage: typeof reviewMessage === "string" ? reviewMessage : null,
+  });
 }
 
 export function formatStudentAuditWhen(date: Date): string {

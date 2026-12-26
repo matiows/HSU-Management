@@ -318,6 +318,11 @@ export function formatAddis(date: Date): string {
   return `${formatAddisDay(date)}, ${hour}:${minute} ${period}`;
 }
 
+/** The day a moment falls on in Addis Ababa, without the year, e.g. "15 Dec". */
+export function formatAddisDayMonth(date: Date): string {
+  return formatAddisDay(date).replace(/ \d+$/, "");
+}
+
 /** A calendar date (stored without a time), e.g. "15 Dec 2026". */
 export function formatDay(date: Date): string {
   return dayFormat.format(date);

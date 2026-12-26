@@ -14,7 +14,7 @@ import {
   parseExistingEdit,
 } from "@/lib/existing-student-rules";
 import { feeSnapshot, isEditTokenActive } from "@/lib/new-student-rules";
-import { thanksLines, type ThanksLine } from "@/lib/payment-rules";
+import { countsAsReceipt, thanksLines, type ThanksLine } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
@@ -44,7 +44,8 @@ async function loadByToken(token: string) {
       student: true,
       term: { include: { termCourses: { select: { id: true } } } },
       termCourse: { include: { course: true } },
-      payments: { include: { receiptFile: true } },
+      // Never the reasons for a decline: students don't read them.
+      payments: { select: { status: true } },
       scholarshipApplications: { include: { courses: true } },
       flags: true,
     },
@@ -53,6 +54,9 @@ async function loadByToken(token: string) {
 }
 
 type TokenRegistration = NonNullable<Awaited<ReturnType<typeof loadByToken>>>;
+
+/** A declined receipt is no receipt any more: the student still has to pay. */
+const hasReceipt = ({ payments }: Pick<TokenRegistration, "payments">) => payments.some(({ status }) => countsAsReceipt(status));
 
 /** Editable: within 48 hours, receipt not approved, and the registration's term still open for existing students (owner, 18 Dec 2026). */
 function canEdit(registration: TokenRegistration, now: Date): boolean {
@@ -89,6 +93,7 @@ export type ExistingEditChoices = {
   fee: number;
   hasScholarship: boolean;
   hasApplication: boolean;
+  /** One that waits for review; a declined one doesn't count. */
   hasReceipt: boolean;
 };
 
@@ -140,7 +145,7 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
       fee: registration.feeAmount,
       hasScholarship: registration.claimsSponsorship,
       hasApplication: registration.wantsScholarship,
-      hasReceipt: registration.payments.length > 0,
+      hasReceipt: hasReceipt(registration),
     },
   };
 }
@@ -159,8 +164,17 @@ export type ExistingEditInput = {
   receiptMimeType?: string | null;
 };
 
-/** `RECEIPT_SENT`: a receipt came in while this edit brought one too. */
-export type ExistingEditErrorCode = "EXPIRED" | "INELIGIBLE_TERM" | "INELIGIBLE_COURSE" | "VALIDATION" | "RECEIPT_SENT";
+/**
+ * `RECEIPT_SENT`: a receipt came in while this edit brought one too. `RECEIPT_DECLINED`: the one this
+ * edit counted on was just declined.
+ */
+export type ExistingEditErrorCode =
+  | "EXPIRED"
+  | "INELIGIBLE_TERM"
+  | "INELIGIBLE_COURSE"
+  | "VALIDATION"
+  | "RECEIPT_SENT"
+  | "RECEIPT_DECLINED";
 
 export type ExistingEditResult =
   | { ok: true }
@@ -184,16 +198,18 @@ export async function editExistingFormByToken(
   if (!registration || !canEdit(registration, now)) return expired;
 
   const tempReceiptPath = input.tempReceiptPath?.trim() || null;
-  const payment = parseExistingEdit({
-    current: {
-      wantsScholarship: registration.wantsScholarship,
-      claimsSponsorship: registration.claimsSponsorship,
-      hasReceipt: registration.payments.length > 0,
-    },
-    hasScholarship: Boolean(input.hasScholarship),
-    newReceipt: Boolean(tempReceiptPath),
-  });
-  if (!payment.ok) return failEdit("VALIDATION", payment.error);
+  const paymentAfter = (current: Pick<TokenRegistration, "claimsSponsorship" | "payments">) =>
+    parseExistingEdit({
+      current: {
+        wantsScholarship: registration.wantsScholarship,
+        claimsSponsorship: current.claimsSponsorship,
+        hasReceipt: hasReceipt(current),
+      },
+      hasScholarship: Boolean(input.hasScholarship),
+      newReceipt: Boolean(tempReceiptPath),
+    });
+  const asked = paymentAfter(registration);
+  if (!asked.ok) return failEdit("VALIDATION", asked.error);
 
   const receiptError = receiptUploadError({ ...input, tempReceiptPath });
   if (receiptError) return failEdit("VALIDATION", receiptError);
@@ -232,7 +248,7 @@ export async function editExistingFormByToken(
     };
   }
 
-  const nothingChanges = !termChanging && !courseChanging && payment.value.flag === "none" && !tempReceiptPath;
+  const nothingChanges = !termChanging && !courseChanging && asked.value.flag === "none" && !tempReceiptPath;
   if (nothingChanges) return { ok: true };
 
   let promoted: StoredFileMetadata | null = null;
@@ -267,10 +283,16 @@ export async function editExistingFormByToken(
   try {
     const refused = await db.$transaction(async (tx) => {
       if ((await lockForStudent(tx, registration, now)) !== "editable") return expired;
-      // Read again under the lock: the payment page, or this form in another tab, may have stored a receipt.
-      const receipts = promoted && (await tx.paymentSubmission.count({ where: { registrationId: registration.id } }));
-      if (receipts !== null && receipts > registration.payments.length) {
-        return failEdit("RECEIPT_SENT", "A receipt was already sent for this registration.");
+      // Read again under the lock: a receipt may have come in through the payment page or another tab, or been reviewed.
+      const current = await tx.registration.findUniqueOrThrow({
+        where: { id: registration.id },
+        select: { paymentStatus: true, claimsSponsorship: true, payments: { select: { status: true } } },
+      });
+      const payment = paymentAfter(current);
+      if (!payment.ok) {
+        return payment.error === "RECEIPT_REQUIRED"
+          ? failEdit("RECEIPT_DECLINED", "The receipt for this registration was declined.")
+          : failEdit("RECEIPT_SENT", "A receipt was already sent for this registration.");
       }
       await auditedLabeledChangeIn(
         tx,
@@ -330,7 +352,7 @@ export async function editExistingFormByToken(
               data: { resolved: true, resolvedAt: now, note: AUTO_RESOLVE_NOTE },
             });
           }
-          const hadReceipt = registration.payments.length > 0;
+          const hadReceipt = hasReceipt(current);
           return {
             before: snapshot({
               termId: registration.termId,
@@ -338,8 +360,8 @@ export async function editExistingFormByToken(
               choice: registration.choice,
               feeAmount: registration.feeAmount,
               amountDue: registration.amountDue,
-              claimsSponsorship: registration.claimsSponsorship,
-              paymentStatus: registration.paymentStatus,
+              claimsSponsorship: current.claimsSponsorship,
+              paymentStatus: current.paymentStatus,
               hasReceipt: hadReceipt,
             }),
             after: snapshot({
@@ -418,6 +440,7 @@ export async function cancelExistingFormByToken(token: string, now = new Date())
       async (inner) => {
         await inner.staffFlag.deleteMany({ where: { registrationId: registration.id } });
         await deleteRegistrationRows(inner, {
+          registrationId: registration.id,
           paymentIds: receipts.paymentIds,
           fileIds: receipts.fileIds,
           scholarshipIds: registration.scholarshipApplications.map((a) => a.id),

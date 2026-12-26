@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import {
   alreadyReviewedText,
   bankText,
+  canGoBackToReview,
+  countsAsReceipt,
   historyPaymentState,
   PAYMENT_STATE_LABELS,
   paymentPageState,
   paymentState,
   reviewedText,
   reviewWait,
+  takesReceipt,
   thanksLines,
   waitedText,
 } from "@/lib/payment-rules";
@@ -90,10 +93,15 @@ describe("status lines on the thank-you pages", () => {
   });
 
   it("never says a receipt is waiting when none is", () => {
-    for (const status of ["NOT_SUBMITTED", "DECLINED"] as const) {
-      expect(lines(status)).toEqual([]);
-      expect(lines(status, { wants: true })).toEqual(["scholarship"]);
-    }
+    expect(lines("NOT_SUBMITTED")).toEqual([]);
+    expect(lines("NOT_SUBMITTED", { wants: true })).toEqual(["scholarship"]);
+  });
+
+  it("after a decline: the receipt wasn't accepted, and an application or an open claim keeps its line", () => {
+    expect(lines("DECLINED", { link: true })).toEqual(["declined"]);
+    expect(lines("DECLINED", { link: true, wants: true })).toEqual(["declined", "scholarship"]);
+    expect(lines("DECLINED", { link: true, claims: true })).toEqual(["declined", "claim"]);
+    expect(lines("DECLINED", { link: true, claims: true, claimOpen: false })).toEqual(["declined"]);
   });
 });
 
@@ -105,9 +113,41 @@ describe("the student's payment page", () => {
     // Never "paid": a student page must not give away that a scholarship exists (owner).
     ["COVERED_BY_SCHOLARSHIP", "received"],
     ["AWAITING_SCHOLARSHIP", "received"],
-    ["DECLINED", "received"], // takes a new receipt from ticket 03 on
+    ["DECLINED", "declined"],
   ])("%s shows %s", (status, state) => {
     expect(paymentPageState(status)).toBe(state);
+  });
+
+  it("takes a receipt while none was sent, and again after a decline", () => {
+    const all: PaymentStatus[] = ["NOT_SUBMITTED", "PENDING_REVIEW", "APPROVED", "DECLINED", "COVERED_BY_SCHOLARSHIP", "AWAITING_SCHOLARSHIP"];
+    expect(all.filter(takesReceipt)).toEqual(["NOT_SUBMITTED", "DECLINED"]);
+  });
+});
+
+describe("a declined receipt", () => {
+  it("doesn't count as a receipt any more", () => {
+    expect((["PENDING", "APPROVED", "DECLINED"] as const).filter(countsAsReceipt)).toEqual(["PENDING", "APPROVED"]);
+  });
+
+  const declined = { status: "DECLINED", newest: true, paymentStatus: "DECLINED" } as const;
+
+  it("can go back to review until the student sends a new one", () => {
+    expect(canGoBackToReview(declined)).toBe(true);
+    expect(canGoBackToReview({ ...declined, newest: false })).toBe(false);
+    expect(canGoBackToReview({ ...declined, status: "PENDING" })).toBe(false);
+    expect(canGoBackToReview({ ...declined, status: "APPROVED" })).toBe(false);
+  });
+
+  it.each<[PaymentStatus, boolean]>([
+    // The student ticked “I already have a scholarship” since, and an Admin may have answered that with a link.
+    ["AWAITING_SCHOLARSHIP", true],
+    ["NOT_SUBMITTED", true],
+    // Settled another way: a receipt must not come back into the list.
+    ["PENDING_REVIEW", false],
+    ["APPROVED", false],
+    ["COVERED_BY_SCHOLARSHIP", false],
+  ])("while the registration is %s: %s", (paymentStatus, can) => {
+    expect(canGoBackToReview({ ...declined, paymentStatus })).toBe(can);
   });
 });
 

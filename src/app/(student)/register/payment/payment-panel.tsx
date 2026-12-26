@@ -54,6 +54,7 @@ export function PaymentPanel(props: PanelProps) {
       </header>
 
       {status === "review" && <ThanksStatusBlock lines={["receipt"]} t={t} />}
+      {status === "declined" && <ThanksStatusBlock lines={["declined"]} t={t} />}
       {status === "paid" && <ThanksStatusBlock lines={["confirmed"]} t={t} />}
 
       <dl className="space-y-2 rounded-md border border-line p-3 text-14" data-testid="payment-summary">
@@ -66,7 +67,7 @@ export function PaymentPanel(props: PanelProps) {
         <SummaryRow label={copy.thanks.summary.course} value={lang === "am" ? summary.courseNameAm : summary.courseNameEn} />
       </dl>
 
-      {status === "upload" && <ReceiptForm {...props} amountDue={view.amountDue} />}
+      {(status === "upload" || status === "declined") && <ReceiptForm {...props} amountDue={view.amountDue} />}
 
       <SupportContacts contacts={view.contacts} t={t.support} />
     </section>

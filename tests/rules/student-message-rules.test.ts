@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { mailtoHref, messageTexts } from "@/lib/student-message-rules";
+import {
+  alreadyToldText,
+  isMessageKind,
+  lastTold,
+  mailtoHref,
+  messageTexts,
+  receiptMessageKind,
+  receiptToldText,
+  toldText,
+} from "@/lib/student-message-rules";
 
 /** Slice 7 ticket 02: the messages staff send to a student (texts approved by the owner, 26 Dec 2026). */
 
@@ -10,6 +19,7 @@ const facts = {
   termLabel: "2026-2027: Spring 1 (1-2/2027)",
   amountDue: 1600,
   link: "https://college.example/register/payment/s3cret_-x",
+  reason: null,
 };
 
 describe("message 4: no scholarship found", () => {
@@ -37,6 +47,125 @@ describe("message 4: no scholarship found", () => {
   it("a name that looks like a placeholder or a replacement pattern stays as it is", () => {
     const { en: odd } = messageTexts("noScholarship", { ...facts, name: "{link} $& $1" });
     expect(odd.body.startsWith("Hello {link} $& $1, you told us")).toBe(true);
+  });
+});
+
+describe("message 1: the receipt was approved", () => {
+  it("word for word, in both languages", () => {
+    const { am, en } = messageTexts("paymentApproved", facts);
+    expect(am).toEqual({
+      subject: "የኮርስ ክፍያ · St. Philip College",
+      body: "ሰላም Mulu Bekele Ayele፣ ለሳይንስ እና ሃይማኖት (2026-2027: Spring 1 (1-2/2027)) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።",
+    });
+    expect(en).toEqual({
+      subject: "Course payment · St. Philip College",
+      body: "Hello Mulu Bekele Ayele, your payment for Science and Religion (2026-2027: Spring 1 (1-2/2027)) is confirmed. Thank you.",
+    });
+  });
+});
+
+describe("message 2: the receipt was declined", () => {
+  const start = {
+    am: "ሰላም Mulu Bekele Ayele፣ ለሳይንስ እና ሃይማኖት (2026-2027: Spring 1 (1-2/2027)) የላኩት የክፍያ ደረሰኝ ተቀባይነት አላገኘም።",
+    en: "Hello Mulu Bekele Ayele, the receipt you sent for Science and Religion (2026-2027: Spring 1 (1-2/2027)) wasn't accepted.",
+  };
+  const end = {
+    am: "አዲስ የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ https://college.example/register/payment/s3cret_-x",
+    en: "Upload a new receipt screenshot with this link: https://college.example/register/payment/s3cret_-x",
+  };
+
+  it.each([
+    [
+      "lessThanFee",
+      "የተከፈለው መጠን ከኮርሱ ክፍያ ያነሰ ነው። የቀረውን ከፍለው የዚያን ደረሰኝ ይጫኑ።",
+      "The amount is less than the fee. Pay the rest and upload that receipt.",
+    ],
+    ["unreadable", "ደረሰኙ በግልጽ አይነበብም።", "The receipt can't be read clearly."],
+    ["notAReceipt", "የተጫነው ፋይል የክፍያ ደረሰኝ አይደለም።", "The file isn't a payment receipt."],
+    ["notArrived", "ክፍያው ወደ ሂሳባችን አልገባም።", "The payment hasn't reached our account."],
+  ] as const)("with the ready reason %s, each language in its own words", (reason, am, en) => {
+    const texts = messageTexts("paymentDeclined", { ...facts, reason });
+    expect(texts.am.body).toBe(`${start.am} ምክንያት፦ ${am} ${end.am}`);
+    expect(texts.en.body).toBe(`${start.en} Reason: ${en} ${end.en}`);
+  });
+
+  it("without a ready reason, the sentence about the reason is left out", () => {
+    const texts = messageTexts("paymentDeclined", facts);
+    expect(texts.am.body).toBe(`${start.am} ${end.am}`);
+    expect(texts.en.body).toBe(`${start.en} ${end.en}`);
+  });
+});
+
+describe("which message a reviewed receipt offers", () => {
+  const approved = { status: "APPROVED", newest: true, paymentStatus: "APPROVED" } as const;
+  const declined = { status: "DECLINED", newest: true, paymentStatus: "DECLINED" } as const;
+
+  it("message 1 after an approval, 2 after a decline, none while it waits", () => {
+    expect(receiptMessageKind(approved)).toBe("paymentApproved");
+    expect(receiptMessageKind(declined)).toBe("paymentDeclined");
+    expect(receiptMessageKind({ status: "PENDING", newest: true, paymentStatus: "PENDING_REVIEW" })).toBeNull();
+  });
+
+  it("none once the situation changed", () => {
+    // A new receipt came in, was declined too, or was approved.
+    expect(receiptMessageKind({ ...declined, newest: false, paymentStatus: "PENDING_REVIEW" })).toBeNull();
+    expect(receiptMessageKind({ ...declined, newest: false })).toBeNull();
+    expect(receiptMessageKind({ ...declined, newest: false, paymentStatus: "APPROVED" })).toBeNull();
+    // "I already have a scholarship" was ticked since, or that was answered with its own message.
+    expect(receiptMessageKind({ ...declined, paymentStatus: "AWAITING_SCHOLARSHIP" })).toBeNull();
+    expect(receiptMessageKind({ ...declined, paymentStatus: "NOT_SUBMITTED" })).toBeNull();
+    // Covered by a scholarship (Slice 8).
+    expect(receiptMessageKind({ ...approved, paymentStatus: "COVERED_BY_SCHOLARSHIP" })).toBeNull();
+    expect(receiptMessageKind({ ...declined, paymentStatus: "COVERED_BY_SCHOLARSHIP" })).toBeNull();
+  });
+});
+
+describe("told or not told yet", () => {
+  const at = (time: string) => new Date(`2027-01-03T${time}:00.000Z`);
+  const sent = (kind: string, createdAt: Date, name = "Sara Test") => ({ kind, createdAt, staffUser: { name } });
+
+  it("reads the day in Addis Ababa and who did it", () => {
+    expect(toldText(null)).toBe("Not told yet");
+    expect(toldText({ at: at("08:00"), by: "Sara Test" })).toBe("Message: 3 Jan by Sara Test");
+    expect(toldText({ at: at("21:30"), by: "Sara Test" })).toBe("Message: 4 Jan by Sara Test"); // 12:30 AM there
+    expect(alreadyToldText({ at: at("08:00"), by: "Sara Test" })).toBe(
+      "The student was already told on 3 Jan, by Sara Test, that this receipt wasn't accepted.",
+    );
+  });
+
+  it("takes the last message of that kind", () => {
+    const messages = [sent("paymentDeclined", at("08:00"), "First"), sent("paymentDeclined", at("10:00"), "Last"), sent("paymentDeclined", at("09:00"), "Middle")];
+    expect(lastTold(messages, "paymentDeclined")).toEqual({ at: at("10:00"), by: "Last" });
+    expect(lastTold([], "paymentDeclined")).toBeNull();
+  });
+
+  it("a message about something else, or about an earlier review, doesn't count", () => {
+    const messages = [sent("paymentDeclined", at("08:00"))];
+    expect(lastTold(messages, "paymentApproved")).toBeNull();
+    // Declined, told, put back to review and declined again at 09:00.
+    expect(lastTold(messages, "paymentDeclined", at("09:00"))).toBeNull();
+    expect(lastTold(messages, "paymentDeclined", at("08:00"))).not.toBeNull();
+  });
+
+  it("a row in Reviewed: told, not told yet, or nothing left to tell", () => {
+    const reviewedAt = at("07:00");
+    const declined = { status: "DECLINED", newest: true, paymentStatus: "DECLINED", reviewedAt } as const;
+    const superseded = { ...declined, newest: false, paymentStatus: "PENDING_REVIEW" } as const;
+    const told = [sent("paymentDeclined", at("08:00"))];
+    expect(receiptToldText(declined, [])).toBe("Not told yet");
+    expect(receiptToldText(declined, told)).toBe("Message: 3 Jan by Sara Test");
+    expect(receiptToldText({ ...declined, reviewedAt: at("09:00") }, told)).toBe("Not told yet");
+    expect(receiptToldText(superseded, told)).toBe("Message: 3 Jan by Sara Test");
+    expect(receiptToldText(superseded, [])).toBeNull(); // they sent a new receipt: nothing to tell any more
+    const approved = { status: "APPROVED", newest: true, paymentStatus: "APPROVED", reviewedAt } as const;
+    expect(receiptToldText(approved, told)).toBe("Not told yet");
+    expect(receiptToldText(approved, [sent("paymentApproved", at("08:00"))])).toBe("Message: 3 Jan by Sara Test");
+    expect(receiptToldText({ status: "PENDING", newest: true, paymentStatus: "PENDING_REVIEW", reviewedAt: null }, told)).toBeNull();
+  });
+
+  it("only knows the messages that exist", () => {
+    expect(["paymentApproved", "paymentDeclined", "noScholarship"].every(isMessageKind)).toBe(true);
+    for (const other of ["", "toString", "__proto__", "subject", "lessThanFee"]) expect(isMessageKind(other), other).toBe(false);
   });
 });
 

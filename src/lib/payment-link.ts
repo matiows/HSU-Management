@@ -2,12 +2,11 @@ import type { Prisma } from "@prisma/client";
 import { scholarshipClaimActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { fullStudentName } from "@/lib/existing-student-rules";
-import { paymentPagePath } from "@/lib/paths";
-import { isPastCourse, takesReceipt } from "@/lib/payment-rules";
+import { isPastCourse } from "@/lib/payment-rules";
 import { lockRegistration, newEditToken } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
-import { messageTexts, type StudentMessage } from "@/lib/student-message-rules";
+import { lastTold, type ReadyMessage } from "@/lib/student-message-rules";
+import { messageRegistrationSelect, readyMessage, toldMessageSelect } from "@/lib/student-messages";
 
 // The payment link staff send to a student (Slice 7): making it, and the message it goes in.
 // What the student sees behind it is in `payment-page.ts`.
@@ -99,31 +98,18 @@ export async function paymentLinkMessage(
   actorId: string,
   registrationId: string,
   address: string,
-): Promise<StudentMessage | null> {
+): Promise<ReadyMessage | null> {
   if (!(await scholarshipClaimActor(actorId)).ok) return null;
   const registration = await db.registration.findUnique({
     where: { id: registrationId },
-    select: {
-      paymentStatus: true,
-      paymentToken: true,
-      amountDue: true,
-      student: { select: { firstName: true, middleName: true, lastName: true, email: true, phone: true } },
-      term: { select: { label: true } },
-      termCourse: { select: { course: { select: { nameAm: true, nameEn: true } } } },
-    },
+    select: { ...messageRegistrationSelect, messages: { where: { kind: "noScholarship" }, select: toldMessageSelect } },
   });
-  if (!registration?.paymentToken || !takesReceipt(registration.paymentStatus)) return null;
-  const { student, term, termCourse } = registration;
-  return {
-    texts: messageTexts("noScholarship", {
-      name: fullStudentName(student),
-      courseNameAm: termCourse.course.nameAm,
-      courseNameEn: termCourse.course.nameEn,
-      termLabel: term.label,
-      amountDue: registration.amountDue,
-      link: address + paymentPagePath(registration.paymentToken),
-    }),
-    email: student.email?.trim() || null,
-    phone: student.phone?.trim() || null,
-  };
+  // A declined receipt has its own message (`receiptMessage`).
+  if (!registration?.paymentToken || registration.paymentStatus !== "NOT_SUBMITTED") return null;
+  return readyMessage({
+    about: { registrationId, receiptId: null, kind: "noScholarship" },
+    registration,
+    address,
+    told: lastTold(registration.messages, "noScholarship"),
+  });
 }

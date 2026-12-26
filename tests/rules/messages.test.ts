@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { am } from "@/i18n/am";
-import { en } from "@/i18n/en";
-import { DEFAULT_LANG, fillText, getMessages, otherLang, parseLang } from "@/i18n";
+import { am, amStaffMessages } from "@/i18n/am";
+import { en, enStaffMessages } from "@/i18n/en";
+import { DEFAULT_LANG, fillText, getMessages, getStaffMessages, otherLang, parseLang } from "@/i18n";
 
 function flatten(obj: object, prefix = ""): Record<string, unknown> {
   return Object.entries(obj).reduce<Record<string, unknown>>((acc, [key, value]) => {
@@ -37,6 +37,34 @@ describe("student-facing text", () => {
   it("the comparison catches a missing translation", () => {
     const broken = flatten({ ...en, pages: { ...en.pages, scholarship: {} } });
     expect(Object.keys(amFlat).filter((k) => !(k in broken))).toEqual(["pages.scholarship.title"]);
+  });
+});
+
+describe("messages staff send to students", () => {
+  it("exist in both languages, and none is empty", () => {
+    const [amFlat, enFlat] = [flatten(amStaffMessages), flatten(enStaffMessages)];
+    expect(Object.keys(amFlat).sort()).toEqual(Object.keys(enFlat).sort());
+    for (const text of [...Object.values(amFlat), ...Object.values(enFlat)]) expect(String(text).trim()).not.toBe("");
+    expect([getStaffMessages("am"), getStaffMessages("en")]).toEqual([amStaffMessages, enStaffMessages]);
+  });
+
+  it("aren't part of the student text: student pages carry all of that in their page data", () => {
+    for (const [t, staff] of [[am, amStaffMessages], [en, enStaffMessages]] as const) {
+      const student = JSON.stringify(t);
+      for (const text of Object.values(flatten(staff.declineReasons))) expect(student).not.toContain(String(text));
+      expect(student).not.toContain(staff.reasonSentence);
+    }
+  });
+
+  it("the message with a reason has the sentence that is left out without one", () => {
+    for (const staff of [amStaffMessages, enStaffMessages]) expect(staff.texts.paymentDeclined).toContain(` ${staff.reasonSentence}`);
+  });
+});
+
+describe("a receipt that wasn't accepted (Slice 7 ticket 03, approved 26 Dec 2026)", () => {
+  it("reads word for word as approved", () => {
+    expect(am.newForm.thanks.statusDeclined).toBe("የላኩት ደረሰኝ ተቀባይነት አላገኘም።");
+    expect(en.newForm.thanks.statusDeclined).toBe("The receipt you sent wasn't accepted.");
   });
 });
 

@@ -1,5 +1,5 @@
-import { am, type Messages } from "./am";
-import { en } from "./en";
+import { am, amStaffMessages, type Messages, type StaffMessages } from "./am";
+import { en, enStaffMessages } from "./en";
 
 export type Lang = "am" | "en";
 
@@ -19,7 +19,12 @@ export function getMessages(lang: Lang): Messages {
   return lang === "en" ? en : am;
 }
 
-export type { Messages };
+/** Messages staff send to students, with the reasons for a decline. For staff pages only. */
+export function getStaffMessages(lang: Lang): StaffMessages {
+  return lang === "en" ? enStaffMessages : amStaffMessages;
+}
+
+export type { Messages, StaffMessages };
 
 /** Fills `{name}` placeholders in a message, e.g. "How was {course}?". */
 export function fillText(template: string, values: Record<string, string>): string {

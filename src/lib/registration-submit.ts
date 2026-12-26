@@ -60,7 +60,7 @@ export async function lockForStudent(
   return isEditTokenActive({ ...registration, paymentStatus: locked.paymentStatus }, now) ? "editable" : "ended";
 }
 
-/** For a thank-you page: the student's payment page, once staff sent the link and while it takes a receipt; else null. */
+/** For a thank-you page: the student's payment page, once staff sent the link or declined a receipt, and while it takes one; else null. */
 export function openPaymentPath(registration: { paymentToken: string | null; paymentStatus: PaymentStatus }): string | null {
   const { paymentToken, paymentStatus } = registration;
   return paymentToken && takesReceipt(paymentStatus) ? paymentPagePath(paymentToken) : null;
@@ -126,6 +126,7 @@ export async function createReceiptRows(
       amountExpected: input.amountExpected,
       status: "PENDING",
     },
+    select: { id: true }, // never the reason columns: this runs for students
   });
 }
 
@@ -164,11 +165,12 @@ export async function receiptRows(tx: Prisma.TransactionClient, registrationId: 
   };
 }
 
-/** Deletes a registration's pending payment, file and scholarship rows (cancel). */
+/** Deletes a registration's payment, file and scholarship rows and the messages remembered for it (cancel). */
 export async function deleteRegistrationRows(
   tx: Prisma.TransactionClient,
-  input: { paymentIds: string[]; fileIds: string[]; scholarshipIds: string[] },
+  input: { registrationId: string; paymentIds: string[]; fileIds: string[]; scholarshipIds: string[] },
 ) {
+  await tx.studentMessage.deleteMany({ where: { registrationId: input.registrationId } });
   if (input.paymentIds.length) {
     await tx.paymentSubmission.deleteMany({ where: { id: { in: input.paymentIds } } });
   }

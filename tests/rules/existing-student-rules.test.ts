@@ -510,6 +510,41 @@ describe("parseExistingEdit (the scholarship tick on the edit link)", () => {
     });
   });
 
+  describe("after a decline (a declined receipt doesn't count)", () => {
+    const declined = { wantsScholarship: false, claimsSponsorship: false, hasReceipt: false };
+
+    it("changing only the term or course leaves the payment alone, and needs no receipt there", () => {
+      expect(parseExistingEdit({ current: declined, hasScholarship: false, newReceipt: false })).toEqual({
+        ok: true,
+        value: { claimsSponsorship: false, paymentStatus: null, flag: "none" },
+      });
+      const applied = { ...declined, wantsScholarship: true };
+      expect(parseExistingEdit({ current: applied, hasScholarship: false, newReceipt: false })).toMatchObject({
+        ok: true,
+        value: { paymentStatus: null },
+      });
+    });
+
+    it("a new receipt goes through the payment page, not this form", () => {
+      expect(parseExistingEdit({ current: declined, hasScholarship: false, newReceipt: true })).toEqual({
+        ok: false,
+        error: "RECEIPT_NOT_ALLOWED",
+      });
+    });
+
+    it("ticking “I already have a scholarship” waits for an Admin; unticking then needs a new receipt", () => {
+      expect(parseExistingEdit({ current: declined, hasScholarship: true, newReceipt: false })).toEqual({
+        ok: true,
+        value: { claimsSponsorship: true, paymentStatus: "AWAITING_SCHOLARSHIP", flag: "raise" },
+      });
+      const ticked = { ...declined, claimsSponsorship: true };
+      expect(parseExistingEdit({ current: ticked, hasScholarship: false, newReceipt: false })).toEqual({
+        ok: false,
+        error: "RECEIPT_REQUIRED",
+      });
+    });
+  });
+
   it("once the payment link was sent, no edit makes it wait for a scholarship again", () => {
     // As the link leaves it: ticked, no receipt.
     const linkSent = { wantsScholarship: false, claimsSponsorship: true, hasReceipt: false };

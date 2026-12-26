@@ -322,6 +322,7 @@ export function selectedCardAfterTermChange(
 // ---------- Edit link ----------
 
 export type ExistingEditPaymentInput = {
+  /** `hasReceipt`: one that waits or was approved (`countsAsReceipt`), never a declined one. */
   current: { wantsScholarship: boolean; claimsSponsorship: boolean; hasReceipt: boolean };
   /** "I already have a scholarship" after the edit. */
   hasScholarship: boolean;
@@ -336,15 +337,20 @@ export type ExistingEditPayment = {
   flag: "raise" | "resolve" | "none";
 };
 
+/** Unticking "I already have a scholarship" means paying, so it needs a receipt unless one counts already. */
+export function untickNeedsReceipt(current: { claimsSponsorship: boolean; hasReceipt: boolean }, hasScholarship: boolean): boolean {
+  return current.claimsSponsorship && !hasScholarship && !current.hasReceipt;
+}
+
 /**
  * The scholarship tick on the edit link. Exclusive with an application; a
  * receipt can only be added to untick without one (uploaded receipts are
- * never replaced).
+ * never replaced, and after a decline a new one goes through the payment page).
  */
 export function parseExistingEdit(input: ExistingEditPaymentInput): Result<ExistingEditPayment> {
   const { current, hasScholarship, newReceipt } = input;
   if (hasScholarship && current.wantsScholarship) return fail("BOTH_TICKED");
-  const needsReceipt = !hasScholarship && !current.wantsScholarship && !current.hasReceipt;
+  const needsReceipt = untickNeedsReceipt(current, hasScholarship);
   if (newReceipt && !needsReceipt) return fail("RECEIPT_NOT_ALLOWED");
   if (needsReceipt && !newReceipt) return fail("RECEIPT_REQUIRED");
 

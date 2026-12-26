@@ -57,6 +57,7 @@ export function ThanksStatusBlock({
     both: copy.statusBoth,
     claim: t.existingForm.thanks.statusClaim,
     unpaid: copy.statusUnpaid,
+    declined: copy.statusDeclined,
   };
   return (
     <div

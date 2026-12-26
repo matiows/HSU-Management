@@ -2,23 +2,28 @@
 
 import { Check, Copy, Mail } from "lucide-react";
 import { useState } from "react";
+import { recordStudentMessageAction } from "@/app/(staff)/(signed-in)/student-message-actions";
 import { buttonClass, Field, FormActions, textareaClass } from "@/components/form-parts";
 import type { Lang } from "@/i18n";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
-import { mailtoHref, type StudentMessage } from "@/lib/student-message-rules";
+import { mailtoHref, toldText, type ReadyMessage } from "@/lib/student-message-rules";
 
 const LANGUAGES: readonly { value: Lang; label: string }[] = [
   { value: "am", label: "Amharic" },
   { value: "en", label: "English" },
 ];
 
+const NOT_NOTED = "You can send the message, but the site couldn't note that you did. Others still see “Not told yet”.";
+
 /**
  * A ready message to a student, which staff send themselves: they can edit it, copy it, or open it
  * in their email app. Each language keeps its own text, so switching never loses an edit. Without
- * an email address there is only Copy, with the phone number.
+ * an email address there is only Copy, with the phone number. Copying or opening it is remembered
+ * with who and when; if that fails, they can send it all the same and read that nothing was noted.
+ * Give it a `key` that changes with the text, so an old one is never sent.
  */
-export function StudentMessageBox({ message }: { message: StudentMessage }) {
-  const { texts, email, phone } = message;
+export function StudentMessageBox({ message }: { message: ReadyMessage }) {
+  const { about, texts, email, phone, told } = message;
   const [lang, setLang] = useState<Lang>("am");
   const [bodies, setBodies] = useState<Record<Lang, string>>({ am: texts.am.body, en: texts.en.body });
   const [copiedText, setCopiedText] = useState<string | null>(null);
@@ -37,6 +42,17 @@ export function StudentMessageBox({ message }: { message: StudentMessage }) {
       // Some browsers block the clipboard: never claim "Copied".
       setCopiedText(null);
       setError("Your browser didn't allow copying. Select the text and copy it yourself.");
+      return;
+    }
+    await remember();
+  }
+
+  async function remember() {
+    try {
+      const result = await recordStudentMessageAction(about);
+      if (result.error) setError(result.error);
+    } catch {
+      setError(NOT_NOTED);
     }
   }
 
@@ -79,12 +95,22 @@ export function StudentMessageBox({ message }: { message: StudentMessage }) {
           {copied ? "Copied" : "Copy message"}
         </button>
         {email && (
-          <a href={mailtoHref(email, { subject, body })} className={buttonClass("secondary")}>
+          <a
+            href={mailtoHref(email, { subject, body })}
+            onClick={() => {
+              setError(null);
+              void remember();
+            }}
+            className={buttonClass("secondary")}
+          >
             <Mail aria-hidden className="size-3.5" />
             Open in email app
           </a>
         )}
       </FormActions>
+      <p className="break-words text-12 text-muted" data-testid="message-told">
+        {toldText(told)}
+      </p>
     </div>
   );
 }
