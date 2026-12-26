@@ -1,5 +1,5 @@
 # 05: Not paid, and cancelling
-Status: done (branch `slice-7-payments`, commits 8e470e2 to 94a83ba; no migration)
+Status: done (branch `slice-7-payments`, commits 8e470e2 to 94a83ba; reviewed; no migration)
 Blocked by: 03, 04
 Type: AFK
 
