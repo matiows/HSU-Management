@@ -16,6 +16,7 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | HSU enrollment (Slice 7) | Rules `src/lib/enrollment-rules.ts` (`enrollmentTerm`: the term the page opens on, `termBefore`, `isNewToHsu`, why somebody can't be marked, addresses). Server `src/lib/enrollment.ts` (lists, `markEnrolled` / `markNotEnrolled`: all or none, `enrollmentMessage`, `courseEnrollment` for the student page). Pages `enrollment/` and `enrollment/enrolled`, both `enrollment-page.tsx`; the lists with tick boxes `enrollment-lists.tsx`; student page `students/enrollment-button.tsx`. Who may: `canMarkEnrolled`, `enrollmentActor` |
 | Not paid, and cancelling (Slice 7) | Who still has to pay: `src/lib/not-paid.ts` (list, waiting time, `notPaidMessage`), page `payments/not-paid/`. Staff cancel a registration: rules `src/lib/cancel-rules.ts` (when it is refused, the popup's sentences, `changedSince`, who can be deleted), server `src/lib/registration-cancel.ts` (`cancelOffer` = what the popup is built from, `cancelRegistration`, `cancelledMessage`), button and popup `(signed-in)/cancel-registration.tsx` with its action. What is left of a cancelled registration: `src/lib/cancelled-registrations.ts`. Who may: `canCancelRegistration`, `canDeleteStudent`, `cancelActor` |
 | Undo an approval (Slice 7) | Rules: `canBeUndone`, `statusOncePaid` in `src/lib/payment-rules.ts`; `src/lib/undo-rules.ts` (`statusAfterUndo`: does the student's status go back or stay, and why; the popup's sentence; `notAsConfirmed`). Server `src/lib/undo-approval.ts` (`undoOffer` = what the popup is built from, `undoApproval`). Button and popup `payments/receipts/[id]/undo-approval.tsx`. Who may: `canUndoApproval`, `undoActor`. Taking back a decline is `backToReview` in `payments.ts` |
+| Change course or term (Slice 7) | Rules `src/lib/course-change-rules.ts` (when it is refused, `whyNotInto` = what can be picked, `choiceAfterChange`, `feesAfterChange`, the popup's sentences, `changedSince`). Server `src/lib/course-change.ts` (`courseChangeOffers` = what the popup is built from, `changeCourse`; `syncFlagsAbout` for result conflicts on the other courses). Button and popup `students/change-course.tsx`. Who may: `canChangeCourse`, `courseChangeActor` |
 | Warnings on a receipt (Slice 7) | Rules and texts `src/lib/receipt-warning-rules.ts` (`madeWithExistingForm`). Server `src/lib/receipt-warnings.ts` (`sameFileBefore`: earlier receipts with exactly the same file; `choseWithNothingOnFile`), read by `listReceiptsToReview` and `getReceipt` in `payments.ts`. Shown by `payments/receipts/[id]/used-before.tsx`, the receipt page and the "To review" list. Receipts from before: `scripts/fill-receipt-fingerprints.ts` (`docs/setup.md`) |
 | Messages staff send to students | Texts `amStaffMessages` / `enStaffMessages` in `src/i18n`, filled in by `src/lib/staff-message-texts.ts` (`messageTexts`, server only). Rules `src/lib/student-message-rules.ts` (which message a reviewed receipt offers, told or not told, `mailtoHref`). Server `src/lib/student-messages.ts` (`receiptMessage`, `readyMessage`, `recordStudentMessage`; table `StudentMessage`, `SENT_BY` = who may send which). The box `src/components/student-message-box.tsx` (edit, language, copy, email app; remembers who took it through `student-message-actions.ts`); the site's full address `src/lib/site-address.ts` |
 | Terms (Term dates slice) | Rules `src/lib/term-rules.ts`: the six terms and their Populi label (`pickedTerm`), academic years offered, the term New term suggests, the checks on dates (`checkTermRows`: one message or null per row), and the order of terms (see Patterns → Order of terms). Day arithmetic (`addisToday`, `halfwayDay`) in `date-rules.ts`; when each form opens (`windowState`, the one place "open" is decided; see Patterns → Open for registration) in `catalog-rules.ts`. Server `src/lib/terms.ts` (`createTerms` stores all rows or none, `updateTerm`, `deleteTerm`, `setTermWindow`; all take a lock so two Admins can't save overlapping terms). What an Admin is asked before a save: `src/lib/save-question-rules.ts` (see Patterns → Asked before saving a term). Pages `terms-courses/`: `new-terms-form.tsx` (one or several rows), `term-fields.tsx` (year / term picker and fields shared with the term page), `term-forms.tsx` (details, opening times, delete), `save-question.tsx` (the popup with the question), `term-status.tsx` (`TermListStatus`: the short status in the list; `TermStatus` and the list of both opening times on the term's page) |
@@ -45,9 +46,10 @@ Slice 6 (Existing form: find yourself, feedback, course cards, payment and
 the "I already have a scholarship" tick, thank-you / edit / cancel; staff see
 feedback and resolve the scholarship-claim flag), the UI/UX pass and the UI
 fixes (shared messages, dropdowns, dates, password field, fixed bars), and
-Slice 7 tickets 01 to 07 (staff see, approve and decline receipts and tell the
+Slice 7 (staff see, approve and decline receipts and tell the
 student; the student's payment page and its link; who is enrolled on HSU; who still
-has to pay, and cancelling a registration; undoing an approval; warnings on a receipt).
+has to pay, and cancelling a registration; undoing an approval; warnings on a receipt; changing
+the course or term).
 The schema still has draft tables for later slices
 (`PaymentSubmission`, `Scholarship*`, `LateSubmission`, `StoredFile`, …);
 a slice may change them with a new migration.
@@ -197,9 +199,17 @@ a slice may change them with a new migration.
 - **After staff cancel a registration** only its audit entry `registration.staffCancel` is left.
   Whoever still needs to know something reads it there (`cancelled-registrations.ts`: message 6,
   "New to HSU"), so what is in `CancelledBefore` keeps its names. Never a token in it.
+- **A registration can move to another course or term** (`registration.changeCourse`, or the student's
+  own edit). Whatever is decided about it from a page sends back the `termCourseId` that was on
+  screen, and is refused when it is another one after the lock (`lockForStudent` → `"moved"`,
+  `saveStudentResults`, `approveReceipt`, `declineReceipt`, `markEnrolled`, `CancelSeen`,
+  `ChangeSeen`). A new table that repeats the course or term of a registration must be updated in
+  `moveRegistrationRows`. What the form first wrote as `choice` is in the oldest such audit entry
+  (`receipt-warnings.ts`), and a removed HSU mark in its `before.enrolledOnHsuAt`
+  (`endedHsuMarks`): keep those names.
 - **What a popup said is what happens**: `CancelOffer.seen` goes back to the server with the
   answer. If it isn't true any more, nothing is changed and staff read what is different.
-  The same for `UndoSeen` (`undo-rules.ts`).
+  The same for `UndoSeen` (`undo-rules.ts`) and `ChangeSeen` (`course-change-rules.ts`).
 - **A student's status after an undo**: `statusAfterUndo` decides, from the audit history, never from
   the status alone (Active → Not active → Active looks unchanged). `statusPlan` in
   `undo-approval.ts` finds later changes by the action names `student.setStatus` and
@@ -236,7 +246,8 @@ a slice may change them with a new migration.
   its reset; `defaultValue`, or `value` + `onChange`. A blank choice is an
   option with the value `""`; `placeholder` can't be picked. An option with
   `disabled` shows but can't be picked; say why in its label. `note` is a
-  smaller second line, in the list and in the box. `required` +
+  smaller second line, in the list and in the box. On staff pages `wrap` lets long text wrap in
+  the box instead of being cut off (needed for a `note`). `required` +
   `requiredMessage` explain a missing choice under the box. Student pages:
   `size="student"` and `error={…}` (no `<Field>` around it). Browser tests:
   `dropdown(scope, name)`, `pickOption(box, value)`, `expectPicked`,
@@ -321,7 +332,8 @@ a slice may change them with a new migration.
   own; pass the same `body` (`ownPicture()`) to two of them for a receipt that was used twice.
   "Approve & next" and "Decline & next" go through every waiting receipt, so their tests run alone
   (`e2e/payments.global.spec.ts`). `tests/db/registered-helpers.ts` does the same for database
-  tests, through the real forms.
+  tests, through the real forms. Their files stay in local Storage, named after the student, so
+  give each student a name of their own: with a fixed one the tests fail after a few runs.
 - `tests/db/existing-helpers.ts`: Existing-form fixtures (catalog, terms,
   history, temp receipts in local Storage). `e2e/existing-helpers.ts`:
   `useOwnNetwork` (own `x-forwarded-for`, so the search limit never trips

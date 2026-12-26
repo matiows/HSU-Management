@@ -1371,6 +1371,37 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 - **An iPhone picture** is recognised when the same HEIC picture is sent again. Some phones turn it
   into a JPEG themselves before sending; that file can differ each time, and then nobody is warned.
 
+**Set while building ticket 08** (26 Dec 2026, for the owner to confirm)
+
+- **Another fee in the new term:** who hasn't paid owes the new term's fee, and a receipt that waits
+  is compared with it. An approved payment stays approved, with the amount as it was paid. Another
+  course in the same term never changes the amount.
+- **No reason** has to be written.
+- **Where:** "Change course or term" is beside the payment of every course that was registered through
+  a form and has no pass or fail. Past courses don't have it: staff delete them and add them again.
+- **What is offered:** only courses that a term already has. The popup says that an Admin can add one
+  under Terms and courses. A term counts until its last day is over.
+- **Also refused:** when the student already sent late work for that course (Slice 9 can change this).
+- **What the popup said is what happens.** If the registration was changed, marked as enrolled, paid
+  or finished since the page was opened, or the term's fee changed, nothing is changed and staff
+  read what is different.
+- **The same for whoever still has the old course on screen:** approving or declining a receipt, saving
+  a result, and the student's own edit or cancel are refused once, and the page shows the new course.
+  The student reads "That choice is no longer available. Please choose again." (words approved
+  before).
+- **The recorded choice** is what the Existing form would write for that course. For a course that form
+  wouldn't offer: a course taken before is "Retake"; any other is "Next course", or "Continue after
+  fail" when the furthest course was failed. A change of only the term then keeps the choice.
+- **Result conflicts** on the student's other courses are raised, reworded or closed with the change.
+  One that staff already checked isn't raised again.
+- **The student's own 48-hour link** goes on with the new course and term. On the Existing form it can
+  only be read when the new term isn't open, as before. On the New form they keep the course that
+  staff picked, also when they change the term.
+- **"New to HSU"** goes for somebody who was marked as enrolled before the change: they have an
+  account there by then.
+- **An approval undone:** undone after the change, the amount due is what was paid; undone before the
+  change, it is the new term's fee.
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026)
 
 1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·
