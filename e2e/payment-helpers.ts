@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PrismaClient, type PaymentStatus, type RegistrationChoice } from "@prisma/client";
+import { PrismaClient, type CourseResult, type PaymentStatus, type RegistrationChoice, type StudentSource } from "@prisma/client";
 import { createClient } from "@supabase/supabase-js";
 import { createTestCourse, createTestTerm, removeTestData, testTermLabel } from "./helpers";
 
@@ -42,16 +42,19 @@ export async function createRegistration(
     wantsScholarship?: boolean;
     claimsSponsorship?: boolean;
     paymentToken?: string;
+    result?: CourseResult;
+    createdAt?: Date;
+    source?: StudentSource;
   } = {},
 ) {
-  const { name = "Payer", ...registration } = options;
+  const { name = "Payer", source = "NEW_FORM", ...registration } = options;
   const student = await db.student.create({
     data: {
       firstName: name,
       lastName: tag,
       phone: "0911 000 111",
       email: `${name}.${tag}@example.com`.toLowerCase(),
-      source: "NEW_FORM",
+      source,
       status: "PROSPECTIVE",
     },
   });

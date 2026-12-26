@@ -18,6 +18,7 @@ export async function recordStudentMessageAction({ registrationId, receiptId, ki
   });
   if (!result.ok) return { error: result.error };
   revalidatePath("/payments", "layout");
+  revalidatePath("/enrollment", "layout");
   revalidatePath(`/students/${result.value.studentId}`);
   return {};
 }

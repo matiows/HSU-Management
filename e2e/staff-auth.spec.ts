@@ -211,11 +211,12 @@ test.describe("temporary passwords", () => {
 
 test.describe("staff home and role access", () => {
   const EXPECTED: Record<StaffRole, string[]> = {
-    TEACHER: ["studentDirectory"],
-    ASSISTANT: ["studentDirectory", "paymentReview"],
-    ADMIN: ["studentDirectory", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
+    TEACHER: ["studentDirectory", "hsuEnrollment"],
+    ASSISTANT: ["studentDirectory", "hsuEnrollment", "paymentReview"],
+    ADMIN: ["studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
     SUPER_ADMIN: [
       "studentDirectory",
+      "hsuEnrollment",
       "termsCourses",
       "paymentReview",
       "scholarshipReview",

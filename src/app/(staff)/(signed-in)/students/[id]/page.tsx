@@ -1,21 +1,24 @@
 import { ActionMessages, MessageSlot } from "@/components/action-messages";
 import { TriangleAlert } from "lucide-react";
-import { Message } from "@/components/form-parts";
+import { BringOnScreen, Message } from "@/components/form-parts";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
+import { PaymentBadge } from "@/components/payment-badge";
 import { StaffLink } from "@/components/staff-link";
 import { StudentMessageBox } from "@/components/student-message-box";
-import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
+import { enrollmentMessage } from "@/lib/enrollment";
+import { canAccess, canEditStudentProfile, canMarkEnrolled, canResolveScholarshipClaim } from "@/lib/permissions";
 import { paymentLinkMessage } from "@/lib/payment-link";
-import { PAYMENT_STATE_LABELS, type PaymentState } from "@/lib/payment-rules";
 import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
+import { NOT_TOLD } from "@/lib/student-message-rules";
 import { SCHOLARSHIP_CLAIM_LABEL, claimNeedsPaymentLink, claimPaymentLines } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { getStudentPage, listStudentChangeHistory, pastHistoryOptions } from "@/lib/students";
 import { ArriveHere } from "../arrive-here";
 import { ChangeHistoryPanel } from "../change-history";
+import { EnrollmentButton } from "../enrollment-button";
 import { HistoryRow, ResultChangedNote, ResultChangesProvider, ResultPicker, SaveResultsForm } from "../result-changes";
 import {
   AddHistoryForm,
@@ -39,14 +42,6 @@ function resultTone(result: string): "success" | "warning" | "danger" | "neutral
   if (result === "FAILED") return "danger";
   return "neutral";
 }
-
-const PAYMENT_TONES: Record<PaymentState, "success" | "warning" | "danger" | "neutral"> = {
-  PAID: "success",
-  TO_REVIEW: "warning",
-  DECLINED: "danger",
-  NOT_PAID: "danger",
-  WAITING_FOR_SCHOLARSHIP: "neutral",
-};
 
 /** One known profile field; an empty one isn't shown at all. */
 function ProfileField({
@@ -94,8 +89,11 @@ export default async function StudentPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  /** `message`: the registration whose payment link was just sent, to show its message. */
-  searchParams: Promise<{ message?: string }>;
+  /**
+   * The registration whose message is open: `message` after its payment link was sent, `enrolled` once
+   * it is marked as enrolled on HSU.
+   */
+  searchParams: Promise<{ message?: string; enrolled?: string }>;
 }) {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "studentDirectory")) return <NoAccess />;
@@ -104,7 +102,8 @@ export default async function StudentPage({
   const canEditProfile = canEditStudentProfile(staff.role);
   const canResolveClaims = canResolveScholarshipClaim(staff.role);
   const canOpenReceipts = canAccess(staff.role, "paymentReview");
-  const [{ id }, { message: messageFor }] = await Promise.all([params, searchParams]);
+  const canMark = canMarkEnrolled(staff.role);
+  const [{ id }, { message: messageFor, enrolled: enrolledFor }] = await Promise.all([params, searchParams]);
   const [student, changeHistory] = await Promise.all([getStudentPage(id), listStudentChangeHistory(id, 1)]);
 
   if (!student) {
@@ -119,6 +118,14 @@ export default async function StudentPage({
   const linkSentFor = history.find((row) => row.id === messageFor)?.id;
   const linkMessage =
     linkSentFor && canResolveClaims ? await paymentLinkMessage(staff.id, linkSentFor, await siteAddress()) : null;
+  const markedFor = history.find((row) => row.id === enrolledFor)?.id;
+  const enrolledMessage = markedFor && canMark ? await enrollmentMessage(staff.id, markedFor) : null;
+  const openMessage = (row: { id: string }) => (row.id === markedFor ? enrolledMessage : null);
+  /** This page with the message about HSU of one course open, or of none. */
+  const hrefWith = (enrolled?: string) => {
+    const query = new URLSearchParams({ ...(linkMessage && linkSentFor && { message: linkSentFor }), ...(enrolled && { enrolled }) });
+    return query.size ? `/students/${id}?${query}` : `/students/${id}`;
+  };
   const historyOptions = canEditResults ? await pastHistoryOptions() : null;
   const profileInitial = Object.fromEntries(
     PROFILE_FIELDS.map((field) => [
@@ -332,7 +339,7 @@ export default async function StudentPage({
                           data-testid="history-payment"
                         >
                           <span className="text-12 text-muted">Payment</span>
-                          <StatusBadge tone={PAYMENT_TONES[row.paymentState]}>{PAYMENT_STATE_LABELS[row.paymentState]}</StatusBadge>
+                          <PaymentBadge state={row.paymentState} />
                           {canOpenReceipts && row.receiptId ? (
                             <StaffLink
                               href={`/payments/receipts/${row.receiptId}`}
@@ -340,6 +347,58 @@ export default async function StudentPage({
                             >
                               Open receipt
                             </StaffLink>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {row.enrollment ? (
+                        <div
+                          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 max-lg:pt-1 lg:col-span-4"
+                          data-testid="history-enrollment"
+                        >
+                          <span className="text-12 text-muted">HSU</span>
+                          <StatusBadge tone={row.enrollment.marked ? "success" : "neutral"}>
+                            {row.enrollment.marked ? "Enrolled" : "Not enrolled"}
+                          </StatusBadge>
+                          {row.enrollment.marked ? (
+                            <span className="min-w-0 break-words text-12 text-muted">
+                              {row.enrollment.marked}
+                              {row.enrollment.told ? (
+                                <>
+                                  {" · "}
+                                  <span className={row.enrollment.told === NOT_TOLD ? "font-medium text-foreground" : ""}>
+                                    {row.enrollment.told}
+                                  </span>
+                                </>
+                              ) : null}
+                            </span>
+                          ) : null}
+                          {canMark && row.result === "UNSET" ? (
+                            <>
+                              {row.enrollment.marked ? (
+                                <StaffLink
+                                  href={hrefWith(openMessage(row) ? undefined : row.id)}
+                                  scroll={false}
+                                  aria-label={`${openMessage(row) ? "Close" : "Open"} the message about ${row.courseNameEn}`}
+                                  className="px-1 text-12 font-medium text-brand underline underline-offset-2 hover:decoration-2 max-md:py-2"
+                                >
+                                  {openMessage(row) ? "Close message" : "Open message"}
+                                </StaffLink>
+                              ) : null}
+                              <EnrollmentButton
+                                registration={{ registrationId: row.id, termCourseId: row.enrollment.termCourseId, name: student.name }}
+                                isMarked={row.enrollment.marked !== null}
+                                courseName={row.courseNameEn}
+                                slot={`enrollment-${row.id}`}
+                                openHref={hrefWith(row.id)}
+                                closedHref={hrefWith()}
+                              />
+                            </>
+                          ) : null}
+                          <MessageSlot slot={`enrollment-${row.id}`} className="basis-full" />
+                          {enrolledMessage && openMessage(row) ? (
+                            <BringOnScreen className="w-full max-w-lg pt-2">
+                              <StudentMessageBox key={enrolledMessage.texts.en.body} message={enrolledMessage} />
+                            </BringOnScreen>
                           ) : null}
                         </div>
                       ) : null}
