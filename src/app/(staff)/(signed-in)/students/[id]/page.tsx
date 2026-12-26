@@ -4,13 +4,17 @@ import { Message } from "@/components/form-parts";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
 import { StaffLink } from "@/components/staff-link";
+import { StudentMessageBox } from "@/components/student-message-box";
 import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
+import { paymentLinkMessage } from "@/lib/payment-link";
 import { PAYMENT_STATE_LABELS, type PaymentState } from "@/lib/payment-rules";
+import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
-import { SCHOLARSHIP_CLAIM_LABEL, claimPaymentLines } from "@/lib/student-page-rules";
+import { SCHOLARSHIP_CLAIM_LABEL, claimNeedsPaymentLink, claimPaymentLines } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { getStudentPage, listStudentChangeHistory, pastHistoryOptions } from "@/lib/students";
+import { ArriveHere } from "../arrive-here";
 import { ChangeHistoryPanel } from "../change-history";
 import { HistoryRow, ResultChangedNote, ResultChangesProvider, ResultPicker, SaveResultsForm } from "../result-changes";
 import {
@@ -19,6 +23,7 @@ import {
   ProfileEditForm,
   ResolveConflictForm,
   ResolveScholarshipClaimForm,
+  SendPaymentLinkForm,
   StatusForm,
 } from "../student-forms";
 
@@ -84,7 +89,14 @@ function FlagLine({ testId, children }: { testId: string; children: React.ReactN
   );
 }
 
-export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  /** `message`: the registration whose payment link was just sent, to show its message. */
+  searchParams: Promise<{ message?: string }>;
+}) {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "studentDirectory")) return <NoAccess />;
 
@@ -92,7 +104,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const canEditProfile = canEditStudentProfile(staff.role);
   const canResolveClaims = canResolveScholarshipClaim(staff.role);
   const canOpenReceipts = canAccess(staff.role, "paymentReview");
-  const { id } = await params;
+  const [{ id }, { message: messageFor }] = await Promise.all([params, searchParams]);
   const [student, changeHistory] = await Promise.all([getStudentPage(id), listStudentChangeHistory(id, 1)]);
 
   if (!student) {
@@ -104,6 +116,9 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   }
 
   const { profile, history, conflicts, scholarshipClaims } = student;
+  const linkSentFor = history.find((row) => row.id === messageFor)?.id;
+  const linkMessage =
+    linkSentFor && canResolveClaims ? await paymentLinkMessage(staff.id, linkSentFor, await siteAddress()) : null;
   const historyOptions = canEditResults ? await pastHistoryOptions() : null;
   const profileInitial = Object.fromEntries(
     PROFILE_FIELDS.map((field) => [
@@ -142,6 +157,19 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         {/* A resolved flag disappears (its section too, when it was the last), so its message shows here. */}
         <MessageSlot slot="flags" testId="flags-message" />
 
+        {linkMessage ? (
+          // Starts over when the student's details changed meanwhile, so nobody sends an old amount.
+          <ArriveHere key={linkMessage.texts.en.body}>
+            <SettingsSection
+              roomy
+              title="Message with the payment link"
+              description="The registration now waits for payment. The site doesn't send anything itself: copy this message or open it in your email app, and send it to the student."
+            >
+              <StudentMessageBox message={linkMessage} />
+            </SettingsSection>
+          </ArriveHere>
+        ) : null}
+
         {conflicts.length > 0 ? (
           <SettingsSection
             title="Result conflicts"
@@ -175,7 +203,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             title="Scholarship claims"
             description={
               canResolveClaims
-                ? "The student ticked “I already have a scholarship” on the Existing student form. Check the scholarship, then mark it as checked."
+                ? "The student ticked “I already have a scholarship” on the Existing student form. Check our records. No scholarship and no receipt: send the payment link. With a receipt: mark it as checked."
                 : "The student ticked “I already have a scholarship” on the Existing student form. An Admin checks it."
             }
           >
@@ -192,14 +220,20 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                         <li>{payment.receipt}</li>
                         <li className={payment.onHold ? "font-medium" : undefined}>{payment.hold}</li>
                       </ul>
-                      {canResolveClaims ? (
+                      {!canResolveClaims ? null : claimNeedsPaymentLink(claim.paymentState) ? (
+                        <SendPaymentLinkForm
+                          studentId={student.id}
+                          flagId={claim.id}
+                          detail={`${claim.courseNameEn} · ${claim.termLabel}`}
+                        />
+                      ) : (
                         <ResolveScholarshipClaimForm
                           studentId={student.id}
                           flagId={claim.id}
                           label={claim.label}
                           detail={`${claim.courseNameEn} · ${claim.termLabel}`}
                         />
-                      ) : null}
+                      )}
                     </Message>
                   </li>
                 );

@@ -41,6 +41,7 @@ export async function createRegistration(
     paymentStatus?: PaymentStatus;
     wantsScholarship?: boolean;
     claimsSponsorship?: boolean;
+    paymentToken?: string;
   } = {},
 ) {
   const { name = "Payer", ...registration } = options;
@@ -121,6 +122,9 @@ export async function createWaitingReceipt(
 
 /** Removes everything one test made, its files in Storage included. */
 export async function removePaymentData(tag: string) {
+  // Receipts sent through the real page lie in the term's folder.
+  const sent = await db.storedFile.findMany({ where: { student: { lastName: tag } }, select: { path: true } });
+  if (sent.length) await bucket().remove(sent.map((file) => file.path));
   await removeTestData(tag);
   const { data } = await bucket().list(folder(tag));
   if (data?.length) await bucket().remove(data.map((file) => `${folder(tag)}/${file.name}`));

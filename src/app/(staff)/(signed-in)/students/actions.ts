@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { NO_ACCESS } from "@/lib/auth-messages";
 import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
+import { sendPaymentLink } from "@/lib/payment-link";
 import { requireStaff } from "@/lib/staff-session";
 import {
   addPastHistory,
@@ -95,6 +97,17 @@ export async function resolveScholarshipClaimAction(
   if (!result.ok) return { error: result.error, values: { resolveNote: note } };
   refreshStudent(studentId);
   return { message: "Scholarship claim marked as checked." };
+}
+
+/** Answers a scholarship claim with a payment link, then opens the page with the message to send (`?message=`). */
+export async function sendPaymentLinkAction(studentId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const staff = await requireStaff();
+  if (!canResolveScholarshipClaim(staff.role)) return { error: NO_ACCESS };
+  const result = await sendPaymentLink(staff.id, text(formData, "flagId"));
+  // Also when refused: the claim changed since the page was opened.
+  refreshStudent(studentId);
+  if (!result.ok) return { error: result.error };
+  redirect(`/students/${studentId}?message=${result.value.registrationId}`);
 }
 
 export async function batchSetResultsAction(_state: FormState, formData: FormData): Promise<FormState> {

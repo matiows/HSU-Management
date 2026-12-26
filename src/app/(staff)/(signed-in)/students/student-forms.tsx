@@ -21,12 +21,13 @@ import {
 import { DateSelect } from "@/components/date-select";
 import { Dropdown } from "@/components/dropdown";
 import { PROFILE_FIELD_LABELS, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
-import { MARK_CHECKED_HINT } from "@/lib/student-page-rules";
+import { MARK_CHECKED_HINT, SEND_LINK_HINT } from "@/lib/student-page-rules";
 import {
   addHistoryAction,
   deleteHistoryAction,
   resolveConflictAction,
   resolveScholarshipClaimAction,
+  sendPaymentLinkAction,
   setStatusAction,
   updateProfileAction,
   type FormState,
@@ -175,6 +176,38 @@ export function ResolveScholarshipClaimForm({
       confirmTitle="Mark this scholarship claim as checked?"
       confirmBody={`${label} (${detail}).`}
     />
+  );
+}
+
+/**
+ * Admin+ answer a claim without a receipt with a payment link. The page then opens with the message
+ * to send. A refusal means the claim changed meanwhile, so its reason shows in the page's "flags" slot.
+ */
+export function SendPaymentLinkForm({ studentId, flagId, detail }: { studentId: string; flagId: string; detail: string }) {
+  const show = useShowMessage();
+  const [, action] = useActionState(async (previous: FormState, formData: FormData) => {
+    const result = await sendPaymentLinkAction(studentId, previous, formData);
+    show("flags", result);
+    return result;
+  }, undefined as FormState);
+
+  return (
+    <form action={action} className="space-y-2 pt-1" data-testid="send-payment-link-form">
+      <input type="hidden" name="flagId" value={flagId} />
+      <ConfirmSubmit
+        title="Send the payment link?"
+        body={
+          <>
+            <p>No scholarship was found for {detail}.</p>
+            <p className="pt-2">{SEND_LINK_HINT}</p>
+          </>
+        }
+        confirmText="Send payment link"
+      >
+        Send payment link
+      </ConfirmSubmit>
+      <p className="text-12 text-muted">{SEND_LINK_HINT}</p>
+    </form>
   );
 }
 

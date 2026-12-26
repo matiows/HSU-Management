@@ -33,7 +33,7 @@ test.afterEach(async () => {
  * feedback about A and "I already have a scholarship" (rows written as the form writes them;
  * the terms stay closed so no shared open-term state changes).
  */
-async function setup() {
+async function setup(paymentStatus: "PENDING_REVIEW" | "AWAITING_SCHOLARSHIP" = "AWAITING_SCHOLARSHIP") {
   const [courseA, courseB] = await createTestCourses([
     { tag: `${tag}A`, nameEn: `Staff A ${tag}` },
     { tag: `${tag}B`, nameEn: `Staff B ${tag}` },
@@ -53,7 +53,7 @@ async function setup() {
       choice: "NEXT_COURSE",
       feeAmount: 1600,
       amountDue: 1600,
-      paymentStatus: "AWAITING_SCHOLARSHIP",
+      paymentStatus,
       claimsSponsorship: true,
       feedbackAnswers: { aboutRegistrationId: past.id, rating: 4, comment: `Loved it ${tag}` },
     },
@@ -65,7 +65,8 @@ async function setup() {
 test.describe("student page: Existing-form feedback and scholarship claim", () => {
   test("Admin sees feedback on the history row and marks the scholarship claim as checked with a note", async ({ page }) => {
     test.setTimeout(60_000);
-    const { student, termLabel } = await setup();
+    // Without a receipt there is "Send payment link" instead (payment-page.spec.ts).
+    const { student, termLabel } = await setup("PENDING_REVIEW");
     await signInAndWait(page, await createTestStaff("ADMIN"));
     await page.goto(`/students/${student.id}`);
 
@@ -92,8 +93,8 @@ test.describe("student page: Existing-form feedback and scholarship claim", () =
     // A warning box: what the student said, course and term, receipt and hold.
     await expectMessageType(flag, "warning");
     await expect(flag).toContainText(termLabel);
-    await expect(flag).toContainText("No receipt uploaded");
-    await expect(flag).toContainText("On hold until they pay or a scholarship is found");
+    await expect(flag).toContainText("Receipt uploaded, waiting for review");
+    await expect(flag).toContainText("Not on hold: they paid");
 
     const form = page.getByTestId("mark-checked-form");
     const button = form.getByRole("button", { name: "Mark as checked" });
