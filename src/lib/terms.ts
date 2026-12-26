@@ -356,8 +356,8 @@ function keepSavedMinute(picked: Date | null, saved: Date | null): Date | null {
 
 /**
  * Turns automatic opening on or off, and sets or clears each form's opening time and the closing
- * time. Asks first when a form opens right away by its automatic time, or another term is open at
- * the same time.
+ * time. Asks first when a form opens or closes right away because of its automatic time, or another
+ * term is open at the same time.
  */
 export async function setTermWindow(
   actorId: string,

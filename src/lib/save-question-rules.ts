@@ -21,8 +21,8 @@ import { withWindows } from "@/lib/term-rules";
 
 /**
  * What an Admin is asked before a change to the terms is saved (decisions → Next term opens
- * automatically). No save opens registration by its automatic time, and no save moves another
- * term's automatic opening, unless the Admin has confirmed it. The effect is worked out by
+ * automatically). No save opens or closes registration by its automatic time, and no save moves
+ * another term's automatic opening, unless the Admin has confirmed it. The effect is worked out by
  * comparing every term before and after the change with the rules that decide what is open.
  */
 
@@ -113,6 +113,7 @@ function openingChanges(before: readonly WindowedTerm[], after: readonly Windowe
 }
 
 const opensNow = ({ change }: TermChange) => change.effect === "opens";
+const closesNow = ({ change }: TermChange) => change.effect === "closes";
 const changesOf = (changes: readonly TermChange[]) => changes.map(({ change }) => change);
 
 /** The other terms open for the same form at the same time as one of `ids`. */
@@ -174,7 +175,10 @@ export function updateQuestion(
   };
 }
 
-/** The schedule form: a form that opens right away by its automatic time, and terms open at the same time. */
+/**
+ * The schedule form: a form that opens or closes right away because of its automatic time (or
+ * because automatic opening is turned off), and terms open at the same time.
+ */
 export function scheduleQuestion(
   saved: readonly PlannedTerm[],
   planned: readonly PlannedTerm[],
@@ -182,7 +186,7 @@ export function scheduleQuestion(
   now: Date,
 ): SaveQuestion | null {
   const [before, after] = [withWindows(saved), withWindows(planned)];
-  const openings = changesOf(openingChanges(before, after, now, termId).filter(opensNow));
+  const openings = changesOf(openingChanges(before, after, now, termId).filter((term) => opensNow(term) || closesNow(term)));
   const overlaps = overlapsOf(after, [termId], now);
   return openings.length > 0 || overlaps.length > 0 ? { closing: null, openings, overlaps } : null;
 }

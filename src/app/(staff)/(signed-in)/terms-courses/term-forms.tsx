@@ -198,16 +198,16 @@ export function WindowPanel({
 
 const OVERLAPS = "This window overlaps another term's registration window:";
 
-/** Asked above the button: a form that opens right away by its automatic time, and terms open at the same time. */
+/** Asked above the button: a form that opens or closes right away by its automatic time, and terms open at the same time. */
 function ScheduleQuestion({ question, onCancel }: { question: SaveQuestion; onCancel: () => void }) {
-  const opens = question.openings.length > 0;
+  const changes = question.openings.length > 0;
   const { title, lines, confirm } = questionText(question, { verb: "Save", plain: "Save anyway" });
   const box = useBringOnScreen<HTMLDivElement>(question);
   return (
     <div ref={box} className={ON_SCREEN_MARGINS}>
-      <FormWarning title={opens ? title : OVERLAPS}>
+      <FormWarning title={changes ? title : OVERLAPS}>
         <QuestionLines lines={lines} />
-        {opens && question.overlaps.length > 0 && <p className="font-medium">{OVERLAPS}</p>}
+        {changes && question.overlaps.length > 0 && <p className="font-medium">{OVERLAPS}</p>}
         {question.overlaps.length > 0 && <OverlapList overlaps={question.overlaps} />}
         <div className="flex flex-wrap gap-2">
           <ConfirmButton question={question} className={buttonClass("secondary", "", "sm")}>

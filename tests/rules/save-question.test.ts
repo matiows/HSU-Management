@@ -331,7 +331,28 @@ describe("the schedule form", () => {
     expect(schedule("spring3", { newOpensAt: midnight("2027-02-05"), opensAutomatically: false }, FEB_10, off)).toBeNull();
     expect(schedule("spring3", { existingOpensAt: midnight("2027-02-09") }, FEB_10)).toBeNull();
     expect(schedule("spring3", { existingOpensAt: midnight("2027-03-05") }, FEB_25)).toBeNull();
-    expect(schedule("spring3", { opensAutomatically: false }, FEB_10)).toBeNull();
+    // Not open for anyone yet: turning automatic opening off is what the Admin wants.
+    expect(schedule("spring3", { opensAutomatically: false }, JAN_10)).toBeNull();
+  });
+
+  it("asks before turning automatic opening off closes a term that is open", () => {
+    expect(read(schedule("spring3", { opensAutomatically: false }, FEB_10))).toEqual([
+      "Close registration now?",
+      "This term closes for new students as soon as you save and no longer opens by itself: automatic opening is off.",
+      "Save and close registration",
+    ]);
+    expect(read(schedule("spring3", { opensAutomatically: false }, FEB_25))?.[1]).toBe(
+      "This term closes for new and existing students as soon as you save and no longer opens by itself: automatic opening is off.",
+    );
+  });
+
+  it("asks before clearing an opening time closes a term until its automatic day", () => {
+    const early = changed(ALL, "spring3", { existingOpensAt: midnight("2027-02-09") });
+    expect(read(schedule("spring3", { existingOpensAt: null }, FEB_10, early))).toEqual([
+      "Close registration now?",
+      "This term closes for existing students as soon as you save: its opening date moves from 9 Feb 2027 to 22 Feb 2027.",
+      "Save and close registration",
+    ]);
   });
 
   it("one question together with the terms open at the same time", () => {

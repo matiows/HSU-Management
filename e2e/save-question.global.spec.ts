@@ -201,6 +201,37 @@ for (const width of [1280, 360]) {
     );
   });
 
+  test(`automatic opening turned off while the term is open: asks before it closes (${width}px)`, async ({ page }) => {
+    const course = await createTestCourse(tag);
+    await oneDayTerm(day(-2), course.id);
+    const term = await createTestTerm(testTermLabel(tag, "Spring", 1), [course.id], { automatic: true, startsOn: day(10), endsOn: day(65) });
+    await signInAdmin(page, width, `/terms-courses/terms/${term.id}`);
+    const automatic = page.getByRole("checkbox", { name: "Open automatically" });
+    const save = page.getByRole("button", { name: "Save schedule" });
+    const status = page.getByTestId("term-status");
+    await expect(status).toContainText("Open for new students until ");
+    await automatic.uncheck();
+    await save.click();
+
+    const question = page.getByTestId("form-warning");
+    await expect(question).toContainText("Close registration now?");
+    await expect(question.getByTestId("question-line")).toHaveText([
+      "This term closes for new students as soon as you save and no longer opens by itself: automatic opening is off.",
+    ]);
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
+    await expectNoSidewaysScroll(page);
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(question).toHaveCount(0);
+    await expect(automatic).not.toBeChecked();
+    await expect(status).toContainText("Open for new students until ");
+    expect((await findTermByLabel(term.label)).opensAutomatically).toBe(true);
+
+    await save.click();
+    await question.getByRole("button", { name: "Save and close registration" }).click();
+    await expect(page.getByTestId("form-success").filter({ hasText: "Schedule saved." })).toBeVisible();
+    await expect(status).toHaveText("Closed");
+  });
+
   test(`Delete says that the next term opens as soon as this one is gone (${width}px)`, async ({ page }) => {
     const course = await createTestCourse(tag);
     await oneDayTerm(day(-2), course.id);

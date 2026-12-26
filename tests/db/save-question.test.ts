@@ -170,6 +170,19 @@ describe("the term's own page", () => {
     expect(await offered(FEB_10)).toEqual([SPRING_3]);
   });
 
+  it("automatic opening turned off asks while the term is open by itself, and closes it once confirmed", async () => {
+    await term(SPRING_1, { automatic: false });
+    const spring3 = await term(SPRING_3);
+    const off = schedule({ automatic: false });
+    const before = await everything();
+    const question = asked(await setTermWindow(adminId, spring3, off, false, FEB_10));
+    expect(question.openings).toMatchObject([{ label: null, form: "new", effect: "closes", to: null }]);
+    expect(await everything()).toEqual(before);
+    expect(await offered(FEB_10)).toEqual([SPRING_3]);
+    expect(await setTermWindow(adminId, spring3, off, questionKey(question), FEB_10)).toEqual(saved);
+    expect(await offered(FEB_10)).toEqual([]);
+  });
+
   it("a term that opened between the question and the confirmation is no reason to ask again", async () => {
     const spring1 = await term(SPRING_1, { automatic: false });
     const spring3 = await term(SPRING_3, { automatic: false });
