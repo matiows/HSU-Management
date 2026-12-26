@@ -36,21 +36,20 @@ ask, don't assume. When a new decision is made, add it here.
 
 ### Terms (Slice 2)
 
-> **Changing in the Term dates slice** (owner, 19 Dec 2026; not built yet): see
-> **Term dates and order** at the end of this file. Until its tickets are
-> built, the text below describes the live behaviour.
+> **Term dates slice** (owner, 19 Dec 2026): picking the year and term instead
+> of pasting the label, and required dates, are built (ticket 01, 26 Dec 2026);
+> see **Term dates and order** at the end of this file. The list order below
+> still changes with ticket 02.
 
-- The Admin pastes the label from Populi. The site checks only its shape
-  (consecutive years, colon, any season word, a number, months in brackets),
-  shows the year / season / number it read, and refuses a duplicate.
-- Optional start and end dates. List order (changed in the UI/UX pass,
-  19 Dec 2026): open terms first, then scheduled ones, then the rest; each
-  group newest first by start date or, without one, by the label: academic
-  year, then season (Fall → Spring → Summer), then number. A season the site
-  doesn't know goes by its number, below the known seasons of that year.
+- The Admin picks the academic year and the term and enters both dates; the
+  site writes the label. Replaces pasting the label from Populi and optional
+  dates.
+- List order (changed in the UI/UX pass, 19 Dec 2026): open terms first, then
+  scheduled ones, then the rest; each group newest first by start date.
 - Editable and deletable until the first student registers. After that the
-  label is locked and the term can't be deleted; dates, fee and adding courses
-  stay editable, and a course with registrations can't be unticked.
+  year and term (so the label) are locked and the term can't be deleted;
+  dates, fee and adding courses stay editable, and a course with registrations
+  can't be unticked.
 - New terms have every active course ticked; the Admin unticks what isn't
   running. Open / close is for the whole term only.
 - Fee per term (same for every course in it), pre-filled from the most
@@ -833,10 +832,10 @@ spec and tickets: `docs/slices/ui-pass/`. The owner saw the obvious-fix list
   "Filters" button showing how many are set, e.g. "Filters (2)"; desktop
   unchanged.
 - **D14 Terms list order:** open terms first, then scheduled, then the rest;
-  each newest first by start date, or by year + season (Fall → Spring →
-  Summer) + number from the label when there is no start date (season and
-  open-before-scheduled added while building ticket 11, 19 Dec 2026). Replaces
-  the order under Terms (Slice 2).
+  each newest first by start date (open-before-scheduled added while building
+  ticket 11, 19 Dec 2026). Replaces the order under Terms (Slice 2). The order
+  by label for terms without a start date is gone: since Term dates ticket 01
+  every term has one.
 - **D15 Staff wording:** "Teacher+" in staff descriptions becomes "Teachers,
   Admins and Super Admins". The batch button reads "Set result for {n}
   selected" and, with none ticked, is disabled with "Select students first".

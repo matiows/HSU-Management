@@ -55,5 +55,6 @@ moment ticket 03 is deployed.
 
 ## Status
 
-Planned 19 Dec 2026; all tickets todo. The database rule was first a
-fourth ticket; it moved into 01 once the live terms were deleted.
+Planned 19 Dec 2026. Ticket 01 done (26 Dec 2026), 02 and 03 todo. The
+database rule was first a fourth ticket; it moved into 01 once the live terms
+were deleted.

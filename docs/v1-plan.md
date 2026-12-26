@@ -86,8 +86,9 @@ on `127.0.0.1` / `localhost`.
 - **Next:** Term dates and order (owner, 19 Dec 2026), 3 tickets in
   `docs/slices/term-dates/`: labels written by the site, required term dates,
   one term order everywhere, registration closes by halfway. Ready to start
-  (PR #16 is merged); branch `term-dates`, all 3 tickets todo (26 Dec 2026).
-  The live site has no terms since 19 Dec 2026 (deleted at the owner's
+  (PR #16 is merged); branch `term-dates`, ticket 01 done, 02 and 03 todo
+  (26 Dec 2026). Migration `required_term_dates` is on the local copy only so
+  far. The live site has no terms since 19 Dec 2026 (deleted at the owner's
   request); an Admin adds them with their real dates.
 - **Then:** Slice 7, Payments (grill first). Slices 7–11 stay in scope for
   January.
