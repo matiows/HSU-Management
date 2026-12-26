@@ -483,7 +483,7 @@ describe("what the popup said is what happens", () => {
     const save = (termCourseId: string) => saveStudentResults(teacher.id, made.studentId, [{ registrationId: made.registrationId, result: "PASSED", termCourseId }]);
     expect(await save(made.termCourseId)).toEqual({
       ok: false,
-      error: `This registration changed: it is for Apologetics, ${term.label} now. Nothing was saved. Check it again.`,
+      error: `This registration changed: it is for Apologetics, ${term.label} now. Nothing was saved. Reload the page and try again.`,
     });
     expect((await load(made.registrationId))!.result).toBe("UNSET");
     expect((await save(placeOf(term, courses.apologetics))).ok).toBe(true);

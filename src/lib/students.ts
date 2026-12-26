@@ -81,7 +81,7 @@ const BAD_RESULT = "Choose Not set, Passed or Failed.";
 const NO_RESULT_CHANGES = "Change at least one result first.";
 const RESULT_ROW_GONE = "One of these course history rows no longer exists. Nothing was saved. Reload the page and try again.";
 const movedNow = ({ term, termCourse }: { term: { label: string }; termCourse: { course: { nameEn: string } } }) =>
-  `This registration changed: it is for ${termCourse.course.nameEn}, ${term.label} now. Nothing was saved. Check it again.`;
+  `This registration changed: it is for ${termCourse.course.nameEn}, ${term.label} now. Nothing was saved. Reload the page and try again.`;
 const TERM_NOT_FOUND = "That term was not found.";
 const COURSE_NOT_FOUND = "That course was not found.";
 const BATCH_NEEDS_FILTERS = "Choose both a course and a term before batch-setting results.";

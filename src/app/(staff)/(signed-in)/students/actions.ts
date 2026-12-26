@@ -88,13 +88,12 @@ export async function saveResultsAction(studentId: string, _state: FormState, fo
   const termCourseIds = formData.getAll("termCourseId").map(String);
   const changes = formData.getAll("registrationId").map((id, index) => ({
     registrationId: String(id),
-    termCourseId: termCourseIds[index] ?? "",
+    termCourseId: termCourseIds[index], // not sent by a page from before this check
     result: results[index] ?? "",
   }));
   const result = await saveStudentResults(actor.id, studentId, changes);
-  // Also when refused: a row is gone or for another course.
-  refreshStudent(studentId);
   if (!result.ok) return { error: result.error };
+  refreshStudent(studentId);
   const { saved } = result.value;
   return { message: `${saved} result${saved === 1 ? "" : "s"} saved.` };
 }

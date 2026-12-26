@@ -187,7 +187,7 @@ describe("exactly one of the two counts", () => {
       expect(changed.ok).toBe(!saved.ok);
       wins.add(changed.ok);
       if (!changed.ok) expect(changed.error).toMatch(/^This course already has a result: Passed/);
-      if (!saved.ok) expect(saved.error).toBe(`This registration changed: it is for Apologetics, ${term.label} now. Nothing was saved. Check it again.`);
+      if (!saved.ok) expect(saved.error).toBe(`This registration changed: it is for Apologetics, ${term.label} now. Nothing was saved. Reload the page and try again.`);
       expect(await load(registrationId)).toMatchObject(changed.ok ? { result: "UNSET", termCourseId: placeOf(term, courses.apologetics) } : { result: "PASSED", termCourseId });
     }
     wins.both();

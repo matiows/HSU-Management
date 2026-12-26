@@ -360,11 +360,12 @@ test("a result picked for the old course isn't saved on the new one", async ({ p
   await movedMeanwhile(registration.id, later, science);
   await saveResults(page);
   await expect(page.getByTestId("save-results-form").getByTestId("form-error")).toHaveText(
-    `This registration changed: it is for ${science.nameEn}, ${later.label} now. Nothing was saved. Check it again.`,
+    `This registration changed: it is for ${science.nameEn}, ${later.label} now. Nothing was saved. Reload the page and try again.`,
   );
+  expect((await stored(registration.id)).result).toBe("UNSET");
+  await page.reload();
   await expect(historyRow(page, science.nameEn)).toHaveCount(1);
   await expectPicked(result, "UNSET");
-  expect((await stored(registration.id)).result).toBe("UNSET");
 });
 
 test("a receipt open on another screen: approving or declining it is refused once the course is another one", async ({ page }) => {

@@ -392,7 +392,8 @@ test.describe("student page", () => {
       ["AWAITING_SCHOLARSHIP", "Waiting for scholarship"],
     ] as const) {
       await page.goto(`/students/${await student({ paymentStatus })}`);
-      await expect(page.getByTestId("history-payment")).toHaveText(`Payment${label}`);
+      // After the state only "Change course or term", which every role has.
+      await expect(page.getByTestId("history-payment")).toHaveText(new RegExp(`^Payment${label}Change course or term`));
     }
     for (const choice of ["STAFF_SELECTED", "IMPORTED_HISTORY"] as const) {
       await page.goto(`/students/${await student({ choice, paymentStatus: "NOT_SUBMITTED" })}`);
