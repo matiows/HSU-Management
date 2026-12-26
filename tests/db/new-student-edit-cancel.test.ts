@@ -114,6 +114,23 @@ describe("edit and cancel via edit token", () => {
     expect(audits.every((a) => a.staffUserId === null)).toBe(true);
   });
 
+  it("can't move to a term past its halfway day; the student's own details still save", async () => {
+    const [fallId, springId] = [await makeOpenTerm(), await makeOpenTerm({ label: SPRING_1 })];
+    const created = await submit({ termId: springId });
+    const afterHalfway = new Date("2026-12-01T21:00:00Z"); // Fall 3 ends registration on 1 Dec
+    await db.registration.update({ where: { id: created.registrationId }, data: { editTokenExpiresAt: new Date("2026-12-03T00:00:00Z") } });
+    const save = (termId: string, firstName = "Mulu") =>
+      editNewFormByToken(
+        created.editToken,
+        { firstName, middleName: "Bekele", lastName: "Ayele", phone: "+251 911-234-567", email: "mulu@example.com", termId },
+        afterHalfway,
+      );
+    const view = await getThankYouByToken(created.editToken, afterHalfway);
+    expect(view.status === "editable" && view.eligibleTerms.map((t) => t.id)).toEqual([springId]);
+    expect(await save(fallId)).toMatchObject({ ok: false, code: "INELIGIBLE_TERM" });
+    expect(await save(springId, "Muluken")).toEqual({ ok: true });
+  });
+
   it("rejects duplicate phone on edit", async () => {
     await db.student.create({
       data: {

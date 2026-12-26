@@ -309,6 +309,21 @@ describe("submitExistingStudentForm: server re-checks", () => {
     expect(r).toMatchObject({ ok: false, code: "MISSING" });
   });
 
+  it("takes registrations until the end of the term's halfway day, then refuses, though nobody closed the term", async () => {
+    const student = await createStudent();
+    await addHistory(student.id, courses.bible.id, "PASSED", "2026-01-01");
+    // 1 Nov – 26 Dec 2026 is 56 days: the last day is 29 Nov.
+    const term = await createTermWith([courses.science.id], { open: true, startsOn: "2026-11-01" });
+    const submitAt = (moment: string) =>
+      submitExistingStudentForm(
+        input({ studentId: student.id, termId: term.id, courseId: courses.science.id, hasScholarship: true }),
+        new Date(moment),
+      );
+    expect(await submitAt("2026-11-29T21:00:00Z")).toMatchObject({ ok: false, code: "UNAVAILABLE" });
+    expect(await db.registration.count({ where: { termId: term.id } })).toBe(0);
+    expect(await submitAt("2026-11-29T20:59:30Z")).toMatchObject({ ok: true });
+  });
+
   it("rejects a closed term and a course that isn't one of the cards", async () => {
     const { student, term } = await passedBible();
     const closed = await createTermWith([courses.science.id]);

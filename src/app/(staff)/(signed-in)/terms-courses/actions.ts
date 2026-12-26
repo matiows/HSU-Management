@@ -22,6 +22,7 @@ import {
   openTermNow,
   setTermWindow,
   updateTerm,
+  type ClosingQuestion,
   type Overlap,
   type WindowInput,
 } from "@/lib/terms";
@@ -33,8 +34,10 @@ export type FormState =
       message?: string;
       /** Other terms open at the same time; the form offers to save anyway. */
       overlaps?: Overlap[];
+      /** New dates would move the closing date; nothing is saved until the Admin confirms. */
+      closing?: ClosingQuestion;
       values?: Record<string, string>;
-      /** What the Admin entered for a term, shown again after a refusal. */
+      /** What the Admin entered for a term, shown again after a refusal or a question. */
       term?: TermRowInput;
       /** What the Admin picked in the schedule form, shown again after a refusal or warning. */
       window?: WindowInput;
@@ -89,8 +92,9 @@ export async function updateTermAction(termId: string, _state: FormState, formDa
   const actor = await requireAdmin();
   if (!actor) return { error: NO_ACCESS };
   const term = readTerm(formData);
-  const result = await updateTerm(actor.id, termId, term);
+  const result = await updateTerm(actor.id, termId, term, formData.get("confirmed") === "1");
   if (!result.ok) return { error: result.error, term };
+  if (!result.value.saved) return { closing: result.value.closing, term };
   refresh();
   return { message: "Changes saved." };
 }

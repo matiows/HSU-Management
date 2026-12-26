@@ -254,10 +254,12 @@ describe("courseCardsForTerm", () => {
 });
 
 describe("existingRegistrationBlock", () => {
-  const openTerm = (id: string, courseIds = allCourseIds): ExistingTermRef => ({ id, opensAt: opened, closesAt: null, courseIds });
-  const closedTerm = (id: string): ExistingTermRef => ({ id, opensAt: opened, closesAt: new Date("2026-11-10T00:00:00.000Z"), courseIds: allCourseIds });
-  const block = (registrations: CardRegistration[], terms: ExistingTermRef[], cat = catalog) =>
-    existingRegistrationBlock({ catalog: cat, registrations, terms, now });
+  /** 1 Nov – 31 Dec 2026: registration ends on 1 Dec at the latest. */
+  const dates = { startsOn: new Date("2026-11-01"), endsOn: new Date("2026-12-31") };
+  const openTerm = (id: string, courseIds = allCourseIds): ExistingTermRef => ({ id, ...dates, opensAt: opened, closesAt: null, courseIds });
+  const closedTerm = (id: string): ExistingTermRef => ({ ...openTerm(id), closesAt: new Date("2026-11-10T00:00:00.000Z") });
+  const block = (registrations: CardRegistration[], terms: ExistingTermRef[], cat = catalog, at = now) =>
+    existingRegistrationBlock({ catalog: cat, registrations, terms, now: at });
 
   it("is FINISHED when the last course is passed and nothing is left to retake", () => {
     expect(block([reg("c3", "PASSED", "2026-01-01")], [openTerm("open")])).toEqual({ state: "FINISHED" });
@@ -282,6 +284,13 @@ describe("existingRegistrationBlock", () => {
   it("is NO_OPEN_TERM when no term is open", () => {
     expect(block([reg("c1", "PASSED", "2026-01-01")], [closedTerm("closed")])).toEqual({ state: "NO_OPEN_TERM" });
     expect(block([], [openTerm("empty", [])])).toEqual({ state: "NO_OPEN_TERM" });
+  });
+
+  it("is NO_OPEN_TERM once the only term is past its halfway day, even with no closing time or a later one", () => {
+    const terms = [openTerm("a"), { ...openTerm("b"), closesAt: new Date("2026-12-20T00:00:00Z") }];
+    const on = (moment: string) => block([reg("c1", "PASSED", "2026-01-01")], terms, catalog, new Date(moment));
+    expect(on("2026-12-01T20:59:59Z")).toEqual({ state: "OK", termIds: ["a", "b"] });
+    expect(on("2026-12-01T21:00:00Z")).toEqual({ state: "NO_OPEN_TERM" });
   });
 
   it("is ALREADY_REGISTERED when every open term already has a registration", () => {

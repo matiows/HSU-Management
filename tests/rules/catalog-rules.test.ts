@@ -3,21 +3,35 @@ import {
   addisInputs,
   cleanCourse,
   closeNowWindow,
+  closingChange,
   defaultClock,
   describeWindow,
   formatAddis,
   formatDay,
+  halfwayClosing,
+  halfwayProblem,
   minuteChoices,
+  openNowProblem,
   openNowWindow,
+  openingAfterClosing,
   parseAddisTime,
   parseDate,
   parseFee,
   windowProblem,
   windowState,
   windowsOverlap,
+  type TermWindow,
 } from "@/lib/catalog-rules";
 
 const at = (iso: string) => new Date(iso);
+
+/** A term with its learning dates; never opened unless a window is given. */
+const term = (startsOn: string, endsOn: string, opens: string | null = null, closes: string | null = null): TermWindow => ({
+  startsOn: at(startsOn),
+  endsOn: at(endsOn),
+  opensAt: opens ? at(opens) : null,
+  closesAt: closes ? at(closes) : null,
+});
 
 describe("course details", () => {
   it("keeps codes of capital letters, digits and hyphens, and tidies names", () => {
@@ -77,9 +91,17 @@ describe("opening and closing times (Addis Ababa, 12-hour clock)", () => {
 
   it("a date without a time means the start of the day to open, the end of the day to close", () => {
     expect(parseAddisTime(time("2026-12-15"), "opening")).toEqual({ ok: true, value: at("2026-12-14T21:00:00Z") });
-    expect(parseAddisTime(time("2026-12-15"), "closing")).toEqual({ ok: true, value: at("2026-12-15T20:59:00Z") });
+    expect(parseAddisTime(time("2026-12-15"), "closing")).toEqual({ ok: true, value: at("2026-12-15T20:59:59.999Z") });
     expect(defaultClock("opening")).toEqual({ hour: "12", minute: "00", period: "AM" });
     expect(defaultClock("closing")).toEqual({ hour: "11", minute: "59", period: "PM" });
+  });
+
+  it("closing at 11:59 PM keeps the last minute of the day; any other time is that exact moment", () => {
+    expect(parseAddisTime(time("2026-12-15", "11", "59", "PM"), "closing")).toEqual({ ok: true, value: at("2026-12-15T20:59:59.999Z") });
+    expect(formatAddis(at("2026-12-15T20:59:59.999Z"))).toBe("15 Dec 2026, 11:59 PM");
+    expect(parseAddisTime(time("2026-12-15", "11", "45", "PM"), "closing")).toEqual({ ok: true, value: at("2026-12-15T20:45:00Z") });
+    expect(parseAddisTime(time("2026-12-15", "11", "59", "AM"), "closing")).toEqual({ ok: true, value: at("2026-12-15T08:59:00Z") });
+    expect(parseAddisTime(time("2026-12-15", "11", "59", "PM"), "opening")).toEqual({ ok: true, value: at("2026-12-15T20:59:00Z") });
   });
 
   it("needs a real date, and all three time parts once any is chosen", () => {
@@ -117,28 +139,34 @@ describe("opening and closing times (Addis Ababa, 12-hour clock)", () => {
 
 describe("whether a term is open", () => {
   const now = at("2026-12-11T10:00:00Z");
+  /** 4 Jan – 28 Feb 2027: registration ends on 1 Feb 2027 at the latest. */
+  const spring = (opens: string | null, closes: string | null = null) => term("2027-01-04", "2027-02-28", opens, closes);
+  const HALFWAY = at("2027-02-01T20:59:59.999Z");
 
-  it("is open while now is inside the window, and with no closing time stays open", () => {
-    expect(windowState({ opensAt: at("2026-12-01T00:00:00Z"), closesAt: at("2026-12-20T00:00:00Z") }, now)).toEqual({
+  it("is open while now is inside the window, and with no closing time until the halfway day", () => {
+    expect(windowState(spring("2026-12-01T00:00:00Z", "2026-12-20T00:00:00Z"), now)).toEqual({
       state: "open",
       closesAt: at("2026-12-20T00:00:00Z"),
     });
-    expect(windowState({ opensAt: now, closesAt: null }, now)).toEqual({ state: "open", closesAt: null });
+    expect(windowState(spring("2026-12-11T10:00:00Z"), now)).toEqual({ state: "open", closesAt: HALFWAY });
   });
 
   it("is scheduled before the opening time and closed after the closing time", () => {
-    expect(windowState({ opensAt: at("2026-12-12T00:00:00Z"), closesAt: null }, now)).toMatchObject({ state: "scheduled" });
-    expect(windowState({ opensAt: at("2026-12-01T00:00:00Z"), closesAt: now }, now)).toEqual({ state: "closed" });
-    expect(windowState({ opensAt: null, closesAt: null }, now)).toEqual({ state: "closed" });
+    expect(windowState(spring("2026-12-12T00:00:00Z"), now)).toEqual({
+      state: "scheduled",
+      opensAt: at("2026-12-12T00:00:00Z"),
+      closesAt: HALFWAY,
+    });
+    expect(windowState(spring("2026-12-01T00:00:00Z", "2026-12-11T10:00:00Z"), now)).toEqual({ state: "closed" });
+    expect(windowState(spring(null), now)).toEqual({ state: "closed" });
   });
 
-  it("describes the state for staff", () => {
-    expect(describeWindow({ state: "open", closesAt: at("2026-12-20T15:00:00Z") })).toBe("Open until 20 Dec 2026, 6:00 PM");
-    expect(describeWindow({ state: "open", closesAt: null })).toBe("Open");
-    expect(describeWindow({ state: "scheduled", opensAt: at("2026-12-15T06:00:00Z"), closesAt: null })).toBe(
-      "Opens on 15 Dec 2026, 9:00 AM",
-    );
-    expect(describeWindow({ state: "closed" })).toBe("Closed");
+  it("describes the state for staff, always with the real closing date", () => {
+    const text = (window: TermWindow) => describeWindow(windowState(window, now));
+    expect(text(spring("2026-12-01T00:00:00Z", "2026-12-20T15:00:00Z"))).toBe("Open until 20 Dec 2026, 6:00 PM");
+    expect(text(spring("2026-12-01T00:00:00Z"))).toBe("Open until 1 Feb 2027, 11:59 PM");
+    expect(text(spring("2026-12-15T06:00:00Z"))).toBe("Opens on 15 Dec 2026, 9:00 AM, closes 1 Feb 2027, 11:59 PM");
+    expect(text(spring(null))).toBe("Closed");
   });
 
   it("Open now opens at this moment and keeps a closing time that's still ahead", () => {
@@ -157,19 +185,129 @@ describe("whether a term is open", () => {
   });
 });
 
-describe("overlapping windows (warning only)", () => {
-  const w = (opens: string | null, closes: string | null) => ({
-    opensAt: opens ? at(opens) : null,
-    closesAt: closes ? at(closes) : null,
+describe("registration closes by halfway", () => {
+  /** 1 Nov – 31 Dec 2026: the last day to register is 1 Dec. */
+  const fall = (opens: string | null = "2026-10-20T06:00:00Z", closes: string | null = null) =>
+    term("2026-11-01", "2026-12-31", opens, closes);
+
+  it("ends at 11:59 PM Addis Ababa time on start + half the days, counting the first and the last day", () => {
+    const lastMoment = (startsOn: string, endsOn: string) => formatAddis(halfwayClosing(term(startsOn, endsOn)));
+    expect(lastMoment("2026-11-01", "2026-12-31")).toBe("1 Dec 2026, 11:59 PM");
+    expect(lastMoment("2027-01-04", "2027-02-28")).toBe("1 Feb 2027, 11:59 PM");
+    // An odd number of days rounds down.
+    expect(lastMoment("2027-01-04", "2027-01-08")).toBe("6 Jan 2027, 11:59 PM");
+    expect(lastMoment("2027-01-04", "2027-01-04")).toBe("4 Jan 2027, 11:59 PM");
   });
 
-  it("finds windows that share any moment, including open-ended ones", () => {
+  it("is still open during the last minute, and closed from midnight in Addis Ababa", () => {
+    expect(windowState(fall(), at("2026-12-01T20:59:59Z"))).toMatchObject({ state: "open" });
+    expect(windowState(fall(), at("2026-12-01T21:00:00Z"))).toEqual({ state: "closed" });
+  });
+
+  it("the earlier of the halfway day and the Admin's closing time wins", () => {
+    const now = at("2026-11-10T09:00:00Z");
+    const closes = (closesAt: string | null) => describeWindow(windowState(fall(undefined, closesAt), now));
+    expect(closes("2026-11-20T15:00:00Z")).toBe("Open until 20 Nov 2026, 6:00 PM");
+    expect(closes("2026-12-20T15:00:00Z")).toBe("Open until 1 Dec 2026, 11:59 PM");
+    expect(closes(null)).toBe("Open until 1 Dec 2026, 11:59 PM");
+    // 11:59 PM picked by an Admin on the halfway day is the same moment.
+    const picked = parseAddisTime({ date: "2026-12-01", hour: "11", minute: "59", period: "PM" }, "closing");
+    expect(picked).toEqual({ ok: true, value: halfwayClosing(fall()) });
+  });
+
+  it("never says a term opens when it closes before that", () => {
+    expect(windowState(fall("2026-12-05T06:00:00Z"), at("2026-11-10T09:00:00Z"))).toEqual({ state: "closed" });
+  });
+
+  it("refuses Open now after the last day and names it", () => {
+    expect(openNowProblem(fall(null), at("2026-12-01T20:59:59Z"))).toBeNull();
+    expect(openNowProblem(fall(null), at("2026-12-01T21:00:00Z"))).toBe(
+      "This term can't open any more: the last day to register was 1 Dec 2026, halfway through the term.",
+    );
+  });
+
+  it("refuses an opening or a closing time after the last day and names it", () => {
+    expect(halfwayProblem(fall("2026-12-01T20:45:00Z"))).toBeNull();
+    expect(halfwayProblem(fall("2026-12-01T21:00:00Z"))).toBe(
+      "The opening time is too late: the last day to register is 1 Dec 2026, halfway through the term.",
+    );
+    expect(halfwayProblem(fall(undefined, "2026-12-01T20:59:59.999Z"))).toBeNull();
+    expect(halfwayProblem(fall(undefined, "2026-12-01T21:00:00Z"))).toBe(
+      "The closing time is too late: the last day to register is 1 Dec 2026, halfway through the term.",
+    );
+    expect(halfwayProblem(fall(null))).toBeNull();
+  });
+});
+
+describe("changing the dates of a term that has an opening time", () => {
+  const now = at("2026-11-10T09:00:00Z");
+  const OPENED = "2026-10-20T06:00:00Z";
+  const change = (before: TermWindow, startsOn: string, endsOn: string, when = now) =>
+    closingChange(before, { ...before, startsOn: at(startsOn), endsOn: at(endsOn) }, when);
+  const fall = (opens: string | null, closes: string | null = null) => term("2026-11-01", "2026-12-31", opens, closes);
+  const DEC_1 = at("2026-12-01T20:59:59.999Z");
+
+  it("says from when to when the closing date moves", () => {
+    expect(change(fall(OPENED), "2026-11-05", "2026-12-31")).toEqual({
+      effect: "moves",
+      from: DEC_1,
+      to: at("2026-12-03T20:59:59.999Z"),
+    });
+    expect(change(fall("2026-11-20T06:00:00Z"), "2026-11-01", "2026-12-20")).toEqual({
+      effect: "moves",
+      from: DEC_1,
+      to: at("2026-11-26T20:59:59.999Z"),
+    });
+  });
+
+  it("is nothing when the real closing date stays the same", () => {
+    // Half of 61 days, rounded down, is half of 60.
+    expect(change(fall(OPENED), "2026-11-01", "2026-12-30")).toBeNull();
+    // The Admin's closing time is earlier than both halfway days.
+    expect(change(fall(OPENED, "2026-11-15T15:00:00Z"), "2026-11-05", "2026-12-20")).toBeNull();
+  });
+
+  it("is nothing for a term that was never opened or scheduled", () => {
+    expect(change(fall(null), "2026-11-05", "2026-12-20")).toBeNull();
+  });
+
+  it("says when registration closes right away, opens again or stays closed", () => {
+    const later = at("2026-12-04T09:00:00Z");
+    expect(change(fall(OPENED), "2026-10-20", "2026-11-20")).toMatchObject({ effect: "closes", to: at("2026-11-05T20:59:59.999Z") });
+    expect(change(fall(OPENED), "2026-11-20", "2026-12-31", later)).toMatchObject({ effect: "opens", from: DEC_1 });
+    expect(change(fall(OPENED), "2026-11-03", "2026-12-31", later)).toMatchObject({ effect: "stays_closed", from: DEC_1 });
+  });
+
+  it("refuses a scheduled opening after the new closing date, not one that has passed", () => {
+    const moved = (opens: string) => openingAfterClosing(fall(opens), now);
+    expect(moved("2026-12-05T06:00:00Z")).toBe(
+      "With these dates, registration closes on 1 Dec 2026, 11:59 PM, before its scheduled opening on 5 Dec 2026, 9:00 AM. Move the opening time first, then change the dates.",
+    );
+    expect(moved("2026-11-20T06:00:00Z")).toBeNull();
+    expect(openingAfterClosing(fall("2026-12-05T06:00:00Z"), at("2026-12-06T09:00:00Z"))).toBeNull();
+    expect(openingAfterClosing(fall(null), now)).toBeNull();
+  });
+});
+
+describe("overlapping windows (warning only)", () => {
+  /** Terms whose halfway day is far away, unless the dates say otherwise. */
+  const w = (opens: string | null, closes: string | null = null) => term("2027-09-01", "2027-10-30", opens, closes);
+
+  it("finds windows that share any moment, including ones without a closing time", () => {
     expect(windowsOverlap(w("2026-12-01", "2026-12-10"), w("2026-12-09", "2026-12-20"))).toBe(true);
-    expect(windowsOverlap(w("2026-12-01", null), w("2027-02-01", "2027-02-10"))).toBe(true);
+    expect(windowsOverlap(w("2026-12-01"), w("2027-02-01", "2027-02-10"))).toBe(true);
   });
 
   it("ignores windows that only touch, or terms with no window", () => {
     expect(windowsOverlap(w("2026-12-01", "2026-12-10"), w("2026-12-10", "2026-12-20"))).toBe(false);
-    expect(windowsOverlap(w(null, null), w("2026-12-01", null))).toBe(false);
+    expect(windowsOverlap(w(null), w("2026-12-01"))).toBe(false);
+  });
+
+  it("counts a window only up to the halfway day of its term", () => {
+    const fall = term("2026-11-01", "2026-12-31", "2026-10-20T06:00:00Z"); // closes 1 Dec
+    expect(windowsOverlap(fall, w("2026-12-01T09:00:00Z"))).toBe(true);
+    expect(windowsOverlap(fall, w("2026-12-01T21:00:00Z"))).toBe(false);
+    // Opens after its own halfway day: there is no window at all.
+    expect(windowsOverlap(term("2026-11-01", "2026-12-31", "2026-12-20"), w("2026-11-20"))).toBe(false);
   });
 });

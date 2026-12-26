@@ -155,7 +155,8 @@ describe("creating terms", () => {
     await makeTerm(FALL_1);
     const scheduled = await makeTerm(SPRING_3);
     const open = await makeTerm(SPRING_1);
-    const current = await makeTerm(FALL_3);
+    // Its halfway day is 16 Dec, so it can still be opened now.
+    const current = await makeTerm(FALL_3, { startsOn: "2026-12-01" });
     await setTermWindow(adminId, scheduled, { opens: time("2027-02-15", "9", "00", "AM"), closes: time() }, true, now);
     await openTermNow(adminId, open, true, now);
     const labels = async () => (await listTerms(now)).map((t) => t.label);
@@ -164,13 +165,15 @@ describe("creating terms", () => {
     // Open and current: once, under open.
     await openTermNow(adminId, current, true, now);
     expect(await labels()).toEqual([FALL_3, SPRING_1, SPRING_3, SUMMER_1, FALL_1, SUMMER_3]);
+    // Past its halfway day it is only current again, though nobody closed it.
+    expect((await listTerms(new Date("2026-12-16T21:00:00Z"))).map((t) => t.label).slice(0, 2)).toEqual([SPRING_1, FALL_3]);
   });
 });
 
 describe("editing and deleting terms", () => {
   it("before anyone registers: everything is editable and the term can be deleted", async () => {
     const id = await makeTerm();
-    expect(await updateTerm(adminId, id, row(SPRING_1, { courseIds: [courseIds[0]] }))).toEqual({ ok: true, value: undefined });
+    expect(await updateTerm(adminId, id, row(SPRING_1, { courseIds: [courseIds[0]] }))).toEqual({ ok: true, value: { saved: true } });
     expect(await term(id)).toMatchObject({
       label: SPRING_1,
       season: "Spring",
@@ -217,8 +220,8 @@ describe("editing and deleting terms", () => {
   it("can't change into a term that exists, or a year that isn't offered", async () => {
     await makeTerm(SPRING_1);
     const id = await makeTerm(FALL_3);
-    expect(await updateTerm(adminId, id, row(SPRING_1), NOW)).toEqual({ ok: false, error: "This term already exists." });
-    expect(await updateTerm(adminId, id, row("2028-2029: Fall 3"), NOW)).toEqual({ ok: false, error: "Choose the academic year and the term." });
+    expect(await updateTerm(adminId, id, row(SPRING_1), false, NOW)).toEqual({ ok: false, error: "This term already exists." });
+    expect(await updateTerm(adminId, id, row("2028-2029: Fall 3"), false, NOW)).toEqual({ ok: false, error: "Choose the academic year and the term." });
     expect(await term(id)).toMatchObject({ label: FALL_3 });
   });
 
@@ -254,9 +257,11 @@ describe("editing and deleting terms", () => {
 
 describe("opening and closing registration", () => {
   const now = new Date("2026-12-11T07:00:00Z"); // 10:00 in Addis Ababa
+  /** 1 Jan – 28 Feb 2027: registration ends on 30 Jan 2027 at the latest. */
+  const makeSpring = (overrides: Partial<TermRowInput> = {}) => makeTerm(SPRING_1, overrides);
 
   it("Open now opens the term at this moment; Close now closes it", async () => {
-    const id = await makeTerm();
+    const id = await makeSpring();
     expect(await openTermNow(adminId, id, false, now)).toEqual({ ok: true, value: { saved: true } });
     expect(await term(id)).toMatchObject({ opensAt: now, closesAt: null });
     expect(await openTermNow(adminId, id, false, now)).toEqual({ ok: false, error: "This term is already open." });
@@ -269,7 +274,7 @@ describe("opening and closing registration", () => {
   });
 
   it("schedules opening and closing times in Addis Ababa time, and can clear them", async () => {
-    const id = await makeTerm();
+    const id = await makeSpring();
     const window = { opens: time("2026-12-15", "9", "00", "AM"), closes: time("2026-12-31", "6", "00", "PM") };
     expect(await setTermWindow(adminId, id, window, false, now)).toEqual({ ok: true, value: { saved: true } });
     expect(await term(id)).toMatchObject({ opensAt: new Date("2026-12-15T06:00:00Z"), closesAt: new Date("2026-12-31T15:00:00Z") });
@@ -279,13 +284,13 @@ describe("opening and closing registration", () => {
   });
 
   it("dates without a time open at the start of the day and close at its end", async () => {
-    const id = await makeTerm();
+    const id = await makeSpring();
     await setTermWindow(adminId, id, { opens: time("2026-12-15"), closes: time("2026-12-31") }, false, now);
-    expect(await term(id)).toMatchObject({ opensAt: new Date("2026-12-14T21:00:00Z"), closesAt: new Date("2026-12-31T20:59:00Z") });
+    expect(await term(id)).toMatchObject({ opensAt: new Date("2026-12-14T21:00:00Z"), closesAt: new Date("2026-12-31T20:59:59.999Z") });
   });
 
   it("saving the schedule keeps an Open now moment exactly, and an unchanged schedule records nothing", async () => {
-    const id = await makeTerm();
+    const id = await makeSpring();
     const openedAt = new Date("2026-12-11T07:37:42.123Z"); // 10:37 AM in Addis Ababa
     await openTermNow(adminId, id, false, openedAt);
     const opens = time("2026-12-11", "10", "37", "AM");
@@ -297,13 +302,13 @@ describe("opening and closing registration", () => {
   });
 
   it("refuses a closing time before the opening time", async () => {
-    const id = await makeTerm();
+    const id = await makeSpring();
     const window = { opens: time("2026-12-15", "9", "00", "AM"), closes: time("2026-12-15", "8", "00", "AM") };
     expect(await setTermWindow(adminId, id, window, false, now)).toMatchObject({ ok: false, error: expect.stringMatching(/after the opening/) });
   });
 
   it("a term needs at least one course to be opened or scheduled", async () => {
-    const id = await makeTerm(FALL_3, { courseIds: [] });
+    const id = await makeSpring({ courseIds: [] });
     const message = "Add at least one course to this term before opening or scheduling it.";
     expect(await openTermNow(adminId, id, false, now)).toEqual({ ok: false, error: message });
     expect(await setTermWindow(adminId, id, { ...NO_WINDOW, opens: time("2026-12-15", "9", "00", "AM") }, false, now)).toEqual({
@@ -313,40 +318,215 @@ describe("opening and closing registration", () => {
   });
 
   it("an open term can't lose its last course", async () => {
-    const id = await makeTerm();
-    await openTermNow(adminId, id, false, new Date());
-    expect(await updateTerm(adminId, id, row(FALL_3, { courseIds: [] }))).toEqual({
+    const id = await makeSpring();
+    await openTermNow(adminId, id, false, now);
+    expect(await updateTerm(adminId, id, row(SPRING_1, { courseIds: [] }), false, now)).toEqual({
       ok: false,
       error: "A term that's open or scheduled needs at least one course.",
     });
   });
 
   it("warns, without saving, when another term is open at the same time; saves when confirmed", async () => {
-    const fall = await makeTerm();
-    const spring = await makeTerm(SPRING_1);
-    await openTermNow(adminId, fall, false, now);
+    const first = await makeSpring();
+    const second = await makeTerm(SPRING_3);
+    await openTermNow(adminId, first, false, now);
 
-    const warned = await openTermNow(adminId, spring, false, now);
-    expect(warned).toEqual({ ok: true, value: { saved: false, overlaps: [{ label: FALL_3, description: "Open" }] } });
-    expect((await term(spring)).opensAt).toBeNull();
+    const warned = await openTermNow(adminId, second, false, now);
+    expect(warned).toEqual({
+      ok: true,
+      value: { saved: false, overlaps: [{ label: SPRING_1, description: "Open until 30 Jan 2027, 11:59 PM" }] },
+    });
+    expect((await term(second)).opensAt).toBeNull();
 
-    expect(await openTermNow(adminId, spring, true, now)).toEqual({ ok: true, value: { saved: true } });
-    expect(await term(spring)).toMatchObject({ opensAt: now });
-    expect(await term(fall)).toMatchObject({ opensAt: now, closesAt: null });
+    expect(await openTermNow(adminId, second, true, now)).toEqual({ ok: true, value: { saved: true } });
+    expect(await term(second)).toMatchObject({ opensAt: now });
+    expect(await term(first)).toMatchObject({ opensAt: now, closesAt: null });
   });
 
   it("warns when a scheduled window overlaps another term's window, not when it doesn't", async () => {
-    const fall = await makeTerm();
-    const spring = await makeTerm(SPRING_1);
-    const fallWindow = { opens: time("2026-12-15", "9", "00", "AM"), closes: time("2026-12-20", "6", "00", "PM") };
-    await setTermWindow(adminId, fall, fallWindow, false, now);
+    const first = await makeSpring();
+    const second = await makeTerm(SPRING_3);
+    const firstWindow = { opens: time("2026-12-15", "9", "00", "AM"), closes: time("2026-12-20", "6", "00", "PM") };
+    await setTermWindow(adminId, first, firstWindow, false, now);
 
     const overlapping = { opens: time("2026-12-20", "12", "00", "PM"), closes: time() };
-    expect(await setTermWindow(adminId, spring, overlapping, false, now)).toEqual({
+    expect(await setTermWindow(adminId, second, overlapping, false, now)).toEqual({
       ok: true,
-      value: { saved: false, overlaps: [{ label: FALL_3, description: "Opens on 15 Dec 2026, 9:00 AM, closes 20 Dec 2026, 6:00 PM" }] },
+      value: { saved: false, overlaps: [{ label: SPRING_1, description: "Opens on 15 Dec 2026, 9:00 AM, closes 20 Dec 2026, 6:00 PM" }] },
     });
     const after = { opens: time("2026-12-20", "6", "00", "PM"), closes: time() };
-    expect(await setTermWindow(adminId, spring, after, false, now)).toEqual({ ok: true, value: { saved: true } });
+    expect(await setTermWindow(adminId, second, after, false, now)).toEqual({ ok: true, value: { saved: true } });
+  });
+});
+
+describe("registration closes by halfway", () => {
+  // Fall 3 runs 1 Nov – 31 Dec 2026, so the last day to register is 1 Dec.
+  const LAST_MINUTE = new Date("2026-12-01T20:59:30Z"); // 11:59 PM in Addis Ababa
+  const MIDNIGHT = new Date("2026-12-01T21:00:00Z");
+  const now = new Date("2026-11-10T09:00:00Z");
+
+  it("Open now works until the end of the halfway day, then is refused with that day", async () => {
+    const id = await makeTerm();
+    expect(await openTermNow(adminId, id, false, MIDNIGHT)).toEqual({
+      ok: false,
+      error: "This term can't open any more: the last day to register was 1 Dec 2026, halfway through the term.",
+    });
+    expect((await term(id)).opensAt).toBeNull();
+    expect(await actions(id)).toEqual(["term.create"]);
+    expect(await openTermNow(adminId, id, false, LAST_MINUTE)).toEqual({ ok: true, value: { saved: true } });
+  });
+
+  it("an open term closes by itself after the halfway day, and can't be opened again", async () => {
+    const id = await makeTerm();
+    await openTermNow(adminId, id, false, now);
+    expect(await openTermNow(adminId, id, false, LAST_MINUTE)).toEqual({ ok: false, error: "This term is already open." });
+    expect(await closeTermNow(adminId, id, MIDNIGHT)).toEqual({ ok: false, error: "This term isn't open right now." });
+    expect(await openTermNow(adminId, id, false, MIDNIGHT)).toMatchObject({ ok: false, error: expect.stringMatching(/1 Dec 2026/) });
+  });
+
+  it("refuses to schedule an opening or a closing time after the halfway day; 11:59 PM on that day is fine", async () => {
+    const id = await makeTerm();
+    const save = (opens: string, closes = "") => setTermWindow(adminId, id, { opens: time(opens), closes: time(closes) }, true, now);
+    expect(await save("2026-12-02")).toEqual({
+      ok: false,
+      error: "The opening time is too late: the last day to register is 1 Dec 2026, halfway through the term.",
+    });
+    expect(await save("2026-11-15", "2026-12-02")).toEqual({
+      ok: false,
+      error: "The closing time is too late: the last day to register is 1 Dec 2026, halfway through the term.",
+    });
+    expect(await actions(id)).toEqual(["term.create"]);
+    expect(await save("2026-11-15", "2026-12-01")).toEqual({ ok: true, value: { saved: true } });
+  });
+
+  it("another term's window counts for the overlap warning only until its halfway day", async () => {
+    const fall = await makeTerm();
+    const spring = await makeTerm(SPRING_1);
+    await openTermNow(adminId, fall, false, now);
+    const opens = (date: string) => setTermWindow(adminId, spring, { opens: time(date), closes: time() }, false, now);
+    expect(await opens("2026-12-01")).toEqual({
+      ok: true,
+      value: { saved: false, overlaps: [{ label: FALL_3, description: "Open until 1 Dec 2026, 11:59 PM" }] },
+    });
+    expect(await opens("2026-12-02")).toEqual({ ok: true, value: { saved: true } });
+  });
+});
+
+describe("changing the dates of a term that has an opening time", () => {
+  const now = new Date("2026-11-10T09:00:00Z");
+  const DEC_1 = new Date("2026-12-01T20:59:59.999Z");
+  const NOV_26 = new Date("2026-11-26T20:59:59.999Z");
+  const dates = async (id: string) => {
+    const { startsOn, endsOn } = await term(id);
+    return [startsOn, endsOn].map((date) => date.toISOString().slice(0, 10));
+  };
+  const opened = async (overrides: Partial<TermRowInput> = {}) => {
+    const id = await makeTerm(FALL_3, overrides);
+    const result = await openTermNow(adminId, id, true, now);
+    if (!result.ok) throw new Error(result.error);
+    return id;
+  };
+
+  it("asks with the new closing date and saves nothing; confirmed, it saves with an audit entry", async () => {
+    const id = await opened();
+    const shorter = row(FALL_3, { endsOn: "2026-12-20" });
+    expect(await updateTerm(adminId, id, shorter, false, now)).toEqual({
+      ok: true,
+      value: { saved: false, closing: { effect: "moves", from: DEC_1, to: NOV_26, overlaps: [] } },
+    });
+    expect(await dates(id)).toEqual(["2026-11-01", "2026-12-31"]);
+    expect(await actions(id)).toEqual(["term.create", "term.open_now"]);
+
+    expect(await updateTerm(adminId, id, shorter, true, now)).toEqual({ ok: true, value: { saved: true } });
+    expect(await dates(id)).toEqual(["2026-11-01", "2026-12-20"]);
+    expect(await actions(id)).toEqual(["term.create", "term.open_now", "term.update"]);
+  });
+
+  it("doesn't ask when the closing date stays the same, or the term was never opened", async () => {
+    const id = await opened();
+    const saves = async (termId: string, overrides: Partial<TermRowInput>) =>
+      expect(await updateTerm(adminId, termId, row(FALL_3, overrides), false, now)).toEqual({ ok: true, value: { saved: true } });
+    await saves(id, { fee: "1800" });
+    await saves(id, { endsOn: "2026-12-30" }); // halfway is 1 Dec either way
+    await setTermWindow(adminId, id, { opens: time("2026-11-10", "12", "00", "PM"), closes: time("2026-11-20") }, true, now);
+    await saves(id, { endsOn: "2026-12-20" }); // the Admin closes it before either halfway day
+
+    const never = await makeTerm(SPRING_1);
+    expect(await updateTerm(adminId, never, row(SPRING_1, { endsOn: "2027-02-10" }), false, now)).toEqual({ ok: true, value: { saved: true } });
+  });
+
+  it("says when registration would close right away, open again or stay closed", async () => {
+    const id = await opened();
+    const effect = async (overrides: Partial<TermRowInput>, when: Date) => {
+      const result = await updateTerm(adminId, id, row(FALL_3, overrides), false, when);
+      return result.ok && !result.value.saved ? result.value.closing.effect : result;
+    };
+    const later = new Date("2026-12-04T09:00:00Z");
+    expect(await effect({ startsOn: "2026-10-20", endsOn: "2026-11-20" }, now)).toBe("closes");
+    expect(await effect({ startsOn: "2026-11-20" }, later)).toBe("opens");
+    expect(await effect({ startsOn: "2026-11-03" }, later)).toBe("stays_closed");
+    expect(await actions(id)).toEqual(["term.create", "term.open_now"]);
+  });
+
+  it("refuses dates that end registration before a scheduled opening, confirmed or not", async () => {
+    const id = await makeTerm();
+    await setTermWindow(adminId, id, { opens: time("2026-11-28", "9", "00", "AM"), closes: time() }, true, now);
+    const shorter = row(FALL_3, { endsOn: "2026-12-20" });
+    const refused = {
+      ok: false,
+      error:
+        "With these dates, registration closes on 26 Nov 2026, 11:59 PM, before its scheduled opening on 28 Nov 2026, 9:00 AM. Move the opening time first, then change the dates.",
+    };
+    expect(await updateTerm(adminId, id, shorter, false, now)).toEqual(refused);
+    expect(await updateTerm(adminId, id, shorter, true, now)).toEqual(refused);
+    expect(await dates(id)).toEqual(["2026-11-01", "2026-12-31"]);
+
+    await setTermWindow(adminId, id, { opens: time("2026-11-20", "9", "00", "AM"), closes: time() }, true, now);
+    expect(await updateTerm(adminId, id, shorter, true, now)).toEqual({ ok: true, value: { saved: true } });
+  });
+
+  it("keeps a saved closing time that is now after the halfway day; the earlier one counts", async () => {
+    const id = await opened();
+    await setTermWindow(adminId, id, { opens: time("2026-11-10", "12", "00", "PM"), closes: time("2026-11-29") }, true, now);
+    const { closesAt } = await term(id);
+    expect(await updateTerm(adminId, id, row(FALL_3, { endsOn: "2026-12-20" }), false, now)).toMatchObject({
+      value: { saved: false, closing: { from: closesAt, to: NOV_26 } },
+    });
+    await updateTerm(adminId, id, row(FALL_3, { endsOn: "2026-12-20" }), true, now);
+    expect((await term(id)).closesAt).toEqual(closesAt);
+    expect(await closeTermNow(adminId, id, new Date("2026-11-27T09:00:00Z"))).toEqual({ ok: false, error: "This term isn't open right now." });
+  });
+
+  it("names a term that would now be open at the same time", async () => {
+    const id = await opened();
+    const spring = await makeTerm(SPRING_1);
+    await setTermWindow(adminId, spring, { opens: time("2026-12-02"), closes: time() }, true, now);
+    const closing = async (overrides: Partial<TermRowInput>) => {
+      const result = await updateTerm(adminId, id, row(FALL_3, overrides), false, now);
+      return result.ok && !result.value.saved ? result.value.closing.overlaps : result;
+    };
+    expect(await closing({ endsOn: "2026-12-20" })).toEqual([]);
+    expect(await closing({ startsOn: "2026-11-05" })).toEqual([
+      { label: SPRING_1, description: "Opens on 2 Dec 2026, 12:00 AM, closes 30 Jan 2027, 11:59 PM" },
+    ]);
+  });
+
+  it("can't open a term again that has no courses left", async () => {
+    const id = await opened();
+    const later = new Date("2026-12-04T09:00:00Z");
+    expect(await updateTerm(adminId, id, row(FALL_3, { courseIds: [] }), true, later)).toEqual({ ok: true, value: { saved: true } });
+    expect(await updateTerm(adminId, id, row(FALL_3, { startsOn: "2026-11-20", courseIds: [] }), true, later)).toEqual({
+      ok: false,
+      error: "A term that's open or scheduled needs at least one course.",
+    });
+  });
+
+  it("new dates and a new opening time saved at the same moment can't end up in the wrong order", async () => {
+    const id = await makeTerm();
+    const results = await Promise.all([
+      updateTerm(adminId, id, row(FALL_3, { endsOn: "2026-12-20" }), true, now),
+      setTermWindow(adminId, id, { opens: time("2026-11-28"), closes: time() }, true, now),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
   });
 });

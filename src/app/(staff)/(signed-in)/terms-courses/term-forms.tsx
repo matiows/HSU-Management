@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import {
   ConfirmSubmit,
+  Dialog,
   FormActions,
   FormWarning,
   SubmitButton,
@@ -15,13 +16,14 @@ import {
   HOURS,
   PERIODS,
   defaultClock,
+  formatAddis,
   minuteChoices,
   type Clock,
   type TimeInput,
 } from "@/lib/catalog-rules";
 import { isRealDate } from "@/lib/date-rules";
 import { pickedTerm, type TermPick } from "@/lib/term-rules";
-import type { Overlap, WindowInput } from "@/lib/terms";
+import type { ClosingQuestion, Overlap, WindowInput } from "@/lib/terms";
 import {
   closeNowAction,
   deleteTermAction,
@@ -75,7 +77,76 @@ export function TermForm({
       <FormActions error={state?.error} success={success} className="pt-1">
         <SubmitButton pendingText="Saving…">Save changes</SubmitButton>
       </FormActions>
+      {state?.closing && <ClosingDialog question={state.closing} />}
     </form>
+  );
+}
+
+/** What the new dates do to registration, in plain words. */
+function closingText({ effect, from, to }: ClosingQuestion): { title: string; body: string; confirm: string } {
+  const [before, after] = [formatAddis(from), formatAddis(to)];
+  switch (effect) {
+    case "closes":
+      return {
+        title: "Close registration now?",
+        body: `With these dates, the closing date is ${after} instead of ${before}. That has passed, so registration closes as soon as you save.`,
+        confirm: "Save and close registration",
+      };
+    case "opens":
+      return {
+        title: "Open registration again?",
+        body: `With these dates, registration closes on ${after} instead of ${before}. It is closed now and opens again as soon as you save.`,
+        confirm: "Save and open registration",
+      };
+    case "stays_closed":
+      return {
+        title: "Change the closing date?",
+        body: `With these dates, the closing date is ${after} instead of ${before}. Registration is closed now and stays closed.`,
+        confirm: "Save changes",
+      };
+    default:
+      return {
+        title: "Change the closing date?",
+        body: `With these dates, registration closes on ${after} instead of ${before}.`,
+        confirm: "Save changes",
+      };
+  }
+}
+
+/** Opens by itself when the server asks; nothing is saved until the Admin confirms. */
+function ClosingDialog({ question }: { question: ClosingQuestion }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, [question]);
+  const { title, body, confirm } = closingText(question);
+  return (
+    // Own wrapper: the form's `space-y-*` margins would otherwise override the dialog's centring.
+    <div>
+      <Dialog dialogRef={dialog} title={title}>
+        <p className="text-muted">{body}</p>
+        {question.overlaps.length > 0 && (
+          <div className="space-y-2">
+            <p className="font-medium">Another term is then open at the same time:</p>
+            <OverlapList overlaps={question.overlaps} />
+          </div>
+        )}
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
+          <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("secondary")}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            name="confirmed"
+            value="1"
+            onClick={() => dialog.current?.close()}
+            className={buttonClass("primary")}
+          >
+            {confirm}
+          </button>
+        </div>
+      </Dialog>
+    </div>
   );
 }
 
@@ -100,11 +171,14 @@ export function WindowPanel({
   termId,
   isOpen,
   hasCourses,
+  latestClosing,
   initial,
 }: {
   termId: string;
   isOpen: boolean;
   hasCourses: boolean;
+  /** The end of the halfway day, e.g. "1 Dec 2026, 11:59 PM". */
+  latestClosing: string;
   initial: WindowInput;
 }) {
   const [nowState, nowAction] = useActionState<FormState, FormData>(
@@ -160,8 +234,8 @@ export function WindowPanel({
         <div>
           <h3 className="font-medium">Schedule</h3>
           <p className="text-12 text-muted">
-            All times are Addis Ababa time. Leave the closing date blank to stay open until closed; clear both dates
-            to remove the schedule.
+            All times are Addis Ababa time. Registration closes on {latestClosing} at the latest, halfway through the
+            term. Leave the closing date blank to stay open until then; clear both dates to remove the schedule.
           </p>
         </div>
         <TimeRow label="Opens" prefix="opens" what="opening" initial={values.opens} />

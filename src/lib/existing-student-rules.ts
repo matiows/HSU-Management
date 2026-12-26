@@ -1,4 +1,4 @@
-import { windowState } from "@/lib/catalog-rules";
+import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { findStarterCourse, type CatalogCourseRef } from "@/lib/new-student-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly } from "@/lib/student-directory-rules";
@@ -173,12 +173,7 @@ export function courseCardsForTerm(input: CardsInput & { termCourseIds: string[]
 
 // ---------- Block state after picking ----------
 
-export type ExistingTermRef = {
-  id: string;
-  opensAt: Date | null;
-  closesAt: Date | null;
-  courseIds: string[];
-};
+export type ExistingTermRef = TermWindow & { id: string; courseIds: string[] };
 
 export type ExistingBlock =
   | { state: "FINISHED" }

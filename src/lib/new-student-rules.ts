@@ -1,4 +1,4 @@
-import { windowState } from "@/lib/catalog-rules";
+import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly } from "@/lib/student-directory-rules";
 
@@ -14,10 +14,8 @@ export type CatalogCourseRef = {
   active: boolean;
 };
 
-export type TermEligibilityRef = {
+export type TermEligibilityRef = TermWindow & {
   id: string;
-  opensAt: Date | null;
-  closesAt: Date | null;
   /** Course ids attached to this term. */
   courseIds: string[];
 };

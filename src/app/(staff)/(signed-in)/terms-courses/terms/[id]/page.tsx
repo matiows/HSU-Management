@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { DoneNotice } from "@/components/done-notice";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection } from "@/components/page-header";
-import { addisInputs, dayInput, windowState } from "@/lib/catalog-rules";
+import { addisInputs, dayInput, formatAddis, halfwayClosing, windowState } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
@@ -68,6 +68,7 @@ export default async function TermPage({
           termId={term.id}
           isOpen={state.state === "open"}
           hasCourses={inTermIds.length > 0}
+          latestClosing={formatAddis(halfwayClosing(term))}
           initial={{ opens: addisInputs(term.opensAt), closes: addisInputs(term.closesAt) }}
         />
       </SettingsSection>

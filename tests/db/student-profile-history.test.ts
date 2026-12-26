@@ -19,6 +19,8 @@ async function course(code: string, sequence = 1) {
 }
 
 const PAST = new Date("2020-01-01T00:00:00.000Z");
+/** During Fall 1 2025 (1 Sep – 31 Oct), before its halfway day (1 Oct). */
+const FALL_1_2025 = new Date("2025-09-15T09:00:00Z");
 
 async function term(label: string, courseIds: string[], window: { opensAt?: Date; closesAt?: Date } = {}) {
   return db.term.create({
@@ -226,9 +228,9 @@ describe("addPastHistory", () => {
   it("also adds the course to a scheduled (not yet open) term", async () => {
     const teacher = await createStaff("TEACHER");
     const c = await course("C-1");
-    const t = await term("2025-2026: Fall 1 (sched)", [], { opensAt: new Date(Date.now() + 86_400_000) });
+    const t = await term("2025-2026: Fall 1 (sched)", [], { opensAt: new Date("2025-09-20T06:00:00Z") });
     const s = await student();
-    const result = await addPastHistory(teacher.id, s.id, { termId: t.id, courseId: c.id, result: "UNSET" });
+    const result = await addPastHistory(teacher.id, s.id, { termId: t.id, courseId: c.id, result: "UNSET" }, FALL_1_2025);
     expect(result.ok).toBe(true);
   });
 
@@ -239,13 +241,16 @@ describe("addPastHistory", () => {
     const t = await term("2025-2026: Fall 1 (open)", [existing.id], { opensAt: PAST });
     const s = await student();
 
-    const result = await addPastHistory(teacher.id, s.id, { termId: t.id, courseId: missing.id, result: "UNSET" });
+    const add = (now: Date) => addPastHistory(teacher.id, s.id, { termId: t.id, courseId: missing.id, result: "UNSET" }, now);
+    const result = await add(FALL_1_2025);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/open for registration/);
     expect(result.error).toMatch(/Admin/);
     expect(await db.termCourse.count({ where: { termId: t.id } })).toBe(1);
     expect(await db.registration.count()).toBe(0);
+    // Past the halfway day (1 Oct) the term is closed, though nobody closed it.
+    expect(await add(new Date("2025-10-01T21:00:00Z"))).toMatchObject({ ok: true, value: { termCourseAdded: true } });
   });
 
   it("still adds history on an open term when the course is already on it", async () => {
@@ -253,7 +258,7 @@ describe("addPastHistory", () => {
     const c = await course("C-1");
     const t = await term("2025-2026: Fall 1 (open2)", [c.id], { opensAt: PAST });
     const s = await student();
-    const result = await addPastHistory(teacher.id, s.id, { termId: t.id, courseId: c.id, result: "UNSET" });
+    const result = await addPastHistory(teacher.id, s.id, { termId: t.id, courseId: c.id, result: "UNSET" }, FALL_1_2025);
     expect(result.ok).toBe(true);
   });
 

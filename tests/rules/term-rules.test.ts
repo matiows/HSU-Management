@@ -262,15 +262,22 @@ describe("which term is open, current, upcoming or past", () => {
     expect([fall3, spring1].map((t) => termState(t, gap))).toEqual(["past", "upcoming"]);
   });
 
-  it("is open while registration is open, whether the term is current, upcoming or past", () => {
+  it("is open while registration is open, whether the term is current or upcoming", () => {
     const now = new Date("2026-12-26T09:00:00Z");
     const open = "2026-12-01T00:00:00Z";
-    expect(termState(term("2026-11-04", "2026-12-30", open), now)).toBe("open");
+    expect(termState(term("2026-12-16", "2027-01-20", open), now)).toBe("open");
     expect(termState(term("2027-01-06", "2027-02-24", open), now)).toBe("open");
-    expect(termState(term("2026-09-02", "2026-10-28", open), now)).toBe("open");
     // Not open yet, or closed again: the dates decide.
     expect(termState(term("2027-01-06", "2027-02-24", "2027-01-01T00:00:00Z"), now)).toBe("upcoming");
-    expect(termState(term("2026-11-04", "2026-12-30", open, "2026-12-20T00:00:00Z"), now)).toBe("current");
+    expect(termState(term("2026-12-16", "2027-01-20", open, "2026-12-20T00:00:00Z"), now)).toBe("current");
+  });
+
+  it("stops being open after its halfway day, though nobody closed it", () => {
+    // 4 Nov – 30 Dec: the last day to register is 2 Dec.
+    const opened = term("2026-11-04", "2026-12-30", "2026-10-20T00:00:00Z");
+    expect(termState(opened, new Date("2026-12-02T20:59:59Z"))).toBe("open");
+    expect(termState(opened, new Date("2026-12-02T21:00:00Z"))).toBe("current");
+    expect(termState(opened, new Date("2026-12-31T09:00:00Z"))).toBe("past");
   });
 
   it("has started from its first day on, open or not", () => {
@@ -291,17 +298,18 @@ describe("the order of terms in each list", () => {
     closesAt: null,
   });
   type Listed = ReturnType<typeof listed>;
-  const current = listed("current", "2026-11-04", "2026-12-30");
+  // Halfway on 3 Jan 2027, so it can still be open on 26 Dec.
+  const current = listed("current", "2026-12-16", "2027-01-20");
   const terms = [
     listed("past, older", "2026-05-06", "2026-06-24"),
-    listed("upcoming, later", "2027-05-05", "2027-06-30"),
-    listed("open, upcoming", "2027-01-06", "2027-02-24", OPEN),
+    listed("upcoming, later", "2027-06-02", "2027-07-21"),
+    listed("open, upcoming", "2027-01-27", "2027-03-17", OPEN),
     // A scheduled opening doesn't move a term: it is upcoming like any other.
-    listed("upcoming, sooner", "2027-03-03", "2027-04-28", "2027-02-01T00:00:00Z"),
+    listed("upcoming, sooner", "2027-03-31", "2027-05-19", "2027-02-01T00:00:00Z"),
     current,
     listed("past, newer", "2026-09-02", "2026-10-28"),
   ];
-  const withCurrentOpen = terms.map((t) => (t === current ? listed("open, current", "2026-11-04", "2026-12-30", OPEN) : t));
+  const withCurrentOpen = terms.map((t) => (t === current ? listed("open, current", "2026-12-16", "2027-01-20", OPEN) : t));
   /** The names in order, checking that the order they come in doesn't matter. */
   const names = (sort: (terms: Listed[], now: Date) => Listed[], input = terms) => {
     const sorted = sort(input, DEC_26).map((t) => t.name);
