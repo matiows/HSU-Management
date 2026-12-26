@@ -1,5 +1,5 @@
 # 07: Reused receipts
-Status: done (branch `slice-7-payments`, commits 11a99e4 to db8a5b6; not reviewed yet; the script still has to run on the live site)
+Status: done (branch `slice-7-payments`, commits 11a99e4 to db8a5b6; reviewed; migration on production)
 Blocked by: 01
 Type: AFK
 
@@ -15,9 +15,10 @@ and when a student chose their course themselves.
 - [x] A different screenshot of the same payment gives no warning.
 - [x] Students see nothing of it, on any form.
 - [x] An iPhone picture (HEIC, turned into JPEG) sent twice is recognised.
-- [ ] A script fills in receipts that came in before this ticket; running it twice
-      changes nothing. It runs locally first, then once on the live site. (Built, tested and run
-      locally. **Still to do: the live site**, after the migration; see `docs/setup.md`.)
+- [x] A script fills in receipts that came in before this ticket; running it twice
+      changes nothing. It runs locally first, then once on the live site. (Live site,
+      26 Dec 2026, only showing: 0 receipts on file, nothing to fill in. **Run it once more after
+      the release**, for receipts that came in until then; see `docs/setup.md`.)
 - [x] On the receipt: "No past courses on file. Check that this is the right course."
       for a registration from the Existing student form whose student has no other
       course on file (they chose from every course; owner, 26 Dec 2026). Also for someone

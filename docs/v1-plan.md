@@ -115,11 +115,11 @@ on `127.0.0.1` / `localhost`.
   [PR #19](https://github.com/matiows/HSU-Management/pull/19). Tickets 01 (see
   and approve receipts), 02 (payment page for students), 03 (decline, and tell the
   student), 04 (enrolled on HSU), 05 (not paid, and cancelling), 06 (undo an approval) and 07
-  (reused receipts) are done; ticket 08 follows. Still to do for 07 on the live site: its migration
-  `stored_file_fingerprint`, then the script in `docs/setup.md`, and that script again after the
-  release. Until the
+  (reused receipts) are done; ticket 08 follows. After the release, run the script
+  `fill-receipt-fingerprints` once more on the live site (`docs/setup.md`). Until the
   merge, staff can't see receipts on the live site. Production already has migrations
-  `status_before_approval`, `payment_link`, `decline_and_student_messages` and `enrolled_on_hsu`. Slices 7–11 stay in scope for January.
+  `status_before_approval`, `payment_link`, `decline_and_student_messages`, `enrolled_on_hsu` and
+  `stored_file_fingerprint`. Slices 7–11 stay in scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
