@@ -23,10 +23,10 @@ export async function createCatalog(): Promise<Courses> {
 
 let termCount = 0;
 
-/** A term with the given courses. `open` puts it in an open registration window at NOW. */
+/** A term with the given courses. `open` puts it in an open registration window at NOW; it opens by itself only with `automatic`. */
 export async function createTermWith(
   courseIds: string[],
-  options: { open?: boolean; startsOn?: string; fee?: number; label?: string } = {},
+  options: { open?: boolean; startsOn?: string; fee?: number; label?: string; automatic?: boolean } = {},
 ) {
   termCount += 1;
   const startsOn = options.startsOn ?? `2026-12-${String(termCount % 28 + 1).padStart(2, "0")}`;
@@ -42,6 +42,7 @@ export async function createTermWith(
       endsOn,
       fee: options.fee ?? 1600,
       opensAt: options.open ? OPENED : null,
+      opensAutomatically: options.automatic ?? false,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },
     },
     include: { termCourses: true },

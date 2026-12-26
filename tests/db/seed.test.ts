@@ -26,6 +26,7 @@ describe("seed script (local test data)", () => {
     expect(terms[0]).toMatchObject({
       label: SEED_TERM.label,
       fee: 1600,
+      opensAutomatically: false,
       startsOn: new Date("2026-11-04"),
       endsOn: new Date("2026-12-30"),
     });

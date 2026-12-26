@@ -44,13 +44,14 @@ export function sampleTerms(now: Date) {
   return [terms[open - 7], terms[open - 6], terms[open - 1], terms[open]];
 }
 
-/** Not opened by the seed, so its dates can stay fixed. */
+/** Not opened by the seed, nor by itself, so its dates can stay fixed. */
 export const SEED_TERM = {
   label: "2026-2027: Fall 3 (11-12/2026)",
   academicYear: "2026-2027",
   season: "Fall",
   seasonNumber: 3,
   fee: 1600,
+  opensAutomatically: false,
 } as const;
 
 /** Local test data only. Safe to run repeatedly. */
