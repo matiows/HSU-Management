@@ -42,4 +42,4 @@ Needed live by 2 Feb 2027. If it isn't, an Admin schedules Spring 3 by hand.
 
 ## Status
 
-Approved by the owner 26 Dec 2026. Both tickets todo.
+Approved by the owner 26 Dec 2026. Ticket 01 done, 02 todo.
