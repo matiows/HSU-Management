@@ -568,6 +568,7 @@ test.describe("opening by itself", () => {
     await pickOption(dateField(page, "Existing students opening date").day, "15");
     await expect(row(page, "existing")).toContainText(`Instead of the automatic time, ${existingOpens}.`);
     await save.click();
+    await continuePastOverlap(page, "Save anyway");
     await expect(success).toBeVisible();
     await expectBeside(success, save);
     await expect(shown(page, "existing")).toHaveText(`15 Dec ${year}, 9:00 AMSet by an Admin`);
@@ -580,6 +581,7 @@ test.describe("opening by itself", () => {
     await expectDate(page, "Existing students opening date", "");
     await expect(success).toHaveCount(0);
     await save.click();
+    await continuePastOverlap(page, "Save anyway");
     await expect(success).toBeVisible();
     await expect(shown(page, "existing")).toHaveText(`${existingOpens}Automatic`);
 
