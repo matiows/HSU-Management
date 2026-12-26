@@ -1131,9 +1131,9 @@ closed form because nobody scheduled the next term.
     On tablets (below 1024px) the list uses the phone layout.
   - Already registered in several such terms: the one that opens first is named.
 
-## Payments, Slice 7 (owner, 26 Dec 2026; grill in progress)
+## Payments, Slice 7 (owner, 26 Dec 2026)
 
-Adds to **Payment** above.
+Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 
 - **Telling the student:** when a receipt is approved or declined, the site
   writes the message (Amharic; a decline has the reason and the payment link).
@@ -1182,4 +1182,29 @@ Adds to **Payment** above.
   it has waited. Opening one shows the receipt large beside the amount due and
   earlier receipts, with Approve, Approve & next, Decline and Decline & next.
 
-Still to ask: the Amharic message texts.
+**Messages staff send** (texts approved by the owner, 26 Dec 2026)
+
+1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·
+   "Hello {name}, your payment for {course} ({term}) is confirmed. Thank you."
+2. Declined: "ሰላም {name}፣ ለ{course} ({term}) የላኩት የክፍያ ደረሰኝ ተቀባይነት አላገኘም። ምክንያት፦
+   {reason} አዲስ የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}" · "Hello {name}, the
+   receipt you sent for {course} ({term}) wasn't accepted. Reason: {reason}
+   Upload a new receipt screenshot with this link: {link}"
+3. Not paid yet: "ሰላም {name}፣ ለ{course} ({term}) ተመዝግበዋል፣ ክፍያዎ ግን ገና አልደረሰንም።
+   {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}" · "Hello {name},
+   you're registered for {course} ({term}), but we haven't received your payment
+   yet. Pay {amount} birr and upload a receipt screenshot with this link: {link}"
+4. No scholarship found: "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣
+   ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ
+   ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።" · "Hello {name}, you told us you have a
+   scholarship for {course} ({term}), but we couldn't find it in our records. To
+   continue your registration, pay {amount} birr and upload a receipt screenshot
+   with this link: {link} If you think this is a mistake, contact us."
+
+Ready reasons for a decline (staff can also write their own):
+
+- "የተከፈለው መጠን ከኮርሱ ክፍያ ያነሰ ነው። የቀረውን ከፍለው የዚያን ደረሰኝ ይጫኑ።" · "The amount is
+  less than the fee. Pay the rest and upload that receipt."
+- "ደረሰኙ በግልጽ አይነበብም።" · "The receipt can't be read clearly."
+- "የተጫነው ፋይል የክፍያ ደረሰኝ አይደለም።" · "The file isn't a payment receipt."
+- "ክፍያው ወደ ሂሳባችን አልገባም።" · "The payment hasn't reached our account."

@@ -102,9 +102,10 @@ on `127.0.0.1` / `localhost`.
   built). Receipts come in, but the staff site can't show or approve them yet,
   so Slice 7 is urgent. The bank account (confirmed by the owner) and the
   support contacts are on the live site.
-- **Next:** Slice 7, Payments. Branch `slice-7-payments`; grill in progress,
-  answers in `docs/decisions.md` → Payments, Slice 7. Slices 7–11 stay in scope
-  for January.
+- **Next:** Slice 7, Payments. Spec and 7 tickets in `docs/slices/slice-7/`
+  (written 26 Dec 2026, waiting for the owner's approval), branch
+  `slice-7-payments`. Ticket 01 is released on its own. Slices 7–11 stay in
+  scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
@@ -151,17 +152,11 @@ on `127.0.0.1` / `localhost`.
   history, payment as on the New form, "I already have a scholarship" tick
   with a staff flag (Admin+ resolve), thank-you with edit / cancel. Full fee
   always (grants applied in Slice 8). Spec: `docs/slices/slice-6/spec.md`.
-- [ ] **7. Payments:** staff queue (Approve, Approve & next, Decline with
-  message, Decline & next); no double approval; re-upload after a decline
-  with history kept; prefilled payment links ("Send payment form"). Approve
-  sets the student to Active (New form: always; Existing form: unless
-  Graduated) and ends the edit window. Student receipt upload, banks (pick
-  optional) and file names already exist from Slice 5.
-  **Ask the owner in the grill** (raised 19 Dec 2026): the "Scholarship
-  claims" box on the student page. Today Resolve only hides the flag; the
-  registration stays on hold and the student is told nothing. Proposed, not
-  decided: when no scholarship is found, send the student a payment link from
-  that box, or cancel the registration.
+- [ ] **7. Payments:** spec and 7 tickets in `docs/slices/slice-7/`: review list
+  with Approve / Decline (& next), a personal payment link per registration,
+  ready messages staff send, "Not paid" list with cancelling, "Enrolled on HSU"
+  tick, undo by Admins, warning about a reused receipt. Approve sets the student
+  to Active (unless Graduated) and ends the edit window.
 - [ ] **8. Scholarships:** Admin review of applications (New and Existing
   form, plus the standalone `/scholarship` form), full grants only in V1
   (partial % after V1), grant applied on the Existing form, carry-over to the

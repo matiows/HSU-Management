@@ -1,0 +1,39 @@
+# 03: Decline, and tell the student
+Status: todo
+Blocked by: 02
+Type: AFK
+
+## What it delivers
+Staff decline a bad receipt with a reason, the student uploads a new one through
+their link, and staff tell students about both answers.
+
+## Acceptance
+- [ ] Decline and "Decline & next" ask for a reason: one of the four ready ones,
+      or staff's own words. Without a reason nothing is saved.
+- [ ] The registration then waits for payment. The student's status doesn't
+      change. "Reviewed" shows the declined receipt with its reason.
+- [ ] The payment page shows the reason above the upload: "የላኩት ደረሰኝ ተቀባይነት
+      አላገኘም። ምክንያት፦ {reason}" · "The receipt you sent wasn't accepted. Reason:
+      {reason}". A ready reason follows the page's language. The thank-you page
+      says the same, with the link to the payment page.
+- [ ] The new receipt is reviewed like the first; the earlier one, its reason and
+      date stay visible beside it.
+- [ ] After Approve or Decline staff get message 1 or 2, ready to edit, copy or
+      open in the email app. After "& next" it waits in "Reviewed".
+- [ ] Copying a message or opening the email app is remembered: rows in
+      "Reviewed" show "Not told yet" or "Message: 3 Jan" with who did it.
+- [ ] Declining a receipt someone else has just reviewed says so and changes
+      nothing.
+- [ ] While the edit link still works after a decline, changing the term or
+      course doesn't make the declined receipt count as waiting again.
+- [ ] Rule, database and browser tests (both languages, desktop and 360px).
+
+## Notes
+- Migration: `PaymentSubmission.reviewReason` (key of a ready reason; own words
+  stay in `reviewMessage`), and a table `StudentMessage` (registration, receipt
+  if any, which message, staff, time).
+- Everything that deletes a registration must delete its `StudentMessage` rows
+  too, including both student cancels (`deleteRegistrationRows`).
+- Trap: `parseExistingEdit` treats any receipt as a paid one (`hasReceipt`);
+  count only waiting or approved receipts.
+- The four ready reasons and message texts are in `docs/decisions.md`.

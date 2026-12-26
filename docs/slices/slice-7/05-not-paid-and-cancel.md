@@ -1,0 +1,38 @@
+# 05: Not paid, and cancelling
+Status: todo
+Blocked by: 03, 04
+Type: AFK
+
+## What it delivers
+A list of students who still have to pay. Staff remind them or cancel the
+registration.
+
+## Acceptance
+**Tab "Not paid"** (Payment review)
+- [ ] Holds registrations whose receipt was declined and those that were sent a
+      payment link, oldest first, with how long they have waited, "Enrolled on
+      HSU" where ticked, and the last message ("Not told yet" or its date).
+- [ ] Uploading a receipt or an approval takes a student off the list.
+- [ ] "Send payment link" gives message 3 (not paid yet), or message 2 with the
+      reason after a decline.
+
+**Cancel registration** (here and on the student page; Assistant, Admin, Super
+Admin)
+- [ ] Asks for a reason; without one nothing happens.
+- [ ] Enrolled on HSU: the popup also says "This student is enrolled on HSU.
+      Remove them there too."
+- [ ] With declined receipts: "Their 2 declined receipts are deleted too."
+- [ ] Refused, with the reason why: a receipt is waiting for review, the payment
+      was approved, or the course has a pass or fail.
+- [ ] Removes the registration with its receipts, messages, flags and scholarship
+      application. The student's record stays. Their change history shows who
+      cancelled what, when and why.
+- [ ] Afterwards the course no longer counts as taken: the Existing form offers it
+      again, and the payment link says it is no longer valid.
+- [ ] A receipt sent at the same moment isn't lost: the cancel is refused.
+- [ ] Rule, database and browser tests (desktop and 360px).
+
+## Notes
+- No new columns. Reuse `deleteRegistrationRows` and `removeStoredObjects`
+  (files go after the database change, as in the student cancels).
+- Unlike `cancelNewFormByToken`, never delete the student.
