@@ -59,22 +59,20 @@ ask, don't assume. When a new decision is made, add it here.
 
 ### Opening registration (Slice 2)
 
-> **Changing in the Term dates slice** (owner, 19 Dec 2026; not built yet): see
-> **Term dates and order** at the end of this file. Until its tickets are
-> built, the text below describes the live behaviour.
-
 - Each term has an optional opening window: "opens at" and "closes at"
   (Gregorian calendar, Addis Ababa time). Open whenever now is inside the
-  window; no closing time means open until closed. "Open now" sets the opening
-  time to now; "Close now" sets the closing time to now.
+  window, and never past the term's halfway day (Term dates ticket 03; see
+  **Term dates and order** → Registration closes by halfway); no closing time
+  means open until then. "Open now" sets the opening time to now; "Close now"
+  sets the closing time to now.
 - Times use the 12-hour clock with AM / PM, both when entered and when shown
-  (e.g. "Open until 31 Dec 2026, 6:00 PM"). Admins pick the time from three
+  (e.g. "Open until 1 Dec 2026, 6:00 PM"). Admins pick the time from three
   dropdowns: hour (1–12), minutes (00, 15, 30, 45) and AM / PM. A saved time
   on another minute (e.g. from "Open now") is added to the list for that term
   so saving keeps it.
 - Picking a date with no time set fills in the earliest time of that day for
-  opening (12:00 AM) and the latest for closing (11:59 PM); the Admin can
-  change it.
+  opening (12:00 AM) and the latest for closing (11:59 PM, open until the end
+  of that minute); the Admin can change it.
 - "Addis Ababa time" is written in the description where times are set, not
   next to every time shown.
 - A term needs at least one course to be opened or scheduled.
@@ -953,6 +951,15 @@ order. Spec and tickets: `docs/slices/term-dates/`.
   new closing date; the message asks the Admin to move the opening time first
   (owner, 26 Dec 2026). Otherwise staff would see "Opens on …" for a term that
   never opens.
+- "Open now", a schedule that starts after the last day, and a closing time
+  after it are refused with a message naming the last day.
+- Set while building ticket 03 (26 Dec 2026): only a term with an opening time
+  has a closing date that can move, so other date changes save without a
+  question. The question says plainly when the new dates close registration
+  right away or open it again, and names a term that would then be open at the
+  same time. A saved closing time that ends up after the halfway day stays
+  stored; the earlier of the two counts. A scheduled term shows both dates
+  ("Opens on …, closes …").
 - When students can choose between several terms, each shows a tag and its
   start date: "Current" · በመካሄድ ላይ, "Upcoming" · ቀጣይ, e.g. "Upcoming, starts
   4 Jan 2027". Date part: "starts {date}" · በ{date} ይጀምራል, "started {date}" ·
