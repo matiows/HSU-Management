@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
+import { am } from "../src/i18n/am";
 import { expectFixedBar, expectNoSidewaysScroll, testTag } from "./helpers";
 
 // Closes every registration window in the database, so it runs alone in the
@@ -34,7 +35,7 @@ async function setSupportContacts(tag: string) {
 }
 
 test.describe("new student form", () => {
-  test("closed state shows message and support contacts", async ({ page }) => {
+  test("closed state with no opening planned shows the usual message and support contacts", async ({ page }) => {
     const tag = testTag();
     const contacts = await setSupportContacts(tag);
     await closeAllRegistrationWindows();
@@ -47,6 +48,7 @@ test.describe("new student form", () => {
     }
 
     await expect(page.getByTestId("new-form-closed")).toBeVisible();
+    await expect(page.getByTestId("new-form-closed-message")).toHaveText(am.newForm.closed.body);
     await expect(page.getByTestId("new-form-wizard")).toHaveCount(0);
     await expect(page.getByTestId("support-contacts")).toContainText(contacts.email);
     await expectNoSidewaysScroll(page);
