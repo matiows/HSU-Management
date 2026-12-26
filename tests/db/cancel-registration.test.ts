@@ -13,7 +13,7 @@ import { laterRegistrationIdFromNote } from "@/lib/result-conflict-rules";
 import type { Result } from "@/lib/result";
 import { ensurePrivateBucket } from "@/lib/storage";
 import { recordStudentMessage } from "@/lib/student-messages";
-import { getStudentPage, listDirectory, listStudentChangeHistory, resolveScholarshipClaim, saveStudentResults, setRegistrationResult, setStudentStatus } from "@/lib/students";
+import { getStudentPage, listDirectory, listStudentChangeHistory, resolveResultConflict, resolveScholarshipClaim, saveStudentResults, setRegistrationResult, setStudentStatus } from "@/lib/students";
 import { createStaff, db, resetDatabase } from "./helpers";
 import { addHistory, createCatalog, createStudent, createTermWith, objectExists, receipt, type Courses } from "./existing-helpers";
 import {
@@ -840,6 +840,23 @@ describe("at the same moment: exactly one of the two counts", () => {
       if (!changed.ok) expect(changed.error).toBe("That student is not in the directory.");
       expect(await studentExists(student.studentId)).toBe(false);
     }
+  });
+
+  it("marking a result conflict as checked while the course it names is cancelled: gone, not an error", async () => {
+    const teacher = await createStaff("TEACHER");
+    const student = await declined(place());
+    const bible = await db.registration.findFirstOrThrow({ where: { studentId: student.studentId, choice: "IMPORTED_HISTORY" } });
+    await setRegistrationResult(teacher.id, bible.id, "FAILED"); // contradicts "Next course"
+    const flag = await db.staffFlag.findFirstOrThrow({ where: { registrationId: bible.id } });
+    let checking: ReturnType<typeof resolveResultConflict> | undefined;
+    await db.$transaction(async (tx) => {
+      // As the cancel does, before it is done.
+      await tx.staffFlag.delete({ where: { id: flag.id } });
+      checking = resolveResultConflict(teacher.id, flag.id);
+      checking.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(await checking).toEqual({ ok: false, error: "That conflict flag was not found." });
   });
 
   it("sending the payment link", async () => {

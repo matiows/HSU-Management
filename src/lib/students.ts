@@ -314,12 +314,12 @@ function isCourseResult(value: string): value is CourseResult {
   return COURSE_RESULT_OPTIONS.some((option) => option.value === value);
 }
 
-/** A change to a student who may be deleted at the same moment: then there is nobody to change. */
-async function unlessDeleted<T>(change: () => Promise<Result<T>>): Promise<Result<T>> {
+/** A change to something that may be deleted at the same moment: then it fails with `gone`. */
+async function unlessDeleted<T>(gone: string, change: () => Promise<Result<T>>): Promise<Result<T>> {
   try {
     return await change();
   } catch (error) {
-    if (isMissingRecord(error)) return fail(STUDENT_NOT_FOUND);
+    if (isMissingRecord(error)) return fail(gone);
     throw error;
   }
 }
@@ -338,7 +338,7 @@ export async function setStudentStatus(
   if (!student) return fail(STUDENT_NOT_FOUND);
   if (student.status === status) return ok({ studentId });
 
-  return unlessDeleted(async () => {
+  return unlessDeleted(STUDENT_NOT_FOUND, async () => {
     await auditedChange(
       { staffUserId: actor.value.id, action: "student.setStatus", entityType: "Student", entityId: studentId },
       async (tx) => {
@@ -588,7 +588,10 @@ export async function resolveResultConflict(
 ): Promise<Result<ResolvedFlag>> {
   const actor = await resultsStatusActor(actorId);
   if (!actor.ok) return actor;
-  return resolveFlag(actor.value.id, flagId, "RESULT_CONFLICT", "staffFlag.resolve", FLAG_NOT_FOUND, resolveNote);
+  // Cancelling the later course that a conflict names deletes it, without a lock on this one.
+  return unlessDeleted(FLAG_NOT_FOUND, () =>
+    resolveFlag(actor.value.id, flagId, "RESULT_CONFLICT", "staffFlag.resolve", FLAG_NOT_FOUND, resolveNote),
+  );
 }
 
 /**
@@ -798,7 +801,7 @@ export async function updateStudentProfile(
     after[field] = values[field];
   }
 
-  return unlessDeleted(async () => {
+  return unlessDeleted(STUDENT_NOT_FOUND, async () => {
     await auditedChange(
       { staffUserId: actor.value.id, action: "student.updateProfile", entityType: "Student", entityId: studentId },
       async (tx) => {
