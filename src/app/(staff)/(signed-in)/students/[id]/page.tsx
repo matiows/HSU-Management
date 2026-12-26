@@ -3,7 +3,9 @@ import { TriangleAlert } from "lucide-react";
 import { Message } from "@/components/form-parts";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection, StatusBadge } from "@/components/page-header";
+import { StaffLink } from "@/components/staff-link";
 import { canAccess, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
+import { PAYMENT_STATE_LABELS, type PaymentState } from "@/lib/payment-rules";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { SCHOLARSHIP_CLAIM_LABEL, claimPaymentLines } from "@/lib/student-page-rules";
@@ -32,6 +34,14 @@ function resultTone(result: string): "success" | "warning" | "danger" | "neutral
   if (result === "FAILED") return "danger";
   return "neutral";
 }
+
+const PAYMENT_TONES: Record<PaymentState, "success" | "warning" | "danger" | "neutral"> = {
+  PAID: "success",
+  TO_REVIEW: "warning",
+  DECLINED: "danger",
+  NOT_PAID: "danger",
+  WAITING_FOR_SCHOLARSHIP: "neutral",
+};
 
 /** One known profile field; an empty one isn't shown at all. */
 function ProfileField({
@@ -81,6 +91,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const canEditResults = canAccess(staff.role, "resultsStatus");
   const canEditProfile = canEditStudentProfile(staff.role);
   const canResolveClaims = canResolveScholarshipClaim(staff.role);
+  const canOpenReceipts = canAccess(staff.role, "paymentReview");
   const { id } = await params;
   const [student, changeHistory] = await Promise.all([getStudentPage(id), listStudentChangeHistory(id, 1)]);
 
@@ -170,7 +181,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           >
             <ul className="space-y-3" data-testid="scholarship-claim-list">
               {scholarshipClaims.map((claim) => {
-                const payment = claimPaymentLines(claim.hasReceipt);
+                const payment = claimPaymentLines(claim.paymentState);
                 return (
                   <li key={claim.id}>
                     <Message type="warning" title={claim.label} testId="scholarship-claim-flag">
@@ -201,7 +212,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <SettingsSection
             wide
             title="Course history"
-            description="Newest term first. Payment and scholarship details come later."
+            description="Newest term first. Scholarship details come later."
             actions={canEditResults ? <SaveResultsForm /> : undefined}
           >
             {/* A deleted row disappears, so its message shows at the top of the history. */}
@@ -281,6 +292,23 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                           ) : null}
                         </div>
                       </div>
+                      {row.paymentState ? (
+                        <div
+                          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 max-lg:pt-1 lg:col-span-4"
+                          data-testid="history-payment"
+                        >
+                          <span className="text-12 text-muted">Payment</span>
+                          <StatusBadge tone={PAYMENT_TONES[row.paymentState]}>{PAYMENT_STATE_LABELS[row.paymentState]}</StatusBadge>
+                          {canOpenReceipts && row.receiptId ? (
+                            <StaffLink
+                              href={`/payments/receipts/${row.receiptId}`}
+                              className="px-1 text-12 font-medium text-brand underline underline-offset-2 hover:decoration-2 max-md:py-2"
+                            >
+                              Open receipt
+                            </StaffLink>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {row.feedback.map((item) => (
                         <div
                           key={item.fromRegistrationId}

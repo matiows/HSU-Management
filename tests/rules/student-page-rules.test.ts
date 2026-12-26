@@ -104,19 +104,38 @@ describe("flag boxes (UI fixes 09)", () => {
     );
   });
 
-  it("a claim with no receipt is on hold until they pay or a scholarship is found", () => {
-    expect(claimPaymentLines(false)).toEqual({
-      receipt: "No receipt uploaded",
-      hold: "On hold until they pay or a scholarship is found",
-      onHold: true,
-    });
-  });
+  it.each(["WAITING_FOR_SCHOLARSHIP", "NOT_PAID"] as const)(
+    "a claim with no receipt (%s) is on hold until they pay or a scholarship is found",
+    (state) => {
+      expect(claimPaymentLines(state)).toEqual({
+        receipt: "No receipt uploaded",
+        hold: "On hold until they pay or a scholarship is found",
+        onHold: true,
+      });
+    },
+  );
 
   it("a claim with a receipt is not on hold", () => {
-    expect(claimPaymentLines(true)).toEqual({
+    expect(claimPaymentLines("TO_REVIEW")).toEqual({
       receipt: "Receipt uploaded, waiting for review",
       hold: "Not on hold: they paid",
       onHold: false,
+    });
+  });
+
+  it("once the receipt is approved it no longer waits for review (Slice 7)", () => {
+    expect(claimPaymentLines("PAID")).toEqual({
+      receipt: "Receipt approved",
+      hold: "Not on hold: they paid",
+      onHold: false,
+    });
+  });
+
+  it("a declined receipt doesn't count as paid", () => {
+    expect(claimPaymentLines("DECLINED")).toEqual({
+      receipt: "Receipt declined",
+      hold: "On hold until they pay or a scholarship is found",
+      onHold: true,
     });
   });
 });

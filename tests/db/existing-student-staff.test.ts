@@ -99,7 +99,7 @@ describe("student page: \"I already have a scholarship\" flag", () => {
         label: "Says they have a scholarship, but none is on file",
         termLabel: "2026-2027: Fall 3 (staff-06)",
         courseNameEn: "Science and Religion",
-        hasReceipt: false,
+        paymentState: "WAITING_FOR_SCHOLARSHIP",
       },
     ]);
     const row = page!.history.find((r) => r.id === registrationId)!;
@@ -113,7 +113,7 @@ describe("student page: \"I already have a scholarship\" flag", () => {
   it("says whether a receipt came with the claim", async () => {
     const { student } = await claimedScholarship(null, await receipt());
     const page = await getStudentPage(student.id);
-    expect(page!.scholarshipClaims).toMatchObject([{ hasReceipt: true }]);
+    expect(page!.scholarshipClaims).toMatchObject([{ paymentState: "TO_REVIEW" }]);
   });
 
   it("hides a flag once it is resolved (e.g. the student unticked on the edit link)", async () => {

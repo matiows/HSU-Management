@@ -9,6 +9,7 @@ import {
   findResultConflicts,
   laterRegistrationIdFromNote,
 } from "@/lib/result-conflict-rules";
+import { historyPaymentState, paymentState, type PaymentState } from "@/lib/payment-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import {
   formatStudentAuditAction,
@@ -260,6 +261,10 @@ export type StudentHistoryRow = {
   scholarshipClaimCount: number;
   /** Existing-form feedback about this course, from later registrations. */
   feedback: HistoryFeedback[];
+  /** null for past courses added by staff or imported. */
+  paymentState: PaymentState | null;
+  /** The newest receipt, for the link to it; only roles that review payments can open it. */
+  receiptId: string | null;
 };
 
 /** An unresolved SPONSORSHIP_CLAIM_MISMATCH flag ("I already have a scholarship"). */
@@ -269,8 +274,8 @@ export type StudentScholarshipClaim = {
   label: string;
   termLabel: string;
   courseNameEn: string;
-  /** A receipt came with the registration (no receipt → on hold until they pay). */
-  hasReceipt: boolean;
+  /** Without a good receipt the registration is on hold (`claimPaymentLines`). */
+  paymentState: PaymentState;
 };
 
 export type StudentPage = {
@@ -566,7 +571,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
             select: { id: true, type: true, note: true, registrationId: true },
             orderBy: { createdAt: "asc" },
           },
-          _count: { select: { payments: true } },
+          payments: { select: { id: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
         },
       },
     },
@@ -605,6 +610,8 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
     unresolvedConflictCount: reg.flags.filter((flag) => flag.type === "RESULT_CONFLICT").length,
     scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
     feedback: feedback.get(reg.id) ?? [],
+    paymentState: historyPaymentState(reg),
+    receiptId: reg.payments[0]?.id ?? null,
   }));
   const scholarshipClaims: StudentScholarshipClaim[] = registrations.flatMap((reg) =>
     reg.flags
@@ -615,7 +622,7 @@ export async function getStudentPage(id: string): Promise<StudentPage | null> {
         label: SCHOLARSHIP_CLAIM_LABEL,
         termLabel: reg.term.label,
         courseNameEn: reg.termCourse.course.nameEn,
-        hasReceipt: reg._count.payments > 0,
+        paymentState: paymentState(reg.paymentStatus),
       })),
   );
 
