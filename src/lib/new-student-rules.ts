@@ -1,6 +1,7 @@
 import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly } from "@/lib/student-directory-rules";
+import { nextOpening, type NextOpening } from "@/lib/term-rules";
 
 /** Same basic shape as staff profile email checks. */
 const EMAIL_SHAPE = /^\S+@\S+\.\S+$/;
@@ -57,6 +58,19 @@ export function listEligibleTerms<T extends TermEligibilityRef>(
     if (windowState(term, "new", now).state !== "open") return false;
     return term.courseIds.includes(starterCourseId);
   });
+}
+
+/** The next term to open for new students that includes the starter course, for the closed message. */
+export function nextNewFormOpening(
+  terms: (TermEligibilityRef & { label: string })[],
+  starterCourseId: string,
+  now: Date,
+): NextOpening | null {
+  return nextOpening(
+    terms.filter((term) => term.courseIds.includes(starterCourseId)),
+    "new",
+    now,
+  );
 }
 
 /** Digits only — spaces, dashes, leading `+`, and other punctuation removed. */

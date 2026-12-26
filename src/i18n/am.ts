@@ -27,6 +27,8 @@ export const am = {
   newForm: {
     closed: {
       body: "በአሁኑ ሰዓት ለአዲስ ተማሪዎች ምዝገባ ክፍት አይደለም። እርዳታ ከፈለጉ ከታች ያሉትን መገኛዎች ይጠቀሙ።",
+      // Instead of the usual closed message on both forms, when the next opening is known.
+      opensOn: "የ{term} ምዝገባ በ{date} ይከፈታል። እርዳታ ከፈለጉ ከታች ያሉትን መገኛዎች ይጠቀሙ።",
     },
     steps: {
       basic: "መሰረታዊ መረጃ",

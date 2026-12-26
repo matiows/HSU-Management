@@ -28,6 +28,7 @@ export const en: Messages = {
   newForm: {
     closed: {
       body: "Registration is not open for new students right now. If you need help, use the contacts below.",
+      opensOn: "Registration for {term} opens on {date}. If you need help, use the contacts below.",
     },
     steps: {
       basic: "Basic information",

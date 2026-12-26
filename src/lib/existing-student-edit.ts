@@ -26,6 +26,7 @@ import {
   type SupportContacts,
 } from "@/lib/registration-submit";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
+import { registeredTermStart, type TermStartInfo } from "@/lib/term-rules";
 import { withWindow } from "@/lib/term-window";
 
 // Existing-form thank-you page, edit link and cancel (Slice 6 ticket 05).
@@ -93,6 +94,8 @@ export type ExistingThankYouView =
   | {
       status: "editable" | "readonly";
       summary: ExistingThanksSummary;
+      /** When their term starts or started; null once it is over. */
+      termStart: TermStartInfo | null;
       statusLines: ExistingThanksLine[];
       contacts: SupportContacts;
       /** `null` when read-only. */
@@ -119,11 +122,14 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
     hasReceipt,
   });
 
-  if (!canEdit(registration, now)) return { status: "readonly", summary, statusLines, contacts, edit: null };
+  const termStart = registeredTermStart(registration.term, now);
+
+  if (!canEdit(registration, now)) return { status: "readonly", summary, termStart, statusLines, contacts, edit: null };
 
   return {
     status: "editable",
     summary,
+    termStart,
     statusLines,
     contacts,
     edit: {

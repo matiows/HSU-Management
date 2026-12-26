@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { describeOpening, formatAddis, opening, type StudentForm, type TimeInput } from "@/lib/catalog-rules";
 import { getExistingPickState, submitExistingStudentForm } from "@/lib/existing-student";
 import { editExistingFormByToken, getExistingThankYouByToken } from "@/lib/existing-student-edit";
-import { getNewFormEligibility, submitNewStudentForm } from "@/lib/new-student";
+import { getNewFormEligibility, getThankYouByToken, submitNewStudentForm } from "@/lib/new-student";
 import { addPastHistory } from "@/lib/students";
 import type { TermRowInput } from "@/lib/term-rules";
 import {
@@ -185,6 +185,101 @@ describe("the server checks each form's own time", () => {
       ok: false,
       code: "EXPIRED",
     });
+  });
+});
+
+describe("what a closed form says about the next opening", () => {
+  const FIRST = { label: SPRING_3, opensOn: "2027-02-22" };
+  const newForm = async (now: Date) => (await getNewFormEligibility(now)).nextOpening;
+  /** The Existing form right after the student picks themselves. */
+  const existingForm = async (studentId: string, now: Date) => {
+    const state = await getExistingPickState(studentId, now);
+    return state.kind === "blocked" ? [state.reason, state.nextOpening] : [state.kind];
+  };
+
+  it("each form names its own day, also when a new student's submit comes too early", async () => {
+    await term(SPRING_1, { automatic: false });
+    const spring3 = await term(SPRING_3);
+    const student = await createStudent();
+    expect(await newForm(JAN_10)).toEqual({ label: SPRING_3, opensOn: "2027-02-02" });
+    expect(await existingForm(student.id, JAN_10)).toEqual(["NO_OPEN_TERM", FIRST]);
+    expect(await newStudent(spring3, secondBefore(FEB_2))).toMatchObject({
+      ok: false,
+      code: "UNAVAILABLE",
+      nextOpening: { label: SPRING_3, opensOn: "2027-02-02" },
+    });
+
+    // 10 Feb: new students can register, existing ones read when they can.
+    expect(await offered("new", FEB_10)).toEqual([SPRING_3]);
+    expect(await existingForm(student.id, FEB_10)).toEqual(["NO_OPEN_TERM", FIRST]);
+    expect(await existingForm(student.id, secondBefore(FEB_22))).toEqual(["NO_OPEN_TERM", FIRST]);
+    expect(await existingForm(student.id, FEB_22)).toEqual(["ok"]);
+
+    // Registration for the last term on the site is over: nothing to name.
+    const after = at("2027-03-30T09:00:00Z");
+    expect(await newForm(after)).toBeNull();
+    expect(await existingForm(student.id, after)).toEqual(["NO_OPEN_TERM", null]);
+  });
+
+  it("a student who registered on the New form isn't told that their own term opens later", async () => {
+    await term(SPRING_1, { automatic: false });
+    const spring3 = await term(SPRING_3);
+    const registered = await newStudent(spring3, FEB_10);
+    if (!registered.ok) throw new Error(registered.error);
+    expect(await existingForm(registered.value.studentId, FEB_10)).toEqual(["NO_OPEN_TERM", null]);
+    await term(SUMMER_1);
+    expect(await existingForm(registered.value.studentId, FEB_10)).toEqual(["NO_OPEN_TERM", { label: SUMMER_1, opensOn: "2027-04-26" }]);
+    expect(await existingForm(registered.value.studentId, FEB_22)).toEqual(["ALREADY_REGISTERED", null]);
+  });
+
+  it("only a term with a course for them: the starter course, or a card", async () => {
+    const [bible, science] = courseIds;
+    await term(SPRING_1, { automatic: false });
+    const spring3 = await term(SPRING_3, { courseIds: [science] });
+    await term(SUMMER_1, { courseIds: [bible] });
+    // New students, and existing ones without history, start with the first course.
+    const student = await createStudent();
+    expect(await newForm(JAN_10)).toEqual({ label: SUMMER_1, opensOn: "2027-03-30" });
+    expect(await existingForm(student.id, JAN_10)).toEqual(["NO_OPEN_TERM", { label: SUMMER_1, opensOn: "2027-04-26" }]);
+    await updateTerm(adminId, spring3, row(SPRING_3), false, JAN_10);
+    expect(await newForm(JAN_10)).toEqual({ label: SPRING_3, opensOn: "2027-02-02" });
+    expect(await existingForm(student.id, JAN_10)).toEqual(["NO_OPEN_TERM", FIRST]);
+  });
+
+  it("the date only for a time an Admin set, and nothing after Close now", async () => {
+    await term(SPRING_1, { automatic: false });
+    const spring3 = await term(SPRING_3);
+    const student = await createStudent();
+    const evening = { ...schedule({}), opens: { new: time(), existing: time("2027-02-15", "9", "30", "PM") } };
+    expect(await setTermWindow(adminId, spring3, evening, false, JAN_10)).toEqual({ ok: true, value: { saved: true } });
+    expect(await existingForm(student.id, FEB_10)).toEqual(["NO_OPEN_TERM", { label: SPRING_3, opensOn: "2027-02-15" }]);
+    expect(await closeTermNow(adminId, spring3, FEB_10)).toEqual({ ok: true, value: undefined });
+    expect(await newForm(FEB_10)).toBeNull();
+    expect(await existingForm(student.id, FEB_10)).toEqual(["NO_OPEN_TERM", null]);
+  });
+});
+
+describe("the thank-you pages say when the student's term starts", () => {
+  it("until the term is over, read-only or not", async () => {
+    await term(SPRING_1, { automatic: false });
+    const spring3 = await term(SPRING_3);
+    const registered = await newStudent(spring3, FEB_10);
+    if (!registered.ok) throw new Error(registered.error);
+    const student = await createStudent();
+    const submitted = await submitExistingStudentForm(
+      { studentId: student.id, termId: spring3, courseId: courseIds[0], hasScholarship: true },
+      FEB_22,
+    );
+    if (!submitted.ok) throw new Error(submitted.error);
+    const shown = async (now: Date) => {
+      const views = [await getThankYouByToken(registered.value.editToken, now), await getExistingThankYouByToken(submitted.value.editToken, now)];
+      return views.map((view) => "termStart" in view && view.termStart);
+    };
+    const upcoming = { startsOn: "2027-03-01", started: false };
+    const current = { startsOn: "2027-03-01", started: true };
+    expect(await shown(FEB_22)).toEqual([upcoming, upcoming]);
+    expect(await shown(at("2027-03-01T09:00:00Z"))).toEqual([current, current]);
+    expect(await shown(at("2027-04-26T09:00:00Z"))).toEqual([null, null]);
   });
 });
 

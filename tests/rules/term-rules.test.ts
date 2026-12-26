@@ -9,6 +9,7 @@ import {
   newestTermFirst,
   pastHistoryTerms,
   pickedTerm,
+  registeredTermStart,
   soonestFirst,
   suggestedTerm,
   termFilterOrder,
@@ -287,6 +288,13 @@ describe("which term is open, current, upcoming or past", () => {
     expect(hasStarted(fall3, new Date("2026-11-03T21:00:00Z"))).toBe(true);
     expect(hasStarted(fall3, new Date("2030-01-01T00:00:00Z"))).toBe(true);
     expect(hasStarted(term("2027-01-06", "2027-02-24", "2026-12-01T00:00:00Z"), DEC_26)).toBe(false);
+  });
+
+  it("the start note of a student's own term goes once the term is over, never saying a past term is current", () => {
+    const note = (now: string) => registeredTermStart(fall3, new Date(now));
+    expect(note("2026-11-03T20:59:59Z")).toEqual({ startsOn: "2026-11-04", started: false });
+    expect(note("2026-12-30T20:59:59Z")).toEqual({ startsOn: "2026-11-04", started: true });
+    expect(note("2026-12-30T21:00:00Z")).toBeNull();
   });
 });
 

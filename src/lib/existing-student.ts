@@ -7,6 +7,7 @@ import {
   feedbackRegistration,
   fullStudentName,
   matchesExistingSearch,
+  nextExistingOpening,
   parseExistingPayment,
   parseFeedback,
   parseSearchQuery,
@@ -32,7 +33,7 @@ import {
 } from "@/lib/scholarship-rules";
 import { takeSearch } from "@/lib/search-limit";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
-import { soonestFirst, termStartInfo, withWindows, type TermStartInfo } from "@/lib/term-rules";
+import { soonestFirst, termStartInfo, withWindows, type NextOpening, type TermStartInfo } from "@/lib/term-rules";
 
 // ---------- Search ----------
 
@@ -99,6 +100,8 @@ export type ExistingPickState =
       reason: "FINISHED" | "NO_OPEN_TERM" | "ALREADY_REGISTERED" | "NOTHING_RUNNING";
       /** The courses they're already registered for (ALREADY_REGISTERED only). */
       courses: CourseNames[];
+      /** The next term they can register for, if an opening is planned (NO_OPEN_TERM only). */
+      nextOpening: NextOpening | null;
     }
   | {
       kind: "ok";
@@ -172,12 +175,13 @@ export function pickStateFromContext(
   const { student, catalog, terms, history } = context;
   const picked: PickedStudent = { id: student.id, fullName: fullStudentName(student), email: student.email };
 
-  const block = existingRegistrationBlock({
+  const input = {
     catalog,
     registrations: history,
     terms: terms.map((t) => ({ ...t, courseIds: t.termCourses.map((tc) => tc.courseId) })),
     now,
-  });
+  };
+  const block = existingRegistrationBlock(input);
 
   if (block.state !== "OK") {
     const courses =
@@ -187,7 +191,8 @@ export function pickStateFromContext(
             return { nameAm: course.nameAm, nameEn: course.nameEn };
           })
         : [];
-    return { kind: "blocked", student: picked, reason: block.state, courses };
+    const nextOpening = block.state === "NO_OPEN_TERM" ? nextExistingOpening(input) : null;
+    return { kind: "blocked", student: picked, reason: block.state, courses, nextOpening };
   }
 
   const previous = feedbackRegistration(student.registrations, now);

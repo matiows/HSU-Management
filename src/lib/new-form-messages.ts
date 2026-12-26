@@ -1,4 +1,6 @@
 import type { Messages } from "@/i18n";
+import { closedText } from "@/lib/closed-message";
+import type { NextOpening } from "@/lib/term-rules";
 
 /** Every error code the New form's submit, edit and cancel actions return. */
 export type NewFormAnyErrorCode =
@@ -13,12 +15,15 @@ export type NewFormAnyErrorCode =
  * What the student reads for a server error, in their language. The server's
  * own `error` text is English and never shown.
  */
-export function newFormErrorText({ code, error }: { code: NewFormAnyErrorCode; error: string }, t: Messages): string {
+export function newFormErrorText(
+  { code, error, nextOpening }: { code: NewFormAnyErrorCode; error: string; nextOpening?: NextOpening | null },
+  t: Messages,
+): string {
   switch (code) {
     case "DUPLICATE":
       return t.newForm.duplicate.message;
     case "UNAVAILABLE":
-      return t.newForm.closed.body;
+      return closedText(t.newForm.closed.body, nextOpening, t);
     case "INELIGIBLE_TERM":
       return t.existingForm.errors.choiceChanged;
     case "EXPIRED":

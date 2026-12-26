@@ -2,7 +2,7 @@ import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { findStarterCourse, type CatalogCourseRef } from "@/lib/new-student-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly } from "@/lib/student-directory-rules";
-import { hasStarted, latestRegistration, type TermStart } from "@/lib/term-rules";
+import { hasStarted, latestRegistration, nextOpening, type NextOpening, type TermStart } from "@/lib/term-rules";
 
 /** Existing-form rules (Slice 6). Pure: safe in client components. */
 
@@ -215,6 +215,21 @@ export function existingRegistrationBlock(
   );
   if (withCards.length === 0) return { state: "NOTHING_RUNNING" };
   return { state: "OK", termIds: withCards.map((t) => t.id) };
+}
+
+/**
+ * The next term to open for existing students that this student could register for, for the
+ * closed message: it has a course card for them and they aren't registered in it yet (they may
+ * be, through the New form).
+ */
+export function nextExistingOpening(
+  input: CardsInput & { terms: (ExistingTermRef & { label: string })[]; now: Date },
+): NextOpening | null {
+  const registered = new Set(input.registrations.map((r) => r.termId));
+  const possible = input.terms.filter(
+    (t) => !registered.has(t.id) && courseCardsForTerm({ ...input, termCourseIds: t.courseIds }).length > 0,
+  );
+  return nextOpening(possible, "existing", input.now);
 }
 
 // ---------- Payment step ----------

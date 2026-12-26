@@ -19,6 +19,15 @@ describe("newFormErrorText", () => {
     for (const t of [am, en]) expect(newFormErrorText({ code, error: "Server text." }, t)).toBe(expected(t));
   });
 
+  it("UNAVAILABLE names the next opening when one is planned", () => {
+    const refused = { code: "UNAVAILABLE" as const, error: "Server text.", nextOpening: { label: "2026-2027: Spring 3 (3-4/2027)", opensOn: "2027-02-02" } };
+    expect(newFormErrorText(refused, en)).toBe(
+      "Registration for 2026-2027: Spring 3 (3-4/2027) opens on 2 Feb 2027. If you need help, use the contacts below.",
+    );
+    expect(newFormErrorText(refused, am)).toMatch(/^የ2026-2027: Spring 3 \(3-4\/2027\) ምዝገባ በ2 Feb 2027 ይከፈታል። /);
+    expect(newFormErrorText({ ...refused, nextOpening: null }, en)).toBe(en.newForm.closed.body);
+  });
+
   const byValidation: [string, keyof Messages["newForm"]["errors"]][] = [
     ["Enter your first name.", "firstName"],
     ["Enter your middle name or last name.", "middleOrLast"],
