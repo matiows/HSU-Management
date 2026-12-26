@@ -317,6 +317,8 @@ describe("the student's status", () => {
     await expectAfterUndo(first, "ACTIVE", "ACTIVE", "PAID_SINCE");
     // The other one is untouched.
     expect(await load(second.registrationId)).toMatchObject({ paymentStatus: "APPROVED", payments: [{ status: "APPROVED", statusBeforeApproval: "ACTIVE" }] });
+    // Undone as well, the oldest first: Active is what they were before it, so staff set the status by hand.
+    await expectAfterUndo(second, "ACTIVE", "ACTIVE", "SAME");
   });
 
   it("another course was paid since, but that was undone too: nothing keeps them Active", async () => {
