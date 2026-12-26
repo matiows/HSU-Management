@@ -203,6 +203,23 @@ test.describe("Decline", () => {
     await expect(row(page)).toContainText(`Reason: ${OWN_WORDS}`);
   });
 
+  test("the site can't be reached: the popup stays, with what was typed", async ({ page }) => {
+    const { payment } = await createWaitingReceipt(tag);
+    await signInAndWait(page, await createTestStaff("ASSISTANT"));
+    await openReceipt(page, payment.id);
+    let online = false;
+    await page.route("**/payments/receipts/**", (route) =>
+      route.request().method() === "POST" && !online ? route.abort() : route.continue(),
+    );
+    await decline(page, { own: OWN_WORDS });
+    await expectFieldError(ownBox(page), "Nothing was saved. Check your connection and try again.");
+    await expect(ownBox(page)).toHaveValue(OWN_WORDS);
+    expect(await db.paymentSubmission.findUnique({ where: { id: payment.id } })).toMatchObject({ status: "PENDING" });
+    online = true;
+    await dialog(page).getByRole("button", { name: "Decline", exact: true }).click();
+    await expect(status(page)).toHaveText("Declined");
+  });
+
   test("someone else reviewed it meanwhile: says who, and changes nothing", async ({ page, browser }) => {
     test.setTimeout(60_000);
     const { payment, registration } = await createWaitingReceipt(tag);

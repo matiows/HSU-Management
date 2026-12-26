@@ -31,7 +31,11 @@ let at = NOW;
 const nextNow = () => (at = new Date(at.getTime() + 1000));
 
 beforeEach(resetDatabase);
-afterAll(() => client.$disconnect());
+// An open term left behind would change what the browser tests see.
+afterAll(async () => {
+  await resetDatabase();
+  await client.$disconnect();
+});
 
 const asksForReasons = () => queries.filter((query) => /reviewMessage|reviewReason/.test(query));
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma, StudentStatus } from "@prisma/client";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { submitExistingStudentForm } from "@/lib/existing-student";
 import {
   cancelExistingFormByToken,
@@ -54,6 +54,9 @@ const soon = () => new Date(at.getTime() + 60_000);
 beforeAll(async () => {
   await ensurePrivateBucket();
 });
+
+// An open term left behind would change what the browser tests see.
+afterAll(resetDatabase);
 
 beforeEach(async () => {
   await resetDatabase();

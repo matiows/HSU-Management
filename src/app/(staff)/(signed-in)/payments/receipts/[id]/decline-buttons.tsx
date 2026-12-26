@@ -1,12 +1,13 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { useShowMessage } from "@/components/action-messages";
 import { Dialog, Field, FieldErrorText, fieldErrorProps } from "@/components/form-parts";
 import { buttonClass, textareaClass } from "@/components/styles";
 import { OWN_WORDS, OWN_WORDS_MAX, parseDeclineReason } from "@/lib/decline-rules";
 import type { ReasonOption } from "@/lib/staff-message-texts";
-import { declineReceiptAction, type ReviewThen } from "../../actions";
+import { declineReceiptAction, type ReviewState, type ReviewThen } from "../../actions";
 import { ReviewCountdown, useReceiptGate } from "./receipt-gate";
 
 const LABELS: Record<ReviewThen, string> = { stay: "Decline", next: "Decline & next" };
@@ -46,7 +47,13 @@ export function DeclineButtons({
     const parsed = parseDeclineReason({ reason, ownWords });
     if (!parsed.ok) return setError(parsed.error);
     startTransition(async () => {
-      const result = await declineReceiptAction(receiptId, { amountDue, reason, ownWords, then });
+      let result: ReviewState;
+      try {
+        result = await declineReceiptAction(receiptId, { amountDue, reason, ownWords, then });
+      } catch (failure) {
+        unstable_rethrow(failure); // going on to the next receipt arrives here too, as a redirect
+        return setError("Nothing was saved. Check your connection and try again.");
+      }
       dialog.current?.close();
       show("receipt", result);
     });
