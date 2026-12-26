@@ -1198,9 +1198,11 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   The reason staff wrote isn't in it.
 - **Finished but never paid:** stays in "Not paid" until they pay, marked as finished.
   They can't be cancelled, because that would erase the result.
-- **Wrong course or term:** staff can change it on the student's page (ticket 08). The
-  receipt and payment stay. Not once the course has a pass or fail; with a warning when the
-  student is enrolled on HSU.
+- **Wrong course or term:** all staff, Teachers too, can change it on the student's page
+  (ticket 08), to any course of a term that isn't over, also when its registration has
+  closed. The receipt and payment stay. Not once the course has a pass or fail. The
+  "Enrolled on HSU" tick is removed, with a reminder to take them out of the old course
+  there. Staff get no message to send; they tell the student themselves.
 - **Fake or test registrations:** staff cancel them like any other. An Admin or
   Super Admin can tick "Also delete this student" in the same popup, offered only
   for someone from the New form with no other course and no approved payment.
