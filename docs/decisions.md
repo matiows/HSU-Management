@@ -1177,5 +1177,9 @@ Adds to **Payment** above.
   payment isn't caught. (Receipts uploaded since 26 Dec 2026, before this is
   built, need their fingerprint worked out afterwards.)
 
-Still to ask: what the review page shows and in what order; the Amharic message
-texts.
+- **Payment review page:** opens on a list, oldest first, with three tabs: To
+  review, Not paid, Reviewed. A row shows the student, term, course and how long
+  it has waited. Opening one shows the receipt large beside the amount due and
+  earlier receipts, with Approve, Approve & next, Decline and Decline & next.
+
+Still to ask: the Amharic message texts.
