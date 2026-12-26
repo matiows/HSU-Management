@@ -14,6 +14,7 @@ import type { Result } from "@/lib/result";
 import { ensurePrivateBucket } from "@/lib/storage";
 import { recordStudentMessage } from "@/lib/student-messages";
 import { getStudentPage, listDirectory, listStudentChangeHistory, resolveResultConflict, resolveScholarshipClaim, saveStudentResults, setRegistrationResult, setStudentStatus } from "@/lib/students";
+import { undoApproval, undoOffer } from "@/lib/undo-approval";
 import { createStaff, db, resetDatabase } from "./helpers";
 import { addHistory, createCatalog, createStudent, createTermWith, objectExists, receipt, type Courses } from "./existing-helpers";
 import {
@@ -432,13 +433,15 @@ describe("“Also delete this student”", () => {
     expect(await db.auditEntry.count({ where: { action: "student.staffDelete" } })).toBe(0);
   });
 
-  /** Approved, then undone as ticket 06 will: only the audit history still knows. */
+  /** Approved, then undone: only the audit history still knows. */
   async function approvedOnce({ registrationId, paymentToken }: Made & { paymentToken?: string }) {
     await sendReceipt(paymentToken ?? (await load(registrationId))!.paymentToken!);
     const waiting = (await load(registrationId))!.payments.find((payment) => payment.status === "PENDING")!;
-    expect((await approveReceipt((await createStaff("ADMIN")).id, waiting.id, 1700)).ok).toBe(true);
-    await db.paymentSubmission.update({ where: { id: waiting.id }, data: { status: "PENDING" } });
-    await db.registration.update({ where: { id: registrationId }, data: { paymentStatus: "PENDING_REVIEW" } });
+    const admin = await createStaff("ADMIN");
+    expect((await approveReceipt(admin.id, waiting.id, 1700)).ok).toBe(true);
+    const { approvedAt, status } = (await undoOffer(admin.id, waiting.id))!;
+    const seen = { approvedAt, from: status.from, to: status.to };
+    expect((await undoApproval(admin.id, waiting.id, { reason: "Wrong student.", seen })).ok).toBe(true);
     await decline(registrationId);
   }
 
