@@ -1335,6 +1335,28 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 - **"New to HSU"** goes for somebody who was marked as enrolled, was cancelled, and registers
   again: they have an account there by then.
 
+**Set while building ticket 06** (26 Dec 2026, for the owner to confirm)
+
+- **When the student's status stays** after "Undo approval": staff changed it since the approval,
+  also when it ended on Active again; another payment of the same student was approved since and
+  still is; or the site doesn't know the status from before. The popup says which one it is.
+  Otherwise it goes back.
+- **Two paid courses, both undone:** newest first, the student is as before both. Oldest first,
+  they stay Active with nothing paid (Active is what they were before the second approval), and
+  staff set the status by hand.
+- **What the popup said is what happens.** If the status was changed since the page was opened,
+  nothing is undone and staff read how it is now. The same when the receipt was undone and
+  approved again meanwhile.
+- **Allowed with a pass or fail**, and for a student who is marked as enrolled on HSU: the result
+  and the mark both stay, and the popup doesn't mention them.
+- **Not possible** once a newer receipt came in or a scholarship covers the course.
+- **The reason** can be 500 characters long, and Teachers can read it too, as for cancelling. The
+  change history shows it; it doesn't say what happened to the status.
+- **A PDF has to be opened again** before the next decision. A picture is still on the page, so its
+  buttons work at once.
+- **Told of a decline, then that the payment is confirmed:** after an undo the page no longer says
+  that they were told of the decline.
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026)
 
 1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·

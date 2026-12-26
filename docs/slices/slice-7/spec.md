@@ -95,4 +95,4 @@ release, open one real receipt on the live site: production Storage was never ch
 Approved by the owner 26 Dec 2026, with the choices above and the new student
 sentences in tickets 01, 02 and 03. Ticket 01 done and reviewed
 ([PR #19](https://github.com/matiows/HSU-Management/pull/19), open until the slice
-is finished), and tickets 02 to 05 too. Ticket 06 is next.
+is finished), and tickets 02 to 05 too. Ticket 06 is done, not reviewed yet.
