@@ -87,7 +87,8 @@ message texts), **Payment**, and the two "Status after pay" rules near the top.
 at the end when the owner says so (owner, 26 Dec 2026: the whole slice first; no
 receipt had come in yet). Until then the live site is checked for new
 registrations after each ticket; ticket 01 can be released early if receipts come
-in. Every migration only adds, and goes to production as its ticket passes.
+in. Every migration only adds, and goes to production as its ticket passes. After the
+release, open one real receipt on the live site: production Storage was never checked.
 
 ## Status
 

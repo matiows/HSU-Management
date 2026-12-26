@@ -193,6 +193,9 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   failed → retake or continue to next;
   result not set → same course again or next. Earlier failed courses never
   passed since can also be retaken. Shown as course cards (Slice 6).
+- Being in a course means the earlier ones were passed (owner, 26 Dec 2026), also for
+  a student who isn't active. Used when adding course history from HSU's class lists;
+  the terms are the ones right before.
 - Existing students have an "I already have a scholarship from St. Philip
   College" checkbox (New students don't see it; originally "I have
   sponsorship": the college itself is the sponsor). Ticking it with no active

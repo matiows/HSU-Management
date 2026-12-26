@@ -29,6 +29,28 @@ features or tickets**. Everything a new chat needs lives in the repo.
 If a chat gets long (roughly 100K tokens, or it starts making odd mistakes),
 stop, write what's left into the ticket file, and start a new chat.
 
+## A whole slice with one worker per ticket (owner, 26 Dec 2026)
+
+Used for Slice 7. The owner's chat doesn't build; it plans, reviews and reports.
+
+- **One worker (agent) per ticket**, started fresh, only when the owner said yes. The
+  next one starts after the last passed the review. All on one slice branch.
+- **The brief** names the ticket, what to read first, the points that are easy to get
+  wrong, and the rules: tests first, local database only, no push, no merge, no other
+  branch, no real student data, don't decide product behaviour (list it as "For the
+  owner"), and what to report back.
+- **The review** isn't the worker's word: read all the code, run every check again, use
+  the feature yourself, look at the pages at 360, 768, 1024 and 1280px, and fix what is
+  wrong with a test first.
+- **After it passes:** migration to production, ticket and plan status, scan for student
+  data, push, wait for GitHub's tests, look for new registrations on the live site, tell
+  the owner, list choices to confirm.
+- **Nothing is merged** until the owner says so.
+- While a worker builds, the chat works in a second git worktree with its own local
+  database (`docs/setup.md`), never in the worker's folder.
+- Still one chat per ticket: start a new one after each review. A chat that started a
+  worker stays open until that worker is done.
+
 ## Prompts to paste into a new chat
 
 **Start of any chat**

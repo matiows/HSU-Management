@@ -111,6 +111,15 @@ Local Supabase: API `http://127.0.0.1:54321`, database port `54322`,
 dashboard (Studio) `http://127.0.0.1:54323`. `supabase status -o env` prints
 the local keys.
 
+### A second local database
+
+To test something while another chat or agent uses the main local database, make a
+second git worktree with its own copy of `node_modules` and its own `.env`, in which
+`DATABASE_URL` and `DIRECT_URL` end in another database name. `npx prisma migrate
+deploy` creates it. Run the site on another port than 3210. Two things then fail and
+aren't real: `tests/db/staff-accounts.test.ts` (no sign-in tables there), and the payment
+link tests that expect port 3210. Drop the database and the worktree afterwards.
+
 ### Sample students (optional)
 
 `npx tsx scripts/seed-local-half-students.ts` **replaces all local students**
