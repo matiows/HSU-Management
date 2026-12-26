@@ -319,7 +319,7 @@ describe("declineReceipt", () => {
     await db.registration.update({ where: { id: made.registrationId }, data: { feeAmount: 1000, amountDue: 1000 } });
     expect(await declineReceipt(admin.id, made.receiptId, 1700, { reason: "lessThanFee", ownWords: "" })).toEqual({
       ok: false,
-      error: "The student changed this registration: the amount due is now 1,000 birr. Check the receipt again.",
+      error: "This registration changed: the amount due is now 1,000 birr. Check the receipt again.",
     });
     expect(await load(made.registrationId)).toMatchObject({ paymentStatus: "PENDING_REVIEW", payments: [{ status: "PENDING" }] });
   });

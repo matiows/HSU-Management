@@ -80,6 +80,8 @@ const BAD_STATUS = "Choose a valid student status.";
 const BAD_RESULT = "Choose Not set, Passed or Failed.";
 const NO_RESULT_CHANGES = "Change at least one result first.";
 const RESULT_ROW_GONE = "One of these course history rows no longer exists. Nothing was saved. Reload the page and try again.";
+const movedNow = ({ term, termCourse }: { term: { label: string }; termCourse: { course: { nameEn: string } } }) =>
+  `This registration changed: it is for ${termCourse.course.nameEn}, ${term.label} now. Nothing was saved. Check it again.`;
 const TERM_NOT_FOUND = "That term was not found.";
 const COURSE_NOT_FOUND = "That course was not found.";
 const BATCH_NEEDS_FILTERS = "Choose both a course and a term before batch-setting results.";
@@ -264,6 +266,8 @@ export type StudentConflictFlag = {
 
 export type StudentHistoryRow = {
   id: string;
+  /** Goes back with a result: it is for the course in this term, and staff may change that meanwhile. */
+  termCourseId: string;
   termLabel: string;
   courseNameEn: string;
   courseCode: string;
@@ -442,11 +446,15 @@ async function setResultIn(
   );
 }
 
-/** Teacher+ set pass/fail on one registration; raises or clears conflict flags. */
+/**
+ * Teacher+ set pass/fail on one registration; raises or clears conflict flags. `termCourseSeen`: the
+ * course in a term the result is about; staff may change the registration at the same moment.
+ */
 export async function setRegistrationResult(
   actorId: string,
   registrationId: string,
   result: CourseResult | string,
+  termCourseSeen?: string,
 ): Promise<Result<{ registrationId: string; studentId: string }>> {
   const actor = await resultsStatusActor(actorId);
   if (!actor.ok) return actor;
@@ -458,17 +466,20 @@ export async function setRegistrationResult(
   return db.$transaction(async (tx) => {
     await lockStudentRegistrations(tx, found.studentId);
     const registration = await tx.registration.findUnique({ where: { id: registrationId }, include: { term: true } });
-    if (!registration) return fail(REGISTRATION_NOT_FOUND);
+    if (!registration || (termCourseSeen ?? registration.termCourseId) !== registration.termCourseId) return fail(REGISTRATION_NOT_FOUND);
     await setResultIn(tx, actor.value.id, registration, result);
     return ok({ registrationId, studentId: registration.studentId });
   });
 }
 
-/** Teacher+ save several results of one student together: all of them, or none. */
+/**
+ * Teacher+ save several results of one student together: all of them, or none. `termCourseId`: the
+ * course in a term that staff had in front of them.
+ */
 export async function saveStudentResults(
   actorId: string,
   studentId: string,
-  changes: { registrationId: string; result: CourseResult | string }[],
+  changes: { registrationId: string; result: CourseResult | string; termCourseId?: string }[],
 ): Promise<Result<{ saved: number }>> {
   const actor = await resultsStatusActor(actorId);
   if (!actor.ok) return actor;
@@ -484,9 +495,12 @@ export async function saveStudentResults(
     await lockStudentRegistrations(tx, studentId);
     const registrations = await tx.registration.findMany({
       where: { id: { in: [...wanted.keys()] }, studentId },
-      include: { term: true },
+      include: { term: true, termCourse: { include: { course: true } } },
     });
     if (registrations.length !== wanted.size) return fail(RESULT_ROW_GONE);
+    const seen = new Map(changes.map(({ registrationId, termCourseId }) => [registrationId, termCourseId]));
+    const moved = registrations.find(({ id, termCourseId }) => (seen.get(id) ?? termCourseId) !== termCourseId);
+    if (moved) return fail(movedNow(moved));
     for (const registration of registrations) {
       await setResultIn(tx, actor.value.id, registration, wanted.get(registration.id)!);
     }
@@ -516,15 +530,15 @@ export async function batchSetRegistrationResults(
         termId: input.termId,
         termCourse: { courseId: input.courseId },
       },
-      select: { id: true },
+      select: { id: true, termCourseId: true },
     });
     if (!registration) {
       skipped += 1;
       continue;
     }
-    const result = await setRegistrationResult(actor.value.id, registration.id, input.result);
+    const result = await setRegistrationResult(actor.value.id, registration.id, input.result, registration.termCourseId);
     if (result.ok) updated += 1;
-    // Cancelled since it was read: like somebody who isn't in the course.
+    // Cancelled or changed since it was read: like somebody who isn't in the course.
     else if (result.error === REGISTRATION_NOT_FOUND) skipped += 1;
     else return result;
   }
@@ -668,6 +682,7 @@ export async function getStudentPage(id: string, { withDelete = false } = {}): P
 
   const history = registrations.map((reg) => ({
     id: reg.id,
+    termCourseId: reg.termCourseId,
     termLabel: reg.term.label,
     courseNameEn: reg.termCourse.course.nameEn,
     courseCode: reg.termCourse.course.code,

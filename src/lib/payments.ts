@@ -4,7 +4,7 @@ import { auditedChangeIn } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
 import { parseDeclineReason, type DeclineInput, type StoredReason } from "@/lib/decline-rules";
 import { ensurePaymentToken } from "@/lib/payment-link";
-import { alreadyReviewedText, canGoBackToReview, statusOncePaid, type Review } from "@/lib/payment-rules";
+import { alreadyReviewedText, birr, canGoBackToReview, statusOncePaid, type Review } from "@/lib/payment-rules";
 import { choseWithNothingOnFile, sameFileBefore } from "@/lib/receipt-warnings";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
@@ -178,6 +178,7 @@ export async function getReceipt(receiptId: string) {
             choice: true,
             createdAt: true,
             amountDue: true,
+            termCourseId: true,
             paymentStatus: true,
             student: {
               select: { ...studentNameParts, id: true, phone: true, email: true, source: true, _count: { select: { registrations: true } } },
@@ -232,6 +233,8 @@ export async function getReceipt(receiptId: string) {
     isPdf: receipt.receiptFile.mimeType === "application/pdf",
     student: { id, name: studentName, phone, email },
     amountDue: registration.amountDue,
+    /** Goes back with a review (`termCourseSeen`). */
+    termCourseId: registration.termCourseId,
     bank: receipt.bankAccount,
     earlier: registration.payments
       .filter((payment) => payment.createdAt < receipt.createdAt)
@@ -266,31 +269,44 @@ export async function receiptOwner(receiptId: string) {
   return receipt && { registrationId: receipt.registrationId, studentId: receipt.registration.studentId };
 }
 
-/** A waiting receipt, as long as the amount due is the one the reviewer compared it with. */
-const stillWaiting = (receiptId: string, amountSeen: number) =>
-  ({ id: receiptId, status: "PENDING", registration: { amountDue: amountSeen } }) satisfies Prisma.PaymentSubmissionWhereInput;
+/** A waiting receipt, as long as the amount due and the course are the ones the reviewer compared it with. */
+const stillWaiting = (receiptId: string, amountSeen: number, termCourseSeen: string | undefined) =>
+  ({
+    id: receiptId,
+    status: "PENDING",
+    registration: { amountDue: amountSeen, termCourseId: termCourseSeen },
+  }) satisfies Prisma.PaymentSubmissionWhereInput;
 
-/** Why a review changed nothing: somebody was first, the amount changed, or the receipt is gone. */
-async function whyNotReviewed(tx: Prisma.TransactionClient, receiptId: string, amountDue: number): Promise<string> {
-  const review = await tx.paymentSubmission.findUnique({ where: { id: receiptId }, select: reviewSelect });
+/**
+ * Why a review changed nothing: somebody was first, the student or staff changed the registration, or the
+ * receipt is gone.
+ */
+async function whyNotReviewed(tx: Prisma.TransactionClient, receiptId: string, amountSeen: number): Promise<string> {
+  const review = await tx.paymentSubmission.findUnique({
+    where: { id: receiptId },
+    select: { ...reviewSelect, registration: { select: { amountDue: true, ...rowSelect.registration.select } } },
+  });
   if (!review) return REGISTRATION_CANCELLED;
-  return review.status === "PENDING" ? amountChanged(amountDue) : alreadyReviewedText(review);
+  if (review.status !== "PENDING") return alreadyReviewedText(review);
+  const { amountDue, term, termCourse } = review.registration;
+  const what =
+    amountDue !== amountSeen ? `the amount due is now ${birr(amountDue)}` : `it is for ${termCourse.course.nameEn}, ${term.label} now`;
+  return `This registration changed: ${what}. Check the receipt again.`;
 }
-
-const amountChanged = (amountDue: number) =>
-  `The student changed this registration: the amount due is now ${amountDue.toLocaleString("en-US")} birr. Check the receipt again.`;
 
 /**
  * Assistant, Admin or Super Admin approves a waiting receipt: the registration is paid (which ends
  * the student's edit link) and the student becomes Active, unless Graduated. All of it or nothing,
  * with one history entry, and only once however many people approve at the same moment.
- * `amountSeen` is the amount due the reviewer compared the receipt with.
+ * `amountSeen` is the amount due the reviewer compared the receipt with, and `termCourseSeen` the course
+ * in a term they had in front of them.
  */
 export async function approveReceipt(
   actorId: string,
   receiptId: string,
   amountSeen: number,
   now = new Date(),
+  termCourseSeen?: string,
 ): Promise<Result<{ studentId: string }>> {
   const actor = await paymentsActor(actorId);
   if (!actor.ok) return actor;
@@ -304,10 +320,10 @@ export async function approveReceipt(
     const statusBefore = await lockStudentStatus(tx, studentId);
 
     const { count } = await tx.paymentSubmission.updateMany({
-      where: stillWaiting(receiptId, amountSeen),
+      where: stillWaiting(receiptId, amountSeen, termCourseSeen),
       data: { status: "APPROVED", reviewedById: actor.value.id, reviewedAt: now, statusBeforeApproval: statusBefore },
     });
-    if (count === 0) return fail(await whyNotReviewed(tx, receiptId, registration.amountDue));
+    if (count === 0) return fail(await whyNotReviewed(tx, receiptId, amountSeen));
 
     const studentStatus = statusOncePaid(statusBefore);
     await auditedChangeIn(
@@ -352,6 +368,7 @@ export async function declineReceipt(
   amountSeen: number,
   input: DeclineInput,
   now = new Date(),
+  termCourseSeen?: string,
 ): Promise<Result<{ studentId: string }>> {
   const actor = await paymentsActor(actorId);
   if (!actor.ok) return actor;
@@ -365,10 +382,10 @@ export async function declineReceipt(
     const registration = await lockRegistration(tx, registrationId);
     if (!registration) return fail(REGISTRATION_CANCELLED);
     const { count } = await tx.paymentSubmission.updateMany({
-      where: stillWaiting(receiptId, amountSeen),
+      where: stillWaiting(receiptId, amountSeen, termCourseSeen),
       data: { status: "DECLINED", reviewedById: actor.value.id, reviewedAt: now, ...reason.value },
     });
-    if (count === 0) return fail(await whyNotReviewed(tx, receiptId, registration.amountDue));
+    if (count === 0) return fail(await whyNotReviewed(tx, receiptId, amountSeen));
 
     await auditedChangeIn(
       tx,

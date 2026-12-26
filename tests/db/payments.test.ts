@@ -330,7 +330,7 @@ describe("approveReceipt", () => {
     await db.registration.update({ where: { id: registration.id }, data: { feeAmount: 2000, amountDue: 2000 } });
     expect(await approveReceipt(admin.id, payment.id, 1700)).toEqual({
       ok: false,
-      error: "The student changed this registration: the amount due is now 2,000 birr. Check the receipt again.",
+      error: "This registration changed: the amount due is now 2,000 birr. Check the receipt again.",
     });
     expect(await approvals()).toHaveLength(0);
     expect((await approveReceipt(admin.id, payment.id, 2000)).ok).toBe(true);

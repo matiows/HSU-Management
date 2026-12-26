@@ -33,16 +33,16 @@ export function newEditToken(): string {
 }
 
 /** What decides about a registration, read under its lock. */
-export type LockedRegistration = { paymentStatus: PaymentStatus; amountDue: number; enrolledOnHsuAt: Date | null };
+export type LockedRegistration = { paymentStatus: PaymentStatus; amountDue: number; enrolledOnHsuAt: Date | null; termCourseId: string };
 
 /**
- * Locks a registration until the transaction ends and reads its payment and HSU mark as they are now;
- * null when the registration is gone. Approving, marking, editing and cancelling all take this lock
+ * Locks a registration until the transaction ends and reads its payment, HSU mark and course as they are
+ * now; null when the registration is gone. Approving, marking, editing and cancelling all take this lock
  * before they write, so one that started from an older copy can't undo the other.
  */
 export async function lockRegistration(tx: Prisma.TransactionClient, registrationId: string): Promise<LockedRegistration | null> {
   const [locked] = await tx.$queryRaw<LockedRegistration[]>`
-    SELECT "paymentStatus"::text, "amountDue", "enrolledOnHsuAt" FROM "Registration" WHERE "id" = ${registrationId} FOR UPDATE`;
+    SELECT "paymentStatus"::text, "amountDue", "enrolledOnHsuAt", "termCourseId" FROM "Registration" WHERE "id" = ${registrationId} FOR UPDATE`;
   return locked ?? null;
 }
 
@@ -67,16 +67,20 @@ export async function lockRegistrations(tx: Prisma.TransactionClient, registrati
 /**
  * First step of a student's edit or cancel, inside its transaction: locks the registration and says
  * whether the edit link still works. `ended`: since the page was read, staff approved the receipt or
- * marked the student as enrolled on HSU. `gone`: it was cancelled since.
+ * marked the student as enrolled on HSU. `moved`: staff changed its course or term, so it isn't what
+ * the student was looking at (`seenTermCourseId`, or else the copy that was read). `gone`: it was
+ * cancelled since.
  */
 export async function lockForStudent(
   tx: Prisma.TransactionClient,
-  registration: EditTokenRegistration & { id: string },
+  registration: EditTokenRegistration & { id: string; termCourseId: string },
   now: Date,
-): Promise<"editable" | "ended" | "gone"> {
+  seenTermCourseId = registration.termCourseId,
+): Promise<"editable" | "ended" | "moved" | "gone"> {
   const locked = await lockRegistration(tx, registration.id);
   if (!locked) return "gone";
-  return isEditTokenActive({ ...registration, ...locked }, now) ? "editable" : "ended";
+  if (!isEditTokenActive({ ...registration, ...locked }, now)) return "ended";
+  return [registration.termCourseId, seenTermCourseId].every((seen) => seen === locked.termCourseId) ? "editable" : "moved";
 }
 
 /**
@@ -176,6 +180,24 @@ export async function createScholarshipRows(
     data: { applicationId: application.id, courseId: input.courseId },
   });
   return application;
+}
+
+/**
+ * What follows a registration to another course or term, whoever changes it: a receipt that waits is
+ * compared with the new amount (its file keeps its path and name), and an application that waits is for
+ * the new course.
+ */
+export async function moveRegistrationRows(
+  tx: Prisma.TransactionClient,
+  input: { registrationId: string; fromCourseId: string; toCourseId: string; amountDue: number },
+) {
+  const { registrationId, fromCourseId, toCourseId, amountDue } = input;
+  await tx.paymentSubmission.updateMany({ where: { registrationId, status: "PENDING" }, data: { amountExpected: amountDue } });
+  if (toCourseId === fromCourseId) return;
+  await tx.scholarshipApplicationCourse.updateMany({
+    where: { application: { registrationId, status: "PENDING" }, courseId: fromCourseId },
+    data: { courseId: toCourseId },
+  });
 }
 
 /**
