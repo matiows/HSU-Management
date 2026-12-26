@@ -3,7 +3,7 @@ import { buttonClass } from "@/components/styles";
 import { DoneNotice } from "@/components/done-notice";
 import { NoAccess } from "@/components/no-access";
 import { StaffLink } from "@/components/staff-link";
-import { formatDay, windowState } from "@/lib/catalog-rules";
+import { formatDay } from "@/lib/catalog-rules";
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
 import { listTerms } from "@/lib/terms";
@@ -72,7 +72,7 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
                 <span className="tabular hidden text-right md:block">{term.termCourses.length}</span>
                 <span className="tabular hidden text-right md:block">{term._count.registrations}</span>
                 <span className="pt-0.5 md:pt-0">
-                  <TermStatus state={windowState(term, now)} wrap />
+                  <TermStatus term={term} now={now} />
                 </span>
                 <ChevronRight aria-hidden className="hidden size-3.5 text-faint group-hover:text-brand md:block" />
               </StaffLink>

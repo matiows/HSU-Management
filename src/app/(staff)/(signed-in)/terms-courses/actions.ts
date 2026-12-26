@@ -130,13 +130,17 @@ export async function closeNowAction(termId: string): Promise<FormState> {
 export async function scheduleAction(termId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireAdmin();
   if (!actor) return { error: NO_ACCESS };
-  const time = (prefix: "opens" | "closes") => ({
+  const time = (prefix: string) => ({
     date: text(formData, `${prefix}Date`),
     hour: text(formData, `${prefix}Hour`),
     minute: text(formData, `${prefix}Minute`),
     period: text(formData, `${prefix}Period`),
   });
-  const input: WindowInput = { opens: time("opens"), closes: time("closes") };
+  const input: WindowInput = {
+    automatic: formData.get("automatic") === "1",
+    opens: { new: time("newOpens"), existing: time("existingOpens") },
+    closes: time("closes"),
+  };
   const result = await setTermWindow(actor.id, termId, input, formData.get("confirmed") === "1");
   if (!result.ok) return { error: result.error, window: input };
   if (!result.value.saved) return { overlaps: result.value.overlaps, window: input };

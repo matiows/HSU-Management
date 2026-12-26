@@ -197,7 +197,7 @@ export function existingRegistrationBlock(
   if (isFinishedProgram(input)) return { state: "FINISHED" };
 
   const open = input.terms.filter(
-    (t) => t.courseIds.length > 0 && windowState(t, input.now).state === "open",
+    (t) => t.courseIds.length > 0 && windowState(t, "existing", input.now).state === "open",
   );
   if (open.length === 0) return { state: "NO_OPEN_TERM" };
 

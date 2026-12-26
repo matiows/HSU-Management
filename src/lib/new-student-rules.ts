@@ -45,7 +45,7 @@ export function findStarterCourse<T extends CatalogCourseRef>(courses: T[]): T |
 }
 
 /**
- * Currently open terms that include the starter course.
+ * Terms open for new students that include the starter course.
  * An empty list means New-form registration is unavailable.
  */
 export function listEligibleTerms<T extends TermEligibilityRef>(
@@ -54,7 +54,7 @@ export function listEligibleTerms<T extends TermEligibilityRef>(
   now: Date,
 ): T[] {
   return terms.filter((term) => {
-    if (windowState(term, now).state !== "open") return false;
+    if (windowState(term, "new", now).state !== "open") return false;
     return term.courseIds.includes(starterCourseId);
   });
 }

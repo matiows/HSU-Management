@@ -1,4 +1,13 @@
-import { dayInput, formatDay, parseDate, parseFee, windowState, type TermDates, type TermWindow } from "@/lib/catalog-rules";
+import {
+  dayInput,
+  formatDay,
+  isOpen,
+  parseDate,
+  parseFee,
+  type TermDates,
+  type TermSurroundings,
+  type TermWindow,
+} from "@/lib/catalog-rules";
 import { MONTH_NAMES, addisToday, addisYear, halfwayDay } from "@/lib/date-rules";
 import { fail, ok, type Result } from "@/lib/result";
 
@@ -84,15 +93,31 @@ export const termStartInfo = (term: TermStart, now: Date): TermStartInfo => ({
 
 export type TermState = "open" | "current" | "upcoming" | "past";
 
-/** Open while registration is open; otherwise by the term's dates, the first and the last day included. */
+/** Open while registration is open for either form; otherwise by the term's dates, the first and the last day included. */
 export function termState(term: TermWindow, now: Date): TermState {
-  if (windowState(term, now).state === "open") return "open";
+  if (isOpen(term, now)) return "open";
   if (!hasStarted(term, now)) return "upcoming";
   return term.endsOn < addisToday(now) ? "past" : "current";
 }
 
 /** Above 0 when `a` is the later term. */
 export const compareTerms = (a: TermStart, b: TermStart): number => a.startsOn.getTime() - b.startsOn.getTime();
+
+/**
+ * Adds what the automatic opening times depend on besides the term's own columns. Give it every
+ * term: the one just before (by start date) says when new students can start.
+ */
+export function withWindows<T extends TermDates & { termCourses: readonly unknown[] }>(terms: readonly T[]): (T & TermSurroundings)[] {
+  const newestFirst = [...terms].sort((a, b) => compareTerms(b, a));
+  return terms.map((term) => {
+    const before = newestFirst.find((other) => compareTerms(other, term) < 0);
+    return {
+      ...term,
+      previous: before ? { startsOn: before.startsOn, endsOn: before.endsOn } : null,
+      hasCourses: term.termCourses.length > 0,
+    };
+  });
+}
 
 /** Student forms: open terms, soonest start first. */
 export const soonestFirst = <T extends TermStart>(terms: readonly T[]): T[] => [...terms].sort(compareTerms);

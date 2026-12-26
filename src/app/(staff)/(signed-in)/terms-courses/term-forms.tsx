@@ -8,17 +8,20 @@ import {
   FormWarning,
   SubmitButton,
   buttonClass,
+  checkboxClass,
   useSuccessUntilChange,
 } from "@/components/form-parts";
 import { DateSelect } from "@/components/date-select";
 import { Dropdown } from "@/components/dropdown";
 import {
+  BLANK_TIME,
   HOURS,
   PERIODS,
   defaultClock,
   formatAddis,
   minuteChoices,
   type Clock,
+  type StudentForm,
   type TimeInput,
 } from "@/lib/catalog-rules";
 import { isRealDate } from "@/lib/date-rules";
@@ -98,6 +101,12 @@ function closingText({ effect, from, to }: ClosingQuestion): { title: string; bo
         body: `With these dates, registration closes on ${after} instead of ${before}. It is closed now and opens again as soon as you save.`,
         confirm: "Save and open registration",
       };
+    case "opens_early":
+      return {
+        title: "Open registration now?",
+        body: `With these dates, registration closes on ${after} instead of ${before}. It isn't open yet and opens as soon as you save.`,
+        confirm: "Save and open registration",
+      };
     case "stays_closed":
       return {
         title: "Change the closing date?",
@@ -166,23 +175,32 @@ function OverlapList({ overlaps }: { overlaps: Overlap[] }) {
   );
 }
 
-/** Open now / Close now and the scheduled opening window. */
+/** Open now / Close now for both forms, and the schedule: automatic opening, each form's own opening time, the closing time. */
 export function WindowPanel({
   termId,
-  isOpen,
+  canOpen,
+  canClose,
   hasCourses,
   latestClosing,
+  automaticTimes,
+  whyNotAutomatic,
   initial,
 }: {
   termId: string;
-  isOpen: boolean;
+  /** Both are true while the term is open for one of the forms only. */
+  canOpen: boolean;
+  canClose: boolean;
   hasCourses: boolean;
   /** The end of the halfway day, e.g. "1 Dec 2026, 11:59 PM". */
   latestClosing: string;
+  /** When each form opens by itself with the saved dates; null when it can't. */
+  automaticTimes: Record<StudentForm, string | null>;
+  whyNotAutomatic: string | null;
   initial: WindowInput;
 }) {
   const [nowState, nowAction] = useActionState<FormState, FormData>(
-    isOpen ? () => closeNowAction(termId) : openNowAction.bind(null, termId),
+    async (previous, formData) =>
+      formData.get("do") === "close" ? closeNowAction(termId) : openNowAction(termId, previous, formData),
     undefined,
   );
   // The schedule form remounts after each save and whenever the saved window changes (e.g. Open now),
@@ -195,7 +213,6 @@ export function WindowPanel({
     { state: undefined, round: 0 },
   );
   const scheduleState = schedule.state;
-  const values = scheduleState?.window ?? initial;
   const scheduleResult = useSuccessUntilChange(scheduleState);
 
   return (
@@ -210,36 +227,47 @@ export function WindowPanel({
           </FormWarning>
         )}
         <FormActions error={nowState?.error} success={nowState?.message}>
-          {isOpen ? (
-            <SubmitButton variant="secondary" pendingText="Closing…">
+          {canOpen &&
+            (hasCourses ? (
+              <SubmitButton name="do" value="open" pendingText="Opening…">
+                Open now
+              </SubmitButton>
+            ) : (
+              <button type="button" disabled className={buttonClass("primary")}>
+                Open now
+              </button>
+            ))}
+          {canClose && (
+            <SubmitButton name="do" value="close" variant="secondary" pendingText="Closing…">
               Close now
             </SubmitButton>
-          ) : hasCourses ? (
-            <SubmitButton pendingText="Opening…">Open now</SubmitButton>
-          ) : (
-            <button type="button" disabled className={buttonClass("primary")}>
-              Open now
-            </button>
           )}
         </FormActions>
-        {!isOpen && !hasCourses && <p className="text-12 text-faint">Add at least one course to open this term.</p>}
+        <p className="text-12 text-faint">
+          {canOpen && (hasCourses ? "Open now opens the term for new and existing students. " : "Add at least one course to open this term. ")}
+          {canClose && "Close now closes it for new and existing students, and it doesn't open again by itself."}
+        </p>
       </form>
 
       <form
         key={`${schedule.round}:${JSON.stringify(initial)}`}
         action={saveSchedule}
         onChange={scheduleResult.onChange}
-        className="space-y-3 border-t border-line pt-4"
+        className="space-y-4 border-t border-line pt-4"
       >
         <div>
           <h3 className="font-medium">Schedule</h3>
           <p className="text-12 text-muted">
             All times are Addis Ababa time. Registration closes on {latestClosing} at the latest, halfway through the
-            term. Leave the closing date blank to stay open until then; clear both dates to remove the schedule.
+            term. Leave the closing date blank to stay open until then.
           </p>
         </div>
-        <TimeRow label="Opens" prefix="opens" what="opening" initial={values.opens} />
-        <TimeRow label="Closes" prefix="closes" what="closing" initial={values.closes} />
+        <ScheduleFields
+          initial={scheduleState?.window ?? initial}
+          automaticTimes={automaticTimes}
+          whyNotAutomatic={whyNotAutomatic}
+          onChange={scheduleResult.onChange}
+        />
         {scheduleState?.overlaps && (
           <FormWarning title="This window overlaps another term's registration window:">
             <OverlapList overlaps={scheduleState.overlaps} />
@@ -258,25 +286,102 @@ export function WindowPanel({
   );
 }
 
+/** The automatic switch and the three times. Under each opening time: what happens while it is blank. */
+function ScheduleFields({
+  initial,
+  automaticTimes,
+  whyNotAutomatic,
+  onChange,
+}: {
+  initial: WindowInput;
+  automaticTimes: Record<StudentForm, string | null>;
+  whyNotAutomatic: string | null;
+  onChange: () => void;
+}) {
+  const [automatic, setAutomatic] = useState(initial.automatic);
+  const openingRow = (form: StudentForm, who: string) => (
+    <div role="group" aria-label={who} data-testid={`schedule-${form}`} className="space-y-1">
+      <p className="text-12 font-medium">{who}</p>
+      <TimeRow label="Opens" name={`${who} opening`} prefix={`${form}Opens`} what="opening" initial={initial.opens[form]}>
+        {({ picked, clear }) => {
+          const time = automaticTimes[form];
+          if (!automatic) return picked ? null : "Blank: opens only with Open now.";
+          if (!time) return picked ? null : `Can't open automatically: ${whyNotAutomatic}.`;
+          if (!picked) return `Automatic: ${time}. Pick a date to change it.`;
+          return (
+            <>
+              <span>Instead of the automatic time, {time}.</span>{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  clear();
+                  onChange();
+                }}
+                aria-label={`Use the automatic time for ${who.toLowerCase()}`}
+                className="font-medium text-brand underline underline-offset-2"
+              >
+                Use automatic
+              </button>
+            </>
+          );
+        }}
+      </TimeRow>
+    </div>
+  );
+
+  return (
+    <>
+      <label className="flex items-start gap-2.5">
+        <input
+          type="checkbox"
+          name="automatic"
+          value="1"
+          checked={automatic}
+          onChange={(event) => setAutomatic(event.target.checked)}
+          className={`mt-0.5 ${checkboxClass}`}
+        />
+        <span className="min-w-0">
+          <span className="font-medium">Open automatically</span>
+          <span className="block text-12 text-muted">
+            New students the day after the previous term&apos;s halfway day, existing students a week before this term
+            starts. A time picked below counts instead.
+          </span>
+        </span>
+      </label>
+      {openingRow("new", "New students")}
+      {openingRow("existing", "Existing students")}
+      <div className="space-y-1">
+        <p className="text-12 font-medium">Both</p>
+        <TimeRow label="Closes" name="Closing" prefix="closes" what="closing" initial={initial.closes} />
+      </div>
+    </>
+  );
+}
+
 /**
  * Date dropdowns plus hour / minutes / AM-PM dropdowns, on one line with the label. Where
  * there's no room for both, the time moves under the date. The time is only sent while a full
- * date is picked.
+ * date is picked. `children` is a line under the boxes that depends on what is picked.
  */
 function TimeRow({
   label,
+  name,
   prefix,
   what,
   initial,
+  children,
 }: {
   label: string;
-  prefix: "opens" | "closes";
+  /** Starts the name of every box for screen readers, e.g. "Closing" for "Closing date". */
+  name: string;
+  prefix: string;
   what: "opening" | "closing";
   initial: TimeInput;
+  children?: (row: { picked: boolean; clear: () => void }) => React.ReactNode;
 }) {
   const [time, setTime] = useState(initial);
-  const Name = what === "opening" ? "Opening" : "Closing";
   const noDate = !isRealDate(time.date);
+  const note = children?.({ picked: time.date !== "", clear: () => setTime(BLANK_TIME) });
 
   function pickDate(date: string) {
     setTime((current) =>
@@ -286,9 +391,9 @@ function TimeRow({
     );
   }
   const pick = (part: keyof Clock) => (picked: string) => setTime((current) => ({ ...current, [part]: picked }));
-  const timeBox = (part: keyof Clock, name: string, aria: string, choices: readonly string[]) => (
+  const timeBox = (part: keyof Clock, field: string, aria: string, choices: readonly string[]) => (
     <Dropdown
-      name={name}
+      name={field}
       label={aria}
       labelClassName="sr-only"
       compact
@@ -311,7 +416,7 @@ function TimeRow({
         <div className="min-w-[15rem] flex-1">
           <DateSelect
             name={`${prefix}Date`}
-            label={`${Name} date`}
+            label={`${name} date`}
             hideLabel
             years="term"
             value={time.date}
@@ -319,10 +424,11 @@ function TimeRow({
           />
         </div>
         <div data-time className="grid grid-cols-[3.25rem_3.25rem_3.5rem] gap-1.5">
-          {timeBox("hour", `${prefix}Hour`, `${Name} hour`, HOURS)}
-          {timeBox("minute", `${prefix}Minute`, `${Name} minutes`, minuteChoices(time.minute))}
-          {timeBox("period", `${prefix}Period`, `${Name} AM or PM`, PERIODS)}
+          {timeBox("hour", `${prefix}Hour`, `${name} hour`, HOURS)}
+          {timeBox("minute", `${prefix}Minute`, `${name} minutes`, minuteChoices(time.minute))}
+          {timeBox("period", `${prefix}Period`, `${name} AM or PM`, PERIODS)}
         </div>
+        {note && <p className="w-full text-12 text-muted">{note}</p>}
       </div>
     </fieldset>
   );

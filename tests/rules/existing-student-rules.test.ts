@@ -17,6 +17,7 @@ import {
   type CardRegistration,
   type ExistingTermRef,
 } from "@/lib/existing-student-rules";
+import { CLOSED } from "./window-helpers";
 
 const now = new Date("2026-11-15T12:00:00.000Z");
 const opened = new Date("2026-11-01T00:00:00.000Z");
@@ -255,11 +256,30 @@ describe("courseCardsForTerm", () => {
 
 describe("existingRegistrationBlock", () => {
   /** 1 Nov – 31 Dec 2026: registration ends on 1 Dec at the latest. */
-  const dates = { startsOn: new Date("2026-11-01"), endsOn: new Date("2026-12-31") };
+  const dates = { ...CLOSED, startsOn: new Date("2026-11-01"), endsOn: new Date("2026-12-31") };
   const openTerm = (id: string, courseIds = allCourseIds): ExistingTermRef => ({ id, ...dates, opensAt: opened, closesAt: null, courseIds });
   const closedTerm = (id: string): ExistingTermRef => ({ ...openTerm(id), closesAt: new Date("2026-11-10T00:00:00.000Z") });
   const block = (registrations: CardRegistration[], terms: ExistingTermRef[], cat = catalog, at = now) =>
     existingRegistrationBlock({ catalog: cat, registrations, terms, now: at });
+
+  it("goes by the existing students' own opening time, set or automatic", () => {
+    const spring3 = {
+      ...CLOSED,
+      startsOn: new Date("2027-03-01"),
+      endsOn: new Date("2027-04-25"),
+      previous: { startsOn: new Date("2027-01-04"), endsOn: new Date("2027-02-28") },
+      courseIds: allCourseIds,
+    };
+    const terms: ExistingTermRef[] = [
+      { ...spring3, id: "automatic", opensAutomatically: true },
+      { ...spring3, id: "existing-only", existingOpensAt: new Date("2027-02-10T06:00:00Z") },
+      { ...spring3, id: "new-only", newOpensAt: new Date("2027-02-10T06:00:00Z") },
+    ];
+    const on = (moment: string) => block([], terms, catalog, new Date(moment));
+    expect(on("2027-02-05T09:00:00Z")).toEqual({ state: "NO_OPEN_TERM" }); // new students only
+    expect(on("2027-02-21T20:59:59Z")).toEqual({ state: "OK", termIds: ["existing-only"] });
+    expect(on("2027-02-21T21:00:00Z")).toEqual({ state: "OK", termIds: ["automatic", "existing-only"] });
+  });
 
   it("is FINISHED when the last course is passed and nothing is left to retake", () => {
     expect(block([reg("c3", "PASSED", "2026-01-01")], [openTerm("open")])).toEqual({ state: "FINISHED" });

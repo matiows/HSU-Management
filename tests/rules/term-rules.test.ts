@@ -17,6 +17,7 @@ import {
   type SavedTerm,
   type TermRowInput,
 } from "@/lib/term-rules";
+import { CLOSED } from "./window-helpers";
 
 const DEC_26 = new Date("2026-12-26T09:00:00Z");
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -241,6 +242,7 @@ describe("checking the terms on the page", () => {
 describe("which term is open, current, upcoming or past", () => {
   /** Registration is closed unless `opensAt` is given. */
   const term = (startsOn: string, endsOn: string, opensAt?: string, closesAt?: string) => ({
+    ...CLOSED,
     startsOn: day(startsOn),
     endsOn: day(endsOn),
     opensAt: opensAt ? new Date(opensAt) : null,
@@ -291,6 +293,7 @@ describe("which term is open, current, upcoming or past", () => {
 describe("the order of terms in each list", () => {
   const OPEN = "2026-12-01T00:00:00Z";
   const listed = (name: string, startsOn: string, endsOn: string, opensAt?: string) => ({
+    ...CLOSED,
     name,
     startsOn: day(startsOn),
     endsOn: day(endsOn),

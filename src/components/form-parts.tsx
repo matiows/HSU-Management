@@ -92,17 +92,23 @@ export function SubmitButton({
   variant = "primary",
   size = "md",
   className = "",
+  name,
+  value,
 }: {
   children: React.ReactNode;
   pendingText?: string;
   variant?: Variant;
   size?: Size;
   className?: string;
+  /** Sent with the form, for a form with several buttons; only the clicked one shows `pendingText`. */
+  name?: string;
+  value?: string;
 }) {
-  const { pending } = useFormStatus();
+  const { pending, data } = useFormStatus();
+  const clicked = pending && (!name || data.get(name) === value);
   return (
-    <button type="submit" disabled={pending} className={buttonClass(variant, className, size)}>
-      {pending && pendingText ? pendingText : children}
+    <button type="submit" name={name} value={value} disabled={pending} className={buttonClass(variant, className, size)}>
+      {clicked && pendingText ? pendingText : children}
     </button>
   );
 }
