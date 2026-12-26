@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { seedLocalStudents, SCENARIO_CYCLE } from "../../scripts/local-student-seed";
-import { db } from "./helpers";
+import { createStaff, db, resetDatabase } from "./helpers";
 import { courseCardsForTerm, existingRegistrationBlock } from "@/lib/existing-student-rules";
+
+// Whatever ran before may have left courses in the positions the sample needs.
+beforeAll(async () => {
+  await resetDatabase();
+  await createStaff("ADMIN");
+});
 
 describe("local student scenarios", () => {
   it("replaces students twice, preserves staff and creates consistent linked examples", async () => {
