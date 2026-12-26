@@ -43,5 +43,4 @@ instead of a filter in the Student directory)
 - Role check like results (`resultsStatusActor`); the edit link rule is
   `isEditTokenActive`, used by both forms.
 - Copy the batch list (`batch-results.tsx`) and the tabs of Payment review.
-- Message texts: `docs/decisions.md`, message 5. The part for new students waits for the
-  owner's approval.
+- Message texts: `docs/decisions.md`, message 5, both versions approved.

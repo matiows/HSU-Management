@@ -1184,6 +1184,13 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   warning: "This student is enrolled on HSU. Remove them there too." Refused
   only when the course already has a pass or fail, because cancelling would
   erase that result.
+- **Telling a cancelled student:** after cancelling, staff get a ready message (message 6).
+  The reason staff wrote isn't in it.
+- **Finished but never paid:** stays in "Not paid" until they pay, marked as finished.
+  They can't be cancelled, because that would erase the result.
+- **Wrong course or term:** staff can change it on the student's page (ticket 08). The
+  receipt and payment stay. Not once the course has a pass or fail; with a warning when the
+  student is enrolled on HSU.
 - **Fake or test registrations:** staff cancel them like any other. An Admin or
   Super Admin can tick "Also delete this student" in the same popup, offered only
   for someone from the New form with no other course and no approved payment.
@@ -1274,8 +1281,14 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
    https://learn.holysophia.net" · "Hello {name}, you're enrolled in {course} ({term}) on
    HSU. The course starts on {date}. Sign in here to find it:
    https://learn.holysophia.net" (Without the date sentence once the term has started.)
-   For students new to HSU it also says that HSU emails them their username and a link to
-   create a password, so they should check their email (owner; wording to be approved).
+   For students new to HSU (approved by the owner, 26 Dec 2026) this comes after the date
+   sentence, instead of the sentence before the link: "HSU username-ዎን፣ እንዲሁም password
+   የሚፈጥሩበትን ሊንክ በኢሜይል ልኮልዎታል። እባክዎ ኢሜይልዎን ይመልከቱ፣ spam ውስጥም ይፈልጉ። ከዚያ ኮርሱን ለማግኘት
+   በዚህ ሊንክ ይግቡ፦" · "HSU has emailed you your username and a link to create your password.
+   Please check your email, including the spam folder. Then sign in here to find your
+   course:"
+6. Registration cancelled by staff: text waiting for the owner's approval. Never with the
+   reason.
 
 Ready reasons for a decline (staff can also write their own):
 

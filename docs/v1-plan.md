@@ -57,7 +57,7 @@ on `127.0.0.1` / `localhost`.
   26 Dec 2026 with the owner's yes: 16 current courses without a result, and
   30 earlier ones as passed (being in a course means the earlier ones were
   passed; terms: the ones right before). The other 94 have no course on file
-  and choose their course on the Existing form (pull request 20).
+  and choose their course on the Existing form (pull request 20, live since 26 Dec 2026).
 - **Parked:** Slice 3, CSV import, until after V1 (owner's decision, 17 Dec
   2026). Results and status are entered by hand in the student directory
   (Slice 4).
@@ -111,7 +111,7 @@ on `127.0.0.1` / `localhost`.
   (approved by the owner 26 Dec 2026), branch `slice-7-payments`. The whole slice
   is built before it is merged (owner, 26 Dec 2026), in
   [PR #19](https://github.com/matiows/HSU-Management/pull/19). Tickets 01 (see
-  and approve receipts) and 02 (payment page for students) are done; tickets 03 to 07
+  and approve receipts) and 02 (payment page for students) are done; tickets 03 to 08
   follow one by one. Until the merge,
   staff can't see receipts on the live site. Production already has migrations
   `status_before_approval` and `payment_link`. Slices 7–11 stay in scope for January.
