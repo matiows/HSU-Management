@@ -22,6 +22,7 @@ import {
   type ScholarshipAnswers,
   type ScholarshipAnswersDraft,
 } from "@/lib/scholarship-rules";
+import type { TermStartInfo } from "@/lib/term-rules";
 import {
   scholarshipErrorTexts,
   useFocusFirstError,
@@ -39,9 +40,10 @@ import {
   type WizardBank,
 } from "../shared/payment-parts";
 import { clearSavedForm, useSavedForm, useSaveOnLanguageSwitch } from "../shared/saved-form";
+import { termOptions } from "../shared/term-options";
 import { checkNewFormDuplicateAction, submitNewFormAction } from "./actions";
 
-export type WizardTerm = { id: string; label: string; fee: number };
+export type WizardTerm = TermStartInfo & { id: string; label: string; fee: number };
 export type WizardCourse = { id: string; nameAm: string; nameEn: string };
 
 type BasicFields = {
@@ -436,7 +438,7 @@ function WizardSteps({
               name="termId"
               label={copy.courseStep.pickTerm}
               error={attempted && !termId ? copy.errors.term : null}
-              options={[{ value: "", label: "—" }, ...terms.map((term) => ({ value: term.id, label: term.label }))]}
+              options={[{ value: "", label: "—" }, ...termOptions(terms, copy.courseStep)]}
               value={termId}
               onChange={(id) => {
                 setTermId(id);

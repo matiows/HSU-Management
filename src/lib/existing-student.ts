@@ -32,7 +32,7 @@ import {
 } from "@/lib/scholarship-rules";
 import { takeSearch } from "@/lib/search-limit";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
-import { soonestFirst } from "@/lib/term-rules";
+import { soonestFirst, termStartInfo, type TermStartInfo } from "@/lib/term-rules";
 
 // ---------- Search ----------
 
@@ -87,7 +87,7 @@ export type ExistingCardOption = CourseNames & {
   choice: ExistingChoice;
 };
 
-export type ExistingTermOption = { id: string; label: string; fee: number; cards: ExistingCardOption[] };
+export type ExistingTermOption = TermStartInfo & { id: string; label: string; fee: number; cards: ExistingCardOption[] };
 
 export type PickedStudent = { id: string; fullName: string; email: string | null };
 
@@ -205,7 +205,7 @@ export function pickStateFromContext(
       : null,
     terms: block.termIds.map((id) => {
       const term = terms.find((t) => t.id === id)!;
-      return { id: term.id, label: term.label, fee: term.fee, cards: cardOptionsFor(context, term) };
+      return { id: term.id, label: term.label, fee: term.fee, ...termStartInfo(term, now), cards: cardOptionsFor(context, term) };
     }),
   };
 }

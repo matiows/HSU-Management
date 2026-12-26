@@ -27,7 +27,7 @@ import {
 } from "@/lib/registration-submit";
 import { parseScholarshipAnswers, type ScholarshipAnswers } from "@/lib/scholarship-rules";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
-import { soonestFirst } from "@/lib/term-rules";
+import { soonestFirst, termStartInfo, type TermStartInfo } from "@/lib/term-rules";
 
 export type { SupportContacts };
 
@@ -106,7 +106,7 @@ export async function getNewFormEligibility(now = new Date()) {
     courseIds: term.termCourses.map((tc) => tc.courseId),
   }));
   const eligible = listEligibleTerms(withCourses, starter.id, now);
-  return { starter, eligibleTerms: eligibleTermRows(eligible, starter.id) };
+  return { starter, eligibleTerms: eligibleTermRows(eligible, starter.id, now) };
 }
 
 function eligibleTermRows(
@@ -114,9 +114,11 @@ function eligibleTermRows(
     id: string;
     label: string;
     fee: number;
+    startsOn: Date;
     termCourses: Array<{ id: string; courseId: string }>;
   }>,
   starterCourseId: string,
+  now: Date,
 ) {
   return terms.map((term) => {
     const termCourse = term.termCourses.find((tc) => tc.courseId === starterCourseId);
@@ -126,6 +128,7 @@ function eligibleTermRows(
       label: term.label,
       fee: term.fee,
       starterTermCourseId: termCourse.id,
+      ...termStartInfo(term, now),
     };
   });
 }
@@ -349,7 +352,7 @@ export type ThankYouView =
       studentId: string;
       summary: NewFormSubmitSuccess["summary"];
       pathKind: ThankYouPathKind;
-      eligibleTerms: Array<{ id: string; label: string; fee: number }>;
+      eligibleTerms: Array<{ id: string; label: string; fee: number } & TermStartInfo>;
       currentTermId: string;
       contacts: SupportContacts;
       editToken: string;
@@ -405,7 +408,7 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
     summary,
     pathKind: pathKindFromRegistration(registration),
     eligibleTerms: starter
-      ? eligibleTerms.map((term) => ({ id: term.id, label: term.label, fee: term.fee }))
+      ? eligibleTerms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started }))
       : [],
     currentTermId: registration.termId,
     contacts,

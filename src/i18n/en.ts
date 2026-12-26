@@ -53,6 +53,8 @@ export const en: Messages = {
       termLabel: "Term",
       termConfirm: "You will register for this open term.",
       pickTerm: "Which open term do you want to register for?",
+      termCurrent: "Current, started {date}",
+      termUpcoming: "Upcoming, starts {date}",
       feeLabel: "Course fee",
       banksHeading: "Bank accounts",
       banksHint: "You can pay into one of the accounts below. Choosing a bank is optional.",

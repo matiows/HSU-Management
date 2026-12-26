@@ -52,6 +52,8 @@ export const am = {
       termLabel: "ተርም",
       termConfirm: "ለዚህ ክፍት ተርም ይመዘገባሉ።",
       pickTerm: "የትኛውን ተርም መመዝገብ ይፈልጋሉ?",
+      termCurrent: "በመካሄድ ላይ፣ በ{date} ተጀምሯል",
+      termUpcoming: "ቀጣይ፣ በ{date} ይጀምራል",
       feeLabel: "የኮርስ ክፍያ",
       banksHeading: "የባንክ ሂሳቦች",
       banksHint: "ወደ ከታች ከሚታዩት ሂሳቦች አንዱ መክፈል ይችላሉ። መምረጥ አይገደድም።",

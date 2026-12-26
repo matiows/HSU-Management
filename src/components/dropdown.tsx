@@ -6,11 +6,23 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { FieldErrorText } from "./form-parts";
 import { inputClass, studentInputClass } from "./styles";
 
-/** A `disabled` option shows in the list but can't be picked; say why in its label. */
-export type DropdownOption = { value: string; label: string; disabled?: boolean };
+/**
+ * A `disabled` option shows in the list but can't be picked; say why in its label. A `note` is a
+ * smaller second line, in the list and in the box once picked.
+ */
+export type DropdownOption = { value: string; label: string; note?: string; disabled?: boolean };
 
 // The staff box with less padding on the sides (padding classes can't be overridden by adding another).
 const COMPACT_BOX = inputClass.replace("px-2.5", "tabular px-2");
+
+function OptionText({ label, note }: DropdownOption) {
+  if (!note) return label;
+  return (
+    <>
+      <span className="block">{label}</span> <span className="block text-13 font-normal text-muted">{note}</span>
+    </>
+  );
+}
 
 /** Sets the input as if the person had typed it, so `onChange` runs here and on the `<form>`. */
 function enterValue(input: HTMLInputElement, value: string) {
@@ -167,7 +179,7 @@ export function Dropdown({
           data-value={current}
           className={`${student ? `${studentInputClass} py-2 sm:py-1.5` : compact ? COMPACT_BOX : inputClass} flex items-center justify-between text-left aria-[invalid=true]:border-danger data-[popup-open]:border-brand ${compact ? "gap-1" : "gap-2"}`}
         >
-          <span className={`min-w-0 ${student ? "break-words" : "truncate"} ${chosen ? "" : "text-faint"}`}>{chosen?.label ?? placeholder}</span>
+          <span className={`min-w-0 ${student ? "break-words" : "truncate"} ${chosen ? "" : "text-faint"}`}>{chosen ? <OptionText {...chosen} /> : placeholder}</span>
           {/* The icon has empty space inside it; pulling it out lines the arrow up with the padding. */}
           <ChevronDown aria-hidden className="-mr-1 size-4 shrink-0 text-muted" />
         </Select.Trigger>
@@ -193,7 +205,9 @@ export function Dropdown({
                     data-value={option.value}
                     className={`flex cursor-default select-none items-center justify-between gap-3 rounded py-1 focus-visible:-outline-offset-2 data-[disabled]:text-faint data-[highlighted]:bg-hover data-[selected]:bg-[#dfe5f1] data-[selected]:font-semibold max-md:min-h-11 ${student ? "min-h-10 px-2.5" : "min-h-8 px-2"}`}
                   >
-                    <Select.ItemText className="min-w-0 break-words">{option.label}</Select.ItemText>
+                    <Select.ItemText className="min-w-0 break-words">
+                      <OptionText {...option} />
+                    </Select.ItemText>
                     <span className="flex size-4 shrink-0 items-center">
                       <Select.ItemIndicator>
                         <Check aria-hidden className="size-4" strokeWidth={2.5} />

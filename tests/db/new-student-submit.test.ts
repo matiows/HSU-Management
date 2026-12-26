@@ -87,6 +87,12 @@ describe("getNewFormEligibility", () => {
     ];
     const { eligibleTerms } = await getNewFormEligibility(now);
     expect(eligibleTerms.map((t) => t.id)).toEqual([fall3, spring1, spring3]);
+    // For the "Current" / "Upcoming" tag.
+    expect(eligibleTerms.map(({ startsOn, started }) => [startsOn, started])).toEqual([
+      ["2026-11-01", true],
+      ["2027-01-01", false],
+      ["2027-03-01", false],
+    ]);
   });
 
   it("skips a retired first course and uses the next active one", async () => {
@@ -184,6 +190,19 @@ describe("submitNewStudentForm", () => {
       contacts: { supportTelegram: "hsu_help" },
     });
     expect(await db.student.count()).toBe(0);
+  });
+
+  it("takes registrations until the end of the term's halfway day, then refuses, though nobody closed the term", async () => {
+    const termId = await makeOpenTerm(); // 1 Nov – 31 Dec 2026: the last day is 1 Dec
+    const late = await submitNewStudentForm(basic({ termId }), new Date("2026-12-01T21:00:00Z"));
+    expect(late).toMatchObject({ ok: false, code: "UNAVAILABLE" });
+    // With another term open, the message is about the chosen term.
+    await makeOpenTerm({ label: SPRING_1 });
+    const other = await submitNewStudentForm(basic({ termId }), new Date("2026-12-01T21:00:00Z"));
+    expect(other).toMatchObject({ ok: false, code: "INELIGIBLE_TERM" });
+    expect(await db.registration.count()).toBe(0);
+
+    expect(await submitNewStudentForm(basic({ termId }), new Date("2026-12-01T20:59:30Z"))).toMatchObject({ ok: true });
   });
 
   it("rejects a term that is open but does not include the starter course", async () => {
