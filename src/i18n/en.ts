@@ -28,6 +28,7 @@ export const en: Messages = {
   newForm: {
     closed: {
       body: "Registration is not open for new students right now. If you need help, use the contacts below.",
+      opensOn: "Registration for {term} opens on {date}. If you need help, use the contacts below.",
     },
     steps: {
       basic: "Basic information",
@@ -203,6 +204,7 @@ export const en: Messages = {
     blocks: {
       finished: "You've finished all courses in the program.",
       alreadyRegistered: "You're already registered for this term ({course}).",
+      registeredAhead: "You're already registered for {term} ({course}).",
       closed: "Registration is not open right now. If you need help, use the contacts below.",
     },
   },

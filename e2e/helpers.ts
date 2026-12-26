@@ -127,11 +127,15 @@ export function currentDates() {
   return { startsOn: days(-20), endsOn: days(40) };
 }
 
-/** A term (with the given courses) straight in the database. Its dates are the months of its label unless given. */
+/**
+ * A term (with the given courses) straight in the database. Its dates are the months of its label
+ * unless given. It opens by itself only with `automatic`: then the term before it, by start date,
+ * must be this test's own, so either use a far-off year or run alone (`*.global.spec.ts`).
+ */
 export async function createTestTerm(
   label: string,
   courseIds: string[],
-  options: { opensAt?: Date; fee?: number; startsOn?: Date; endsOn?: Date } = {},
+  options: { opensAt?: Date; newOpensAt?: Date; existingOpensAt?: Date; automatic?: boolean; fee?: number; startsOn?: Date; endsOn?: Date } = {},
 ) {
   const { academicYear, season, seasonNumber, firstDay, lastDay } = readTermLabel(label);
   return db.term.create({
@@ -142,6 +146,9 @@ export async function createTestTerm(
       seasonNumber,
       fee: options.fee ?? 1600,
       opensAt: options.opensAt,
+      newOpensAt: options.newOpensAt,
+      existingOpensAt: options.existingOpensAt,
+      opensAutomatically: options.automatic ?? false,
       startsOn: options.startsOn ?? firstDay,
       endsOn: options.endsOn ?? lastDay,
       termCourses: { create: courseIds.map((courseId) => ({ courseId })) },

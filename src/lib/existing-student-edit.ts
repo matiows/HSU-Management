@@ -26,6 +26,8 @@ import {
   type SupportContacts,
 } from "@/lib/registration-submit";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
+import { registeredTermStart, type TermStartInfo } from "@/lib/term-rules";
+import { withWindow } from "@/lib/term-window";
 
 // Existing-form thank-you page, edit link and cancel (Slice 6 ticket 05).
 // Edits and cancel are audited with the actor "Existing student form".
@@ -34,24 +36,25 @@ const AUTO_RESOLVE_NOTE = "Unticked by the student on the Existing student form.
 
 async function loadByToken(token: string) {
   if (!token) return null;
-  return db.registration.findUnique({
+  const registration = await db.registration.findUnique({
     where: { editToken: token },
     include: {
       student: true,
-      term: true,
+      term: { include: { termCourses: { select: { id: true } } } },
       termCourse: { include: { course: true } },
       payments: { include: { receiptFile: true } },
       scholarshipApplications: { include: { courses: true } },
       flags: true,
     },
   });
+  return registration && { ...registration, term: await withWindow(registration.term) };
 }
 
 type TokenRegistration = NonNullable<Awaited<ReturnType<typeof loadByToken>>>;
 
-/** Editable: within 48 hours, receipt not approved, and the registration's term still open (owner, 18 Dec 2026). */
+/** Editable: within 48 hours, receipt not approved, and the registration's term still open for existing students (owner, 18 Dec 2026). */
 function canEdit(registration: TokenRegistration, now: Date): boolean {
-  return isEditTokenActive(registration, now) && windowState(registration.term, now).state === "open";
+  return isEditTokenActive(registration, now) && windowState(registration.term, "existing", now).state === "open";
 }
 
 /** The open terms and cards the student could choose, as if this registration didn't exist yet. */
@@ -91,6 +94,8 @@ export type ExistingThankYouView =
   | {
       status: "editable" | "readonly";
       summary: ExistingThanksSummary;
+      /** When their term starts or started; null once it is over. */
+      termStart: TermStartInfo | null;
       statusLines: ExistingThanksLine[];
       contacts: SupportContacts;
       /** `null` when read-only. */
@@ -117,11 +122,14 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
     hasReceipt,
   });
 
-  if (!canEdit(registration, now)) return { status: "readonly", summary, statusLines, contacts, edit: null };
+  const termStart = registeredTermStart(registration.term, now);
+
+  if (!canEdit(registration, now)) return { status: "readonly", summary, termStart, statusLines, contacts, edit: null };
 
   return {
     status: "editable",
     summary,
+    termStart,
     statusLines,
     contacts,
     edit: {

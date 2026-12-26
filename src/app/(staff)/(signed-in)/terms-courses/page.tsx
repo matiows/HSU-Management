@@ -3,14 +3,15 @@ import { buttonClass } from "@/components/styles";
 import { DoneNotice } from "@/components/done-notice";
 import { NoAccess } from "@/components/no-access";
 import { StaffLink } from "@/components/staff-link";
-import { formatDay, windowState } from "@/lib/catalog-rules";
+import { formatDay } from "@/lib/catalog-rules";
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
 import { listTerms } from "@/lib/terms";
 import { SectionHeader } from "./section-header";
-import { TermStatus } from "./term-status";
+import { TermListStatus } from "./term-status";
 
-const columns = "md:grid-cols-[minmax(0,1fr)_4rem_4rem_5rem_minmax(0,1.2fr)_1rem]";
+/** Columns from 1024px. Registration is as wide as its longest text, so that stays on one line. */
+const columns = "lg:grid-cols-[minmax(0,1fr)_2.75rem_3.25rem_4.25rem_16rem_0.875rem]";
 
 /** The message after an action that ended on this page: "deleted", or "created-3" for several new terms. */
 function doneMessage(done?: string) {
@@ -42,7 +43,7 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
       <div className="overflow-hidden rounded-lg border border-line">
         <div
           aria-hidden
-          className={`hidden gap-4 border-b border-line bg-canvas px-4 py-2 text-12 font-medium text-muted md:grid ${columns}`}
+          className={`hidden gap-4 border-b border-line bg-canvas px-4 py-2 text-12 font-medium text-muted lg:grid ${columns}`}
         >
           <span>Term</span>
           <span className="text-right">Fee</span>
@@ -59,22 +60,22 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
                 className={`group grid items-center gap-x-4 gap-y-1 px-4 py-2.5 transition-colors hover:bg-canvas ${columns}`}
               >
                 <span className="min-w-0">
-                  <span className="block font-medium md:truncate">{term.label}</span>
-                  <span data-testid="term-dates" className="tabular block text-12 text-muted md:truncate">
+                  <span className="block font-medium">{term.label}</span>
+                  <span data-testid="term-dates" className="tabular block text-12 text-muted">
                     {formatDay(term.startsOn)} – {formatDay(term.endsOn)}
                   </span>
                 </span>
-                <span className="tabular text-12 text-muted md:text-right md:text-13 md:text-brand">
-                  <span className="md:hidden">Fee </span>
+                <span className="tabular text-12 text-muted lg:text-right lg:text-13 lg:text-brand">
+                  <span className="lg:hidden">Fee </span>
                   {term.fee.toLocaleString("en-US")}
-                  <span className="md:hidden"> birr · {term.termCourses.length} courses · {term._count.registrations} registered</span>
+                  <span className="lg:hidden"> birr · {term.termCourses.length} courses · {term._count.registrations} registered</span>
                 </span>
-                <span className="tabular hidden text-right md:block">{term.termCourses.length}</span>
-                <span className="tabular hidden text-right md:block">{term._count.registrations}</span>
-                <span className="pt-0.5 md:pt-0">
-                  <TermStatus state={windowState(term, now)} wrap />
+                <span className="tabular hidden text-right lg:block">{term.termCourses.length}</span>
+                <span className="tabular hidden text-right lg:block">{term._count.registrations}</span>
+                <span className="pt-0.5 lg:pt-0">
+                  <TermListStatus term={term} now={now} />
                 </span>
-                <ChevronRight aria-hidden className="hidden size-3.5 text-faint group-hover:text-brand md:block" />
+                <ChevronRight aria-hidden className="hidden size-3.5 text-faint group-hover:text-brand lg:block" />
               </StaffLink>
             </li>
           ))}

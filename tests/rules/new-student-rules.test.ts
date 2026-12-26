@@ -13,6 +13,7 @@ import {
   parseNewStudentBasicInfo,
 } from "@/lib/new-student-rules";
 import { windowState } from "@/lib/catalog-rules";
+import { CLOSED } from "./window-helpers";
 
 const now = new Date("2026-11-15T12:00:00.000Z");
 
@@ -43,7 +44,7 @@ describe("findStarterCourse", () => {
 describe("listEligibleTerms", () => {
   const starterId = "bible";
   /** 4 Jan – 28 Feb 2027: its halfway day (1 Feb) is far after `now`. */
-  const dates = { startsOn: new Date("2027-01-04"), endsOn: new Date("2027-02-28") };
+  const dates = { ...CLOSED, startsOn: new Date("2027-01-04"), endsOn: new Date("2027-02-28") };
 
   it("keeps currently open terms that include the starter course", () => {
     const eligible = listEligibleTerms(
@@ -108,7 +109,7 @@ describe("listEligibleTerms", () => {
   });
 
   it("drops a term past its halfway day, even with no closing time or a later one", () => {
-    const fall = { startsOn: new Date("2026-11-01"), endsOn: new Date("2026-12-31"), opensAt: new Date("2026-10-20T06:00:00Z") };
+    const fall = { ...CLOSED, startsOn: new Date("2026-11-01"), endsOn: new Date("2026-12-31"), opensAt: new Date("2026-10-20T06:00:00Z") };
     const terms = [
       { id: "no-closing", ...fall, closesAt: null, courseIds: [starterId] },
       { id: "late-closing", ...fall, closesAt: new Date("2026-12-20T15:00:00Z"), courseIds: [starterId] },
@@ -136,11 +137,30 @@ describe("listEligibleTerms", () => {
     expect(eligible).toEqual([]);
   });
 
+  it("goes by the new students' own opening time, set or automatic", () => {
+    const spring3 = {
+      ...CLOSED,
+      startsOn: new Date("2027-03-01"),
+      endsOn: new Date("2027-04-25"),
+      previous: { startsOn: dates.startsOn, endsOn: dates.endsOn },
+      courseIds: [starterId],
+    };
+    const terms = [
+      { ...spring3, id: "automatic", opensAutomatically: true },
+      { ...spring3, id: "new-only", newOpensAt: new Date("2027-01-20T06:00:00Z") },
+      { ...spring3, id: "existing-only", existingOpensAt: new Date("2027-01-20T06:00:00Z") },
+    ];
+    const on = (moment: string) => listEligibleTerms(terms, starterId, new Date(moment)).map((t) => t.id);
+    expect(on("2027-01-25T09:00:00Z")).toEqual(["new-only"]);
+    expect(on("2027-02-01T20:59:59Z")).toEqual(["new-only"]);
+    expect(on("2027-02-01T21:00:00Z")).toEqual(["automatic", "new-only"]);
+  });
+
   it("agrees with windowState for open vs closed", () => {
     const open = { ...dates, opensAt: new Date("2026-11-01T00:00:00.000Z"), closesAt: null as Date | null };
     const closed = { ...dates, opensAt: new Date("2026-10-01T00:00:00.000Z"), closesAt: new Date("2026-11-01T00:00:00.000Z") };
-    expect(windowState(open, now).state).toBe("open");
-    expect(windowState(closed, now).state).toBe("closed");
+    expect(windowState(open, "new", now).state).toBe("open");
+    expect(windowState(closed, "new", now).state).toBe("closed");
   });
 });
 

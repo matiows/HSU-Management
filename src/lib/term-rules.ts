@@ -1,4 +1,16 @@
-import { dayInput, formatDay, parseDate, parseFee, windowState, type TermDates, type TermWindow } from "@/lib/catalog-rules";
+import {
+  addisInputs,
+  dayInput,
+  formatDay,
+  isOpen,
+  parseDate,
+  parseFee,
+  windowState,
+  type StudentForm,
+  type TermDates,
+  type TermSurroundings,
+  type TermWindow,
+} from "@/lib/catalog-rules";
 import { MONTH_NAMES, addisToday, addisYear, halfwayDay } from "@/lib/date-rules";
 import { fail, ok, type Result } from "@/lib/result";
 
@@ -75,6 +87,9 @@ export type TermStart = Pick<TermDates, "startsOn">;
 /** True from the term's first day on (Addis Ababa time), whether or not registration is open. */
 export const hasStarted = (term: TermStart, now: Date): boolean => term.startsOn <= addisToday(now);
 
+/** True from the day after the term's last day (Addis Ababa time). */
+const hasEnded = (term: TermDates, now: Date): boolean => term.endsOn < addisToday(now);
+
 /** For the "Current" / "Upcoming" tag on the student forms. The date is text (`YYYY-MM-DD`), so a saved form keeps it. */
 export type TermStartInfo = { startsOn: string; started: boolean };
 export const termStartInfo = (term: TermStart, now: Date): TermStartInfo => ({
@@ -82,20 +97,67 @@ export const termStartInfo = (term: TermStart, now: Date): TermStartInfo => ({
   started: hasStarted(term, now),
 });
 
+/** The same for the term a student is registered in; null once it is over, when neither tag is true. */
+export const registeredTermStart = (term: TermDates, now: Date): TermStartInfo | null =>
+  hasEnded(term, now) ? null : termStartInfo(term, now);
+
 export type TermState = "open" | "current" | "upcoming" | "past";
 
-/** Open while registration is open; otherwise by the term's dates, the first and the last day included. */
+/** Open while registration is open for either form; otherwise by the term's dates, the first and the last day included. */
 export function termState(term: TermWindow, now: Date): TermState {
-  if (windowState(term, now).state === "open") return "open";
+  if (isOpen(term, now)) return "open";
   if (!hasStarted(term, now)) return "upcoming";
-  return term.endsOn < addisToday(now) ? "past" : "current";
+  return hasEnded(term, now) ? "past" : "current";
 }
 
 /** Above 0 when `a` is the later term. */
 export const compareTerms = (a: TermStart, b: TermStart): number => a.startsOn.getTime() - b.startsOn.getTime();
 
+/**
+ * Adds what the automatic opening times depend on besides the term's own columns. Give it every
+ * term: the one just before (by start date) says when new students can start.
+ */
+export function withWindows<T extends TermDates & { termCourses: readonly unknown[] }>(terms: readonly T[]): (T & TermSurroundings)[] {
+  const newestFirst = [...terms].sort((a, b) => compareTerms(b, a));
+  return terms.map((term) => {
+    const before = newestFirst.find((other) => compareTerms(other, term) < 0);
+    return {
+      ...term,
+      previous: before ? { startsOn: before.startsOn, endsOn: before.endsOn } : null,
+      hasCourses: term.termCourses.length > 0,
+    };
+  });
+}
+
 /** Student forms: open terms, soonest start first. */
 export const soonestFirst = <T extends TermStart>(terms: readonly T[]): T[] => [...terms].sort(compareTerms);
+
+/** Of these terms, the one that opens soonest for a form, and when; null when none is going to open. */
+export function nextToOpen<T extends TermWindow>(terms: readonly T[], form: StudentForm, now: Date): { term: T; opensAt: Date } | null {
+  const planned = soonestFirst(terms).flatMap((term) => {
+    const window = windowState(term, form, now);
+    return window.state === "scheduled" ? [{ term, opensAt: window.opensAt }] : [];
+  });
+  // Opening at the same moment: the sort keeps the term that starts first in front.
+  return planned.sort((a, b) => a.opensAt.getTime() - b.opensAt.getTime())[0] ?? null;
+}
+
+/** The term a closed form names, and the day it opens in Addis Ababa, as text (`YYYY-MM-DD`). */
+export type NextOpening = { label: string; opensOn: string };
+
+/**
+ * The term that opens soonest for a form, or null when none is going to. Give it only terms the
+ * student could register for: `nextNewFormOpening` and `nextExistingOpening` do that.
+ */
+export function nextOpening(
+  terms: readonly (TermWindow & { label: string })[],
+  form: StudentForm,
+  now: Date,
+): NextOpening | null {
+  const next = nextToOpen(terms, form, now);
+  // The day in Addis Ababa: midnight there is still the day before in UTC.
+  return next && { label: next.term.label, opensOn: addisInputs(next.opensAt).date };
+}
 
 /** One group after the other; past terms newest first, every other group soonest first. */
 function inGroups<T extends TermWindow>(terms: readonly T[], now: Date, groups: readonly TermState[]): T[] {

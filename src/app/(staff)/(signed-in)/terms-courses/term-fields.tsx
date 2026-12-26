@@ -105,7 +105,7 @@ export function TermFields({
             <DateSelect name={`${prefix}endsOn`} label="End date" years="term" required defaultValue={values.endsOn} />
           </div>
         </div>
-        <p className="text-12 text-faint">The first and last day of learning. Registration times are set separately.</p>
+        <p className="text-12 text-faint">The first and last day of learning. The automatic registration times follow from them.</p>
       </div>
 
       <Field label="Fee (birr)" hint={feeHint}>

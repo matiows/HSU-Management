@@ -223,7 +223,7 @@ for (const lang of ["am", "en"] as const) {
       await expect(page.getByTestId("thanks-summary")).toContainText(second.label);
     });
 
-    test("with several terms, each says current or upcoming and its start date; with one, nothing extra", async ({ page, isMobile }) => {
+    test("each term says current or upcoming and its start date, with several terms and with one", async ({ page, isMobile }) => {
       const starter =
         (await db.course.findFirst({ where: { active: true }, orderBy: { sequence: "asc" } })) ??
         (await createTestCourse(`${tag}S`, `Starter ${tag}`));
@@ -268,6 +268,8 @@ for (const lang of ["am", "en"] as const) {
       await page.getByTestId("scholarship-other").fill("Nothing else.");
       await page.getByTestId("submit-new-form").click();
       await expect(page.getByTestId("new-form-thanks")).toBeVisible({ timeout: 15_000 });
+      const registeredNote = page.getByTestId("thanks-summary").getByTestId("term-note");
+      await expect(registeredNote).toHaveText(currentNote);
       await page.getByTestId("edit-response").click();
       await expectNotes(page.getByTestId("edit-term"));
 
@@ -280,18 +282,34 @@ for (const lang of ["am", "en"] as const) {
       await page.getByTestId("has-scholarship-confirm-yes").click();
       await page.getByTestId("submit-existing-form").click();
       await expect(page.getByTestId("existing-form-thanks")).toBeVisible({ timeout: 15_000 });
+      await expect(registeredNote).toHaveText(currentNote);
       await page.getByTestId("edit-response").click();
       await expectNotes(page.getByTestId("edit-term"));
 
-      // One term left to choose (another student, who has only taken the first course): no tag and no date.
-      await db.term.update({ where: { id: current.id }, data: { closesAt: new Date(Date.now() - 1000) } });
+      // One term left to choose (another student, who has only taken the first course): plain text
+      // with the same note, then the thank-you page.
       const second = await createExistingStudent(`${tag}2`);
       await addPastRegistration(tag, second.id, courseA.id, "PASSED");
-      await page.goto(`/register/existing?lang=${lang}`);
-      await findAndPick(page, `existing${tag}2`);
-      await page.getByTestId("feedback-skip").click();
-      await expect(page.getByTestId("term-confirm")).toContainText(upcoming.label);
-      await expect(page.getByRole("main")).not.toContainText("1 Nov 2091");
+      const expectOnly = async (term: { id: string; label: string }, closed: { id: string }, note: string) => {
+        await db.term.update({ where: { id: term.id }, data: { closesAt: null } });
+        await db.term.update({ where: { id: closed.id }, data: { closesAt: new Date(Date.now() - 1000) } });
+        await page.goto(`/register/existing?lang=${lang}`);
+        await findAndPick(page, `existing${tag}2`);
+        await page.getByTestId("feedback-skip").click();
+        await expect(page.getByTestId("term-confirm")).toContainText(term.label);
+        await expect(page.getByTestId("term-confirm").getByTestId("term-note")).toHaveText(note);
+        await expectTextWhole(page.getByTestId("term-confirm"));
+        await expectNoSidewaysScroll(page);
+      };
+      await expectOnly(current, upcoming, currentNote);
+      await expectOnly(upcoming, current, upcomingNote);
+      await page.getByTestId("has-scholarship-checkbox").click();
+      await page.getByTestId("has-scholarship-confirm-yes").click();
+      await page.getByTestId("submit-existing-form").click();
+      await expect(page.getByTestId("existing-form-thanks")).toBeVisible({ timeout: 15_000 });
+      await expect(registeredNote).toHaveText(upcomingNote);
+      await expectTextWhole(page.getByTestId("thanks-summary"));
+      await expectNoSidewaysScroll(page);
     });
 
     test("Existing form and its thank-you", async ({ page, isMobile }) => {

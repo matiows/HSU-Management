@@ -55,6 +55,7 @@ moment ticket 03 is deployed.
 
 ## Status
 
-Planned 19 Dec 2026. All three tickets built (26 Dec 2026), not merged yet. The
+Planned 19 Dec 2026. All three tickets done and merged in
+[PR #17](https://github.com/matiows/HSU-Management/pull/17) (26 Dec 2026). The
 database rule was first a fourth ticket; it moved into 01 once the live terms
 were deleted.

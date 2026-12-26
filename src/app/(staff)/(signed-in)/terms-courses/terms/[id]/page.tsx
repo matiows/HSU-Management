@@ -2,7 +2,18 @@ import { notFound } from "next/navigation";
 import { DoneNotice } from "@/components/done-notice";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader, SettingsSection } from "@/components/page-header";
-import { addisInputs, dayInput, formatAddis, halfwayClosing, windowState } from "@/lib/catalog-rules";
+import {
+  STUDENT_FORMS,
+  addisInputs,
+  adminOpening,
+  automaticOpening,
+  dayInput,
+  formatAddis,
+  halfwayClosing,
+  whyNotText,
+  windowState,
+  type StudentForm,
+} from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
 import { canAccess } from "@/lib/permissions";
 import { requireStaff } from "@/lib/staff-session";
@@ -10,7 +21,7 @@ import { academicYears, termName } from "@/lib/term-rules";
 import { getTerm, otherTermLabels } from "@/lib/terms";
 import type { TermCourseOption } from "../../term-fields";
 import { DeleteTermForm, TermForm, WindowPanel } from "../../term-forms";
-import { TermStatus } from "../../term-status";
+import { RegistrationTimes, TermStatus } from "../../term-status";
 
 export default async function TermPage({
   params,
@@ -27,7 +38,11 @@ export default async function TermPage({
   if (!term) notFound();
 
   const now = new Date();
-  const state = windowState(term, now);
+  const openForms = STUDENT_FORMS.filter((form) => windowState(term, form, now).state === "open");
+  const automaticText = (form: StudentForm) => {
+    const at = automaticOpening(term, form);
+    return at && formatAddis(at);
+  };
   const registered = term._count.registrations;
   const locked = registered > 0;
 
@@ -52,7 +67,7 @@ export default async function TermPage({
     <div>
       <PageHeader title={term.label}>
         <div className="flex flex-wrap items-center gap-2 pt-1 text-muted">
-          <TermStatus state={state} />
+          <TermStatus term={term} now={now} />
           <span>
             {registered} registered · Fee {term.fee.toLocaleString("en-US")} birr
           </span>
@@ -64,12 +79,20 @@ export default async function TermPage({
         title="Registration" roomy
         description="Students can register while the term is open. Several terms may be open at once; students then choose."
       >
+        <RegistrationTimes term={term} />
         <WindowPanel
           termId={term.id}
-          isOpen={state.state === "open"}
-          hasCourses={inTermIds.length > 0}
+          canOpen={openForms.length < STUDENT_FORMS.length}
+          canClose={openForms.length > 0}
+          hasCourses={term.hasCourses}
           latestClosing={formatAddis(halfwayClosing(term))}
-          initial={{ opens: addisInputs(term.opensAt), closes: addisInputs(term.closesAt) }}
+          automaticTimes={{ new: automaticText("new"), existing: automaticText("existing") }}
+          whyNotAutomatic={whyNotText(term)}
+          initial={{
+            automatic: term.opensAutomatically,
+            opens: { new: addisInputs(adminOpening(term, "new")), existing: addisInputs(adminOpening(term, "existing")) },
+            closes: addisInputs(term.closesAt),
+          }}
         />
       </SettingsSection>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { termOptions } from "@/app/(student)/register/shared/term-options";
+import { termNote, termOptions } from "@/app/(student)/register/shared/term-options";
 import { getMessages, type Lang } from "@/i18n";
 
 const current = { id: "a", label: "2026-2027: Fall 3 (11-12/2026)", startsOn: "2026-12-16", started: true };
@@ -21,8 +21,14 @@ describe("the open terms a student can choose from", () => {
     ]);
   });
 
-  it("say nothing extra with one term", () => {
-    expect(options("en", [upcoming])).toEqual([{ value: "b", label: upcoming.label }]);
-    expect(options("am", [current])).toEqual([{ value: "a", label: current.label }]);
+  it("say the same with one term", () => {
+    expect(options("en", [upcoming])).toEqual([{ value: "b", label: upcoming.label, note: "Upcoming, starts 4 Jan 2027" }]);
+    expect(options("am", [current])).toEqual([{ value: "a", label: current.label, note: "በመካሄድ ላይ፣ በ16 Dec 2026 ተጀምሯል" }]);
+  });
+
+  it("and so does a term shown as plain text", () => {
+    const { courseStep } = getMessages("en").newForm;
+    expect(termNote(upcoming, courseStep)).toBe("Upcoming, starts 4 Jan 2027");
+    expect(termNote(current, courseStep)).toBe("Current, started 16 Dec 2026");
   });
 });

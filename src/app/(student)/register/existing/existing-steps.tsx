@@ -35,7 +35,7 @@ import {
   type WizardBank,
 } from "../shared/payment-parts";
 import { clearSavedForm } from "../shared/saved-form";
-import { termOptions } from "../shared/term-options";
+import { termNote, termOptions } from "../shared/term-options";
 import { pickExistingAction, submitExistingFormAction } from "./actions";
 import { CourseCards } from "./course-cards";
 
@@ -309,6 +309,9 @@ export function ExistingSteps({
             <div className="space-y-1" data-testid="term-confirm">
               <p className="text-14 font-medium text-brand">{newCopy.courseStep.termLabel}</p>
               <p className="text-15 text-foreground">{terms[0].label}</p>
+              <p className="text-14 text-muted" data-testid="term-note">
+                {termNote(terms[0], newCopy.courseStep)}
+              </p>
               <p className="text-14 text-muted">{newCopy.courseStep.termConfirm}</p>
             </div>
           ) : (

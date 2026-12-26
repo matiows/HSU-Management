@@ -77,7 +77,16 @@ async function ensureCatalog(db: Prisma.TransactionClient, now: Date) {
 
   const terms = [];
   for (const [index, sample] of sampleTerms(now).entries()) {
-    const data = { ...sample, fee: 1600, opensAt: index === 3 ? new Date(now.getTime() - 60_000) : null, closesAt: null };
+    // Only the last one is open, and none opens by itself.
+    const data = {
+      ...sample,
+      fee: 1600,
+      opensAt: index === 3 ? new Date(now.getTime() - 60_000) : null,
+      newOpensAt: null,
+      existingOpensAt: null,
+      closesAt: null,
+      opensAutomatically: false,
+    };
     terms.push(await db.term.upsert({ where: { label: sample.label }, update: data, create: data }));
   }
   const [past, mid, recent, open] = terms;

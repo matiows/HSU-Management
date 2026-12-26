@@ -4,8 +4,10 @@ import { Plus, X } from "lucide-react";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { FormActions, Message, SubmitButton, buttonClass } from "@/components/form-parts";
 import { StaffLink } from "@/components/staff-link";
+import { questionText, type SaveQuestion } from "@/lib/save-question-rules";
 import { followingTerm, pickedTerm, type TermPick } from "@/lib/term-rules";
 import { createTermsAction, type NewTermRow, type NewTermsState } from "./actions";
+import { QuestionDialog } from "./save-question";
 import { TermFields, TermPicker, type TermCourseOption } from "./term-fields";
 
 type Row = NewTermRow & { key: number };
@@ -28,7 +30,7 @@ export function NewTermsForm({
   fee: string;
   courses: TermCourseOption[];
 }) {
-  // The rows remount after each refusal, so they start from what the Admin just sent.
+  // The rows remount after each refusal or question, so they start from what the Admin just sent.
   const [sent, send] = useActionState<{ state: NewTermsState; round: number }, FormData>(
     async (previous, formData) => ({ state: await createTermsAction(formData), round: previous.round + 1 }),
     { state: undefined, round: 0 },
@@ -48,6 +50,7 @@ export function NewTermsForm({
         key={sent.round}
         start={sent.state?.rows ?? [emptyRow(suggested ?? { academicYear: "", term: "" })]}
         error={sent.state?.error}
+        question={sent.state?.question}
         emptyRow={emptyRow}
         years={years}
         existing={existing}
@@ -60,6 +63,7 @@ export function NewTermsForm({
 function TermRows({
   start,
   error,
+  question,
   emptyRow,
   years,
   existing,
@@ -67,6 +71,7 @@ function TermRows({
 }: {
   start: NewTermRow[];
   error?: string;
+  question?: SaveQuestion;
   emptyRow: (pick: TermPick) => NewTermRow;
   years: string[];
   existing: string[];
@@ -77,6 +82,7 @@ function TermRows({
   const list = useRef<HTMLDivElement>(null);
   const focusOn = useRef<number | null>(null);
   const labels = rows.flatMap((row) => labelOf(row) ?? []);
+  const create = rows.length === 1 ? "Create term" : `Create ${rows.length} terms`;
 
   // Adding or removing a term moves the keyboard to the new row, or to the one that stays.
   useEffect(() => {
@@ -118,13 +124,12 @@ function TermRows({
         Add another term
       </button>
       <FormActions error={error} className="border-t border-line pt-4">
-        <SubmitButton pendingText="Creating…">
-          {rows.length === 1 ? "Create term" : `Create ${rows.length} terms`}
-        </SubmitButton>
+        <SubmitButton pendingText="Creating…">{create}</SubmitButton>
         <StaffLink href="/terms-courses" className={buttonClass("secondary")}>
           Cancel
         </StaffLink>
       </FormActions>
+      {question && <QuestionDialog question={question} {...questionText(question, { verb: "Create", plain: create })} />}
     </div>
   );
 }

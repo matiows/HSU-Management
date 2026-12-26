@@ -5,6 +5,7 @@ import { Message } from "@/components/form-parts";
 import { studentLinkClass } from "@/components/styles";
 import { SupportContacts, type SupportContactValues } from "@/components/support-contacts";
 import { fillText, type Lang, type Messages } from "@/i18n";
+import { closedText } from "@/lib/closed-message";
 import type { ExistingPickState } from "@/lib/existing-student";
 import type { WizardBank } from "../shared/payment-parts";
 import { useTopOnChange } from "../shared/form-errors";
@@ -103,7 +104,7 @@ function Wizard({
           {picked.kind === "blocked" ? (
             <div data-testid={`block-${picked.reason.toLowerCase().replace(/_/g, "-")}`}>
               <Message type="info" size="student" testId="block-message">
-                {blockMessage(picked, lang, copy.blocks)}
+                {blockMessage(picked, lang, t)}
               </Message>
             </div>
           ) : (
@@ -131,16 +132,18 @@ function Wizard({
 function blockMessage(
   picked: Extract<Picked, { kind: "blocked" }>,
   lang: Lang,
-  copy: Messages["existingForm"]["blocks"],
+  t: Messages,
 ): string {
+  const copy = t.existingForm.blocks;
+  const course = picked.courses.map((c) => (lang === "am" ? c.nameAm : c.nameEn)).join(", ");
   switch (picked.reason) {
     case "FINISHED":
       return copy.finished;
     case "ALREADY_REGISTERED":
-      return fillText(copy.alreadyRegistered, {
-        course: picked.courses.map((c) => (lang === "am" ? c.nameAm : c.nameEn)).join(", "),
-      });
+      return fillText(copy.alreadyRegistered, { course });
+    case "REGISTERED_AHEAD":
+      return fillText(copy.registeredAhead, { term: picked.registeredTerm ?? "", course });
     default:
-      return copy.closed;
+      return closedText(copy.closed, picked.nextOpening, t);
   }
 }

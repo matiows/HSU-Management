@@ -97,18 +97,23 @@ model Course {
 
 // Populi-style label, e.g. "2026-2027: Fall 3 (11-12/2026)"
 model Term {
-  id           String    @id @default(cuid())
-  label        String    @unique
+  id           String   @id @default(cuid())
+  label        String   @unique
   academicYear String // "2026-2027"
   season       String // "Fall", "Spring", "Summer"
   seasonNumber Int // the 3 in "Fall 3"
-  startsOn     DateTime  @db.Date // first day of learning
-  endsOn       DateTime  @db.Date // last day of learning; the database refuses one before startsOn
+  startsOn     DateTime @db.Date // first day of learning
+  endsOn       DateTime @db.Date // last day of learning; the database refuses one before startsOn
   fee          Int // birr, same for every course in the term
-  // Registration is open while now is in [opensAt, closesAt); no closesAt = open until closed
-  opensAt      DateTime?
-  closesAt     DateTime?
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime @default(now())
+
+  // Registration, all decided by windowState (src/lib/catalog-rules.ts). These hold only what an
+  // Admin set; the automatic times and the halfway closing are worked out from the terms' dates.
+  opensAt            DateTime? // one opening time for both student forms, e.g. "Open now"
+  newOpensAt         DateTime? // for one form only; opensAt wins when it is set
+  existingOpensAt    DateTime?
+  closesAt           DateTime? // closes both forms, never later than the halfway day
+  opensAutomatically Boolean   @default(true) // a form without an opening time above opens by itself
 
   termCourses   TermCourse[]
   registrations Registration[]

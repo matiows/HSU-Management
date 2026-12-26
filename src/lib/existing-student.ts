@@ -7,6 +7,7 @@ import {
   feedbackRegistration,
   fullStudentName,
   matchesExistingSearch,
+  nextExistingOpening,
   parseExistingPayment,
   parseFeedback,
   parseSearchQuery,
@@ -32,7 +33,7 @@ import {
 } from "@/lib/scholarship-rules";
 import { takeSearch } from "@/lib/search-limit";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
-import { soonestFirst, termStartInfo, type TermStartInfo } from "@/lib/term-rules";
+import { soonestFirst, termStartInfo, withWindows, type NextOpening, type TermStartInfo } from "@/lib/term-rules";
 
 // ---------- Search ----------
 
@@ -96,9 +97,13 @@ export type ExistingPickState =
   | {
       kind: "blocked";
       student: PickedStudent;
-      reason: "FINISHED" | "NO_OPEN_TERM" | "ALREADY_REGISTERED" | "NOTHING_RUNNING";
-      /** The courses they're already registered for (ALREADY_REGISTERED only). */
+      reason: "FINISHED" | "NO_OPEN_TERM" | "REGISTERED_AHEAD" | "ALREADY_REGISTERED" | "NOTHING_RUNNING";
+      /** The courses they're already registered for (ALREADY_REGISTERED, and the one of REGISTERED_AHEAD). */
       courses: CourseNames[];
+      /** The label of the term they're registered in that isn't open for them yet (REGISTERED_AHEAD only). */
+      registeredTerm: string | null;
+      /** The next term they can register for, if an opening is planned (NO_OPEN_TERM only). */
+      nextOpening: NextOpening | null;
     }
   | {
       kind: "ok";
@@ -120,10 +125,8 @@ export async function loadExistingContext(studentId: string) {
 
   const [catalog, terms] = await Promise.all([
     db.course.findMany({ orderBy: { sequence: "asc" } }),
-    db.term.findMany({
-      where: { opensAt: { not: null } },
-      include: { termCourses: { include: { course: true } } },
-    }),
+    // Every term: one that opens by itself has no saved opening time, and needs the dates of the term before it.
+    db.term.findMany({ include: { termCourses: { include: { course: true } } } }),
   ]);
 
   const history: CardRegistration[] = student.registrations.map((r) => ({
@@ -134,7 +137,7 @@ export async function loadExistingContext(studentId: string) {
     term: r.term,
   }));
 
-  return { student, catalog, terms: soonestFirst(terms), history };
+  return { student, catalog, terms: soonestFirst(withWindows(terms)), history };
 }
 
 export type ExistingContext = NonNullable<Awaited<ReturnType<typeof loadExistingContext>>>;
@@ -174,22 +177,29 @@ export function pickStateFromContext(
   const { student, catalog, terms, history } = context;
   const picked: PickedStudent = { id: student.id, fullName: fullStudentName(student), email: student.email };
 
-  const block = existingRegistrationBlock({
+  const input = {
     catalog,
     registrations: history,
     terms: terms.map((t) => ({ ...t, courseIds: t.termCourses.map((tc) => tc.courseId) })),
     now,
-  });
+  };
+  const block = existingRegistrationBlock(input);
 
   if (block.state !== "OK") {
-    const courses =
-      block.state === "ALREADY_REGISTERED"
-        ? block.registered.map(({ courseId }) => {
-            const course = catalog.find((c) => c.id === courseId)!;
-            return { nameAm: course.nameAm, nameEn: course.nameEn };
-          })
-        : [];
-    return { kind: "blocked", student: picked, reason: block.state, courses };
+    const registered =
+      block.state === "ALREADY_REGISTERED" ? block.registered : block.state === "REGISTERED_AHEAD" ? [block] : [];
+    const courses = registered.map(({ courseId }) => {
+      const course = catalog.find((c) => c.id === courseId)!;
+      return { nameAm: course.nameAm, nameEn: course.nameEn };
+    });
+    return {
+      kind: "blocked",
+      student: picked,
+      reason: block.state,
+      courses,
+      registeredTerm: block.state === "REGISTERED_AHEAD" ? terms.find((t) => t.id === block.termId)!.label : null,
+      nextOpening: block.state === "NO_OPEN_TERM" ? nextExistingOpening(input) : null,
+    };
   }
 
   const previous = feedbackRegistration(student.registrations, now);

@@ -2,7 +2,7 @@ import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { findStarterCourse, type CatalogCourseRef } from "@/lib/new-student-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly } from "@/lib/student-directory-rules";
-import { hasStarted, latestRegistration, type TermStart } from "@/lib/term-rules";
+import { hasStarted, latestRegistration, nextOpening, nextToOpen, type NextOpening, type TermStart } from "@/lib/term-rules";
 
 /** Existing-form rules (Slice 6). Pure: safe in client components. */
 
@@ -178,6 +178,8 @@ export type ExistingTermRef = TermWindow & { id: string; courseIds: string[] };
 export type ExistingBlock =
   | { state: "FINISHED" }
   | { state: "NO_OPEN_TERM" }
+  /** No term is open for them, and they are registered in this one, which is going to open. */
+  | { state: "REGISTERED_AHEAD"; termId: string; courseId: string }
   | { state: "ALREADY_REGISTERED"; registered: Array<{ termId: string; courseId: string }> }
   | { state: "NOTHING_RUNNING" }
   | { state: "OK"; termIds: string[] };
@@ -197,11 +199,15 @@ export function existingRegistrationBlock(
   if (isFinishedProgram(input)) return { state: "FINISHED" };
 
   const open = input.terms.filter(
-    (t) => t.courseIds.length > 0 && windowState(t, input.now).state === "open",
+    (t) => t.courseIds.length > 0 && windowState(t, "existing", input.now).state === "open",
   );
-  if (open.length === 0) return { state: "NO_OPEN_TERM" };
-
   const registeredByTerm = new Map(input.registrations.map((r) => [r.termId, r.courseId]));
+  if (open.length === 0) {
+    const ahead = nextToOpen(input.terms.filter((t) => registeredByTerm.has(t.id)), "existing", input.now)?.term;
+    if (!ahead) return { state: "NO_OPEN_TERM" };
+    return { state: "REGISTERED_AHEAD", termId: ahead.id, courseId: registeredByTerm.get(ahead.id)! };
+  }
+
   const remaining = open.filter((t) => !registeredByTerm.has(t.id));
   if (remaining.length === 0) {
     return {
@@ -215,6 +221,20 @@ export function existingRegistrationBlock(
   );
   if (withCards.length === 0) return { state: "NOTHING_RUNNING" };
   return { state: "OK", termIds: withCards.map((t) => t.id) };
+}
+
+/**
+ * The next term to open for existing students that this student could register for, for the
+ * closed message: it has a course card for them and they aren't registered in it yet.
+ */
+export function nextExistingOpening(
+  input: CardsInput & { terms: (ExistingTermRef & { label: string })[]; now: Date },
+): NextOpening | null {
+  const registered = new Set(input.registrations.map((r) => r.termId));
+  const possible = input.terms.filter(
+    (t) => !registered.has(t.id) && courseCardsForTerm({ ...input, termCourseIds: t.courseIds }).length > 0,
+  );
+  return nextOpening(possible, "existing", input.now);
 }
 
 // ---------- Payment step ----------

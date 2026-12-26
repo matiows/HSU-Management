@@ -92,17 +92,23 @@ export function SubmitButton({
   variant = "primary",
   size = "md",
   className = "",
+  name,
+  value,
 }: {
   children: React.ReactNode;
   pendingText?: string;
   variant?: Variant;
   size?: Size;
   className?: string;
+  /** Sent with the form, for a form with several buttons; only the clicked one shows `pendingText`. */
+  name?: string;
+  value?: string;
 }) {
-  const { pending } = useFormStatus();
+  const { pending, data } = useFormStatus();
+  const clicked = pending && (!name || data.get(name) === value);
   return (
-    <button type="submit" disabled={pending} className={buttonClass(variant, className, size)}>
-      {pending && pendingText ? pendingText : children}
+    <button type="submit" name={name} value={value} disabled={pending} className={buttonClass(variant, className, size)}>
+      {clicked && pendingText ? pendingText : children}
     </button>
   );
 }
@@ -257,7 +263,7 @@ export function useBringOnScreen<T extends HTMLElement>(shown: unknown) {
   return ref;
 }
 
-const ON_SCREEN_MARGINS = "scroll-mt-20 scroll-mb-4";
+export const ON_SCREEN_MARGINS = "scroll-mt-20 scroll-mb-4";
 
 /** A whole-form error. Screen readers read it out at once; it stays until the next try. */
 export function FormError({

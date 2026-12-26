@@ -7,6 +7,7 @@ const days = (label: string) => {
   const { startsOn, endsOn } = sampleTermDates(label);
   return [startsOn, endsOn].map((date) => date.toISOString().slice(0, 10));
 };
+import { CLOSED } from "./window-helpers";
 
 describe("sample term dates", () => {
   it("run from the first Wednesday of the first month to the last Wednesday of the last month", () => {
@@ -34,9 +35,9 @@ describe("sample term dates", () => {
       const now = new Date(Date.UTC(2026, 11, 26 + day, 9));
       const [past, mid, recent, open] = sampleTerms(now);
       const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-      const opened = { ...open, opensAt: now, closesAt: null };
-      expect(windowState(opened, tomorrow).state, now.toISOString()).toBe("open");
-      const closed = [past, mid].map((term) => termState({ ...term, opensAt: null, closesAt: null }, now));
+      const opened = { ...CLOSED, ...open, opensAt: now };
+      expect(windowState(opened, "existing", tomorrow).state, now.toISOString()).toBe("open");
+      const closed = [past, mid].map((term) => termState({ ...CLOSED, ...term }, now));
       expect(closed, now.toISOString()).toEqual(["past", "past"]);
       expect(recent.endsOn < open.startsOn).toBe(true);
     }

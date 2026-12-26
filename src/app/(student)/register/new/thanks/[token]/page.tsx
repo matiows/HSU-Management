@@ -26,6 +26,7 @@ export default async function NewFormThanksPage({
         token={view.editToken}
         mode={view.status}
         summary={view.summary}
+        termStart={view.termStart}
         pathKind={view.pathKind}
         contacts={view.contacts}
         eligibleTerms={view.eligibleTerms}
@@ -41,6 +42,7 @@ export default async function NewFormThanksPage({
       token={token}
       mode={view.status}
       summary={null}
+      termStart={null}
       contacts={view.contacts}
       eligibleTerms={[]}
       currentTermId=""

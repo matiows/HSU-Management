@@ -5,7 +5,7 @@ import {
   closeNowWindow,
   closingChange,
   defaultClock,
-  describeWindow,
+  describeRegistration,
   formatAddis,
   formatDay,
   halfwayClosing,
@@ -18,15 +18,35 @@ import {
   parseDate,
   parseFee,
   windowProblem,
-  windowState,
-  windowsOverlap,
+  overlappingForms,
+  windowState as windowStateFor,
   type TermWindow,
+  type Window,
+  type WindowState,
 } from "@/lib/catalog-rules";
+import { CLOSED } from "./window-helpers";
+
+// One opening time for both forms here; a time per form and automatic opening are in opening-times.test.ts.
 
 const at = (iso: string) => new Date(iso);
 
+/** With one opening time, both forms are always in the same state. */
+function windowState(window: TermWindow, now: Date): WindowState {
+  const state = windowStateFor(window, "new", now);
+  expect(windowStateFor(window, "existing", now)).toEqual(state);
+  return state;
+}
+const windowsOverlap = (a: TermWindow, b: TermWindow) => {
+  const forms = overlappingForms(a, b);
+  expect([0, 2]).toContain(forms.length);
+  return forms.length === 2;
+};
+/** What an Admin has set, without dates. */
+const set = (opensAt: Date | null, closesAt: Date | null): Window => ({ ...CLOSED, opensAt, closesAt });
+
 /** A term with its learning dates; never opened unless a window is given. */
 const term = (startsOn: string, endsOn: string, opens: string | null = null, closes: string | null = null): TermWindow => ({
+  ...CLOSED,
   startsOn: at(startsOn),
   endsOn: at(endsOn),
   opensAt: opens ? at(opens) : null,
@@ -130,10 +150,12 @@ describe("opening and closing times (Addis Ababa, 12-hour clock)", () => {
   });
 
   it("refuses a closing time without an opening time, or before it", () => {
-    expect(windowProblem({ opensAt: null, closesAt: at("2026-12-20T00:00:00Z") })).toMatch(/opening time before/);
-    expect(windowProblem({ opensAt: at("2026-12-20T00:00:00Z"), closesAt: at("2026-12-20T00:00:00Z") })).toMatch(/after the opening/);
-    expect(windowProblem({ opensAt: at("2026-12-20T00:00:00Z"), closesAt: null })).toBeNull();
-    expect(windowProblem({ opensAt: null, closesAt: null })).toBeNull();
+    const problem = (opens: string | null, closes: string | null) =>
+      windowProblem(term("2027-01-04", "2027-02-28", opens, closes), term("2027-01-04", "2027-02-28"));
+    expect(problem(null, "2026-12-20T00:00:00Z")).toMatch(/opening time before/);
+    expect(problem("2026-12-20T00:00:00Z", "2026-12-20T00:00:00Z")).toBe("The closing time must be after the opening time.");
+    expect(problem("2026-12-20T00:00:00Z", null)).toBeNull();
+    expect(problem(null, null)).toBeNull();
   });
 });
 
@@ -162,7 +184,7 @@ describe("whether a term is open", () => {
   });
 
   it("describes the state for staff, always with the real closing date", () => {
-    const text = (window: TermWindow) => describeWindow(windowState(window, now));
+    const text = (window: TermWindow) => describeRegistration(window, now);
     expect(text(spring("2026-12-01T00:00:00Z", "2026-12-20T15:00:00Z"))).toBe("Open until 20 Dec 2026, 6:00 PM");
     expect(text(spring("2026-12-01T00:00:00Z"))).toBe("Open until 1 Feb 2027, 11:59 PM");
     expect(text(spring("2026-12-15T06:00:00Z"))).toBe("Opens on 15 Dec 2026, 9:00 AM, closes 1 Feb 2027, 11:59 PM");
@@ -170,10 +192,10 @@ describe("whether a term is open", () => {
   });
 
   it("Open now opens at this moment and keeps a closing time that's still ahead", () => {
-    expect(openNowWindow({ opensAt: null, closesAt: null }, now)).toEqual({ opensAt: now, closesAt: null });
+    expect(openNowWindow(set(null, null), now)).toMatchObject({ opensAt: now, closesAt: null });
     const later = at("2026-12-20T00:00:00Z");
-    expect(openNowWindow({ opensAt: at("2026-12-15T00:00:00Z"), closesAt: later }, now)).toEqual({ opensAt: now, closesAt: later });
-    expect(openNowWindow({ opensAt: at("2026-12-01T00:00:00Z"), closesAt: at("2026-12-05T00:00:00Z") }, now)).toEqual({
+    expect(openNowWindow(set(at("2026-12-15T00:00:00Z"), later), now)).toMatchObject({ opensAt: now, closesAt: later });
+    expect(openNowWindow(set(at("2026-12-01T00:00:00Z"), at("2026-12-05T00:00:00Z")), now)).toMatchObject({
       opensAt: now,
       closesAt: null,
     });
@@ -181,7 +203,7 @@ describe("whether a term is open", () => {
 
   it("Close now sets the closing time to this moment", () => {
     const opened = at("2026-12-01T00:00:00Z");
-    expect(closeNowWindow({ opensAt: opened, closesAt: null }, now)).toEqual({ opensAt: opened, closesAt: now });
+    expect(closeNowWindow(set(opened, null), now)).toMatchObject({ opensAt: opened, closesAt: now });
   });
 });
 
@@ -206,7 +228,7 @@ describe("registration closes by halfway", () => {
 
   it("the earlier of the halfway day and the Admin's closing time wins", () => {
     const now = at("2026-11-10T09:00:00Z");
-    const closes = (closesAt: string | null) => describeWindow(windowState(fall(undefined, closesAt), now));
+    const closes = (closesAt: string | null) => describeRegistration(fall(undefined, closesAt), now);
     expect(closes("2026-11-20T15:00:00Z")).toBe("Open until 20 Nov 2026, 6:00 PM");
     expect(closes("2026-12-20T15:00:00Z")).toBe("Open until 1 Dec 2026, 11:59 PM");
     expect(closes(null)).toBe("Open until 1 Dec 2026, 11:59 PM");

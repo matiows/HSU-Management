@@ -9,6 +9,7 @@ import {
   isDuplicatePrimaryContact,
   isEditTokenActive,
   listEligibleTerms,
+  nextNewFormOpening,
   NEW_FORM_ACTOR_LABEL,
   normalizePhoneDigits,
   parseNewStudentBasicInfo,
@@ -27,7 +28,14 @@ import {
 } from "@/lib/registration-submit";
 import { parseScholarshipAnswers, type ScholarshipAnswers } from "@/lib/scholarship-rules";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
-import { soonestFirst, termStartInfo, type TermStartInfo } from "@/lib/term-rules";
+import {
+  registeredTermStart,
+  soonestFirst,
+  termStartInfo,
+  withWindows,
+  type NextOpening,
+  type TermStartInfo,
+} from "@/lib/term-rules";
 
 export type { SupportContacts };
 
@@ -66,7 +74,14 @@ export type NewFormErrorCode = "UNAVAILABLE" | "DUPLICATE" | "VALIDATION" | "INE
 
 export type NewFormSubmitResult =
   | { ok: true; value: NewFormSubmitSuccess }
-  | { ok: false; code: NewFormErrorCode; error: string; contacts: SupportContacts };
+  | {
+      ok: false;
+      code: NewFormErrorCode;
+      error: string;
+      contacts: SupportContacts;
+      /** UNAVAILABLE only: what the closed message names, if an opening is planned. */
+      nextOpening?: NextOpening | null;
+    };
 
 const DUPLICATE_MESSAGE =
   "We already have a student with this phone or email. Use the Existing student form, or contact support.";
@@ -86,7 +101,10 @@ function failSubmit(
   return { ok: false, code, error, contacts };
 }
 
-/** Catalog starter course plus open terms that include it, soonest start first (for the form and submit). */
+/**
+ * Catalog starter course plus the terms open for new students that include it, soonest start
+ * first (for the form and submit), and the next one to open (for the closed message).
+ */
 export async function getNewFormEligibility(now = new Date()) {
   const courses = await db.course.findMany({
     select: { id: true, sequence: true, active: true, code: true, nameAm: true, nameEn: true },
@@ -94,19 +112,21 @@ export async function getNewFormEligibility(now = new Date()) {
   });
   const starter = findStarterCourse(courses);
   if (!starter) {
-    return { starter: null, eligibleTerms: [] as Awaited<ReturnType<typeof eligibleTermRows>> };
+    return { starter: null, eligibleTerms: [] as Awaited<ReturnType<typeof eligibleTermRows>>, nextOpening: null };
   }
 
-  const terms = await db.term.findMany({
-    where: { opensAt: { not: null } },
-    include: { termCourses: { select: { courseId: true, id: true } } },
-  });
-  const withCourses = soonestFirst(terms).map((term) => ({
+  // Every term: one that opens by itself has no saved opening time, and needs the dates of the term before it.
+  const terms = await db.term.findMany({ include: { termCourses: { select: { courseId: true, id: true } } } });
+  const withCourses = soonestFirst(withWindows(terms)).map((term) => ({
     ...term,
     courseIds: term.termCourses.map((tc) => tc.courseId),
   }));
   const eligible = listEligibleTerms(withCourses, starter.id, now);
-  return { starter, eligibleTerms: eligibleTermRows(eligible, starter.id, now) };
+  return {
+    starter,
+    eligibleTerms: eligibleTermRows(eligible, starter.id, now),
+    nextOpening: nextNewFormOpening(withCourses, starter.id, now),
+  };
 }
 
 function eligibleTermRows(
@@ -202,9 +222,9 @@ export async function submitNewStudentForm(
   const receiptError = receiptUploadError(input);
   if (receiptError) return failSubmit("VALIDATION", receiptError, contacts);
 
-  const { starter, eligibleTerms } = await getNewFormEligibility(now);
+  const { starter, eligibleTerms, nextOpening } = await getNewFormEligibility(now);
   if (!starter || eligibleTerms.length === 0) {
-    return failSubmit("UNAVAILABLE", UNAVAILABLE_MESSAGE, contacts);
+    return { ok: false, code: "UNAVAILABLE", error: UNAVAILABLE_MESSAGE, contacts, nextOpening };
   }
 
   const chosen = eligibleTerms.find((term) => term.id === input.termId);
@@ -351,6 +371,8 @@ export type ThankYouView =
       registrationId: string;
       studentId: string;
       summary: NewFormSubmitSuccess["summary"];
+      /** When their term starts or started; null once it is over. */
+      termStart: TermStartInfo | null;
       pathKind: ThankYouPathKind;
       eligibleTerms: Array<{ id: string; label: string; fee: number } & TermStartInfo>;
       currentTermId: string;
@@ -406,6 +428,7 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
     registrationId: registration.id,
     studentId: registration.studentId,
     summary,
+    termStart: registeredTermStart(registration.term, now),
     pathKind: pathKindFromRegistration(registration),
     eligibleTerms: starter
       ? eligibleTerms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started }))

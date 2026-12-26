@@ -9,6 +9,7 @@ import {
   newestTermFirst,
   pastHistoryTerms,
   pickedTerm,
+  registeredTermStart,
   soonestFirst,
   suggestedTerm,
   termFilterOrder,
@@ -17,6 +18,7 @@ import {
   type SavedTerm,
   type TermRowInput,
 } from "@/lib/term-rules";
+import { CLOSED } from "./window-helpers";
 
 const DEC_26 = new Date("2026-12-26T09:00:00Z");
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -241,6 +243,7 @@ describe("checking the terms on the page", () => {
 describe("which term is open, current, upcoming or past", () => {
   /** Registration is closed unless `opensAt` is given. */
   const term = (startsOn: string, endsOn: string, opensAt?: string, closesAt?: string) => ({
+    ...CLOSED,
     startsOn: day(startsOn),
     endsOn: day(endsOn),
     opensAt: opensAt ? new Date(opensAt) : null,
@@ -286,11 +289,19 @@ describe("which term is open, current, upcoming or past", () => {
     expect(hasStarted(fall3, new Date("2030-01-01T00:00:00Z"))).toBe(true);
     expect(hasStarted(term("2027-01-06", "2027-02-24", "2026-12-01T00:00:00Z"), DEC_26)).toBe(false);
   });
+
+  it("the start note of a student's own term goes once the term is over, never saying a past term is current", () => {
+    const note = (now: string) => registeredTermStart(fall3, new Date(now));
+    expect(note("2026-11-03T20:59:59Z")).toEqual({ startsOn: "2026-11-04", started: false });
+    expect(note("2026-12-30T20:59:59Z")).toEqual({ startsOn: "2026-11-04", started: true });
+    expect(note("2026-12-30T21:00:00Z")).toBeNull();
+  });
 });
 
 describe("the order of terms in each list", () => {
   const OPEN = "2026-12-01T00:00:00Z";
   const listed = (name: string, startsOn: string, endsOn: string, opensAt?: string) => ({
+    ...CLOSED,
     name,
     startsOn: day(startsOn),
     endsOn: day(endsOn),

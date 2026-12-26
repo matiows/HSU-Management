@@ -56,10 +56,13 @@ function readLabel(label: string) {
   return { term, ...pickedTerm({ academicYear, term })! };
 }
 
-/** Dates for a test term written straight to the database: the months its label stands for. */
+/**
+ * For a test term written straight to the database: the months its label stands for. It doesn't
+ * open by itself, so only a test about that needs to think of the terms around it.
+ */
 export function termDates(label: string) {
   const { firstDay, lastDay } = readLabel(label);
-  return { startsOn: firstDay, endsOn: lastDay };
+  return { startsOn: firstDay, endsOn: lastDay, opensAutomatically: false };
 }
 
 /** What New term sends for one term, from its Populi label; dates are the label's months. */
@@ -68,11 +71,18 @@ export function termRow(label: string, overrides: Partial<TermRowInput> = {}): T
   return { academicYear, term, startsOn: dayInput(firstDay), endsOn: dayInput(lastDay), fee: "1600", courseIds: [], ...overrides };
 }
 
-/** One term made through `createTerms`; returns its id. */
-export async function makeTerm(adminId: string, label: string, overrides: Partial<TermRowInput> = {}) {
-  const result = await createTerms(adminId, [termRow(label, overrides)]);
+/** One term made through `createTerms`; returns its id. It opens by itself only with `automatic`. */
+export async function makeTerm(
+  adminId: string,
+  label: string,
+  { automatic = false, ...overrides }: Partial<TermRowInput> & { automatic?: boolean } = {},
+) {
+  const result = await createTerms(adminId, [termRow(label, overrides)], true);
   if (!result.ok) throw new Error(result.problems?.[0] ?? result.error);
-  return result.value.termIds[0];
+  if (!result.value.saved) throw new Error("Not saved");
+  const [id] = result.value.termIds;
+  if (!automatic) await db.term.update({ where: { id }, data: { opensAutomatically: false } });
+  return id;
 }
 
 export { db };

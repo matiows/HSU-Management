@@ -40,7 +40,7 @@ import {
   type WizardBank,
 } from "../shared/payment-parts";
 import { clearSavedForm, useSavedForm, useSaveOnLanguageSwitch } from "../shared/saved-form";
-import { termOptions } from "../shared/term-options";
+import { termNote, termOptions } from "../shared/term-options";
 import { checkNewFormDuplicateAction, submitNewFormAction } from "./actions";
 
 export type WizardTerm = TermStartInfo & { id: string; label: string; fee: number };
@@ -430,6 +430,9 @@ function WizardSteps({
             <div className="space-y-1" data-testid="term-confirm">
               <p className="text-14 font-medium text-brand">{copy.courseStep.termLabel}</p>
               <p className="text-15 text-foreground">{terms[0].label}</p>
+              <p className="text-14 text-muted" data-testid="term-note">
+                {termNote(terms[0], copy.courseStep)}
+              </p>
               <p className="text-14 text-muted">{copy.courseStep.termConfirm}</p>
             </div>
           ) : (

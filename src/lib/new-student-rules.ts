@@ -1,6 +1,7 @@
 import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly } from "@/lib/student-directory-rules";
+import { nextOpening, type NextOpening } from "@/lib/term-rules";
 
 /** Same basic shape as staff profile email checks. */
 const EMAIL_SHAPE = /^\S+@\S+\.\S+$/;
@@ -45,7 +46,7 @@ export function findStarterCourse<T extends CatalogCourseRef>(courses: T[]): T |
 }
 
 /**
- * Currently open terms that include the starter course.
+ * Terms open for new students that include the starter course.
  * An empty list means New-form registration is unavailable.
  */
 export function listEligibleTerms<T extends TermEligibilityRef>(
@@ -54,9 +55,22 @@ export function listEligibleTerms<T extends TermEligibilityRef>(
   now: Date,
 ): T[] {
   return terms.filter((term) => {
-    if (windowState(term, now).state !== "open") return false;
+    if (windowState(term, "new", now).state !== "open") return false;
     return term.courseIds.includes(starterCourseId);
   });
+}
+
+/** The next term to open for new students that includes the starter course, for the closed message. */
+export function nextNewFormOpening(
+  terms: (TermEligibilityRef & { label: string })[],
+  starterCourseId: string,
+  now: Date,
+): NextOpening | null {
+  return nextOpening(
+    terms.filter((term) => term.courseIds.includes(starterCourseId)),
+    "new",
+    now,
+  );
 }
 
 /** Digits only — spaces, dashes, leading `+`, and other punctuation removed. */

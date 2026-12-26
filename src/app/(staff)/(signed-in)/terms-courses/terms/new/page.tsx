@@ -14,7 +14,7 @@ export default async function NewTermPage() {
     <div className="space-y-5">
       <PageHeader
         title="New term"
-        description="Pick the academic year and the term; the Populi label is written for you. You can open registration or set a schedule after creating it."
+        description="Pick the academic year and the term; the Populi label is written for you. Registration opens by itself from the terms' dates; you can change that on the term's own page."
       />
       <div className="max-w-xl">
         <NewTermsForm

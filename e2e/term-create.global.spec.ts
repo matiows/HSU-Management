@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { dayInput } from "../src/lib/catalog-rules";
-import { academicYears, followingTerm, pickedTerm, suggestedTerm, type TermPick } from "../src/lib/term-rules";
+import { dayInput, describeRegistration, describeRegistrationShort } from "../src/lib/catalog-rules";
+import { academicYears, followingTerm, pickedTerm, suggestedTerm, withWindows, type TermPick } from "../src/lib/term-rules";
 import {
   CHECK_WIDTHS,
   createTestCourse,
@@ -46,6 +46,14 @@ function datesOf(pick: TermPick) {
   return { startsOn: shifted(firstDay, 3), endsOn: shifted(lastDay, -4) };
 }
 
+/** What staff read about a term's registration, on its own page or in the list. New terms open by themselves, so it depends on today and on the other terms. */
+async function registrationOf(pick: TermPick, where: "page" | "list") {
+  const terms = withWindows(await db.term.findMany({ include: { termCourses: true } }));
+  const term = terms.find(({ label }) => label === labelOf(pick))!;
+  expect(term.opensAutomatically).toBe(true);
+  return (where === "list" ? describeRegistrationShort : describeRegistration)(term, new Date());
+}
+
 test.beforeEach(async () => {
   tag = testTag();
   const terms = await db.term.findMany({ select: { id: true, label: true } });
@@ -77,6 +85,13 @@ const box = (row: Page | Locator, name: "Academic year" | "Term") => row.getByRo
 async function fillDates(row: Page | Locator, { startsOn, endsOn }: { startsOn: string; endsOn: string }) {
   await pickDate(row, "Start date", startsOn);
   await pickDate(row, "End date", endsOn);
+}
+
+/** Whether a new term opens right away, and so asks first, depends on today; that has its own test (save-question.global.spec.ts). */
+async function continuePastQuestion(page: Page) {
+  const question = page.getByRole("dialog");
+  await expect(question.or(page.getByTestId("form-success")).first()).toBeVisible();
+  if (await question.isVisible()) await question.getByRole("button", { name: /^Create/ }).click();
 }
 
 for (const width of [1280, 360]) {
@@ -125,13 +140,14 @@ for (const width of [1280, 360]) {
       await fillDates(second, datesOf(picks[1]));
       await expectNoSidewaysScroll(page);
       await page.getByRole("button", { name: "Create 2 terms" }).click();
+      await continuePastQuestion(page);
 
       await expect(page).toHaveURL("/terms-courses");
       const created = page.getByTestId("form-success").filter({ hasText: "2 terms created." });
       await expect(created).toBeInViewport();
       await expectMessageType(created, "success");
       for (const [index, pick] of picks.slice(0, 2).entries()) {
-        await expect(page.getByTestId("term-row").filter({ hasText: labelOf(pick) })).toContainText("Closed");
+        await expect(page.getByTestId("term-row").filter({ hasText: labelOf(pick) })).toContainText(await registrationOf(pick, "list"));
         const saved = await findTermByLabel(labelOf(pick));
         const dates = datesOf(pick);
         expect([dayInput(saved.startsOn), dayInput(saved.endsOn)]).toEqual([dates.startsOn, dates.endsOn]);
@@ -183,6 +199,7 @@ for (const width of [1280, 360]) {
 
       await fillDates(second, secondDates);
       await create.click();
+      await continuePastQuestion(page);
       await expect(page).toHaveURL("/terms-courses");
       expect(await db.term.count({ where: { id: { notIn: before } } })).toBe(2);
       expect((await findTermByLabel(labelOf(picks[0]))).fee).toBe(1650);
@@ -267,10 +284,12 @@ test("one new term opens its own page and says so once; deleting it says so on t
   const label = labelOf(picks[0]);
   await fillDates(page, datesOf(picks[0]));
   await page.getByRole("button", { name: "Create term" }).click();
+  await continuePastQuestion(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
   await expect(page).toHaveURL(new RegExp(`/terms-courses/terms/${(await findTermByLabel(label)).id}$`));
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Terms and courses");
-  await expect(page.getByTestId("term-status")).toHaveText("Closed");
+  await expect(page.getByTestId("term-status")).toHaveText(await registrationOf(picks[0], "page"));
+  await expect(page.getByRole("checkbox", { name: "Open automatically" })).toBeChecked();
   await expectDate(page, "Start date", datesOf(picks[0]).startsOn);
   const created = page.getByTestId("form-success").filter({ hasText: "Term created." });
   await expect(created).toBeInViewport();

@@ -1,7 +1,7 @@
 import type { CourseResult, Prisma, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
 import { isUniqueViolation, profileEditActor, resultsStatusActor, scholarshipClaimActor } from "@/lib/admin-actor";
 import { auditedChange, auditedChangeIn } from "@/lib/audit";
-import { windowState } from "@/lib/catalog-rules";
+import { isOpen } from "@/lib/catalog-rules";
 import { db } from "@/lib/db";
 import {
   conflictNoteDisplay,
@@ -53,8 +53,10 @@ import {
   newestTermFirst,
   pastHistoryTerms,
   termFilterOrder,
+  withWindows,
   type TermStart,
 } from "@/lib/term-rules";
+import { withWindow } from "@/lib/term-window";
 
 const STUDENT_NOT_FOUND = "That student is not in the directory.";
 const REGISTRATION_NOT_FOUND = "That course history row was not found.";
@@ -190,13 +192,12 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
 }
 
 /** Every course in catalog order, and every term (the lists below put the terms in order). */
-function coursesAndTerms() {
-  return Promise.all([
+async function coursesAndTerms() {
+  const [courses, terms] = await Promise.all([
     db.course.findMany({ orderBy: { sequence: "asc" }, select: { id: true, nameEn: true, code: true, active: true } }),
-    db.term.findMany({
-      select: { id: true, label: true, startsOn: true, endsOn: true, opensAt: true, closesAt: true },
-    }),
+    db.term.findMany({ include: { termCourses: { select: { id: true } } } }),
   ]);
+  return [courses, withWindows(terms)] as const;
 }
 
 const termOptions = (terms: { id: string; label: string }[]) => terms.map(({ id, label }) => ({ id, label }));
@@ -760,7 +761,7 @@ export async function addPastHistory(
 
   const [student, term, course] = await Promise.all([
     db.student.findUnique({ where: { id: studentId }, select: { id: true } }),
-    db.term.findUnique({ where: { id: input.termId } }),
+    db.term.findUnique({ where: { id: input.termId }, include: { termCourses: { select: { id: true } } } }),
     db.course.findUnique({ where: { id: input.courseId } }),
   ]);
   if (!student) return fail(STUDENT_NOT_FOUND);
@@ -777,7 +778,8 @@ export async function addPastHistory(
   const termCourse = await db.termCourse.findUnique({
     where: { termId_courseId: { termId: term.id, courseId: course.id } },
   });
-  if (!termCourse && windowState(term, now).state === "open") return fail(OPEN_TERM_MISSING_COURSE);
+  // With its first course a term may open by itself, so it is checked as if it had this one.
+  if (!termCourse && isOpen({ ...(await withWindow(term)), hasCourses: true }, now)) return fail(OPEN_TERM_MISSING_COURSE);
 
   try {
     const created = await auditedChange(

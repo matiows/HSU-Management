@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { am } from "@/i18n/am";
 import { en } from "@/i18n/en";
-import { DEFAULT_LANG, getMessages, otherLang, parseLang } from "@/i18n";
+import { DEFAULT_LANG, fillText, getMessages, otherLang, parseLang } from "@/i18n";
 
 function flatten(obj: object, prefix = ""): Record<string, unknown> {
   return Object.entries(obj).reduce<Record<string, unknown>>((acc, [key, value]) => {
@@ -37,6 +37,18 @@ describe("student-facing text", () => {
   it("the comparison catches a missing translation", () => {
     const broken = flatten({ ...en, pages: { ...en.pages, scholarship: {} } });
     expect(Object.keys(amFlat).filter((k) => !(k in broken))).toEqual(["pages.scholarship.title"]);
+  });
+});
+
+describe("already registered for a term that isn't open yet (auto-opening ticket 03)", () => {
+  it("names the term and the course", () => {
+    const values = { term: "2026-2027: Spring 3 (3-4/2027)", course: "Bible Study" };
+    expect(fillText(en.existingForm.blocks.registeredAhead, values)).toBe(
+      "You're already registered for 2026-2027: Spring 3 (3-4/2027) (Bible Study).",
+    );
+    expect(fillText(am.existingForm.blocks.registeredAhead, { ...values, course: "መጽሐፍ ቅዱስ ጥናት" })).toBe(
+      "ለ2026-2027: Spring 3 (3-4/2027) አስቀድመው ተመዝግበዋል (መጽሐፍ ቅዱስ ጥናት)።",
+    );
   });
 });
 
