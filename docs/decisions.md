@@ -1357,6 +1357,20 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 - **Told of a decline, then that the payment is confirmed:** after an undo the page no longer says
   that they were told of the decline.
 
+**Set while building ticket 07** (26 Dec 2026, for the owner to confirm)
+
+- **"This receipt was already used"** is at the top of the receipt page, above the receipt, with
+  the newest of the earlier ones first. Each says To review, Approved or Declined, as it is now.
+  In "To review" the row says "Already used".
+- **Only the later receipt is marked,** never the first one. When the first is still waiting, its
+  page doesn't say that somebody else sent the same file since.
+- **Both warnings stay** after the receipt was approved or declined. "Reviewed" doesn't mark rows.
+- **"No past courses on file"** goes away as soon as a second course is on file: staff add a past
+  course, or the student registers for another term. It is only on the receipt page, not in the
+  lists and not in "HSU enrollment".
+- **An iPhone picture** is recognised when the same HEIC picture is sent again. Some phones turn it
+  into a JPEG themselves before sending; that file can differ each time, and then nobody is warned.
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026)
 
 1. Approved: "ሰላም {name}፣ ለ{course} ({term}) የከፈሉት ክፍያ ተረጋግጧል። እናመሰግናለን።" ·

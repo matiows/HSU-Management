@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { cancelExistingFormByToken, editExistingFormByToken } from "@/lib/existing-student-edit";
 import { assertLocalSupabase } from "@/lib/local-only";
@@ -327,7 +327,8 @@ describe("the course was chosen with nothing on file", () => {
   const checkCourse = async (made: Pick<Made, "registrationId">) => (await open((await lastReceipt(made)).id)).checkCourse;
   /** Registers through the Existing form with this course. */
   const again = (studentId: string, courseId: string, at = term) => existingForm({ term: at, courses }, {}, studentId, courseId);
-  const nobody = () => createStudent({ firstName: "Lidya", lastName: "Test" });
+  // A name of their own: files from an earlier run stay in Storage, named after the student.
+  const nobody = () => createStudent({ firstName: `Lidya${randomUUID().slice(0, 8)}`, lastName: "Test" });
 
   it("the Existing form with nothing on file: whichever course they chose", async () => {
     for (const course of [courses.bible, courses.science, courses.apologetics]) {

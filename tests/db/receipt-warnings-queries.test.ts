@@ -55,7 +55,8 @@ it("a student who sends a receipt that was already used gets the same answers on
 
     queries.length = 0;
     const phone = `09${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
-    const person = { firstName: "Hana", middleName: "Bekele", lastName: "Ayele", phone };
+    // Files from an earlier run stay in Storage, named after the student.
+    const person = { firstName: `Hana${randomUUID().slice(0, 8)}`, middleName: "Bekele", lastName: "Ayele", phone };
     const email = `hana${phone}@example.com`;
     const made = await submitNewStudentForm({ ...person, email, termId: term.id, ...(await receipt(upload)) }, nextNow());
     if (!made.ok) throw new Error(made.error);
@@ -81,7 +82,7 @@ it("a student who sends a receipt that was already used gets the same answers on
     expect(readsFingerprints()).toEqual([]);
 
     const own = [
-      ...[phone, email, made.value.editToken, made.value.registrationId, made.value.studentId],
+      ...[phone, email, person.firstName, made.value.editToken, made.value.registrationId, made.value.studentId],
       ...[existing.value.editToken, existing.value.registrationId, picked.firstName],
       ...[claims.editToken, claims.basic.firstName, waiting.paymentToken, waiting.basic.firstName],
     ];
