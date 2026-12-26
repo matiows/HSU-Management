@@ -1,5 +1,5 @@
 # 03: Decline, and tell the student
-Status: done (branch slice-7-payments, commits da4ba17 to eebd8a4; migration `decline_and_student_messages` is on the local database, production follows after the review)
+Status: done (branch slice-7-payments, commits da4ba17 to eebd8a4; reviewed; migration `decline_and_student_messages` is on production)
 Blocked by: 02
 Type: AFK
 

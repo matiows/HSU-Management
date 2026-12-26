@@ -113,10 +113,10 @@ on `127.0.0.1` / `localhost`.
   (approved by the owner 26 Dec 2026), branch `slice-7-payments`. The whole slice
   is built before it is merged (owner, 26 Dec 2026), in
   [PR #19](https://github.com/matiows/HSU-Management/pull/19). Tickets 01 (see
-  and approve receipts) and 02 (payment page for students) are done; tickets 03 to 08
-  follow one by one. Until the merge,
+  and approve receipts), 02 (payment page for students) and 03 (decline, and tell the
+  student) are done; tickets 04 to 08 follow one by one. Until the merge,
   staff can't see receipts on the live site. Production already has migrations
-  `status_before_approval` and `payment_link`. Slices 7–11 stay in scope for January.
+  `status_before_approval`, `payment_link` and `decline_and_student_messages`. Slices 7–11 stay in scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
