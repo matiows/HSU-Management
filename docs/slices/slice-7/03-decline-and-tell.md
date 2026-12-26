@@ -26,6 +26,12 @@ their link, and staff tell students about both answers.
       "Reviewed" show "Not told yet" or "Message: 3 Jan" with who did it.
 - [ ] Declining a receipt someone else has just reviewed says so and changes
       nothing.
+- [ ] A receipt declined by mistake has "Back to review", for everyone who reviews
+      payments, until the student sends a new receipt. It waits in "To review" again,
+      the student's pages say "pending review" again, and History keeps both. If the
+      student was already told, the page says so, with the date.
+- [ ] "Back to review" at the same moment as a new receipt from the student: one of
+      the two counts, never two waiting receipts.
 - [ ] While the edit link still works after a decline, changing the term or
       course doesn't make the declined receipt count as waiting again.
 - [ ] Rule, database and browser tests (both languages, desktop and 360px).

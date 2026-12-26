@@ -1152,7 +1152,11 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
 - **Paid too little:** Decline with a ready reason ("The amount is less than the
   fee"). The message asks for the missing amount and a receipt for it through
   the same link. The earlier receipt stays visible beside the new one; staff add
-  them up and approve when they cover the fee. The site records no amounts.
+  them up and approve when they cover the fee. The site records no amounts. The
+  student's pages show nothing extra for this (no missing amount); staff sort that
+  out with the student outside the site.
+- **Declined by mistake:** "Back to review" puts the receipt back in the list, for
+  everyone who reviews payments, until the student sends a new one.
 - **Undo approval:** Admin and Super Admin only, with a reason. The receipt goes
   back to the review list and the student's status returns to what it was,
   unless someone changed it since. History keeps both. Assistants approve and
