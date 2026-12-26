@@ -1,4 +1,5 @@
 import type { Prisma, RegistrationChoice, StudentSource } from "@prisma/client";
+import { COURSE_CHANGE } from "@/lib/course-change-rules";
 import { madeWithExistingForm } from "@/lib/receipt-warning-rules";
 
 // What staff are warned about on a receipt (Slice 7). For staff only. Read in the same transaction as
@@ -43,8 +44,18 @@ export async function choseWithNothingOnFile(tx: Prisma.TransactionClient, regis
   });
   return madeWithExistingForm({
     source: student.source,
-    choice,
+    choice: await choiceAtFirst(tx, id, choice),
     registeredAt: createdAt,
     goneEntries: gone.map((entry) => entry.createdAt),
   });
+}
+
+/** What the form wrote: staff may have changed the course since, and the choice with it (`changeCourse`). */
+async function choiceAtFirst(tx: Prisma.TransactionClient, registrationId: string, choice: RegistrationChoice): Promise<RegistrationChoice> {
+  const firstChange = await tx.auditEntry.findFirst({
+    where: { action: COURSE_CHANGE, entityType: "Registration", entityId: registrationId },
+    orderBy: { createdAt: "asc" },
+    select: { before: true },
+  });
+  return firstChange ? (firstChange.before as { choice: RegistrationChoice }).choice : choice;
 }

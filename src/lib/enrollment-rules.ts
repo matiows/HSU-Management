@@ -59,19 +59,19 @@ type HsuRegistration = {
 /**
  * Whether the student has no account on HSU yet, so HSU emails them their username: they came from
  * the New form, and none of their `others` (their other registrations) shows that they were there
- * before this one. `cancelledMarks`: when they were marked as enrolled in registrations that staff
- * cancelled since, because their account on HSU stayed. Never by what the registration says: students
+ * before this one. `endedMarks`: when they were marked as enrolled in registrations that staff cancelled
+ * since, or changed to another course or term, because their account on HSU stayed. Never by what the registration says: students
  * loaded from Populi can have "New student" there.
  */
 export function isNewToHsu(
   source: StudentSource,
   registration: HsuRegistration,
   others: readonly HsuRegistration[],
-  cancelledMarks: readonly Date[] = [],
+  endedMarks: readonly Date[] = [],
 ): boolean {
   if (source !== "NEW_FORM") return false;
   const since = registration.enrolledOnHsuAt;
-  if (cancelledMarks.some((marked) => !since || marked < since)) return false;
+  if (endedMarks.some((marked) => !since || marked < since)) return false;
   return !others.some((other) => {
     if (!other.enrolledOnHsuAt && other.result === "UNSET" && !isPastCourse(other.choice)) return false;
     // Once this one is marked, only what came before it counts: the message about it stays the same.

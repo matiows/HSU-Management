@@ -21,7 +21,8 @@ export const CHECK_COURSE = "No past courses on file. Check that this is the rig
  * - A registration never goes without an entry in the history that names the student. So `goneEntries`,
  *   when something was done to other registrations of theirs, tells whether there ever was another one.
  * - Both forms used at once, and one of the two cancelled since: the New form always writes "New
- *   student", and the Existing form never does while another course is on file.
+ *   student", and the Existing form never does while another course is on file. So `choice` is what the
+ *   form wrote, not what it became when staff changed the course.
  */
 export function madeWithExistingForm({
   source,

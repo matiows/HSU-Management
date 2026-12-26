@@ -1,7 +1,7 @@
 import type { Course, CourseResult, Prisma, Term } from "@prisma/client";
 import { enrollmentActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
-import { cancelledHsuMarks } from "@/lib/cancelled-registrations";
+import { endedHsuMarks } from "@/lib/cancelled-registrations";
 import { formatDay } from "@/lib/catalog-rules";
 import { db, readAtOnce } from "@/lib/db";
 import {
@@ -95,15 +95,15 @@ const withHistory = {
 } satisfies Prisma.RegistrationSelect;
 
 /**
- * Reads the student's other registrations out of what `historySelect` loaded. `cancelled`: their marks
- * in registrations that staff cancelled (`cancelledHsuMarks`), read in the same go.
+ * Reads the student's other registrations out of what `historySelect` loaded. `ended`: their marks that
+ * ended with a cancel or another course (`endedHsuMarks`), read in the same go.
  */
 function newToHsu(
   registration: Prisma.RegistrationGetPayload<{ select: typeof historySelect }>,
   student: Prisma.StudentGetPayload<{ select: { source: true; registrations: { select: typeof historySelect } } }>,
-  cancelled: Date[] | undefined,
+  ended: Date[] | undefined,
 ): boolean {
-  return isNewToHsu(student.source, registration, student.registrations.filter(({ id }) => id !== registration.id), cancelled);
+  return isNewToHsu(student.source, registration, student.registrations.filter(({ id }) => id !== registration.id), ended);
 }
 
 export type EnrollmentRow = PickedStudent & {
@@ -127,7 +127,7 @@ export type EnrolledRow = EnrollmentRow & {
 
 function toRow(
   registration: Prisma.RegistrationGetPayload<{ select: typeof withHistory }>,
-  cancelled: Awaited<ReturnType<typeof cancelledHsuMarks>>,
+  ended: Awaited<ReturnType<typeof endedHsuMarks>>,
 ): EnrollmentRow {
   const { student, termCourse } = registration;
   return {
@@ -139,7 +139,7 @@ function toRow(
     paymentState: paymentState(registration.paymentStatus),
     phone: student.phone,
     email: student.email,
-    newToHsu: newToHsu(registration, student, cancelled.get(registration.studentId)),
+    newToHsu: newToHsu(registration, student, ended.get(registration.studentId)),
   };
 }
 
@@ -172,8 +172,8 @@ export async function listWaiting(termId: string, page = 1): Promise<EnrollmentL
       ...slice(numbers),
       select: withHistory,
     });
-    const cancelled = await cancelledHsuMarks(tx, studentIdsOf(registrations));
-    return { ...numbers, rows: registrations.map((registration) => toRow(registration, cancelled)) };
+    const ended = await endedHsuMarks(tx, studentIdsOf(registrations));
+    return { ...numbers, rows: registrations.map((registration) => toRow(registration, ended)) };
   });
 }
 
@@ -200,11 +200,11 @@ export async function listEnrolled(termId: string, page = 1): Promise<Enrollment
       ...slice(numbers),
       select: { ...withHistory, ...enrolledToldSelect },
     });
-    const cancelled = await cancelledHsuMarks(tx, studentIdsOf(registrations));
+    const ended = await endedHsuMarks(tx, studentIdsOf(registrations));
     return {
       ...numbers,
       rows: registrations.map((registration) => ({
-        ...toRow(registration, cancelled),
+        ...toRow(registration, ended),
         marked: markedText({ by: registration.enrolledOnHsuBy, at: registration.enrolledOnHsuAt! }),
         result: registration.result,
         told: enrolledTold(registration),
@@ -340,7 +340,7 @@ export async function enrollmentMessage(
   now = new Date(),
 ): Promise<(ReadyMessage & { studentName: string }) | null> {
   if (!(await enrollmentActor(actorId)).ok) return null;
-  const { registration, cancelled } = await readAtOnce(async (tx) => {
+  const { registration, ended } = await readAtOnce(async (tx) => {
     const registration = await tx.registration.findUnique({
       where: { id: registrationId },
       select: {
@@ -354,7 +354,7 @@ export async function enrollmentMessage(
         },
       },
     });
-    return { registration, cancelled: await cancelledHsuMarks(tx, registration ? [registration.studentId] : []) };
+    return { registration, ended: await endedHsuMarks(tx, registration ? [registration.studentId] : []) };
   });
   if (!registration?.enrolledOnHsuAt || registration.result !== "UNSET") return null;
   const { term, student } = registration;
@@ -363,7 +363,7 @@ export async function enrollmentMessage(
     registration,
     address: null,
     startDate: hasStarted(term, now) ? null : formatDay(term.startsOn),
-    newToHsu: newToHsu(registration, student, cancelled.get(registration.studentId)),
+    newToHsu: newToHsu(registration, student, ended.get(registration.studentId)),
     told: lastTold(registration.messages, "enrolledOnHsu", registration.enrolledOnHsuAt),
   });
   return { ...message, studentName: formatStudentName(student) };
