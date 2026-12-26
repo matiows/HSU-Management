@@ -1,0 +1,121 @@
+import { ExternalLink } from "lucide-react";
+import { ActionMessages, MessageSlot } from "@/components/action-messages";
+import { DoneNotice } from "@/components/done-notice";
+import { NoAccess } from "@/components/no-access";
+import { PageHeader, StatusBadge } from "@/components/page-header";
+import { StaffLink } from "@/components/staff-link";
+import { buttonClass } from "@/components/styles";
+import { formatAddis } from "@/lib/catalog-rules";
+import { formatFeeAmount } from "@/lib/payment-display-rules";
+import { bankText, RECEIPT_STATUS_LABELS, reviewedText } from "@/lib/payment-rules";
+import { getReceipt } from "@/lib/payments";
+import { canAccess } from "@/lib/permissions";
+import { requireStaff } from "@/lib/staff-session";
+import { contactOrNotOnFile } from "@/lib/student-directory-rules";
+import { ApproveForm } from "./approve-form";
+import { ReceiptPicture } from "./receipt-picture";
+
+const STATUS_TONES = { PENDING: "warning", APPROVED: "success", DECLINED: "danger" } as const;
+
+const textLink = "font-medium underline decoration-line underline-offset-4 hover:decoration-brand";
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 border-b border-line py-2 last:border-b-0">
+      <dt className="text-12 leading-5 text-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-brand">{children}</dd>
+    </div>
+  );
+}
+
+export default async function ReceiptPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ done?: string }>;
+}) {
+  const staff = await requireStaff();
+  if (!canAccess(staff.role, "paymentReview")) return <NoAccess />;
+  const receipt = await getReceipt((await params).id);
+  if (!receipt) {
+    return <PageHeader title="Receipt not found" description="The student may have cancelled this registration." />;
+  }
+
+  const { done } = await searchParams;
+  const { student } = receipt;
+  const file = `/payments/receipts/${receipt.id}/file`;
+  const review = reviewedText(receipt);
+
+  return (
+    <ActionMessages>
+      <div className="space-y-5" data-testid="receipt-page">
+        <PageHeader title={`Receipt from ${student.name}`}>
+          <div className="pt-1" data-testid="receipt-status">
+            <StatusBadge tone={STATUS_TONES[receipt.status]}>{RECEIPT_STATUS_LABELS[receipt.status]}</StatusBadge>
+          </div>
+        </PageHeader>
+        <DoneNotice message={done === "approved" ? "Receipt approved. This is the next one." : undefined} />
+
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <section aria-label="Receipt" className="min-w-0 space-y-3">
+            {receipt.isPdf ? (
+              <p className="text-muted">This receipt is a PDF.</p>
+            ) : (
+              <div className="rounded-lg border border-line bg-canvas p-2">
+                <ReceiptPicture src={file} alt={`Receipt from ${student.name}`} />
+              </div>
+            )}
+            <a href={file} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary")}>
+              <ExternalLink aria-hidden className="size-3.5" />
+              {receipt.isPdf ? "Open the PDF in a new tab" : "Open in a new tab"}
+            </a>
+          </section>
+
+          {/* Stays beside a tall receipt while the page scrolls. */}
+          <div className="min-w-0 space-y-4 lg:sticky lg:top-[calc(var(--bar-height)+1rem)] lg:self-start">
+            <dl className="rounded-lg border border-line px-3 py-1" data-testid="receipt-details">
+              <Detail label="Amount due">
+                <span className="text-15 font-semibold">{formatFeeAmount(receipt.amountDue, "en")}</span>
+              </Detail>
+              <Detail label="Student">
+                <StaffLink href={`/students/${student.id}`} className={textLink}>
+                  {student.name}
+                </StaffLink>
+              </Detail>
+              <Detail label="Phone">{contactOrNotOnFile(student.phone)}</Detail>
+              <Detail label="Email">{contactOrNotOnFile(student.email)}</Detail>
+              <Detail label="Term">{receipt.termLabel}</Detail>
+              <Detail label="Course">{receipt.courseNameEn}</Detail>
+              <Detail label="Bank">{bankText(receipt.bank)}</Detail>
+              <Detail label="Came in">{formatAddis(receipt.receivedAt)}</Detail>
+            </dl>
+
+            <div className="space-y-2">
+              {review ? <p data-testid="receipt-review">{review}</p> : <ApproveForm receiptId={receipt.id} amountDue={receipt.amountDue} />}
+              <MessageSlot slot="receipt" testId="receipt-message" />
+            </div>
+
+            {receipt.earlier.length > 0 && (
+              <section aria-labelledby="earlier-receipts" className="space-y-1">
+                <h2 id="earlier-receipts" className="font-semibold">
+                  Earlier receipts
+                </h2>
+                <ul className="divide-y divide-line rounded-lg border border-line" data-testid="earlier-receipts">
+                  {receipt.earlier.map((earlier) => (
+                    <li key={earlier.id} className="px-3 py-2">
+                      <StaffLink href={`/payments/receipts/${earlier.id}`} className={textLink}>
+                        {formatAddis(earlier.receivedAt)}
+                      </StaffLink>
+                      <p className="break-words text-12 text-muted">{reviewedText(earlier) ?? RECEIPT_STATUS_LABELS[earlier.status]}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
+    </ActionMessages>
+  );
+}

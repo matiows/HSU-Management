@@ -1,0 +1,129 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PrismaClient, type PaymentStatus, type RegistrationChoice } from "@prisma/client";
+import { createClient } from "@supabase/supabase-js";
+import { createTestCourse, createTestTerm, removeTestData, testTermLabel } from "./helpers";
+
+/** Helpers for the Payment review browser tests (Slice 7). */
+
+const db = new PrismaClient();
+const bucket = () =>
+  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).storage.from(process.env.SUPABASE_STORAGE_BUCKET ?? "hsu-files");
+
+const FILES = {
+  picture: { path: "../tests/fixtures/sample.jpg", ext: "jpg", mimeType: "image/jpeg" },
+  pdf: { path: "../scripts/fixtures/local-sample-receipt.pdf", ext: "pdf", mimeType: "application/pdf" },
+};
+
+const folder = (tag: string) => `HSU/e2e/${tag}`;
+
+/** A course and a term that hold one test's registrations. */
+export async function createTermAndCourse(tag: string) {
+  const course = await createTestCourse(tag);
+  const term = await createTestTerm(testTermLabel(tag), [course.id]);
+  const termCourse = await db.termCourse.findUniqueOrThrow({
+    where: { termId_courseId: { termId: term.id, courseId: course.id } },
+  });
+  return { course, term, termCourse };
+}
+
+export type TestTerm = Awaited<ReturnType<typeof createTermAndCourse>>;
+
+export async function createRegistration(
+  tag: string,
+  { term, termCourse }: TestTerm,
+  options: {
+    name?: string;
+    choice?: RegistrationChoice;
+    paymentStatus?: PaymentStatus;
+    wantsScholarship?: boolean;
+    claimsSponsorship?: boolean;
+  } = {},
+) {
+  const { name = "Payer", ...registration } = options;
+  const student = await db.student.create({
+    data: {
+      firstName: name,
+      lastName: tag,
+      phone: "0911 000 111",
+      email: `${name}.${tag}@example.com`.toLowerCase(),
+      source: "NEW_FORM",
+      status: "PROSPECTIVE",
+    },
+  });
+  const created = await db.registration.create({
+    data: {
+      studentId: student.id,
+      termId: term.id,
+      termCourseId: termCourse.id,
+      choice: "NEW_STUDENT",
+      feeAmount: 1600,
+      amountDue: 1600,
+      paymentStatus: "PENDING_REVIEW",
+      editToken: randomUUID(),
+      editTokenExpiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      ...registration,
+    },
+  });
+  if (created.claimsSponsorship) {
+    await db.staffFlag.create({ data: { type: "SPONSORSHIP_CLAIM_MISMATCH", registrationId: created.id } });
+  }
+  return { student, registration: created, studentName: `${name} ${tag}` };
+}
+
+/** A waiting receipt on a registration, its file really in local Storage. */
+export async function addReceipt(
+  tag: string,
+  registration: { id: string; studentId: string },
+  options: { createdAt?: Date; file?: keyof typeof FILES; body?: Buffer } = {},
+) {
+  const { path: source, ext, mimeType } = FILES[options.file ?? "picture"];
+  const body = options.body ?? readFileSync(join(__dirname, source));
+  const fileName = `${randomUUID()}.${ext}`;
+  const path = `${folder(tag)}/${fileName}`;
+  const { error } = await bucket().upload(path, body, { contentType: mimeType });
+  if (error) throw error;
+  return db.paymentSubmission.create({
+    data: {
+      registration: { connect: { id: registration.id } },
+      amountExpected: 1600,
+      createdAt: options.createdAt,
+      receiptFile: {
+        create: {
+          kind: "PAYMENT_RECEIPT",
+          bucket: process.env.SUPABASE_STORAGE_BUCKET ?? "hsu-files",
+          path,
+          fileName,
+          originalName: `slip.${ext}`,
+          mimeType,
+          sizeBytes: body.length,
+          student: { connect: { id: registration.studentId } },
+        },
+      },
+    },
+  });
+}
+
+/** A new student's registration with a waiting receipt, in a term of its own. */
+export async function createWaitingReceipt(
+  tag: string,
+  options: Parameters<typeof createRegistration>[2] & Parameters<typeof addReceipt>[2] = {},
+) {
+  const { createdAt, file, body, ...registrationOptions } = options;
+  const place = await createTermAndCourse(tag);
+  const made = await createRegistration(tag, place, registrationOptions);
+  const payment = await addReceipt(tag, made.registration, { createdAt, file, body });
+  return { ...place, ...made, payment };
+}
+
+/** Removes everything one test made, its files in Storage included. */
+export async function removePaymentData(tag: string) {
+  await removeTestData(tag);
+  const { data } = await bucket().list(folder(tag));
+  if (data?.length) await bucket().remove(data.map((file) => `${folder(tag)}/${file.name}`));
+}
+
+export { db as paymentDb };

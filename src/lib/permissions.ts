@@ -45,8 +45,8 @@ export const SECTION_LINKS: readonly SectionLink[] = [
   {
     section: "paymentReview",
     label: "Payment review",
-    description: "Approve or decline uploaded receipts.",
-    href: null,
+    description: "Look at uploaded receipts and approve them.",
+    href: "/payments",
   },
   {
     section: "scholarshipReview",

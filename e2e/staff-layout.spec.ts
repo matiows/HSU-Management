@@ -27,7 +27,7 @@ const NAV: Record<StaffRole, string[]> = {
     "staffAccounts",
   ],
 };
-const BUILT = ["home", "studentDirectory", "termsCourses", "staffAccounts"];
+const BUILT = ["home", "studentDirectory", "termsCourses", "paymentReview", "staffAccounts"];
 
 test.describe("sidebar", () => {
   for (const [role, keys] of Object.entries(NAV) as [StaffRole, string[]][]) {

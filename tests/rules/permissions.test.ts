@@ -48,6 +48,12 @@ describe("role permissions", () => {
     expect(canAccess("TEACHER", "scholarshipReview")).toBe(false);
   });
 
+  it("links Payment review for the roles that may review payments (Slice 7)", () => {
+    for (const role of ["ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
+      expect(sectionsFor(role).find((s) => s.section === "paymentReview")?.href).toBe("/payments");
+    }
+  });
+
   it("Assistants can't set results or manage terms", () => {
     expect(canAccess("ASSISTANT", "resultsStatus")).toBe(false);
     expect(canAccess("ASSISTANT", "termsCourses")).toBe(false);

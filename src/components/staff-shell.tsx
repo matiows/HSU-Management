@@ -167,6 +167,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
 /** Pages one level below a section, with the way back. First match wins. */
 const TRAILS: { under: string; parent: string; href: string; page: string }[] = [
   { under: "/students/", parent: "Student directory", href: "/students", page: "Student" },
+  { under: "/payments/receipts/", parent: "Payment review", href: "/payments", page: "Receipt" },
   { under: "/staff-accounts/", parent: "Staff accounts", href: "/staff-accounts", page: "Account details" },
   { under: "/terms-courses/terms/new", parent: "Terms and courses", href: "/terms-courses", page: "New term" },
   { under: "/terms-courses/terms/", parent: "Terms and courses", href: "/terms-courses", page: "Term details" },
