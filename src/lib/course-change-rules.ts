@@ -81,19 +81,20 @@ export function offeredTerms({ terms, ...facts }: PickFacts & { terms: readonly 
 // ---------- What goes with it ----------
 
 /**
- * The choice on record, which the result flags go by, worked out as if this registration didn't exist
- * yet: what the Existing form would write for that course. Staff can also pick a course that form
- * wouldn't offer. Then a registration that only changes its term keeps its choice; a course taken before
- * is a retake; and any other follows the furthest course, like the next one does.
+ * The choice on record, which the result flags go by. Only another term: it stays, or a result that
+ * came in since would no longer wait for staff. Another course: worked out as if this registration
+ * didn't exist yet, which is what the Existing form would write for that course. Staff can also pick a
+ * course that form wouldn't offer: one taken before is a retake, and any other follows the furthest
+ * course, like the next one does.
  */
 export function choiceAfterChange(
   others: { catalog: CatalogCourseRef[]; registrations: CardRegistration[] },
   from: { courseId: string; choice: RegistrationChoice },
   courseId: string,
 ): RegistrationChoice {
+  if (courseId === from.courseId) return from.choice;
   const [card] = courseCardsForTerm({ ...others, termCourseIds: [courseId] });
   if (card) return card.choice;
-  if (courseId === from.courseId) return from.choice;
   if (others.registrations.some((registration) => registration.courseId === courseId)) return "RETAKE";
   return furthestCourse(others)?.result === "FAILED" ? "CONTINUE_AFTER_FAIL" : "NEXT_COURSE";
 }

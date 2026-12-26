@@ -158,11 +158,11 @@ describe("the choice on record follows the new course", () => {
     expect(choice([taken("bible", "UNSET", "2026-01-01"), taken("science", "PASSED", "2026-03-01")], bible)).toBe("RETAKE");
   });
 
-  it("another term only: what was chosen stays when that form has no card for the course", () => {
+  it("another term only: what was chosen stays, also when the result of the course before came in since", () => {
     const later = [taken("science", "UNSET", "2027-03-01")];
     expect(choice(later, bible, { courseId: "bible", choice: "NEW_STUDENT" })).toBe("NEW_STUDENT");
-    // With a card it is worked out again: the result of the course before came in since.
-    expect(choice([taken("bible", "FAILED", "2026-01-01")], science, { courseId: "science", choice: "NEXT_COURSE" })).toBe("CONTINUE_AFTER_FAIL");
+    // Worked out again, it would hide from staff that they chose Science before they failed Bible Study.
+    expect(choice([taken("bible", "FAILED", "2026-01-01")], science, { courseId: "science", choice: "NEXT_COURSE" })).toBe("NEXT_COURSE");
   });
 });
 

@@ -168,6 +168,7 @@ test("only another course, in the same term: a Teacher, and an amount that stays
   expect(await dropdownChoices(courseBox(page))).toEqual([science.nameEn]);
   await pickOption(courseBox(page), (await termCourse(place.term.id, science.id)).id);
   await expect(popup(page)).toContainText("The amount due stays 1,600 birr.");
+  await expect(popup(page)).not.toContainText(/receipt|payment/i); // there is none yet
 
   // Closed by mistake: nothing is done.
   await inPopup(page, "Keep as it is").click();

@@ -372,10 +372,26 @@ describe("the recorded choice, the result flags and the scholarship application"
     await setRegistrationResult(teacher.id, bible.id, "FAILED"); // a late correction
     expect(await openFlags(bible.id)).toHaveLength(1);
 
-    await moved(made.registrationId, closed, courses.science, teacher.id);
-    expect((await load(made.registrationId))!.choice).toBe("CONTINUE_AFTER_FAIL");
+    await moved(made.registrationId, closed, courses.bible, teacher.id); // they take it again instead
+    expect((await load(made.registrationId))!.choice).toBe("RETAKE");
     expect(await openFlags(bible.id)).toEqual([]);
     expect(await db.staffFlag.findMany({ where: { registrationId: bible.id } })).toMatchObject([{ resolved: true, resolvedById: teacher.id }]);
+  });
+
+  it("only another term: a late result still waits for staff, who read the new term", async () => {
+    const teacher = await createStaff("TEACHER");
+    const made = await existingForm(place()); // Science, because Bible Study was passed
+    const bible = await db.registration.findFirstOrThrow({ where: { studentId: made.studentId, choice: "IMPORTED_HISTORY" } });
+    await setRegistrationResult(teacher.id, bible.id, "FAILED"); // a late correction
+    const [flag] = await openFlags(bible.id);
+
+    await moved(made.registrationId, closed, courses.science);
+    expect((await load(made.registrationId))!.choice).toBe("NEXT_COURSE");
+    const [now, ...more] = await openFlags(bible.id);
+    expect(more).toEqual([]);
+    expect(now.id).toBe(flag.id);
+    expect(now.note).toContain(closed.label);
+    expect((await getStudentPage(made.studentId))!.conflicts).toHaveLength(1);
   });
 
   it("a conflict that still holds names the new course and term; it stays one flag", async () => {

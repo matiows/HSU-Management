@@ -1389,9 +1389,10 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   a result, and the student's own edit or cancel are refused once, and the page shows the new course.
   The student reads "That choice is no longer available. Please choose again." (words approved
   before).
-- **The recorded choice** is what the Existing form would write for that course. For a course that form
-  wouldn't offer: a course taken before is "Retake"; any other is "Next course", or "Continue after
-  fail" when the furthest course was failed. A change of only the term then keeps the choice.
+- **The recorded choice** follows a new course: it is what the Existing form would write for that
+  course. For a course that form wouldn't offer: a course taken before is "Retake"; any other is
+  "Next course", or "Continue after fail" when the furthest course was failed. A change of only the
+  term keeps the choice, so a warning about a late result stays open until staff deal with it.
 - **Result conflicts** on the student's other courses are raised, reworded or closed with the change.
   One that staff already checked isn't raised again.
 - **The student's own 48-hour link** goes on with the new course and term. On the Existing form it can
