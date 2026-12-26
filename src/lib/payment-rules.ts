@@ -25,6 +25,9 @@ export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
   WAITING_FOR_SCHOLARSHIP: "Waiting for scholarship",
 };
 
+/** An amount in a sentence for staff, e.g. "1,600 birr". */
+export const birr = (amount: number): string => `${amount.toLocaleString("en-US")} birr`;
+
 export function paymentState(status: PaymentStatus): PaymentState {
   return STATE_OF[status];
 }

@@ -76,6 +76,27 @@ describe("change history of an approval that was undone (Slice 7 ticket 06)", ()
   });
 });
 
+describe("change history of another course or term (Slice 7 ticket 08)", () => {
+  const CHANGE = "registration.changeCourse";
+  const from = { course: "Bible Study", term: "2026-2027: Spring 1 (1-2/2027)", amountDue: 1700 };
+  const to = { course: "Science and Religion", term: "2026-2027: Spring 3 (3-4/2027)", amountDue: 1700 };
+
+  it("says from what to what", () => {
+    expect(formatStudentAuditAction(CHANGE)).toBe("Changed the course or term");
+    expect(studentAuditDetail(CHANGE, to, from)).toBe(
+      "From: Bible Study · 2026-2027: Spring 1 (1-2/2027)\nTo: Science and Religion · 2026-2027: Spring 3 (3-4/2027)",
+    );
+  });
+
+  it("with the amount when it changed", () => {
+    expect(studentAuditDetail(CHANGE, { ...to, amountDue: 2000 }, from)).toContain("\nAmount due: from 1,700 to 2,000 birr");
+  });
+
+  it("an entry it can't read is left without a detail", () => {
+    for (const odd of [null, "text", {}, { course: 5 }]) expect(studentAuditDetail(CHANGE, odd, odd)).toBeNull();
+  });
+});
+
 describe("change history labels for the payment link (Slice 7)", () => {
   it("names who sent the link and where the receipt came from", () => {
     expect(formatStudentAuditAction("registration.sendPaymentLink")).toBe("Sent a payment link");

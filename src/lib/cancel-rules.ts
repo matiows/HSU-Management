@@ -64,14 +64,24 @@ export function alsoDeleted({ declinedReceipts, hasApplication }: Pick<CancelSee
 /** Why what was confirmed isn't true any more, or null: then nothing is cancelled and staff look again. */
 export function changedSince(seen: CancelSeen, now: CancelSeen & { courseNameEn: string; termLabel: string }): string | null {
   const changes = [
-    ...(now.termCourseId !== seen.termCourseId ? [`It is for ${now.courseNameEn}, ${now.termLabel} now.`] : []),
-    ...(now.enrolled && !seen.enrolled ? ["The student was marked as enrolled on HSU meanwhile."] : []),
-    ...(!now.enrolled && seen.enrolled ? ["The student isn't marked as enrolled on HSU any more."] : []),
+    ...placeAndMarkChanges(seen, now),
     ...(now.declinedReceipts !== seen.declinedReceipts ? [declinedNow(now.declinedReceipts)] : []),
     ...(now.hasApplication && !seen.hasApplication ? ["The student applied for a scholarship meanwhile."] : []),
     ...(!now.hasApplication && seen.hasApplication ? ["There is no scholarship application any more."] : []),
   ];
   return changes.length > 0 ? `This registration changed. ${changes.join(" ")}` : null;
+}
+
+/** The part that "Change course or term" (`course-change-rules.ts`) says too. */
+export function placeAndMarkChanges(
+  seen: { termCourseId: string; enrolled: boolean },
+  now: { termCourseId: string; enrolled: boolean; courseNameEn: string; termLabel: string },
+): string[] {
+  return [
+    ...(now.termCourseId !== seen.termCourseId ? [`It is for ${now.courseNameEn}, ${now.termLabel} now.`] : []),
+    ...(now.enrolled && !seen.enrolled ? ["The student was marked as enrolled on HSU meanwhile."] : []),
+    ...(!now.enrolled && seen.enrolled ? ["The student isn't marked as enrolled on HSU any more."] : []),
+  ];
 }
 
 function declinedNow(count: number): string {

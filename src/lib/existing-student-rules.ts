@@ -117,7 +117,7 @@ type CardsInput = {
  * retaking an earlier course doesn't move a student back. Terms that haven't
  * started count too.
  */
-function furthestCourse({ catalog, registrations }: CardsInput) {
+export function furthestCourse({ catalog, registrations }: CardsInput) {
   const taken = new Set(registrations.map((r) => r.courseId));
   const course = catalog
     .filter((c) => taken.has(c.id))

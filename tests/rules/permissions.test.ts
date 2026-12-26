@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAccess,
   canCancelRegistration,
+  canChangeCourse,
   canDeleteStudent,
   canEditStudentProfile,
   canMarkEnrolled,
@@ -101,5 +102,9 @@ describe("role permissions", () => {
   it("only Admins and Super Admins undo an approval (Slice 7 ticket 06)", () => {
     for (const role of ["ADMIN", "SUPER_ADMIN"] as const) expect(canUndoApproval(role)).toBe(true);
     for (const role of ["TEACHER", "ASSISTANT"] as const) expect(canUndoApproval(role)).toBe(false);
+  });
+
+  it("all staff change the course or term of a registration (Slice 7 ticket 08)", () => {
+    for (const role of ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) expect(canChangeCourse(role)).toBe(true);
   });
 });

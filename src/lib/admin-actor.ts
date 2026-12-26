@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import {
   canAccess,
   canCancelRegistration,
+  canChangeCourse,
   canEditStudentProfile,
   canMarkEnrolled,
   canResolveScholarshipClaim,
@@ -69,6 +70,15 @@ export const CANCEL_ONLY = "Only Assistants, Admins and Super Admins can cancel 
 export async function cancelActor(actorId: string): Promise<Result<StaffUser>> {
   const actor = await db.staffUser.findUnique({ where: { id: actorId } });
   if (!actor || !actor.active || !canCancelRegistration(actor.role)) return fail(CANCEL_ONLY);
+  return ok(actor);
+}
+
+export const COURSE_CHANGE_ONLY = "Only active staff can change a course or term.";
+
+/** Any active staff member changing the course or term of a registration. */
+export async function courseChangeActor(actorId: string): Promise<Result<StaffUser>> {
+  const actor = await db.staffUser.findUnique({ where: { id: actorId } });
+  if (!actor || !actor.active || !canChangeCourse(actor.role)) return fail(COURSE_CHANGE_ONLY);
   return ok(actor);
 }
 

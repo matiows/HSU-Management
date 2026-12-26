@@ -115,6 +115,11 @@ export function canCancelRegistration(role: StaffRole): boolean {
   return canAccess(role, "paymentReview");
 }
 
+/** All staff put a student in the right course or term (Slice 7; owner, 26 Dec 2026). */
+export function canChangeCourse(role: StaffRole): boolean {
+  return canAccess(role, "studentDirectory");
+}
+
 /** "Also delete this student (fake or test entry)", while cancelling their registration. */
 export function canDeleteStudent(role: StaffRole): boolean {
   return role === "ADMIN" || role === "SUPER_ADMIN";
