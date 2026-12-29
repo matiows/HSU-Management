@@ -1,5 +1,5 @@
 # 02: Decline an application
-Status: done (branch `slice-8-scholarships`, commits 4b2e0db to 99a9545; no migration)
+Status: done (branch `slice-8-scholarships`, commits 4b2e0db to 99a9545; reviewed 29 Dec 2026; no migration)
 Blocked by: 01
 Type: AFK
 

@@ -114,4 +114,4 @@ For whoever builds it:
 ## Status
 
 Approved by the owner 26 Dec 2026, with the choices above. Slice 7 is live, nothing
-is open any more. Ticket 01 is done, 02 is next.
+is open any more. Tickets 01 and 02 are done, 03 is next.
