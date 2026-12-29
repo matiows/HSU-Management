@@ -757,7 +757,7 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Student pages: Amharic default, English switch; the browser remembers the
   choice; `?lang=en` opens a link in English. No student home page; students
   arrive by direct links (`/register/new`, `/register/existing`,
-  `/scholarship`, `/late-submission`).
+  `/late-submission`; `/scholarship` is gone since Slice 8).
 - Student font: Noto Sans Ethiopic.
 - Both fonts are files in the project (`src/fonts/`), so a build doesn't depend on
   Google (owner, 29 Dec 2026).
@@ -1484,6 +1484,29 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
   marked "Not told yet", and staff send the ready message.
 - **Approve and Decline only,** no Archive. Decided applications stay under
   "Reviewed".
+
+**Set while building ticket 01** (29 Dec 2026, for the owner to confirm)
+
+- **The list:** an application and a claim are each one row, "Application" or "Says they have one".
+  A registration that had both would be there twice, once for each.
+- **Approve is one click,** as for a receipt, without a popup. If anything changed since the page was
+  opened (course, receipt, payment, another scholarship), nothing is approved and the Admin reads
+  what is different; the next click counts.
+- **A student who already has a scholarship** can still be approved for this course; the page only
+  warns.
+- **Money that came in:** the page of the application, the receipt's page and the popup for
+  cancelling all say that it must be given back outside the site. After a declined receipt: "If
+  money came in, give it back outside the site."
+- **A receipt of a covered course** says "Covered by scholarship" instead of "To review". Its
+  approval can't be undone while the scholarship covers the course.
+- **A student whose receipt was declined, and who is then covered,** still finds the page that asks
+  for a new receipt, because no student page may change. A receipt sent there isn't taken, and the
+  page then says that the registration was received, without a reason.
+- **Staff cancel a covered course that also has a receipt:** possible, waiting, approved or declined;
+  the receipt is deleted too, and the popup says to give the money back first.
+- **A claim on a covered course** isn't on hold any more; it can be marked as checked. Approving
+  doesn't close it by itself.
+- **The email subject** of message 1 is the course and the college, as for the other messages.
 
 **Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
 Amharic first, a switch to English, can be edited before sending.
