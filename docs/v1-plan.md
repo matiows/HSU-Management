@@ -115,7 +115,7 @@ on `127.0.0.1` / `localhost`.
   script `fill-receipt-fingerprints` found no receipts there after the release, so it isn't
   needed again. **Still to check:** open the first real receipt on the live site.
 - **Next:** Slice 8, Scholarships. Spec and 5 tickets in `docs/slices/slice-8/` (approved by the
-  owner 26 Dec 2026), branch `slice-8-scholarships`. Ticket 01 is done, 02 is next.
+  owner 26 Dec 2026), branch `slice-8-scholarships`. Tickets 01 and 02 are done, 03 is next.
 - **After that, still in V1** (owner, 29 Dec 2026): Home as a dashboard for every role (small spec
   and tickets first; decided content in `docs/decisions.md` → The end of V1), with the clean-up:
   `/late-submission` and "CSV import" go. Then the owner's trial run.

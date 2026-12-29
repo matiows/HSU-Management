@@ -1538,6 +1538,27 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
   doesn't close it by itself.
 - **The email subject** of message 1 is the course and the college, as for the other messages.
 
+**Set while building ticket 02** (29 Dec 2026, for the owner to confirm)
+
+- **Decline asks first,** in a popup that says what happens to this student: how much they are asked to
+  pay, that their receipt is reviewed as the payment, or "Already paid: nothing to ask for." If anything
+  changed since the page was opened, also the amount, nothing is declined and the Admin reads what is
+  different; the next click counts.
+- **The student can't edit or cancel any more once an Admin decided,** also after a decline, in the same
+  words as after an approved receipt. "Back to review" gives the link back within its 48 hours.
+- **Which message is ready** goes by how the payment stands now: still to pay, message 2; a receipt that
+  waits or was approved, message 3. Once the student was told of the decline and the payment went on
+  after that, there is no message left here: the payment has its own.
+- **"Not told yet" starts again** with every new decline, in "Reviewed", on the application's page and in
+  "Not paid". "Not paid" counts the waiting from the last decline, of the receipt or the application.
+- **A reminder from "Not paid"** counts as told there, but not as told of the decline.
+- **"Not paid" says in its first line** that it also lists students whose application was declined.
+- **"Back to review" is refused** when a scholarship covers the course by now. If a receipt came in or the
+  course changed since the page was opened, the Admin reads it first; the next click counts.
+- **The course changed while the application was declined:** back in "To review" it is for the course the
+  student is registered for now.
+- **The email subject** of messages 2 and 3 is the course and the college, as for message 1.
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
 Amharic first, a switch to English, can be edited before sending.
 
