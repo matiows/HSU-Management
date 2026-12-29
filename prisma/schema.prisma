@@ -268,6 +268,8 @@ model Registration {
   lateSubmissions         LateSubmission[]
   flags                   StaffFlag[]
   messages                StudentMessage[]
+  /// The scholarship that covers this course, while `paymentStatus` is COVERED_BY_SCHOLARSHIP.
+  grant                   ScholarshipGrant?
 
   @@unique([studentId, termId])
   @@index([termCourseId])
@@ -407,6 +409,20 @@ model ScholarshipGrant {
   revokedBy     StaffUser?              @relation("GrantRevokedBy", fields: [revokedById], references: [id])
   revokedAt     DateTime?
   createdAt     DateTime                @default(now())
+
+  /// The registration it covers; emptied when that one is deleted, the scholarship itself stays.
+  registrationId      String?            @unique
+  registration        Registration?      @relation(fields: [registrationId], references: [id])
+  /// The scholarship for an earlier course that this one carries on.
+  carriedFromId       String?
+  carriedFrom         ScholarshipGrant?  @relation("GrantCarriedOn", fields: [carriedFromId], references: [id])
+  carriedTo           ScholarshipGrant[] @relation("GrantCarriedOn")
+  /// Why an Admin gave it, in their own words. Only for Admins and Super Admins.
+  note                String?
+  /// As they were just before it covered the registration, for an undo. The student's own pages also go
+  /// by the first one, because they never change when a scholarship covers a course.
+  paymentStatusBefore PaymentStatus?
+  studentStatusBefore StudentStatus?
 
   @@index([studentId, courseId, status])
 }
