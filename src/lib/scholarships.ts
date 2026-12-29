@@ -384,6 +384,7 @@ export async function coverRegistration(
         paymentStatusBefore: locked.paymentStatus,
         studentStatusBefore: statusBefore,
       },
+      select: { id: true },
     });
     await tx.registration.update({ where: { id: registrationId }, data: covered });
     if (studentStatus !== statusBefore) await tx.student.update({ where: { id: studentId }, data: { status: studentStatus } });
@@ -410,6 +411,9 @@ export async function coverRegistration(
 }
 
 // ---------- Deciding ----------
+
+/** An update reads the whole row back unless told otherwise, with what the student wrote. */
+const WITHOUT_ANSWERS = { id: true } satisfies Prisma.ScholarshipApplicationSelect;
 
 type Tx = Prisma.TransactionClient;
 type Decided = Result<{ studentId: string; registrationId: string }>;
@@ -479,6 +483,7 @@ export async function approveApplication(actorId: string, applicationId: string,
     await tx.scholarshipApplication.update({
       where: { id: applicationId, status: "PENDING" },
       data: { status: "APPROVED", reviewedById: staffUserId, reviewedAt: now },
+      select: WITHOUT_ANSWERS,
     });
     return covered;
   });
@@ -504,6 +509,7 @@ export async function declineApplication(actorId: string, applicationId: string,
       await tx.scholarshipApplication.update({
         where: { id: applicationId, status: "PENDING" },
         data: { status: "DECLINED", reviewedById: staffUserId, reviewedAt: now },
+        select: WITHOUT_ANSWERS,
       });
       return {
         before: { studentId, applicationId, applicationStatus: "PENDING", paymentStatus },
@@ -543,6 +549,7 @@ export async function putApplicationBack(
         where: { id: applicationId, status: "DECLINED" },
         // Staff may have changed the course since; only an application that waits follows along.
         data: { status: "PENDING", reviewedById: null, reviewedAt: null, courses: { deleteMany: {}, create: { courseId: termCourse.courseId } } },
+        select: WITHOUT_ANSWERS,
       });
       return {
         before: { studentId, applicationId, applicationStatus: "DECLINED", paymentStatus, reviewedById, reviewedAt: decidedAt },

@@ -19,7 +19,7 @@ const { resetDatabase, createStaff } = await import("./helpers");
 const { createCatalog, createTermWith, receipt } = await import("./existing-helpers");
 const { FORMS, UNREADABLE, decline, load, nextNow, storedReceipts } = await import("./registered-helpers");
 const { approve: approveReceipt } = await import("./course-change-helpers");
-const { applied, covered, staffCancel } = await import("./scholarship-helpers");
+const { applied, covered, declineIt, pageSeen, staffCancel } = await import("./scholarship-helpers");
 const { ensurePrivateBucket } = await import("@/lib/storage");
 const { cancelNewFormByToken, editNewFormByToken, getThankYouByToken } = await import("@/lib/new-student");
 const { cancelExistingFormByToken, editExistingFormByToken, getExistingThankYouByToken } = await import("@/lib/existing-student-edit");
@@ -28,7 +28,8 @@ const { getPaymentPage, submitPaymentReceipt } = await import("@/lib/payment-pag
 const { listReceiptsToReview, listReviewedReceipts, getReceipt } = await import("@/lib/payments");
 const { getStudentPage, listStudentChangeHistory } = await import("@/lib/students");
 const { listWaiting } = await import("@/lib/enrollment");
-const { countToReview, getApplication, listReviewed, listToReview } = await import("@/lib/scholarships");
+const { listNotPaid, notPaidMessage } = await import("@/lib/not-paid");
+const { applicationMessage, approveApplication, countToReview, getApplication, listReviewed, listToReview, putApplicationBack } = await import("@/lib/scholarships");
 
 type Place = Parameters<typeof applied>[0];
 type Made = Awaited<ReturnType<typeof applied>>;
@@ -154,6 +155,25 @@ describe("the answers", () => {
     const page = await getApplication((await createStaff("ADMIN")).id, made[1].applicationId);
     expect(JSON.stringify(page)).toContain(SECRET);
     expect(asksForAnswers()).not.toEqual([]);
+  });
+
+  it("nor do an approval, a decline, “Back to review”, the message and “Not paid”; and History never has them", async () => {
+    const made = await madeAs("existing", "no receipt");
+    await client.scholarshipApplication.updateMany({ data: { answers: { needReason: SECRET } } });
+    const admin = await createStaff("ADMIN");
+    const other = await madeAs("existing", "no receipt");
+    const [seen, otherSeen] = [await pageSeen(admin.id, made.applicationId), await pageSeen(admin.id, other.applicationId)];
+    queries.length = 0;
+    expect((await approveApplication(admin.id, other.applicationId, otherSeen, nextNow())).ok).toBe(true);
+    const results: unknown[] = [await declineIt(admin.id, made.applicationId, seen)];
+    const { reviewedAt } = await client.scholarshipApplication.findUniqueOrThrow({ where: { id: made.applicationId }, select: { reviewedAt: true } });
+    results.push(await listNotPaid(), await notPaidMessage(admin.id, made.registrationId, "https://college.example"));
+    results.push(await applicationMessage(admin.id, made.applicationId, "https://college.example"), await listReviewed(1));
+    const now = { ...seen, paymentStatus: "NOT_SUBMITTED" } as const;
+    results.push(await putApplicationBack(admin.id, made.applicationId, now, reviewedAt!.toISOString()), await listStudentChangeHistory(made.studentId));
+    expect(results).toMatchObject([{ ok: true }, { total: 1 }, { told: null }, { told: null }, { total: 2 }, { ok: true }, {}]);
+    expect(asksForAnswers()).toEqual([]);
+    expect(JSON.stringify([results, await client.auditEntry.findMany()])).not.toContain("Zebra-Quilt");
   });
 
   it("they go with a cancelled registration, and History never had them", async () => {

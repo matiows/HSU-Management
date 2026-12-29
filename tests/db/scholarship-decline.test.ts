@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { cancelExistingFormByToken, editExistingFormByToken, getExistingThankYouByToken } from "@/lib/existing-student-edit";
 import { assertLocalSupabase } from "@/lib/local-only";
+import { cancelNewFormByToken, editNewFormByToken, getThankYouByToken } from "@/lib/new-student";
 import { listNotPaid, notPaidMessage } from "@/lib/not-paid";
 import { getPaymentPage } from "@/lib/payment-page";
 import { getReceipt, listReceiptsToReview } from "@/lib/payments";
@@ -32,6 +34,8 @@ import {
 
 assertLocalSupabase(process.env);
 
+type Form = (typeof FORMS)[number];
+
 const SITE = "https://college.example";
 const ADMINS_ONLY = "Only Admins and Super Admins can review scholarships.";
 const CANCELLED = "This registration was cancelled.";
@@ -54,8 +58,8 @@ beforeEach(async () => {
   await resetDatabase();
   courses = await createCatalog();
   const every = [courses.bible.id, courses.science.id, courses.apologetics.id];
-  term = await createTermWith(every, { open: true, fee: 1700, label: "2026-2027: Winter 1 (test-decline)", startsOn: "2027-01-04" });
-  nextTerm = await createTermWith(every, { open: true, fee: 2000, label: "2026-2027: Winter 2 (test-decline)", startsOn: "2027-03-01" });
+  term = await createTermWith(every, { open: true, fee: 1700, label: "2026-2027: Winter 1 (test-turned-down)", startsOn: "2027-01-04" });
+  nextTerm = await createTermWith(every, { open: true, fee: 2000, label: "2026-2027: Winter 2 (test-turned-down)", startsOn: "2027-03-01" });
 });
 
 const entriesOf = (registrationId: string, action: string) =>
@@ -341,6 +345,56 @@ describe("“Back to review”", () => {
     await covered(made);
     await tell(admin.id, made);
     expect(await toldDeclined()).toBeNull();
+  });
+});
+
+describe("the student's pages after a decline", () => {
+  const thanks = (form: Form, { editToken }: Applied) =>
+    form === "new" ? getThankYouByToken(editToken, nextNow()) : getExistingThankYouByToken(editToken, nextNow());
+  /** An edit and a cancel, as each form's page sends them. */
+  const tries = {
+    new: async ({ editToken, basic }: Applied) => [
+      await editNewFormByToken(editToken, { ...basic, termId: term.id }, nextNow()),
+      await cancelNewFormByToken(editToken, nextNow()),
+    ],
+    existing: async ({ editToken }: Applied) => [
+      await editExistingFormByToken(editToken, { termId: term.id, courseId: courses.science.id, hasScholarship: false }, nextNow()),
+      await cancelExistingFormByToken(editToken, nextNow()),
+    ],
+  };
+
+  it.each(FORMS)("%s form, no receipt: only that the payment is missing, with the link; back to review it reads as before", async (form) => {
+    const made = await applied(place(), form);
+    const before = await thanks(form, made);
+    expect(before).toMatchObject({ status: "editable", statusLines: ["scholarship"], paymentPath: null });
+    await turnedDown(made);
+    const after = await thanks(form, made);
+    expect(after).toMatchObject({ status: "readonly", statusLines: ["unpaid"], paymentPath: `/register/payment/${await token(made)}` });
+    expect(JSON.stringify(after)).not.toMatch(/declin|scholarshipApplication/i);
+    await backAgain(made);
+    expect(await thanks(form, made)).toEqual(before);
+  });
+
+  it.each(FORMS)("%s form, with a receipt: only about the receipt", async (form) => {
+    const made = await applied(place(), form, { withReceipt: true });
+    const before = await thanks(form, made);
+    expect(before).toMatchObject({ statusLines: ["both"] });
+    await turnedDown(made);
+    expect(await thanks(form, made)).toMatchObject({ status: "readonly", statusLines: ["receipt"], paymentPath: null });
+    await backAgain(made);
+    expect(await thanks(form, made)).toEqual(before);
+  });
+
+  it.each(FORMS)("%s form: the edit link has ended, in the words of an approved receipt, and works again with “Back to review”", async (form) => {
+    const paid = await applied(place(), form, { withReceipt: true });
+    await approveLastReceipt(paid);
+    const made = await turnedDown(await applied(place(), form));
+    const before = await load(made.registrationId);
+    expect(await tries[form](made)).toEqual(await tries[form](paid));
+    expect(await load(made.registrationId)).toEqual(before);
+    await backAgain(made);
+    expect(await tries[form](made)).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(await load(made.registrationId)).toBeNull();
   });
 });
 

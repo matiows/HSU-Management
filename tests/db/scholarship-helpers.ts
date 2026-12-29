@@ -1,6 +1,7 @@
 import type { CancelSeen } from "@/lib/cancel-rules";
 import { cancelRegistration } from "@/lib/registration-cancel";
 import type { ApplicationSeen } from "@/lib/scholarship-review-rules";
+import { lockRegistration } from "@/lib/registration-submit";
 import { approveApplication, declineApplication, getApplication, putApplicationBack } from "@/lib/scholarships";
 import { createStaff, db } from "./helpers";
 import { existingForm, forms, load, nextNow, type FORMS, type Made, type Place, type Ticks } from "./registered-helpers";
@@ -75,6 +76,22 @@ export async function backAgain<T extends Applied>(made: T, actorId?: string): P
   const result = await putBack(actorId ?? (await createStaff("ADMIN")).id, made.applicationId);
   if (!result.ok) throw new Error(result.error);
   return made;
+}
+
+/** Both wait for the registration while somebody else holds it, `first` in front: so `first` counts. */
+export async function queued<A, B>(registrationId: string, first: () => Promise<A>, second: () => Promise<B>): Promise<[A, B]> {
+  let both: Promise<[A, B]> | undefined;
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 400));
+  await db.$transaction(async (tx) => {
+    await lockRegistration(tx, registrationId);
+    const one = first();
+    await pause();
+    const two = second();
+    both = Promise.all([one, two]);
+    both.catch(() => {});
+    await pause();
+  });
+  return both!;
 }
 
 export const grantsOf = (studentId: string) => db.scholarshipGrant.findMany({ where: { studentId }, orderBy: { createdAt: "asc" } });

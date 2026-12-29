@@ -4,7 +4,6 @@ import { assertLocalSupabase } from "@/lib/local-only";
 import { cancelNewFormByToken, editNewFormByToken } from "@/lib/new-student";
 import { submitPaymentReceipt } from "@/lib/payment-page";
 import { approveReceipt, backToReview, declineReceipt } from "@/lib/payments";
-import { lockRegistration } from "@/lib/registration-submit";
 import { COVER } from "@/lib/scholarship-review-rules";
 import { ensurePrivateBucket } from "@/lib/storage";
 import { undoApproval, undoOffer } from "@/lib/undo-approval";
@@ -12,7 +11,7 @@ import { change, approve as approveLastReceipt, inputFor } from "./course-change
 import { createCatalog, createTermWith, receipt, type Courses } from "./existing-helpers";
 import { createStaff, db, resetDatabase } from "./helpers";
 import { UNREADABLE, decline, load, nextNow, storedReceipts, type Term } from "./registered-helpers";
-import { applied, appliedToo, approve, cancelSeen, grantsOf, pageSeen, staffCancel, statusOf, type Applied } from "./scholarship-helpers";
+import { applied, appliedToo, approve, cancelSeen, grantsOf, pageSeen, queued, staffCancel, statusOf, type Applied } from "./scholarship-helpers";
 
 /**
  * Slice 8 ticket 01: an Admin approves an application at the same moment as something else happens to
@@ -48,22 +47,6 @@ beforeEach(async () => {
 });
 
 type Answer = { ok: boolean };
-
-/** Both wait for the registration while somebody else holds it, `first` in front: so `first` counts. */
-async function queued<A, B>(registrationId: string, first: () => Promise<A>, second: () => Promise<B>): Promise<[A, B]> {
-  let both: Promise<[A, B]> | undefined;
-  const pause = () => new Promise((resolve) => setTimeout(resolve, 400));
-  await db.$transaction(async (tx) => {
-    await lockRegistration(tx, registrationId);
-    const one = first();
-    await pause();
-    const two = second();
-    both = Promise.all([one, two]);
-    both.catch(() => {});
-    await pause();
-  });
-  return both!;
-}
 
 /** Covered with exactly one scholarship and one line in History, or none of it; never anything in between. */
 async function expectWhole(made: Applied) {
