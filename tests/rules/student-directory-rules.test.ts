@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DIRECTORY_PAGE_SIZE,
   digitsOnly,
+  phoneKey,
   contactOrNotOnFile,
   formatDateOfBirth,
   directoryHref,
@@ -22,6 +23,19 @@ describe("phone digit normalisation", () => {
     expect(digitsOnly(" 0911 234 567 ")).toBe("0911234567");
     expect(digitsOnly("")).toBe("");
     expect(digitsOnly("no-digits")).toBe("");
+  });
+
+  it("the same phone however it is written: the last 9 digits", () => {
+    for (const written of ["0911234567", "+251 911-234-567", "251911234567", "911 234 567", "00251911234567"]) {
+      expect(phoneKey(written)).toBe("911234567");
+    }
+    expect(phoneKey("0911234568")).not.toBe(phoneKey("0911234567"));
+  });
+
+  it("a number that is too short is compared whole", () => {
+    expect(phoneKey("11-22-33")).toBe("112233");
+    expect(phoneKey("")).toBe("");
+    expect(phoneKey(null)).toBe("");
   });
 });
 

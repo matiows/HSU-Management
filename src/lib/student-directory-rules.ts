@@ -90,6 +90,17 @@ export function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
 }
 
+/** Phones are the same when their last 9 digits are (`09…` and `+2519…`). */
+export const PHONE_MATCH_DIGITS = 9;
+
+/**
+ * What decides whether two phones are the same, however they are written. A shorter number is compared
+ * whole. Empty when there is no number: check that before comparing.
+ */
+export function phoneKey(value: string | null | undefined): string {
+  return digitsOnly(value ?? "").slice(-PHONE_MATCH_DIGITS);
+}
+
 function includesInsensitive(haystack: string | null | undefined, needle: string): boolean {
   if (!haystack) return false;
   return haystack.toLowerCase().includes(needle.toLowerCase());

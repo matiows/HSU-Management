@@ -145,7 +145,8 @@ scholarship answers. Handoff: `docs/slices/slice-5/build-split.md`.
   digits after stripping spaces, dashes, and a leading `+` (same digit rules
   as directory match). Store primary email **lowercased**.
 - **Duplicates:** match on **primary phone** or **primary email** only
-  (email case-insensitive). Check when the student leaves the phone or email
+  (email case-insensitive; phone by its last 9 digits, so `09…` and `+2519…` are
+  the same, as on the Existing form; owner, 29 Dec 2026). Check when the student leaves the phone or email
   field, and again on submit. On match: block submit, clear message, link to
   Existing student form, show support contacts. No second profile; no
   soft-merge.
@@ -665,7 +666,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   program, application term / id) plus status and source. Hide Telegram
   fields (Slice 10). Source and application id are read-only. Super Admin
   edits the other shown fields. Duplicate phone or email (another student
-  already has it): warn and name the other student, but allow save.
+  already has it, phones by their last 9 digits): warn and name the other
+  student, but allow save.
 - Student status: all six values (active, graduated, not active, withdrawal
   submitted, prospective, deferred). Teacher+ change with a confirm. One
   student at a time.
