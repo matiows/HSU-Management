@@ -1537,7 +1537,7 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **Staff cancel a covered course that also has a receipt:** possible, waiting, approved or declined;
   the receipt is deleted too, and the popup says to give the money back first.
 - **A claim on a covered course** isn't on hold any more; it can be marked as checked. Approving
-  doesn't close it by itself.
+  doesn't close it by itself. (Since ticket 03 it does.)
 - **The email subject** of message 1 is the course and the college, as for the other messages.
 
 **Set while building ticket 02** (29 Dec 2026, for the owner to confirm)
@@ -1560,6 +1560,30 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **The course changed while the application was declined:** back in "To review" it is for the course the
   student is registered for now.
 - **The email subject** of messages 2 and 3 is the course and the college, as for message 1.
+
+**Set while building ticket 03** (30 Dec 2026, for the owner to confirm)
+
+- **A student who has a scholarship** gets no second one, but an Admin can let the same one cover a
+  course they are registered for and haven't paid ("Cover with their scholarship"): a repeated course, or
+  a forgotten tick. It asks for a note too. Their next course isn't offered: it is covered when they
+  register (ticket 04).
+- **The popup asks once,** with what happens: a receipt that has to be given back comes first, then the
+  course and what the student no longer pays. If anything changed since the page was opened, nothing is
+  given and the Admin reads what is different; the next try counts.
+- **The note** is up to 500 characters and is only on the student's page, for Admins and Super Admins.
+- **Covering a course closes the claim** "I already have a scholarship" of that registration, whoever
+  covers it, also by approving an application (before: it stayed open). The student's thank-you page keeps
+  saying that the scholarship is being checked, because no student page may change.
+- **"Send payment link" for a student who has or had a scholarship:** the message says that we couldn't
+  find one, which isn't true for them. The popup tells the Admin to change that before sending it.
+- **A new student who cancels their registration stays in the directory** when a scholarship was given to
+  them meanwhile; without one they are deleted, as before.
+- **A scholarship that waits for a course they then register for without the tick** doesn't cover it by
+  itself. The section says "They are registered for that course, but it isn't covered yet", and an Admin
+  can cover it.
+- **The section "Scholarship"** on the student page stands after Course history, so that the order Flags →
+  Course history → Status (UI pass, D5) stays. After giving one, the page moves to the message there.
+- **The email subject** of message 4 is the course and the college, as for the others.
 
 **Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
 Amharic first, a switch to English, can be edited before sending.
