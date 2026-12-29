@@ -35,7 +35,7 @@ export async function scholarshipFor(
     registrations: registrations.map(({ termCourse, ...registration }) => ({ ...registration, courseId: termCourse.courseId })),
     termCourseIds: [courseId],
   });
-  return coverageFor({ ...sent, courseId, choice: card?.choice ?? null, grants });
+  return coverageFor({ ...sent, courseId, kind: card?.kind ?? null, grants });
 }
 
 /**

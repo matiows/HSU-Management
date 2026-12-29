@@ -1597,6 +1597,9 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
   course isn't covered any more and the receipt waits. Ticking again doesn't cover it either: the claim
   says "Has a scholarship and sent a receipt", and an Admin decides. After a declined receipt the tick
   covers it.
+- **A student with no courses on file** can pick any course on the form, and nobody knows which one is
+  their next. The site then covers only the course an Admin gave the scholarship for; for another one the
+  claim waits for an Admin.
 - **A course the site covered, cancelled, and paid and failed since** isn't one that "an Admin gave the
   scholarship for": as a repeat it is a claim.
 - **The warning on a receipt** ("This student has a scholarship. Ask an Admin before approving.") also

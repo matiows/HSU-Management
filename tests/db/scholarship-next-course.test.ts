@@ -139,6 +139,19 @@ describe("Submit", () => {
     ]);
   });
 
+  it("nothing on file: only the course an Admin gave it for; for any other they decide", async () => {
+    // Most students came without their past courses, so the form lets them pick any.
+    const { id: studentId } = await createStudent({ firstName: "Lidia" });
+    await given({ studentId, registrationId: "" }, { courseId: courses.bible.id });
+    const made = await ticked(place(), studentId, courses.apologetics);
+    expect(await standsAt(made.registrationId)).toEqual({ ...WAITS, choice: "NEXT_COURSE" });
+    expect(await claimText(made)).toBe("Has a scholarship, but it doesn't cover this course yet");
+    await edited(made, { course: courses.bible });
+    expect(await standsAt(made.registrationId)).toEqual({ ...IS_COVERED, feeAmount: 1700, choice: "NEW_STUDENT" });
+    await edited(made, { course: courses.science });
+    expect(await standsAt(made.registrationId)).toEqual({ ...WAITS, choice: "NEXT_COURSE" });
+  });
+
   it("a Graduated student stays Graduated", async () => {
     const student = await onScholarship(courses.bible, { status: "GRADUATED" });
     const made = await ticked(place(), student.studentId, courses.science);
@@ -233,16 +246,18 @@ describe("the edit link", () => {
   });
 
   it("another next course: the same row moves along", async () => {
-    // Nothing on file: every course is a first one for them.
-    const { id: studentId } = await createStudent({ firstName: "Lidia" });
-    await given({ studentId, registrationId: "" }, { courseId: courses.bible.id });
-    const made = await ticked(place(), studentId, courses.bible);
+    const { studentId } = await onScholarship(courses.bible);
+    const made = await ticked(place(), studentId, courses.science);
     const rows = await grantsOf(studentId);
-    await edited(made, { course: courses.science, term: nextTerm });
+    // Staff add since that they passed Science before, so the one after it is their next.
+    await addHistory(studentId, courses.science.id, "PASSED", "2026-06-01");
+    await edited(made, { course: courses.apologetics, term: nextTerm });
     expect(await standsAt(made.registrationId)).toEqual({ ...IS_COVERED, feeAmount: 2000, choice: "NEXT_COURSE" });
-    expect(await grantsOf(studentId)).toEqual([rows[0], { ...rows[1], courseId: courses.science.id }]);
-    expect((await historyOf(studentId))[0][2]).toBe(`From: Bible Study · ${WINTER}\nTo: Science and Religion · ${SPRING}\nStill covered by the scholarship`);
-    expect(await db.auditEntry.count({ where: { action: COVER } })).toBe(1);
+    expect(await grantsOf(studentId)).toEqual([rows[0], { ...rows[1], courseId: courses.apologetics.id }]);
+    expect((await historyOf(studentId))[0][2]).toBe(
+      `From: Science and Religion · ${WINTER}\nTo: Apologetics · ${SPRING}\nStill covered by the scholarship`,
+    );
+    expect(await db.auditEntry.count({ where: { action: COVER, entityId: made.registrationId } })).toBe(1);
   });
 
   it("a course it doesn't cover: the claim waits for the Admin, the full amount is due, the status goes back; and covered again", async () => {

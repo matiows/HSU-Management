@@ -213,7 +213,7 @@ function waitsFor(
   const covers = coverageFor({
     ticked: true,
     hasReceipt: false,
-    choice: card?.choice ?? null,
+    kind: card?.kind ?? null,
     courseId,
     grants: grants.map((grant) => ({ ...grant, courseId: grant.course.id })),
   });

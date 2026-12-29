@@ -1,4 +1,5 @@
-import type { GrantStatus, PaymentStatus, RegistrationChoice } from "@prisma/client";
+import type { GrantStatus, PaymentStatus } from "@prisma/client";
+import type { CourseCardKind } from "@/lib/existing-student-rules";
 import { paymentState } from "@/lib/payment-rules";
 import { newestFirst } from "@/lib/scholarship-give-rules";
 
@@ -20,33 +21,31 @@ export type CoverageGrant = {
   grantedById: string | null;
 };
 
-/** A course they go on with; never a repeat, and never one that staff picked. */
-const GOES_ON: readonly RegistrationChoice[] = ["NEXT_COURSE", "CONTINUE_AFTER_FAIL", "NEW_STUDENT"];
-
 /**
  * Whether the scholarship a student has covers this course by itself, on Submit and after an edit: the
  * row it goes on from, else null. Only with the tick, without a receipt that counts, and for the next
- * course or exactly the one an Admin gave it for. `choice`: what the course is to them by now; null when
- * the form doesn't offer it to them.
+ * course or exactly the one an Admin gave it for. `kind`: what the course is to them by now, as on the
+ * form; null when it doesn't offer it. Somebody with nothing on file can pick any course there, and nobody
+ * knows which is their next: then only the exact one counts, and for the others an Admin decides.
  */
 export function coverageFor({
   ticked,
   hasReceipt,
-  choice,
+  kind,
   courseId,
   grants,
 }: {
   ticked: boolean;
   hasReceipt: boolean;
-  choice: RegistrationChoice | null;
+  kind: CourseCardKind | null;
   courseId: string;
   grants: readonly CoverageGrant[];
 }): string | null {
-  if (!ticked || hasReceipt || !choice) return null;
+  if (!ticked || hasReceipt || !kind) return null;
   const active = grants.filter(({ status }) => status === "ACTIVE").sort(newestFirst);
   const [running] = active;
   if (!running) return null;
-  return GOES_ON.includes(choice) || waitsForExactly(courseId, running, active) ? running.id : null;
+  return kind === "next" || waitsForExactly(courseId, running, active) ? running.id : null;
 }
 
 /**

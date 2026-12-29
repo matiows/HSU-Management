@@ -33,8 +33,10 @@ function row(id: string, courseId: string, over: Partial<CoverageGrant> & { admi
 /** It covered Bible Study, and goes on. */
 const running = [row("bible", "BIBLE", { admin: true })];
 const ended = [row("bible", "BIBLE", { admin: true, status: "REVOKED" })];
-const next = { ticked: true, hasReceipt: false, choice: "NEXT_COURSE", courseId: "SCIENCE", grants: running } as const;
-const repeat = { ...next, choice: "RETAKE", courseId: "BIBLE" } as const;
+const next = { ticked: true, hasReceipt: false, kind: "next", courseId: "SCIENCE", grants: running } as const;
+const repeat = { ...next, kind: "again", courseId: "BIBLE" } as const;
+/** Nothing on file about them: the form offers every course, and nobody knows which one is the next. */
+const anyCourse = { ...next, kind: "choose" } as const;
 
 const gift = row("gift", "BIBLE", { admin: true, registrationId: null });
 const again = row("again", "BIBLE", { carriedFromId: "gift", registrationId: null });
@@ -46,8 +48,7 @@ describe("which course the site covers by itself", () => {
   it.each<[string, Parameters<typeof coverageFor>[0], string | null]>([
     // The next course.
     ["the next course", next, "bible"],
-    ["the next course after a failed one", { ...next, choice: "CONTINUE_AFTER_FAIL" }, "bible"],
-    ["a first course, with a scholarship that waits for it", { ...next, choice: "NEW_STUDENT", courseId: "BIBLE", grants: [gift] }, "gift"],
+    ["a first course, with a scholarship that waits for it", { ...next, kind: "starter", courseId: "BIBLE", grants: [gift] }, "gift"],
     ["the next course, while the scholarship still waits for another one", { ...next, grants: [gift] }, "gift"],
     ["it goes on from the newest row, whatever order they come in", { ...next, courseId: "APOLOGETICS", grants: [later, gift] }, "later"],
     // What always comes first.
@@ -56,9 +57,12 @@ describe("which course the site covers by itself", () => {
     ["no scholarship on file", { ...next, grants: [] }, null],
     ["the scholarship ended", { ...next, grants: ended }, null],
     ["one ended, and a new one runs", { ...next, grants: [...ended, later] }, "later"],
-    ["the form doesn't offer them this course any more", { ...next, choice: null }, null],
-    ["not even the exact one", { ...repeat, choice: null, grants: [gift] }, null],
-    ["a course that staff picked", { ...next, choice: "STAFF_SELECTED" }, null],
+    ["the form doesn't offer them this course any more", { ...next, kind: null }, null],
+    ["not even the exact one", { ...repeat, kind: null, grants: [gift] }, null],
+    // Nothing on file: only what an Admin gave it for.
+    ["nothing on file, another course than the one it was given for", { ...anyCourse, grants: [gift] }, null],
+    ["nothing on file, the first course, but it was given for another one", { ...next, kind: "starter", courseId: "BIBLE", grants: [{ ...gift, courseId: "SCIENCE" }] }, null],
+    ["nothing on file, exactly the one it was given for", { ...anyCourse, grants: [{ ...gift, courseId: "SCIENCE" }] }, "gift"],
     // A repeated course.
     ["a repeated course", repeat, null],
     ["a repeated course that an Admin gave it for", { ...repeat, grants: [gift] }, "gift"],

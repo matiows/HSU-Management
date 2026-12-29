@@ -236,7 +236,8 @@ a slice may change them with a new migration.
   submitted for them. Anything that deletes a student looks for a scholarship under that lock first.
 - **Covered by the site itself** = `grantedById` null, "by the site" for staff. Only `coverageFor`
   decides, on Submit and after every change on the edit link: ticked, no receipt, the next course (or one
-  after a failed one), or exactly the course an Admin gave it for. Everything else stays a claim. The
+  after a failed one), or exactly the course an Admin gave it for: with nothing on file only that one,
+  because the form then offers every course. Everything else stays a claim. The
   student is locked (`lockStudentWhole`) before the scholarship is read, so an ended one never covers.
   Submit makes the registration and its claim as for everybody, then `coverBySite` covers it, which
   closes the claim; `uncoverRegistration` is the exact opposite and opens that claim again. The edit link
