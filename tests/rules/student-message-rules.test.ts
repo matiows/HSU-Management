@@ -225,7 +225,7 @@ describe("told or not told yet", () => {
       sent("notPaidYet", at("09:00"), "Reminder"),
       sent("enrolledOnHsu", at("10:00"), "Not about paying"),
     ];
-    expect(ASKED_TO_PAY).toEqual(["notPaidYet", "noScholarship", "paymentDeclined"]);
+    expect(ASKED_TO_PAY).toEqual(["notPaidYet", "noScholarship", "paymentDeclined", "scholarshipDeclined"]);
     expect(lastTold(messages, ASKED_TO_PAY)).toEqual({ at: at("09:00"), by: "Reminder" });
     expect(lastTold([...messages, sent("paymentDeclined", at("11:00"), "Declined")], ASKED_TO_PAY)).toEqual({ at: at("11:00"), by: "Declined" });
     expect(lastTold([messages[2]], ASKED_TO_PAY)).toBeNull();

@@ -1,8 +1,9 @@
-import type { CourseResult, Prisma } from "@prisma/client";
+import type { CourseResult, Prisma, ScholarshipStatus } from "@prisma/client";
 import { paymentsActor } from "@/lib/admin-actor";
 import { db, readAtOnce } from "@/lib/db";
 import { PAST_COURSE, paymentState, type PaymentState } from "@/lib/payment-rules";
 import { cancelOffer, cancelSelect, deletableWith, type CancelOffer } from "@/lib/registration-cancel";
+import { DECLINE_APPLICATION } from "@/lib/scholarship-review-rules";
 import { formatStudentName } from "@/lib/student-directory-rules";
 import { ASKED_TO_PAY, lastTold, NOT_TOLD, receiptToldText, toldText, type ReadyMessage } from "@/lib/student-message-rules";
 import { messageRegistrationSelect, readyMessage, receiptMessage, toldMessageSelect } from "@/lib/student-messages";
@@ -13,7 +14,7 @@ import { messageRegistrationSelect, readyMessage, receiptMessage, toldMessageSel
 export const NOT_PAID_PAGE_SIZE = 50;
 
 /**
- * The receipt was declined, or the payment link was sent. Decided by the registration alone, so a new
+ * The receipt was declined, the payment link was sent, or the scholarship application was declined. Decided by the registration alone, so a new
  * receipt, an approval or a scholarship takes them off. A finished course stays until it is paid.
  */
 const NOT_PAID = {
@@ -21,13 +22,31 @@ const NOT_PAID = {
   OR: [{ paymentStatus: "DECLINED" }, { paymentStatus: "NOT_SUBMITTED", paymentToken: { not: null } }],
 } satisfies Prisma.RegistrationWhereInput;
 
-/** History entries that ask a student to pay. The last one says since when they have waited. */
-const LINK_SENT: string[] = ["registration.sendPaymentLink"];
+/** History entries that ask a student without a receipt to pay. The last one says since when they have waited. */
+const LINK_SENT: string[] = ["registration.sendPaymentLink", DECLINE_APPLICATION];
 
 const NEWEST_FIRST = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.PaymentSubmissionOrderByWithRelationInput[];
 
+/** Never the answers: they are private. */
+const applicationsSelect = { id: true, status: true, reviewedAt: true } satisfies Prisma.ScholarshipApplicationSelect;
+
+type AskedToPay = {
+  payments: { reviewedAt: Date | null }[];
+  scholarshipApplications: { status: ScholarshipStatus; reviewedAt: Date | null }[];
+};
+
+/**
+ * When the scholarship application was declined, if that asked them to pay after the decline of their last
+ * receipt; else null. What they were told before it doesn't count.
+ */
+function declinedSince({ payments: [last], scholarshipApplications }: AskedToPay): Date | null {
+  const declined = scholarshipApplications.find(({ status }) => status === "DECLINED")?.reviewedAt;
+  return declined && !(last?.reviewedAt && last.reviewedAt > declined) ? declined : null;
+}
+
 const rowSelect = {
   ...cancelSelect,
+  scholarshipApplications: { select: applicationsSelect },
   student: { select: { title: true, firstName: true, middleName: true, lastName: true } },
   messages: { select: toldMessageSelect },
 } satisfies Prisma.RegistrationSelect;
@@ -53,8 +72,9 @@ export async function countNotPaid(): Promise<number> {
 }
 
 /**
- * Since when each of them has waited: the decline of the last receipt, or when the payment link was
- * sent. Neither is on the registration, so this reads the receipt and the history entry of the link.
+ * Since when each of them has waited: the decline of the last receipt or of the scholarship application,
+ * whichever came last, or when the payment link was sent. None is on the registration, so this reads the
+ * receipt, the application and the history entry of the link.
  */
 async function waitingSince(tx: Prisma.TransactionClient): Promise<{ id: string; since: Date }[]> {
   const registrations = await tx.registration.findMany({
@@ -64,6 +84,7 @@ async function waitingSince(tx: Prisma.TransactionClient): Promise<{ id: string;
       createdAt: true,
       paymentStatus: true,
       payments: { select: { reviewedAt: true }, orderBy: NEWEST_FIRST, take: 1 },
+      scholarshipApplications: { select: applicationsSelect },
     },
   });
   const linked = registrations.filter(({ paymentStatus }) => paymentStatus === "NOT_SUBMITTED").map(({ id }) => id);
@@ -74,7 +95,10 @@ async function waitingSince(tx: Prisma.TransactionClient): Promise<{ id: string;
   });
   const sentAt = new Map(sent.map(({ entityId, _max }) => [entityId, _max.createdAt]));
   return registrations
-    .map(({ id, createdAt, payments }) => ({ id, since: sentAt.get(id) ?? payments[0]?.reviewedAt ?? createdAt }))
+    .map(({ id, createdAt, ...asked }) => ({
+      id,
+      since: sentAt.get(id) ?? declinedSince(asked) ?? asked.payments[0]?.reviewedAt ?? createdAt,
+    }))
     .sort((a, b) => a.since.getTime() - b.since.getTime() || (a.id < b.id ? -1 : 1));
 }
 
@@ -102,6 +126,7 @@ export async function listNotPaid(page = 1, { withDelete = false } = {}) {
       const registration = byId.get(id)!;
       const { paymentStatus, payments, messages } = registration;
       const [last] = payments;
+      const declined = declinedSince(registration);
       return {
         registrationId: id,
         studentId: registration.studentId,
@@ -112,11 +137,11 @@ export async function listNotPaid(page = 1, { withDelete = false } = {}) {
         waitingSince: since,
         enrolled: registration.enrolledOnHsuAt !== null,
         result: registration.result,
-        // After a decline as in "Reviewed": about that receipt, since it was declined.
+        // After a declined receipt as in "Reviewed": about that receipt, since it was declined.
         told:
-          (paymentStatus === "DECLINED"
+          (paymentStatus === "DECLINED" && !declined
             ? last && receiptToldText({ ...last, newest: true, paymentStatus }, last.messages)
-            : toldText(lastTold(messages, ASKED_TO_PAY))) ?? NOT_TOLD,
+            : toldText(lastTold(messages, ASKED_TO_PAY, declined))) ?? NOT_TOLD,
         cancel: cancelOffer(registration, deletable),
       };
     });
@@ -136,19 +161,23 @@ export async function notPaidMessage(actorId: string, registrationId: string, ad
       select: {
         ...messageRegistrationSelect,
         messages: { select: toldMessageSelect },
-        payments: { select: { id: true }, orderBy: NEWEST_FIRST, take: 1 },
+        payments: { select: { id: true, reviewedAt: true }, orderBy: NEWEST_FIRST, take: 1 },
+        scholarshipApplications: { select: applicationsSelect },
       },
     }),
   );
   if (!registration) return null;
+  const declined = declinedSince(registration);
+  const told = lastTold(registration.messages, ASKED_TO_PAY, declined);
   if (registration.paymentStatus === "DECLINED") {
     const [last] = registration.payments;
-    return last ? receiptMessage(actorId, last.id, address) : null;
+    const message = last ? await receiptMessage(actorId, last.id, address) : null;
+    return message && declined ? { ...message, told } : message;
   }
   return readyMessage({
     about: { registrationId, receiptId: null, kind: "notPaidYet" },
     registration,
     address,
-    told: lastTold(registration.messages, ASKED_TO_PAY),
+    told,
   });
 }

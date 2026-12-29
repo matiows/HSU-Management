@@ -67,7 +67,7 @@ describe("who may", () => {
     expect((await load(made.registrationId))!.paymentStatus).toBe("AWAITING_SCHOLARSHIP");
 
     await covered(made);
-    expect(await applicationMessage(staff.id, made.applicationId)).toBeNull();
+    expect(await applicationMessage(staff.id, made.applicationId, "https://college.example")).toBeNull();
     const about = { registrationId: made.registrationId, receiptId: null, kind: "scholarshipApproved" };
     expect(await recordStudentMessage(staff.id, about)).toEqual({ ok: false, error: ADMINS_ONLY });
   });
@@ -405,10 +405,10 @@ describe("telling the student", () => {
   it("message 1 is ready once it is covered, and “Reviewed” says whether they were told", async () => {
     const made = await applied(place());
     const admin = await createStaff("ADMIN");
-    expect(await applicationMessage(admin.id, made.applicationId)).toBeNull();
+    expect(await applicationMessage(admin.id, made.applicationId, "https://college.example")).toBeNull();
     await covered(made, admin.id);
 
-    const message = (await applicationMessage(admin.id, made.applicationId))!;
+    const message = (await applicationMessage(admin.id, made.applicationId, "https://college.example"))!;
     expect(message).toMatchObject({
       about: { registrationId: made.registrationId, receiptId: null, kind: "scholarshipApproved" },
       email: "sara@example.com",
@@ -421,7 +421,7 @@ describe("telling the student", () => {
 
     expect((await recordStudentMessage(admin.id, message.about, new Date("2027-01-03T08:00:00.000Z"))).ok).toBe(true);
     expect((await listReviewed(1)).rows[0].told).toBe("Message: 3 Jan by Test ADMIN");
-    expect((await applicationMessage(admin.id, made.applicationId))!.told).toMatchObject({ by: "Test ADMIN" });
+    expect((await applicationMessage(admin.id, made.applicationId, "https://college.example"))!.told).toMatchObject({ by: "Test ADMIN" });
   });
 
   it("“Reviewed”: only decided ones, the last decision first", async () => {

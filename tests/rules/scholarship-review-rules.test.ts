@@ -33,7 +33,7 @@ describe("who decided", () => {
 });
 
 describe("the application changed since the page was opened", () => {
-  const seen: ApplicationSeen = { termCourseId: "bible@spring", paymentStatus: "AWAITING_SCHOLARSHIP", receiptId: null, hasScholarship: false };
+  const seen: ApplicationSeen = { termCourseId: "bible@spring", paymentStatus: "AWAITING_SCHOLARSHIP", amountDue: 1600, receiptId: null, hasScholarship: false };
   const now = { ...seen, courseNameEn: "Bible Study", termLabel: "2026-2027: Spring 1 (1-2/2027)" };
   const withReceipt = { receiptId: "r1", paymentStatus: "PENDING_REVIEW" } as const;
 
@@ -64,14 +64,14 @@ describe("the application changed since the page was opened", () => {
 describe("a student who also sent a receipt", () => {
   it("before a decision: what an approval means for the money", () => {
     const giveBack = "If you approve this application, give the money back outside the site.";
-    expect(receiptNote("PENDING", "PENDING_REVIEW")).toBe(giveBack);
-    expect(receiptNote("APPROVED", "APPROVED")).toBe(giveBack);
-    expect(receiptNote("DECLINED", "DECLINED")).toBe("If you approve this application and money came in, give it back outside the site.");
+    expect(receiptNote("PENDING", "PENDING_REVIEW", "PENDING")).toBe(giveBack);
+    expect(receiptNote("APPROVED", "APPROVED", "PENDING")).toBe(giveBack);
+    expect(receiptNote("DECLINED", "DECLINED", "PENDING")).toBe("If you approve this application and money came in, give it back outside the site.");
   });
 
   it("afterwards: as on the receipt itself", () => {
-    expect(receiptNote("PENDING", "COVERED_BY_SCHOLARSHIP")).toBe("Covered by a scholarship. Give the money back outside the site.");
-    expect(receiptNote("DECLINED", "COVERED_BY_SCHOLARSHIP")).toBe("Covered by a scholarship. If money came in, give it back outside the site.");
+    expect(receiptNote("PENDING", "COVERED_BY_SCHOLARSHIP", "APPROVED")).toBe("Covered by a scholarship. Give the money back outside the site.");
+    expect(receiptNote("DECLINED", "COVERED_BY_SCHOLARSHIP", "APPROVED")).toBe("Covered by a scholarship. If money came in, give it back outside the site.");
   });
 });
 

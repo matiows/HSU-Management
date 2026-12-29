@@ -1,11 +1,11 @@
 import type { CancelSeen } from "@/lib/cancel-rules";
 import { cancelRegistration } from "@/lib/registration-cancel";
 import type { ApplicationSeen } from "@/lib/scholarship-review-rules";
-import { approveApplication, getApplication } from "@/lib/scholarships";
+import { approveApplication, declineApplication, getApplication, putApplicationBack } from "@/lib/scholarships";
 import { createStaff, db } from "./helpers";
 import { existingForm, forms, load, nextNow, type FORMS, type Made, type Place, type Ticks } from "./registered-helpers";
 
-/** Slice 8 ticket 01: applications, made through the real forms, and what an Admin does with them. */
+/** Slice 8 tickets 01 and 02: applications, made through the real forms, and what an Admin does with them. */
 
 export type Applied = Made & { applicationId: string };
 
@@ -41,6 +41,38 @@ export async function approve(actorId: string, applicationId: string, seen?: App
 /** Approved by an Admin; throws when refused. */
 export async function covered(made: Applied, actorId?: string) {
   const result = await approve(actorId ?? (await createStaff("ADMIN")).id, made.applicationId);
+  if (!result.ok) throw new Error(result.error);
+  return made;
+}
+
+/** As the popup sends it: read now unless given. */
+export async function declineIt(actorId: string, applicationId: string, seen?: ApplicationSeen, now = nextNow()) {
+  return declineApplication(actorId, applicationId, seen ?? (await pageSeen(actorId, applicationId)), now);
+}
+
+/** Declined by an Admin; throws when refused. */
+export async function turnedDown<T extends Applied>(made: T, actorId?: string, now?: Date): Promise<T> {
+  const result = await declineIt(actorId ?? (await createStaff("ADMIN")).id, made.applicationId, undefined, now);
+  if (!result.ok) throw new Error(result.error);
+  return made;
+}
+
+/** What "Back to review" sends, read now. */
+export async function backSeen(actorId: string, applicationId: string) {
+  const page = await getApplication(actorId, applicationId);
+  if (!page) throw new Error("no application page");
+  return { seen: page.seen, decidedAt: page.reviewedAt?.toISOString() ?? null };
+}
+
+/** "Back to review", read now unless given. */
+export async function putBack(actorId: string, applicationId: string, page?: Awaited<ReturnType<typeof backSeen>>) {
+  const { seen, decidedAt } = page ?? (await backSeen(actorId, applicationId));
+  return putApplicationBack(actorId, applicationId, seen, decidedAt);
+}
+
+/** Waits for review again; throws when refused. */
+export async function backAgain<T extends Applied>(made: T, actorId?: string): Promise<T> {
+  const result = await putBack(actorId ?? (await createStaff("ADMIN")).id, made.applicationId);
   if (!result.ok) throw new Error(result.error);
   return made;
 }

@@ -55,6 +55,7 @@ describe("status lines on the thank-you pages", () => {
     thanksLines({
       paymentStatus,
       wantsScholarship: wants,
+      scholarshipApplications: wants ? [{ status: "PENDING" }] : [],
       claimsSponsorship: claims,
       paymentToken: link ? "secret" : null,
       claimOpen,

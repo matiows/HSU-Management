@@ -406,7 +406,7 @@ async function loadRegistrationByToken(token: string) {
         term: true,
         termCourse: { include: { course: true } },
         // Never the answers: they are private, and only staff who decide read them.
-        scholarshipApplications: { select: { id: true } },
+        scholarshipApplications: { select: { id: true, status: true } },
         grant: { select: { paymentStatusBefore: true } },
       },
     }),

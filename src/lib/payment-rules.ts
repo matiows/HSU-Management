@@ -1,4 +1,4 @@
-import type { PaymentReviewStatus, PaymentStatus, RegistrationChoice, StudentStatus } from "@prisma/client";
+import type { PaymentReviewStatus, PaymentStatus, RegistrationChoice, ScholarshipStatus, StudentStatus } from "@prisma/client";
 import { formatAddis } from "@/lib/catalog-rules";
 
 /**
@@ -105,10 +105,15 @@ export function countsAsReceipt(status: PaymentReviewStatus): boolean {
  */
 export type ThanksLine = "confirmed" | "receipt" | "scholarship" | "both" | "claim" | "unpaid" | "declined";
 
-/** What the thank-you page of either form says about the payment and the scholarship. */
+/**
+ * What the thank-you page of either form says about the payment and the scholarship. Once an application
+ * was declined it speaks about the payment only: staff tell the student, the page never does.
+ */
 export function thanksLines(registration: {
   paymentStatus: PaymentStatus;
   wantsScholarship: boolean;
+  /** The one that came with "consider me", as it stands now. */
+  scholarshipApplications: readonly { status: ScholarshipStatus }[];
   claimsSponsorship: boolean;
   /** Set once staff sent the student a payment link, or declined a receipt. */
   paymentToken: string | null;
@@ -117,13 +122,14 @@ export function thanksLines(registration: {
 }): ThanksLine[] {
   const state = paymentState(registration.paymentStatus);
   const linkSent = registration.paymentToken !== null;
-  if (state === "TO_REVIEW" && registration.wantsScholarship) return ["both"];
+  const applied = registration.wantsScholarship && !registration.scholarshipApplications.some(({ status }) => status === "DECLINED");
+  if (state === "TO_REVIEW" && applied) return ["both"];
   const lines: ThanksLine[] = [];
   if (state === "PAID") lines.push("confirmed");
   if (state === "TO_REVIEW") lines.push("receipt");
   if (state === "NOT_PAID" && linkSent) lines.push("unpaid");
   if (state === "DECLINED") lines.push("declined");
-  if (registration.wantsScholarship) lines.push("scholarship");
+  if (applied) lines.push("scholarship");
   // Answered with a payment link: "We'll check your scholarship" isn't true any more.
   if (registration.claimsSponsorship && (registration.claimOpen || !linkSent)) lines.push("claim");
   return lines;

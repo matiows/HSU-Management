@@ -1,7 +1,7 @@
 import type { PaymentStatus } from "@prisma/client";
 import { formatAddis } from "@/lib/catalog-rules";
 import { birr, PAYMENT_STATE_LABELS, paymentState } from "@/lib/payment-rules";
-import { COVER, COVER_WHY_LABELS } from "@/lib/scholarship-review-rules";
+import { APPLICATION_BACK, COVER, COVER_WHY_LABELS, DECLINE_APPLICATION } from "@/lib/scholarship-review-rules";
 import { reasonText } from "@/lib/staff-message-texts";
 
 export const STUDENT_HISTORY_PAGE_SIZE = 20;
@@ -25,6 +25,8 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.backToReview": "Put a receipt back to review",
   "registration.undoApproval": "Undid the approval of a receipt",
   [COVER]: "Covered a course with a scholarship",
+  [DECLINE_APPLICATION]: "Declined a scholarship application",
+  [APPLICATION_BACK]: "Put a scholarship application back to review",
   "registration.studentMessage": "Copied or opened a message to the student",
   "registration.sendPaymentLink": "Sent a payment link",
   "registration.paymentPage.receipt": "Uploaded a receipt",
@@ -46,9 +48,12 @@ const fields = (value: unknown): Record<string, unknown> => (value && typeof val
 const courseText = ({ course, term }: Record<string, unknown>): string | null =>
   text(course) && text(term) && `${course} · ${term}`;
 
+/** The course is all there is to say. */
+const ONLY_THE_COURSE = ["registration.markEnrolled", "registration.markNotEnrolled", DECLINE_APPLICATION, APPLICATION_BACK];
+
 /**
  * What else the change history says: the reason for a decline, which leaves the receipt on "Back to
- * review", or for undoing an approval, the course an HSU mark was about, why which course was covered
+ * review", or for undoing an approval, the course an HSU mark or an application was about, why which course was covered
  * by a scholarship, from what to what a registration was changed, and everything about one that staff
  * cancelled: nothing else is left of it.
  */
@@ -59,7 +64,7 @@ export function studentAuditDetail(action: string, after: unknown, before?: unkn
   }
   const reason = text(stored.reason);
   if (action === "registration.undoApproval") return reason && `Reason: ${reason}`;
-  if (action === "registration.markEnrolled" || action === "registration.markNotEnrolled") return courseText(stored);
+  if (ONLY_THE_COURSE.includes(action)) return courseText(stored);
   if (action === COVER) {
     const why = Object.hasOwn(COVER_WHY_LABELS, String(stored.why)) ? COVER_WHY_LABELS[stored.why as keyof typeof COVER_WHY_LABELS] : null;
     return [why, courseText(stored)].filter(Boolean).join("\n") || null;

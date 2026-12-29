@@ -74,7 +74,14 @@ describe("a receipt of a covered course", () => {
 
 describe("what the student sees", () => {
   const thanks = (paymentStatus: PaymentStatus, link = false) =>
-    thanksLines({ paymentStatus, wantsScholarship: true, claimsSponsorship: false, paymentToken: link ? "secret" : null, claimOpen: false });
+    thanksLines({
+      paymentStatus,
+      wantsScholarship: true,
+      scholarshipApplications: [{ status: "APPROVED" }],
+      claimsSponsorship: false,
+      paymentToken: link ? "secret" : null,
+      claimOpen: false,
+    });
 
   it("never “Your payment is confirmed” for a scholarship, also when nobody knows how it stood before", () => {
     expect(thanks(COVERED)).toEqual(["scholarship"]);
@@ -104,7 +111,7 @@ describe("what the student sees", () => {
 
   it("the edit link has ended, as after an approved receipt", () => {
     const now = new Date("2026-11-15T12:00:00.000Z");
-    const link = { editToken: "secret", editTokenExpiresAt: new Date("2026-11-17T12:00:00.000Z"), enrolledOnHsuAt: null };
+    const link = { editToken: "secret", editTokenExpiresAt: new Date("2026-11-17T12:00:00.000Z"), enrolledOnHsuAt: null, scholarshipApplications: [] };
     expect(isEditTokenActive({ ...link, paymentStatus: COVERED }, now)).toBe(false);
     expect(isEditTokenActive({ ...link, paymentStatus: "AWAITING_SCHOLARSHIP" }, now)).toBe(true);
   });

@@ -4,28 +4,37 @@ import { answerRows, type AnswerRow } from "@/lib/application-answers";
 import { auditedChangeIn, auditedLabeledChangeIn, type ChangeOutcome } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
 import { historyPaymentState, paymentState, receiptStatusLabel, statusOncePaid, type PaymentState } from "@/lib/payment-rules";
-import { NEWEST_FIRST, REGISTRATION_CANCELLED } from "@/lib/payments";
+import { ensurePaymentToken } from "@/lib/payment-link";
+import { COVERED_BY_NOW, NEWEST_FIRST, REGISTRATION_CANCELLED } from "@/lib/payments";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import {
+  afterDecline,
+  afterDeclineText,
   alreadyDecidedText,
+  alreadyPutBackText,
+  APPLICATION_BACK,
+  applicationCanGoBack,
   applicationChangedSince,
-  applicationMessageKind,
   applicationToldText,
   COVER,
+  DECLINE_APPLICATION,
+  decidedAgainText,
+  declinePopupText,
   receiptNote,
+  toTell,
   type ApplicationSeen,
   type CoverWhy,
   type Decision,
   type ReviewKind,
 } from "@/lib/scholarship-review-rules";
 import { formatCourseResult, formatStudentName } from "@/lib/student-directory-rules";
-import { lastTold, type ReadyMessage } from "@/lib/student-message-rules";
+import { toldOfDeclinedApplication, type ReadyMessage, type Told } from "@/lib/student-message-rules";
 import { messageRegistrationSelect, readyMessage, toldMessageSelect } from "@/lib/student-messages";
 import { newestTermFirst } from "@/lib/term-rules";
 
 // Scholarship review (Slice 8), for Admins and Super Admins: who is waiting, one application with its
-// private answers, approving it, and covering a registration. The rules are in
+// private answers, approving or declining it, and covering a registration. The rules are in
 // `scholarship-review-rules.ts`. Only `getApplication` ever loads the answers.
 
 export const SCHOLARSHIP_PAGE_SIZE = 50;
@@ -144,8 +153,9 @@ export async function listReviewed(page: number) {
 const standingSelect = {
   termCourseId: true,
   paymentStatus: true,
+  amountDue: true,
   term: { select: { label: true } },
-  termCourse: { select: { course: { select: { nameEn: true } } } },
+  termCourse: { select: { courseId: true, course: { select: { nameEn: true } } } },
   payments: { select: { id: true, status: true }, orderBy: NEWEST_FIRST, take: 1 },
 } satisfies Prisma.RegistrationSelect;
 
@@ -174,10 +184,10 @@ const runningScholarship = (tx: Prisma.TransactionClient, studentId: string) =>
 
 /** `scholarship`: whether the student has one, which is not part of the registration. */
 function seenNow(
-  { termCourseId, paymentStatus, payments }: Prisma.RegistrationGetPayload<{ select: typeof standingSelect }>,
+  { termCourseId, paymentStatus, amountDue, payments }: Prisma.RegistrationGetPayload<{ select: typeof standingSelect }>,
   scholarship: boolean,
 ): ApplicationSeen {
-  return { termCourseId, paymentStatus, receiptId: payments[0]?.id ?? null, hasScholarship: scholarship };
+  return { termCourseId, paymentStatus, amountDue, receiptId: payments[0]?.id ?? null, hasScholarship: scholarship };
 }
 
 export type ApplicationCourse = {
@@ -204,9 +214,17 @@ export type ApplicationDetails = Decision & {
   fee: number;
   paymentState: PaymentState;
   /** The last one they sent, as it was reviewed, and what that means for the money. */
-  receipt: { id: string; status: PaymentReviewStatus; statusLabel: string; note: string } | null;
+  receipt: { id: string; status: PaymentReviewStatus; statusLabel: string; note: string | null } | null;
   /** The one they have already, while this application waits: approving lets it go on with this course. */
   scholarship: { courseNameEn: string } | null;
+  /** What "Decline" would do, for its popup; null when it can't be declined (any more). */
+  declineText: string | null;
+  /** On a declined one: how it stands with the payment. */
+  afterDecline: string | null;
+  /** "Back to review", for a decline made by mistake. */
+  canGoBack: boolean;
+  /** They read that it wasn't approved, and nothing since that says otherwise. */
+  toldDeclined: Told | null;
   /** All of the student's courses, the newest term first. */
   courses: ApplicationCourse[];
   /** Goes back with a decision: only what the Admin read is decided. */
@@ -227,7 +245,7 @@ export async function getApplication(actorId: string, applicationId: string): Pr
         createdAt: true,
         answers: true,
         ...decisionSelect,
-        registration: { select: { ...standingSelect, id: true, feeAmount: true } },
+        registration: { select: { ...standingSelect, id: true, feeAmount: true, messages: { select: toldMessageSelect } } },
         student: {
           select: {
             ...studentNameParts,
@@ -244,7 +262,7 @@ export async function getApplication(actorId: string, applicationId: string): Pr
   if (!found?.registration) return null;
   const { id, createdAt, answers, status, reviewedAt, reviewedBy, registration, student } = found;
   const [running] = student.grants;
-  const { paymentStatus } = registration;
+  const { paymentStatus, amountDue } = registration;
   const [receipt] = registration.payments;
   return {
     id,
@@ -260,9 +278,13 @@ export async function getApplication(actorId: string, applicationId: string): Pr
     fee: registration.feeAmount,
     paymentState: paymentState(paymentStatus),
     receipt: receipt
-      ? { ...receipt, statusLabel: receiptStatusLabel({ status: receipt.status, paymentStatus }), note: receiptNote(receipt.status, paymentStatus) }
+      ? { ...receipt, statusLabel: receiptStatusLabel({ status: receipt.status, paymentStatus }), note: receiptNote(receipt.status, paymentStatus, status) }
       : null,
     scholarship: running && status === "PENDING" ? { courseNameEn: running.course.nameEn } : null,
+    declineText: status === "PENDING" ? declinePopupText({ paymentStatus, amountDue }) : null,
+    afterDecline: afterDeclineText({ status, paymentStatus, amountDue }),
+    canGoBack: applicationCanGoBack({ status, paymentStatus }),
+    toldDeclined: toldOfDeclinedApplication(registration.messages),
     courses: newestTermFirst(student.registrations).map((course) => ({
       registrationId: course.id,
       courseNameEn: course.termCourse.course.nameEn,
@@ -276,8 +298,11 @@ export async function getApplication(actorId: string, applicationId: string): Pr
   };
 }
 
-/** Message 1 for an application that was approved, for whoever may decide; null while there is nothing to tell. */
-export async function applicationMessage(actorId: string, applicationId: string): Promise<ReadyMessage | null> {
+/**
+ * The message for an application that was decided (`toTell`: 1, 2 or 3 of Slice 8), for whoever may
+ * decide; null while there is nothing to tell. `address` is the site's (`siteAddress()`).
+ */
+export async function applicationMessage(actorId: string, applicationId: string, address: string): Promise<ReadyMessage | null> {
   if (!(await scholarshipsActor(actorId)).ok) return null;
   const application = await readAtOnce((tx) =>
     tx.scholarshipApplication.findUnique({
@@ -291,13 +316,14 @@ export async function applicationMessage(actorId: string, applicationId: string)
   );
   if (!application?.registration) return null;
   const { status, reviewedAt, registration } = application;
-  const kind = applicationMessageKind({ status, paymentStatus: registration.paymentStatus });
-  if (!kind) return null;
+  const ready = toTell({ status, reviewedAt, paymentStatus: registration.paymentStatus }, registration.messages);
+  // A decline that asks to pay always makes the link; without one the message would lead nowhere.
+  if (!ready || (ready.kind === "scholarshipDeclined" && !registration.paymentToken)) return null;
   return readyMessage({
-    about: { registrationId: registration.id, receiptId: null, kind },
+    about: { registrationId: registration.id, receiptId: null, kind: ready.kind },
     registration,
-    address: null,
-    told: lastTold(registration.messages, kind, reviewedAt),
+    address,
+    told: ready.told,
   });
 }
 
@@ -385,18 +411,30 @@ export async function coverRegistration(
 
 // ---------- Deciding ----------
 
+type Tx = Prisma.TransactionClient;
+type Decided = Result<{ studentId: string; registrationId: string }>;
+
+/** How things stand under the locks, for whoever decides. */
+type Standing = {
+  staffUserId: string;
+  application: Decision;
+  registration: Prisma.RegistrationGetPayload<{ select: typeof standingSelect }>;
+  running: { id: string } | null;
+  /** Why the page the Admin decided on isn't true any more, or null. */
+  changed: string | null;
+};
+
 /**
- * An Admin or Super Admin approves an application: the scholarship covers the course. A student who has
- * one already keeps that one, and it goes on with this course. Only what the page said (`seen`), all of
- * it or nothing, and under the registration's lock, so of everything that happens at the same moment one
- * thing counts.
+ * Every decision about an application starts here: only an Admin or Super Admin, only on what the page
+ * said (`seen`), all of it or nothing, and under the locks of the registration and then the student. So
+ * of everything that happens at the same moment one thing counts. `decide` gets what was read after that.
  */
-export async function approveApplication(
+async function onApplication(
   actorId: string,
   applicationId: string,
   seen: ApplicationSeen,
-  now = new Date(),
-): Promise<Result<{ studentId: string; registrationId: string }>> {
+  decide: (tx: Tx, standing: Standing, ids: { studentId: string; registrationId: string }) => Promise<Result<unknown>>,
+): Promise<Decided> {
   const actor = await scholarshipsActor(actorId);
   if (!actor.ok) return actor;
   const owner = await db.scholarshipApplication.findUnique({
@@ -410,7 +448,6 @@ export async function approveApplication(
     if (!(await lockRegistration(tx, registrationId))) return fail(REGISTRATION_CANCELLED);
     await lockStudentStatus(tx, studentId);
     const application = await tx.scholarshipApplication.findUniqueOrThrow({ where: { id: applicationId }, select: decisionSelect });
-    if (application.status !== "PENDING") return fail(alreadyDecidedText(application));
     const registration = await tx.registration.findUniqueOrThrow({ where: { id: registrationId }, select: standingSelect });
     const running = await runningScholarship(tx, studentId);
     const changed = applicationChangedSince(seen, {
@@ -418,11 +455,22 @@ export async function approveApplication(
       courseNameEn: registration.termCourse.course.nameEn,
       termLabel: registration.term.label,
     });
-    if (changed) return fail(`${changed} Nothing was approved. Check it again.`);
+    const decided = await decide(tx, { staffUserId: actor.value.id, application, registration, running, changed }, { studentId, registrationId });
+    return decided.ok ? ok({ studentId, registrationId }) : decided;
+  });
+}
 
+/**
+ * Approves an application: the scholarship covers the course. A student who has one already keeps that
+ * one, and it goes on with this course.
+ */
+export async function approveApplication(actorId: string, applicationId: string, seen: ApplicationSeen, now = new Date()): Promise<Decided> {
+  return onApplication(actorId, applicationId, seen, async (tx, { staffUserId, application, running, changed }, { registrationId }) => {
+    if (application.status !== "PENDING") return fail(alreadyDecidedText(application));
+    if (changed) return fail(`${changed} Nothing was approved. Check it again.`);
     const covered = await coverRegistration(tx, {
       registrationId,
-      actor: { staffUserId: actor.value.id },
+      actor: { staffUserId },
       why: "application",
       applicationId,
       carriedFromId: running?.id,
@@ -430,8 +478,89 @@ export async function approveApplication(
     if (!covered.ok) return covered;
     await tx.scholarshipApplication.update({
       where: { id: applicationId, status: "PENDING" },
-      data: { status: "APPROVED", reviewedById: actor.value.id, reviewedAt: now },
+      data: { status: "APPROVED", reviewedById: staffUserId, reviewedAt: now },
     });
-    return ok({ studentId, registrationId });
+    return covered;
   });
+}
+
+/**
+ * Declines an application. Somebody who hasn't paid is asked to from now on, with a payment link and in
+ * "Not paid"; a receipt that waits or was approved stays the payment (`afterDecline`).
+ */
+export async function declineApplication(actorId: string, applicationId: string, seen: ApplicationSeen, now = new Date()): Promise<Decided> {
+  return onApplication(actorId, applicationId, seen, async (tx, { staffUserId, application, registration, changed }, { studentId, registrationId }) => {
+    if (application.status !== "PENDING") return fail(alreadyDecidedText(application));
+    if (changed) return fail(`${changed} Nothing was declined. Check it again.`);
+    const { paymentStatus } = registration;
+    const after = afterDecline(paymentStatus);
+    if (!after) return fail(ALREADY_COVERED);
+    const change = { staffUserId, action: DECLINE_APPLICATION, entityType: "Registration", entityId: registrationId };
+    return auditedChangeIn(tx, change, async () => {
+      if (after === "pay") await ensurePaymentToken(tx, registrationId);
+      // After a declined receipt it already waits for another one.
+      const nowUnpaid = after === "pay" && paymentStatus !== "DECLINED" ? "NOT_SUBMITTED" : paymentStatus;
+      if (nowUnpaid !== paymentStatus) await tx.registration.update({ where: { id: registrationId }, data: { paymentStatus: nowUnpaid } });
+      await tx.scholarshipApplication.update({
+        where: { id: applicationId, status: "PENDING" },
+        data: { status: "DECLINED", reviewedById: staffUserId, reviewedAt: now },
+      });
+      return {
+        before: { studentId, applicationId, applicationStatus: "PENDING", paymentStatus },
+        after: { studentId, applicationId, applicationStatus: "DECLINED", paymentStatus: nowUnpaid, ...courseOf(registration) },
+        result: ok(null),
+      };
+    });
+  });
+}
+
+/**
+ * "Back to review", for a decline made by mistake: the application waits again. Without any receipt the
+ * registration waits for the scholarship again; one that was sent, also since the decline, stays the
+ * payment as it is. The payment link stays too, and takes nothing meanwhile. `decidedAt`: of the decline
+ * the page showed.
+ */
+export async function putApplicationBack(
+  actorId: string,
+  applicationId: string,
+  seen: ApplicationSeen,
+  decidedAt: string | null,
+): Promise<Decided> {
+  return onApplication(actorId, applicationId, seen, async (tx, { staffUserId, application, registration, changed }, { studentId, registrationId }) => {
+    const { status, reviewedAt } = application;
+    if (status === "PENDING") return fail(alreadyPutBackText(await lastPutBack(tx, registrationId)));
+    if (status !== "DECLINED") return fail(alreadyDecidedText(application));
+    const { paymentStatus, payments, termCourse } = registration;
+    if (!applicationCanGoBack({ status, paymentStatus })) return fail(COVERED_BY_NOW);
+    if ((reviewedAt?.toISOString() ?? null) !== decidedAt) return fail(decidedAgainText(application));
+    if (changed) return fail(`${changed} Nothing was changed. Check it again.`);
+    const change = { staffUserId, action: APPLICATION_BACK, entityType: "Registration", entityId: registrationId };
+    return auditedChangeIn(tx, change, async () => {
+      const waitsAgain = paymentStatus === "NOT_SUBMITTED" && payments.length === 0 ? "AWAITING_SCHOLARSHIP" : paymentStatus;
+      if (waitsAgain !== paymentStatus) await tx.registration.update({ where: { id: registrationId }, data: { paymentStatus: waitsAgain } });
+      const { reviewedById } = await tx.scholarshipApplication.findUniqueOrThrow({ where: { id: applicationId }, select: { reviewedById: true } });
+      await tx.scholarshipApplication.update({
+        where: { id: applicationId, status: "DECLINED" },
+        // Staff may have changed the course since; only an application that waits follows along.
+        data: { status: "PENDING", reviewedById: null, reviewedAt: null, courses: { deleteMany: {}, create: { courseId: termCourse.courseId } } },
+      });
+      return {
+        before: { studentId, applicationId, applicationStatus: "DECLINED", paymentStatus, reviewedById, reviewedAt: decidedAt },
+        after: { studentId, applicationId, applicationStatus: "PENDING", paymentStatus: waitsAgain, ...courseOf(registration) },
+        result: ok(null),
+      };
+    });
+  });
+}
+
+/** For the history: which course it was about. Never anything the student wrote. */
+const courseOf = ({ term, termCourse }: Standing["registration"]) => ({ course: termCourse.course.nameEn, term: term.label });
+
+async function lastPutBack(tx: Tx, registrationId: string): Promise<{ by: string; at: Date } | null> {
+  const last = await tx.auditEntry.findFirst({
+    where: { entityType: "Registration", entityId: registrationId, action: APPLICATION_BACK },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true, staffUser: { select: { name: true } } },
+  });
+  return last && { by: last.staffUser?.name ?? "a staff member", at: last.createdAt };
 }

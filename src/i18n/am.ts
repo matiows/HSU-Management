@@ -244,6 +244,12 @@ export const amStaffMessages = {
     registrationCancelled: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።",
     scholarshipApproved:
       "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ ተቀባይነት አግኝቷል። ለዚህ ኮርስ ምንም መክፈል አይጠበቅብዎትም። እንኳን ደስ አለዎት።",
+    /** Declined, and the student still has to pay. */
+    scholarshipDeclined:
+      "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ በዚህ ጊዜ ተቀባይነት አላገኘም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
+    /** Declined, and their receipt is the payment. */
+    scholarshipDeclinedWithReceipt:
+      "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ በዚህ ጊዜ ተቀባይነት አላገኘም። አስቀድመው የላኩት ደረሰኝ እንደ ክፍያዎ ይገመገማል፣ እንደገና መክፈል አያስፈልግዎትም።",
   },
   /** Left out of `enrolledOnHsu` once the term has started. */
   startSentence: "ኮርሱ በ{date} ይጀምራል።",

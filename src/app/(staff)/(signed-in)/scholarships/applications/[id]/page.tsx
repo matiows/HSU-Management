@@ -10,6 +10,7 @@ import { formatFeeAmount } from "@/lib/payment-display-rules";
 import { canAccess } from "@/lib/permissions";
 import { APPLICATION_STATUS_LABELS, decidedText } from "@/lib/scholarship-review-rules";
 import { applicationMessage, getApplication } from "@/lib/scholarships";
+import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { ApproveApplication } from "./approve-application";
@@ -39,7 +40,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 
   const { student, receipt, scholarship } = application;
   const decided = decidedText(application);
-  const message = await applicationMessage(staff.id, id);
+  const message = await applicationMessage(staff.id, id, await siteAddress());
 
   return (
     <ActionMessages>

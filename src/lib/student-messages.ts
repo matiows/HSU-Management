@@ -131,6 +131,8 @@ const SENT_BY: Record<StudentMessageKind, (actorId: string) => Promise<Result<St
   enrolledOnHsu: enrollmentActor,
   registrationCancelled: cancelActor,
   scholarshipApproved: scholarshipsActor,
+  scholarshipDeclined: scholarshipsActor,
+  scholarshipDeclinedWithReceipt: scholarshipsActor,
 };
 
 /** Messages about one receipt; the others are about the registration. */
