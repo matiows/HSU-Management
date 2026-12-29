@@ -98,9 +98,9 @@ only adds.
 
 ## From building Slice 7
 
-**To ask the owner before ticket 01 starts:** staff can now change the course or term of a
-registration (Slice 7 ticket 08), and one that is covered by a scholarship stays covered. Does the
-scholarship go with it to any other course?
+**Decided by the owner, 29 Dec 2026:** when staff change the course or term of a covered registration
+(Slice 7 ticket 08), it stays covered, whoever makes the change, also when the new course is a repeat.
+Built in ticket 01. A student who changes the course on their own edit link still follows ticket 04.
 
 For whoever builds it:
 
@@ -113,5 +113,5 @@ For whoever builds it:
 
 ## Status
 
-Approved by the owner 26 Dec 2026, with the choices above. Not started: Slice 7 comes
-first.
+Approved by the owner 26 Dec 2026, with the choices above. Slice 7 is live, nothing
+is open any more. Not started.

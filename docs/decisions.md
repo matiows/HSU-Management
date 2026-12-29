@@ -1469,6 +1469,9 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **Repeating a course:** the form doesn't change. The student ticks "I already have
   a scholarship"; the claim warns the Admin that this is a repeat, and the Admin
   decides.
+- **Staff change the course or term** of a covered course (owner, 29 Dec 2026): it stays
+  covered, whoever on the staff makes the change, also when the new course is one the
+  student already took.
 - **Next course:** the form doesn't change. The student ticks "I already have a
   scholarship"; on Submit the site finds it and covers the course at once. If they
   forgot the tick and paid, the Admin sees a warning.

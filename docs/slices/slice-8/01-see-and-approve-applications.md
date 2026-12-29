@@ -42,6 +42,11 @@ approve it. The course is covered.
 - [ ] Message 1 is ready to edit, copy or open in the email app. "Reviewed" shows
       "Not told yet" or the date and who.
 
+**Change course or term** (Slice 7 ticket 08)
+- [ ] A covered course stays covered with amount due 0 when any staff member changes its
+      course or term, also to a course the student already took. The scholarship shows the
+      new course.
+
 **Elsewhere**
 - [ ] `/scholarship` is gone (page not found, with the contacts).
 - [ ] Rule, database and browser tests (desktop and 360px).
@@ -53,6 +58,8 @@ approve it. The course is covered.
 - New: `src/lib/scholarship-review-rules.ts`, `src/lib/scholarships.ts`,
   `src/app/(staff)/(signed-in)/scholarships/`; `href` in `permissions.ts`. Copy
   Payment review: `TabbedHeader`, `Pager`, `ReceiptList`, message box.
+- `ScholarshipGrant.courseId` follows a course change: update it in
+  `moveRegistrationRows` (`registration-submit.ts`).
 - One function covers a registration (`coverRegistration`). Tickets 03 and 04 call
   it too. It takes `lockRegistration`, then the student row, like `approveReceipt`.
 - Trap: `STATE_OF` in `payment-rules.ts` maps `COVERED_BY_SCHOLARSHIP` to "Paid",

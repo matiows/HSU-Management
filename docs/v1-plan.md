@@ -115,8 +115,8 @@ on `127.0.0.1` / `localhost`.
   script `fill-receipt-fingerprints` found no receipts there after the release, so it isn't
   needed again. **Still to check:** open the first real receipt on the live site.
 - **Next:** Slice 8, Scholarships. Spec and 5 tickets in `docs/slices/slice-8/` (approved by the
-  owner 26 Dec 2026), branch `slice-8-scholarships`. First ask the owner the question under
-  "From building Slice 7" in its spec. Slices 8–11 stay in scope for January.
+  owner 26 Dec 2026), branch `slice-8-scholarships`. Nothing is open; ticket 01 is
+  next. Slices 8–11 stay in scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
