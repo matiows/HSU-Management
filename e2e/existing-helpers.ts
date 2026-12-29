@@ -1,10 +1,8 @@
-import { PrismaClient, type CourseResult } from "@prisma/client";
+import type { CourseResult } from "@prisma/client";
 import { expect, type Page } from "@playwright/test";
-import { createTestTerm, testTermLabel } from "./helpers";
+import { createTestTerm, db, testTermLabel } from "./helpers";
 
 /** Helpers for the Existing-form browser tests (Slice 6). */
-
-const db = new PrismaClient();
 
 /**
  * Gives this page its own network address, so the search limit (30 per

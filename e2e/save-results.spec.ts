@@ -1,9 +1,9 @@
-import { PrismaClient } from "@prisma/client";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   createTestCourses,
   createTestStaff,
   createTestTerm,
+  db,
   dropdown,
   expectNoSidewaysScroll,
   expectPicked,
@@ -16,7 +16,6 @@ import {
   testTermLabel,
 } from "./helpers";
 
-const db = new PrismaClient();
 let tag: string;
 
 test.beforeEach(() => {

@@ -1,13 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PrismaClient, type CourseResult, type PaymentStatus, type RegistrationChoice, type StudentSource } from "@prisma/client";
+import type { CourseResult, PaymentStatus, RegistrationChoice, StudentSource } from "@prisma/client";
 import { createClient } from "@supabase/supabase-js";
-import { createTestCourse, createTestTerm, removeTestData, testTermLabel } from "./helpers";
+import { createTestCourse, createTestTerm, db, removeTestData, testTermLabel } from "./helpers";
 
 /** Helpers for the Payment review browser tests (Slice 7). */
 
-const db = new PrismaClient();
 const bucket = () =>
   createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
 import { createExistingStudent, findAndPick, useOwnNetwork } from "./existing-helpers";
 import {
   createTestCourse,
   createTestStaff,
   createTestTerm,
+  db,
   expectFixedBar,
   expectFocusedLabelBelowBar,
   expectPageBehindLocked,
@@ -19,8 +19,6 @@ import {
 } from "./helpers";
 
 /** UI fixes 06: the top bar stays still on every page, staff and student. */
-
-const db = new PrismaClient();
 
 async function openTerm(tag: string) {
   const starter =

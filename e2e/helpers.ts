@@ -12,7 +12,8 @@ import { pickedTerm } from "../src/lib/term-rules";
 if (!process.env.DATABASE_URL && existsSync(".env")) process.loadEnvFile(".env");
 assertLocalDatabase(process.env);
 
-const db = new PrismaClient();
+/** The one database client of a test process: a client per file runs the local database out of connections. */
+export const db = new PrismaClient();
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });

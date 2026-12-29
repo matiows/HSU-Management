@@ -1,9 +1,9 @@
 import { join } from "node:path";
-import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 import {
   createTestCourse,
   createTestTerm,
+  db,
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
@@ -16,7 +16,6 @@ import {
 import { am } from "../src/i18n/am";
 import { en } from "../src/i18n/en";
 
-const db = new PrismaClient();
 const SAMPLE_JPG = join(__dirname, "../tests/fixtures/sample.jpg");
 
 test.describe.configure({ mode: "serial" });

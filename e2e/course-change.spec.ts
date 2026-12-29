@@ -454,8 +454,10 @@ for (const lang of ["am", "en"] as const) {
     await expect(card).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("save-edit").click();
     await expect(page.getByTestId("edit-saved")).toBeVisible();
-    await expect(summary).toContainText(courseName(science));
 
+    // Loaded again: the refresh after the save could otherwise still bring the next change to this page.
+    await page.reload();
+    await expect(summary).toContainText(courseName(science));
     await movedMeanwhile(registration.id, later, place.course);
     await page.getByTestId("cancel-registration").click();
     await page.getByTestId("confirm-cancel").click();
