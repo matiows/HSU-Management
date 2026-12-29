@@ -12,7 +12,6 @@ export const en: Messages = {
   pages: {
     registerNew: { title: "New student registration" },
     registerExisting: { title: "Existing student registration" },
-    scholarship: { title: "Scholarship application" },
     lateSubmission: { title: "Late submission" },
   },
   support: {

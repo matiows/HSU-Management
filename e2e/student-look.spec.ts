@@ -211,7 +211,6 @@ test("student tab titles name the page and the college in the page's language", 
   const titles = [
     { path: "/register/new", am: "የአዲስ ተማሪ ምዝገባ", en: "New student registration" },
     { path: "/register/existing", am: "የነባር ተማሪ ምዝገባ", en: "Existing student registration" },
-    { path: "/scholarship", am: "የነፃ ትምህርት ዕድል ማመልከቻ", en: "Scholarship application" },
     { path: "/late-submission", am: "ዘግይቶ የሚቀርብ ሥራ", en: "Late submission" },
     { path: "/register/new/thanks/none", am: "እናመሰግናለን", en: "Thank you" },
     { path: "/register/existing/thanks/none", am: "እናመሰግናለን", en: "Thank you" },

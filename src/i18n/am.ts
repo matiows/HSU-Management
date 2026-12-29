@@ -11,7 +11,6 @@ export const am = {
   pages: {
     registerNew: { title: "የአዲስ ተማሪ ምዝገባ" },
     registerExisting: { title: "የነባር ተማሪ ምዝገባ" },
-    scholarship: { title: "የነፃ ትምህርት ዕድል ማመልከቻ" },
     lateSubmission: { title: "ዘግይቶ የሚቀርብ ሥራ" },
   },
   support: {
