@@ -99,19 +99,18 @@ export function choiceAfterChange(
   return furthestCourse(others)?.result === "FAILED" ? "CONTINUE_AFTER_FAIL" : "NEXT_COURSE";
 }
 
-/** Paid, or covered by a scholarship: the amount stays as it is (what was paid, or nothing), whatever the new term costs. */
-export function isSettled(paymentStatus: PaymentStatus): boolean {
-  const state = paymentState(paymentStatus);
-  return state === "PAID" || state === "COVERED";
-}
-
-/** Another term: whoever hasn't paid owes that term's fee. In the same term nothing changes, as when a student edits. */
+/**
+ * Another term: whoever hasn't paid owes that term's fee. Under a scholarship nothing is due, and the full
+ * fee is kept beside it: it is due again once nothing covers the course. In the same term nothing changes.
+ * For staff, and for a student's own edit.
+ */
 export function feesAfterChange(
   registration: { termId: string; paymentStatus: PaymentStatus; feeAmount: number; amountDue: number },
   term: { id: string; fee: number },
 ): { feeAmount: number; amountDue: number } {
   const { termId, paymentStatus, feeAmount, amountDue } = registration;
-  return term.id === termId || isSettled(paymentStatus) ? { feeAmount, amountDue } : feeSnapshot(term.fee);
+  if (term.id === termId || paymentState(paymentStatus) === "PAID") return { feeAmount, amountDue };
+  return paymentState(paymentStatus) === "COVERED" ? { feeAmount: term.fee, amountDue } : feeSnapshot(term.fee);
 }
 
 // ---------- The popup ----------

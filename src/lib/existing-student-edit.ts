@@ -53,7 +53,7 @@ async function loadByToken(token: string) {
         payments: { select: { status: true } },
         // Never the answers: they are private, and only staff who decide read them.
         scholarshipApplications: { select: { id: true, status: true } },
-        grant: { select: { paymentStatusBefore: true, createdAt: true } },
+        grant: { select: { paymentStatusBefore: true, createdAt: true, grantedById: true } },
         flags: true,
       },
     }),

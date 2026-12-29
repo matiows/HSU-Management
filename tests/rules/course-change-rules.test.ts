@@ -177,8 +177,8 @@ describe("the amount due", () => {
     expect(feesAfterChange(registration(status), { id: "coming", fee: 2000 })).toEqual({ feeAmount: 2000, amountDue: 2000 });
   });
 
-  it.each(["APPROVED", "COVERED_BY_SCHOLARSHIP"] as const)("another term, paid (%s): as it was paid", (status) => {
-    expect(feesAfterChange(registration(status), { id: "coming", fee: 2000 })).toEqual({ feeAmount: 1700, amountDue: 1700 });
+  it("another term, paid: as it was paid", () => {
+    expect(feesAfterChange(registration("APPROVED"), { id: "coming", fee: 2000 })).toEqual({ feeAmount: 1700, amountDue: 1700 });
   });
 
   it("the popup says the same amount", () => {

@@ -77,8 +77,8 @@ export async function lockRegistrations(tx: Prisma.TransactionClient, registrati
 /**
  * First step of a student's edit or cancel, inside its transaction: locks the registration and says
  * whether the edit link still works. `ended`: since the page was read, staff approved the receipt, decided
- * the scholarship application, covered the course, or marked the student as enrolled on HSU. `moved`: staff changed
- * its course or term, so it isn't what the student was looking at (`seenTermCourseId`, or else the copy
+ * the scholarship application, covered the course (never when the site did that by itself), or marked the
+ * student as enrolled on HSU. `moved`: staff changed its course or term, so it isn't what the student was looking at (`seenTermCourseId`, or else the copy
  * that was read). `gone`: it was cancelled since.
  */
 export async function lockForStudent(
@@ -89,8 +89,11 @@ export async function lockForStudent(
 ): Promise<"editable" | "ended" | "moved" | "gone"> {
   const locked = await lockRegistration(tx, registration.id);
   if (!locked) return "gone";
-  const scholarshipApplications = await tx.scholarshipApplication.findMany({ where: { registrationId: registration.id }, select: { status: true } });
-  if (!isEditTokenActive({ ...registration, ...locked, scholarshipApplications }, now)) return "ended";
+  const scholarship = await tx.registration.findUniqueOrThrow({
+    where: { id: registration.id },
+    select: { scholarshipApplications: { select: { status: true } }, grant: { select: { grantedById: true } } },
+  });
+  if (!isEditTokenActive({ ...registration, ...locked, ...scholarship }, now)) return "ended";
   return [registration.termCourseId, seenTermCourseId].every((seen) => seen === locked.termCourseId) ? "editable" : "moved";
 }
 
@@ -189,11 +192,11 @@ export async function createScholarshipRows(
       answers: input.answers,
       status: "PENDING",
     },
+    select: { id: true }, // never the answers back: this runs for students
   });
   await tx.scholarshipApplicationCourse.create({
     data: { applicationId: application.id, courseId: input.courseId },
   });
-  return application;
 }
 
 /**

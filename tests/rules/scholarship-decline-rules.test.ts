@@ -212,7 +212,7 @@ describe("the student's edit link", () => {
   const now = new Date("2026-11-15T12:00:00.000Z");
   const link = { editToken: "secret", editTokenExpiresAt: new Date("2026-11-17T12:00:00.000Z"), enrolledOnHsuAt: null };
   const active = (paymentStatus: PaymentStatus, ...statuses: ScholarshipStatus[]) =>
-    isEditTokenActive({ ...link, paymentStatus, scholarshipApplications: statuses.map((status) => ({ status })) }, now);
+    isEditTokenActive({ ...link, paymentStatus, scholarshipApplications: statuses.map((status) => ({ status })), grant: null }, now);
 
   it("ends with a decision, whatever the payment says, and works again once the application waits again", () => {
     for (const paymentStatus of ["NOT_SUBMITTED", "PENDING_REVIEW", "DECLINED", "AWAITING_SCHOLARSHIP"] as const) {

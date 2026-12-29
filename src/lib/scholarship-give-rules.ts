@@ -89,7 +89,9 @@ export type Standing = {
   ended: Given | null;
 };
 
-const newestFirst = (a: GrantRow, b: GrantRow) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1);
+type Row = { id: string; createdAt: Date };
+/** The same order as `RUNNING` reads them in. */
+export const newestFirst = (a: Row, b: Row) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1);
 
 /**
  * A student has one scholarship or none. It has a row per course, each carried on from the one before, so
@@ -147,10 +149,12 @@ export function claimKnown(
 ): { label: string; detail: string | null } {
   if (running) {
     const detail = `Since ${formatAddisDay(running.since.at)}, ${givenBy(running.since)}.`;
-    if (paymentState(registration.paymentStatus) === "COVERED") return { label: "Has a scholarship that covers this course", detail };
-    return registration.choice === "RETAKE"
-      ? { label: "Has a scholarship, but this is a repeated course", detail }
-      : { label: "Has a scholarship, but it doesn't cover this course yet", detail };
+    const state = paymentState(registration.paymentStatus);
+    if (state === "COVERED") return { label: "Has a scholarship that covers this course", detail };
+    // With a receipt nothing is covered by itself either.
+    const known = state === "TO_REVIEW" || state === "PAID" ? "Has a scholarship and sent a receipt" : "Has a scholarship";
+    if (registration.choice === "RETAKE") return { label: `${known}, but this is a repeated course`, detail };
+    return { label: known === "Has a scholarship" ? `${known}, but it doesn't cover this course yet` : known, detail };
   }
   return ended ? { label: "Had a scholarship that ended", detail: `It ${endedText(ended)}` } : { label: SCHOLARSHIP_CLAIM_LABEL, detail: null };
 }

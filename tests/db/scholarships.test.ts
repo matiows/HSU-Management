@@ -446,7 +446,7 @@ describe("another course or term for a covered registration (owner, 29 Dec 2026)
     await db.registration.updateMany({ where: { studentId: made.studentId, id: { not: made.registrationId } }, data: { result: "FAILED" } });
     await moved(made.registrationId, nextTerm, courses.bible, staff.id);
 
-    expect(await load(made.registrationId)).toMatchObject({ termId: nextTerm.id, paymentStatus: "COVERED_BY_SCHOLARSHIP", amountDue: 0, feeAmount: 1700, scholarshipPercent: 100 });
+    expect(await load(made.registrationId)).toMatchObject({ termId: nextTerm.id, paymentStatus: "COVERED_BY_SCHOLARSHIP", amountDue: 0, feeAmount: 2000, scholarshipPercent: 100 });
     expect(await grantsOf(made.studentId)).toMatchObject([{ courseId: courses.bible.id, registrationId: made.registrationId, status: "ACTIVE" }]);
     expect(await countReceiptsToReview()).toBe(0);
   });

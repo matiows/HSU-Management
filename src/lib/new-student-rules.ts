@@ -186,11 +186,17 @@ export type EditTokenRegistration = {
   paymentStatus: string;
   enrolledOnHsuAt: Date | null;
   scholarshipApplications: readonly { status: ScholarshipStatus }[];
+  /** The scholarship that covers it. `grantedById`: null when the site covered it by itself. */
+  grant: { grantedById: string | null } | null;
 };
 
-/** A scholarship covers the course, or an Admin approved or declined the application (`docs/slices/slice-8/spec.md`, 8). */
-function scholarshipDecided({ paymentStatus, scholarshipApplications }: EditTokenRegistration): boolean {
-  return paymentStatus === "COVERED_BY_SCHOLARSHIP" || scholarshipApplications.some(({ status }) => status !== "PENDING");
+/**
+ * An Admin covered the course, or approved or declined the application (`docs/slices/slice-8/spec.md`, 8).
+ * Not when the site covered it by itself: a link that ends would show that it found a scholarship.
+ */
+function scholarshipDecided({ paymentStatus, scholarshipApplications, grant }: EditTokenRegistration): boolean {
+  const byAdmin = paymentStatus === "COVERED_BY_SCHOLARSHIP" && grant?.grantedById !== null;
+  return byAdmin || scholarshipApplications.some(({ status }) => status !== "PENDING");
 }
 
 /**

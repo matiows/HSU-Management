@@ -15,14 +15,15 @@ export const COVER = "registration.coverByScholarship";
 export const DECLINE_APPLICATION = "registration.declineApplication";
 export const APPLICATION_BACK = "registration.applicationBackToReview";
 
-/** Why a course is covered. Stored in the history: never rename one. */
-export type CoverWhy = "application" | "direct" | "claim";
+/** Why a course is covered. Stored in the history: never rename one. `ticked`: by the site itself. */
+export type CoverWhy = "application" | "direct" | "claim" | "ticked";
 
 /** The first line of the entry in the change history. */
 export const COVER_WHY_LABELS: Record<CoverWhy, string> = {
   application: "Scholarship application approved",
   direct: "Given by an Admin, without an application",
   claim: "Given for “I already have a scholarship”",
+  ticked: "The student ticked “I already have a scholarship”, and has one",
 };
 
 export const APPLICATION_STATUS_LABELS: Record<ScholarshipStatus, string> = {

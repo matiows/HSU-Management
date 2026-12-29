@@ -6,7 +6,6 @@ import {
   amountText,
   changedSince as courseChangedSince,
   feesAfterChange,
-  isSettled,
   type ChangeSeen,
 } from "@/lib/course-change-rules";
 import { isEditTokenActive } from "@/lib/new-student-rules";
@@ -124,10 +123,10 @@ describe("what the student sees", () => {
     expect(takesReceipt(COVERED)).toBe(false);
   });
 
-  it("the edit link has ended, as after an approved receipt", () => {
+  it("the edit link has ended once an Admin covered it, as after an approved receipt", () => {
     const now = new Date("2026-11-15T12:00:00.000Z");
-    const link = { editToken: "secret", editTokenExpiresAt: new Date("2026-11-17T12:00:00.000Z"), enrolledOnHsuAt: null, scholarshipApplications: [] };
-    expect(isEditTokenActive({ ...link, paymentStatus: COVERED }, now)).toBe(false);
+    const link = { editToken: "secret", editTokenExpiresAt: new Date("2026-11-17T12:00:00.000Z"), enrolledOnHsuAt: null, scholarshipApplications: [], grant: null };
+    expect(isEditTokenActive({ ...link, paymentStatus: COVERED, grant: { grantedById: "admin" } }, now)).toBe(false);
     expect(isEditTokenActive({ ...link, paymentStatus: "AWAITING_SCHOLARSHIP" }, now)).toBe(true);
   });
 });
@@ -137,10 +136,9 @@ describe("another course or term", () => {
   const seen: ChangeSeen = { termCourseId: "bible@running", enrolled: false, paid: false, covered: true, amountDue: 0 };
   const place = { courseNameEn: "Bible Study", termLabel: "Term running" };
 
-  it("nothing is due, whatever the new term costs; the full fee is kept", () => {
-    expect(isSettled(COVERED)).toBe(true);
-    for (const term of [{ id: "running", fee: 1900 }, { id: "coming", fee: 2000 }]) {
-      expect(feesAfterChange(covered, term)).toEqual({ feeAmount: 1700, amountDue: 0 });
+  it("nothing is due, whatever the new term costs; the full fee beside it is that term's", () => {
+    for (const [term, feeAmount] of [[{ id: "running", fee: 1900 }, 1700], [{ id: "coming", fee: 2000 }, 2000]] as const) {
+      expect(feesAfterChange(covered, term)).toEqual({ feeAmount, amountDue: 0 });
       expect(amountAfterChange({ termId: "running", seen }, term)).toBe(0);
     }
   });

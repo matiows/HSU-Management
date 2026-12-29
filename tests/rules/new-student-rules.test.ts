@@ -248,7 +248,7 @@ describe("isEditTokenActive", () => {
   it("is active before expiry when payment is not approved", () => {
     expect(
       isEditTokenActive(
-        { editToken: token, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null, scholarshipApplications: [] },
+        { editToken: token, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null, scholarshipApplications: [], grant: null },
         now,
       ),
     ).toBe(true);
@@ -257,15 +257,15 @@ describe("isEditTokenActive", () => {
   it("is inactive when expired, missing, or payment approved", () => {
     expect(
       isEditTokenActive(
-        { editToken: token, editTokenExpiresAt: new Date("2026-11-14T12:00:00.000Z"), paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null, scholarshipApplications: [] },
+        { editToken: token, editTokenExpiresAt: new Date("2026-11-14T12:00:00.000Z"), paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null, scholarshipApplications: [], grant: null },
         now,
       ),
     ).toBe(false);
     expect(
-      isEditTokenActive({ editToken: null, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null, scholarshipApplications: [] }, now),
+      isEditTokenActive({ editToken: null, editTokenExpiresAt: future, paymentStatus: "NOT_SUBMITTED", enrolledOnHsuAt: null, scholarshipApplications: [], grant: null }, now),
     ).toBe(false);
     expect(
-      isEditTokenActive({ editToken: token, editTokenExpiresAt: future, paymentStatus: "APPROVED", enrolledOnHsuAt: null, scholarshipApplications: [] }, now),
+      isEditTokenActive({ editToken: token, editTokenExpiresAt: future, paymentStatus: "APPROVED", enrolledOnHsuAt: null, scholarshipApplications: [], grant: null }, now),
     ).toBe(false);
   });
 });
@@ -275,9 +275,9 @@ describe("the edit link of a student who is enrolled on HSU (Slice 7 ticket 04)"
 
   it("has ended, paid or not; without the mark it works again until the 48 hours are over", () => {
     for (const paymentStatus of ["NOT_SUBMITTED", "PENDING_REVIEW", "DECLINED", "AWAITING_SCHOLARSHIP"]) {
-      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: now, scholarshipApplications: [] }, now)).toBe(false);
-      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: null, scholarshipApplications: [] }, now)).toBe(true);
-      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: null, scholarshipApplications: [] }, new Date("2026-11-17T12:00:00.000Z"))).toBe(false);
+      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: now, scholarshipApplications: [], grant: null }, now)).toBe(false);
+      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: null, scholarshipApplications: [], grant: null }, now)).toBe(true);
+      expect(isEditTokenActive({ ...link, paymentStatus, enrolledOnHsuAt: null, scholarshipApplications: [], grant: null }, new Date("2026-11-17T12:00:00.000Z"))).toBe(false);
     }
   });
 });
