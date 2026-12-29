@@ -1,5 +1,5 @@
 # 01: See applications and approve
-Status: done (branch `slice-8-scholarships`, commits 0893b96 to 02538f6; migration `scholarship_covers_registration`, not on production yet)
+Status: done (branch `slice-8-scholarships`, commits 0893b96 to c58f9b9; migration `scholarship_covers_registration` on local and production since 29 Dec 2026)
 Blocked by: Slice 7
 Type: AFK
 
