@@ -9,6 +9,7 @@ import {
   createTestTerm,
   dropdown,
   expectNoSidewaysScroll,
+  expectNothingCut,
   expectTapArea,
   openSidebar,
   pickOption,
@@ -58,8 +59,8 @@ async function apply(name = "Applicant", options: Parameters<typeof createRegist
 }
 
 /** The same with a receipt that waits. */
-async function applyWithReceipt(name?: string) {
-  const made = await apply(name, { paymentStatus: "PENDING_REVIEW" });
+async function applyWithReceipt(name?: string, options: Parameters<typeof apply>[1] = {}) {
+  const made = await apply(name, { ...options, paymentStatus: "PENDING_REVIEW" });
   return { ...made, receipt: await addReceipt(tag, made.registration) };
 }
 
@@ -315,6 +316,36 @@ test.describe("its receipt in Payment review", () => {
     await expect(waiting).toHaveCount(0);
     expect((await stored(registration.id)).payments).toMatchObject([{ status: "PENDING" }]);
   });
+});
+
+test("nothing is cut off at 360, 768, 1024 and 1280px, on the lists, the page and its receipt", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "sets its own widths");
+  test.setTimeout(90_000);
+  const admin = await createTestStaff("ADMIN", { name: `Weyzero Alemnesh Gebremariam ${tag}` });
+  const long = "Woldegebrielhaileselassie".repeat(4);
+  const { student, receipt, path } = await applyWithReceipt("Gebremedhin-Woldegabriel Haileselassie", { needReason: `${long} ${"ለቤተሰቤ የምረዳው እኔ ብቻ ነኝ። ".repeat(40)}` });
+  await db.student.update({
+    where: { id: student.id },
+    data: { email: `gebremedhin.woldegabriel.haileselassie.${tag}@very-long-domain-name.example.com`.toLowerCase() },
+  });
+  await db.scholarshipGrant.create({ data: { studentId: student.id, courseId: place.course.id, percent: 100 } });
+  await signInAndWait(page, admin);
+  const atEveryWidth = async (address: string, shown: string) => {
+    await page.goto(address);
+    for (const width of [360, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(page.getByTestId(shown).filter({ hasText: tag }).first()).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await expectNothingCut(page.getByRole("main"));
+    }
+  };
+  await atEveryWidth("/scholarships", "scholarship-row");
+  await atEveryWidth(path, "application-page");
+  await approveButton(page).click();
+  await expect(message(page)).toContainText("Application approved.");
+  await atEveryWidth(path, "application-page");
+  await atEveryWidth("/scholarships/reviewed", "scholarship-row");
+  await atEveryWidth(`/payments/receipts/${receipt.id}`, "receipt-page");
 });
 
 test.describe("on the student page", () => {

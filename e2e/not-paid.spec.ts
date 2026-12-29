@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   createTestStaff,
   expectNoSidewaysScroll,
+  expectNothingCut,
   expectTapArea,
   openSidebar,
   signInAndWait,
@@ -244,20 +245,6 @@ test("nothing is cut off at 360, 768, 1024 and 1280px", async ({ page }, info) =
     await expect(row(page, "Haileselassie")).toBeVisible();
     await expect(box(page)).toBeVisible();
     await expectNoSidewaysScroll(page);
-    expect(await cutOff(row(page, "Haileselassie")), `at ${width}px`).toEqual([]);
+    await expectNothingCut(row(page, "Haileselassie"));
   }
 });
-
-/** Everything inside that leaves the screen or is cut by its own box. */
-function cutOff(root: ReturnType<typeof row>) {
-  return root.evaluate((element) =>
-    [element, ...element.querySelectorAll<HTMLElement>("*")].flatMap((el) => {
-      const area = el.getBoundingClientRect();
-      if (!area.width || getComputedStyle(el).position === "absolute") return [];
-      const name = `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
-      if (area.right > window.innerWidth + 0.5) return [`${name} sticks out of the screen`];
-      if (getComputedStyle(el).overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) return [`${name} is cut off`];
-      return [];
-    }),
-  );
-}

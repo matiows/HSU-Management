@@ -32,20 +32,15 @@ export default async function ScholarshipsToReviewPage({
           kind === "application" ? `/scholarships/applications/${id}` : `/students/${studentId}#${CLAIMS_SECTION}`
         }
         empty="No applications or claims to review."
-        columns="md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_9rem_7rem_0.875rem]"
+        columns="md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_8.25rem_0.875rem]"
         cells={[
           {
-            title: "What",
-            cell: ({ kind }) => (
-              <span className="flex max-md:pt-0.5">
-                <StatusBadge tone={kind === "application" ? "neutral" : "warning"}>{REVIEW_KIND_LABELS[kind]}</StatusBadge>
-              </span>
-            ),
-          },
-          {
             title: "Waiting",
-            cell: ({ cameIn }) => (
+            cell: ({ kind, cameIn }) => (
               <>
+                <span className="flex pb-0.5 max-md:pt-0.5">
+                  <StatusBadge tone={kind === "application" ? "neutral" : "warning"}>{REVIEW_KIND_LABELS[kind]}</StatusBadge>
+                </span>
                 <span className="md:sr-only">Waiting </span>
                 {waitedText(cameIn, now)}
               </>

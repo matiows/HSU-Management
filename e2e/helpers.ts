@@ -231,6 +231,21 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
 }
 
+/** Nothing inside leaves the screen or is cut by its own box, at the width the page has now. */
+export async function expectNothingCut(root: Locator) {
+  const cut = await root.evaluate((element) =>
+    [element, ...element.querySelectorAll<HTMLElement>("*")].flatMap((el) => {
+      const area = el.getBoundingClientRect();
+      if (!area.width || getComputedStyle(el).position === "absolute") return [];
+      const name = `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
+      if (area.right > window.innerWidth + 0.5 || area.left < -0.5) return [`${name} sticks out of the screen`];
+      if (getComputedStyle(el).overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) return [`${name} is cut off`];
+      return [];
+    }),
+  );
+  expect(cut, `at ${root.page().viewportSize()!.width}px`).toEqual([]);
+}
+
 /** Every match is big enough to tap on a phone: at least 32px tall and wide. */
 export async function expectTapArea(targets: Locator) {
   await expect(targets.first()).toBeVisible();
