@@ -44,9 +44,15 @@ beforeEach(async () => {
   other = await createTermWith(every, { open: true, fee: 1700, label: "2026-2027: Winter 2 (test-race)", startsOn: "2027-03-01" });
 });
 
-/** Runs both at once, first the one and then the other a little ahead. */
+const CLEARLY_FIRST = 250;
+
+/**
+ * Runs both at once. Each is clearly first once, or a slow computer might never show one of the two
+ * orders; in the other rounds one and then the other is a little ahead.
+ */
 async function race<A, B>(round: number, one: () => Promise<A>, two: () => Promise<B>, step = 4): Promise<[A, B]> {
-  const ahead = ((round % 6) - 2) * step; // ms: from two well ahead to one well ahead
+  // In ms: from two well ahead to one well ahead.
+  const ahead = [CLEARLY_FIRST, -CLEARLY_FIRST][round] ?? ((round % 6) - 2) * step;
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
   return Promise.all([wait(-ahead).then(one), wait(ahead).then(two)]);
 }
