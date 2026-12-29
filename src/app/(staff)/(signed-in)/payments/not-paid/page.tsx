@@ -42,7 +42,8 @@ export default async function NotPaidPage({
       <ActionMessages key={page}>
         <div className="space-y-3">
           <p className="text-muted">
-            Students whose receipt was declined, or who were sent a payment link. They leave this list when they send a receipt.
+            Students whose receipt or scholarship application was declined, or who were sent a payment link. They leave this list when
+            they send a receipt.
           </p>
           {/* Above the list: a refused cancel can mean that its row is gone. */}
           <MessageSlot slot={SLOT} testId="not-paid-message" />

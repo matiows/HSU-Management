@@ -42,6 +42,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 
   const { student, receipt, scholarship } = application;
   const decided = decidedText(application);
+  const fitsTheScreen = !decided && [receipt, scholarship, application.toldDeclined].filter(Boolean).length < 2;
   const message = await applicationMessage(staff.id, id, await siteAddress());
 
   return (
@@ -93,8 +94,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             </section>
           </div>
 
-          {/* Stays beside long answers while the page scrolls. Once decided it can be taller than the screen, so it scrolls along. */}
-          <div className={`min-w-0 space-y-4 lg:self-start ${decided ? "" : "lg:sticky lg:top-[calc(var(--bar-height)+1rem)]"}`}>
+          {/* Stays beside long answers while the page scrolls. Where it can be taller than the screen it scrolls along, or its buttons would come last. */}
+          <div className={`min-w-0 space-y-4 lg:self-start ${fitsTheScreen ? "lg:sticky lg:top-[calc(var(--bar-height)+1rem)]" : ""}`}>
             <dl className="rounded-lg border border-line px-3 py-1" data-testid="application-details">
               <Detail label="Student">
                 <StaffLink href={`/students/${student.id}`} className={textLink}>

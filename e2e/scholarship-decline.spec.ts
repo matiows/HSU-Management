@@ -97,6 +97,9 @@ test.describe("declining", () => {
     await expect(reviewed(page)).toContainText(`Declined by ${admin.name}, `);
     await expect(reviewed(page).getByTestId("application-told")).toHaveText("Not told yet");
     await page.goto("/payments/not-paid");
+    await expect(page.getByRole("main")).toContainText(
+      "Students whose receipt or scholarship application was declined, or who were sent a payment link. They leave this list when they send a receipt.",
+    );
     await expect(notPaid(page).getByTestId("not-paid-payment")).toHaveText("Not paid");
     await expect(notPaid(page).getByTestId("not-paid-waiting")).toHaveText(/^Waiting (less than 1 minute|\d minutes?)$/);
     await expect(notPaid(page).getByTestId("not-paid-told")).toHaveText("Not told yet");
@@ -367,6 +370,24 @@ test.describe("what the student sees", () => {
     await expect(box(page)).toHaveValue(/so you don't need to pay again\.$/);
     await expect(told(page)).toHaveText("Not told yet");
   });
+});
+
+test("beside long answers the buttons come into view with a short scroll, however much there is to warn about", async ({ page, isMobile }) => {
+  test.skip(isMobile, "one column: they come after the answers");
+  const long = "ለቤተሰቤ የምረዳው እኔ ብቻ ነኝ። ".repeat(40);
+  const { path, student, registration, application } = await applyWithReceipt("Gebremedhin-Woldegabriel Haileselassie");
+  await db.scholarshipApplication.update({
+    where: { id: application.id },
+    data: { answers: { situation: "not_employed", canPay: "part", needReason: long, courseHelp: long, other: long } },
+  });
+  await db.scholarshipGrant.create({ data: { studentId: student.id, courseId: place.course.id, percent: 100 } });
+  const admin = await signInAs(page);
+  await db.studentMessage.create({ data: { registrationId: registration.id, staffUserId: admin.id, kind: "scholarshipDeclined" } });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(path);
+  await expect(page.getByTestId("already-told")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 500));
+  for (const name of ["Approve", "Decline"] as const) await expect(decisionButton(page, name)).toBeInViewport({ ratio: 1 });
 });
 
 test("nothing is cut off at 360, 768, 1024 and 1280px, with the popup and after the decline", async ({ page }, info) => {
