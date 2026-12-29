@@ -15,8 +15,8 @@ An Admin ends a scholarship for later courses, or takes back one given by mistak
 - [ ] One that was waiting for a course they haven't registered for is ended too.
 
 **Undo** (on a covered course: student page and the application's page)
-- [ ] Only until that term starts. After that, only "End scholarship" is offered, and
-      the server refuses an undo.
+- [ ] At any time, also after the term has started or the course has a pass or fail
+      (owner, 29 Dec 2026). The button is always there, not a message that disappears.
 - [ ] Asks for a reason. The popup says what will happen, and when the student was
       already told.
 - [ ] Puts back what was there before: the application is in "To review" again, the
@@ -35,6 +35,7 @@ An Admin ends a scholarship for later courses, or takes back one given by mistak
 ## Notes
 - Uses `paymentStatusBefore` and `studentStatusBefore` from ticket 01. "Changed since"
   works as in Payments ticket 06; share that rule.
-- "Until the term starts": `hasStarted(term, now)`.
+- After an undo a course with a pass or fail stands in "Not paid" as finished, as in
+  Payments ticket 05, if it isn't paid another way.
 - Ending locks the student row, so it can't cross a Submit (ticket 04).
 - No migration expected.

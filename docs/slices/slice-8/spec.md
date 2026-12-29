@@ -68,7 +68,7 @@ message texts) and **Scholarships**. Two rules matter everywhere:
   same as for someone without one.
 - A repeated course is never covered by itself; the Admin sees why and decides.
 - An Admin ends a scholarship (courses already covered stay covered) and undoes one
-  given by mistake before the term starts.
+  given by mistake, at any time.
 - Every student who was approved, declined or covered shows "Not told yet" until
   staff copy or open the message.
 

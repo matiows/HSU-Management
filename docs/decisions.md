@@ -1465,7 +1465,9 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
   is given back outside the site. Declined: the receipt is the payment and the
   student isn't asked to pay again.
 - **Ending one** stops it for later courses. A course already covered stays covered.
-  Given by mistake: "Undo", only until that term starts.
+  Given by mistake: "Undo", at any time (owner, 29 Dec 2026; before: only until that
+  term starts, but students can register after that day). The application is in "To
+  review" again, not declined, and the Admin decides again.
 - **Repeating a course:** the form doesn't change. The student ticks "I already have
   a scholarship"; the claim warns the Admin that this is a repeat, and the Admin
   decides.
