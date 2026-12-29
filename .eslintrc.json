@@ -1,3 +1,9 @@
 {
-  "extends": ["next/core-web-vitals", "next/typescript"]
+  "extends": ["next/core-web-vitals", "next/typescript"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      { "paths": [{ "name": "next/font/google", "message": "A build must not depend on Google. Put the files in src/fonts and use next/font/local." }] }
+    ]
+  }
 }

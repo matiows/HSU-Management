@@ -109,19 +109,14 @@ on `127.0.0.1` / `localhost`.
   students until 1 Feb 2027 (opened at the owner's request, before Payments was
   built). The bank account (confirmed by the owner) and the support contacts are
   on the live site.
-- **Next:** merging Slice 7, Payments, on the owner's word; then Slice 8, Scholarships
-  (`docs/slices/slice-8/`, approved). Spec and 8 tickets of Slice 7 in `docs/slices/slice-7/`
-  (approved by the owner 26 Dec 2026), branch `slice-7-payments`. The whole slice
-  is built before it is merged (owner, 26 Dec 2026), in
-  [PR #19](https://github.com/matiows/HSU-Management/pull/19). Tickets 01 (see
-  and approve receipts), 02 (payment page for students), 03 (decline, and tell the
-  student), 04 (enrolled on HSU), 05 (not paid, and cancelling), 06 (undo an approval), 07
-  (reused receipts) and 08 (change course or term) are all done and reviewed. After the release:
-  open one real receipt on the live site, and run the script `fill-receipt-fingerprints` once
-  more there (`docs/setup.md`). Until the
-  merge, staff can't see receipts on the live site. Production already has migrations
-  `status_before_approval`, `payment_link`, `decline_and_student_messages`, `enrolled_on_hsu` and
-  `stored_file_fingerprint`. Slices 7–11 stay in scope for January.
+- **Done:** Slice 7, Payments, all 8 tickets, merged in
+  [PR #19](https://github.com/matiows/HSU-Management/pull/19) and live since 27 Dec 2026.
+  Spec and tickets in `docs/slices/slice-7/`. Its five migrations are on production. The
+  script `fill-receipt-fingerprints` found no receipts there after the release, so it isn't
+  needed again. **Still to check:** open the first real receipt on the live site.
+- **Next:** Slice 8, Scholarships. Spec and 5 tickets in `docs/slices/slice-8/` (approved by the
+  owner 26 Dec 2026), branch `slice-8-scholarships`. First ask the owner the question under
+  "From building Slice 7" in its spec. Slices 8–11 stay in scope for January.
 - **Waiting on the owner:** late
   submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
   after V1). Bank accounts and contacts are entered by an Admin on the live
@@ -168,7 +163,7 @@ on `127.0.0.1` / `localhost`.
   history, payment as on the New form, "I already have a scholarship" tick
   with a staff flag (Admin+ resolve), thank-you with edit / cancel. Full fee
   always (grants applied in Slice 8). Spec: `docs/slices/slice-6/spec.md`.
-- [ ] **7. Payments:** spec and 7 tickets in `docs/slices/slice-7/`: review list
+- [x] **7. Payments:** spec and 8 tickets in `docs/slices/slice-7/`: review list
   with Approve / Decline (& next), a personal payment link per registration,
   ready messages staff send, "Not paid" list with cancelling, "Enrolled on HSU"
   tick, undo by Admins, warning about a reused receipt. Approve sets the student
@@ -178,7 +173,7 @@ on `127.0.0.1` / `localhost`.
   scholarship given directly (from a claim or a student's page), full only in V1
   (partial % after V1), the next course covered on Submit (including "continue after
   fail"; never a repeated course), ending and undoing. The separate scholarship form
-  comes after V1. Starts after Slice 7.
+  comes after V1.
 - [ ] **9. Late submissions:** find self, course + week 1–8 + type, why late,
   PDF/images; Telegram username for audio/video; staff list.
 - [ ] **10. Student Telegram bot:** connect link, payment and scholarship

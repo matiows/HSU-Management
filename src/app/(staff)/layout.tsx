@@ -1,14 +1,7 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans } from "next/font/google";
 import "../globals.css";
 import { COLLEGE_NAME } from "@/components/brand";
-
-const plex = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-staff",
-  display: "swap",
-});
+import { plex } from "@/components/staff-font";
 
 export const metadata: Metadata = {
   title: `${COLLEGE_NAME} staff`,

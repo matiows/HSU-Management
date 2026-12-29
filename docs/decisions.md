@@ -759,6 +759,8 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   arrive by direct links (`/register/new`, `/register/existing`,
   `/scholarship`, `/late-submission`).
 - Student font: Noto Sans Ethiopic.
+- Both fonts are files in the project (`src/fonts/`), so a build doesn't depend on
+  Google (owner, 29 Dec 2026).
 - Staff site look (owner's request): a minimal, dense dashboard, not a plain
   page. Full-width navy bar across the top with the gold line along its
   bottom edge (college name and seal on the left). Left sidebar below it with
