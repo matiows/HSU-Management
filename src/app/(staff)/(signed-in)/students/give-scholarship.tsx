@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { useShowMessage } from "@/components/action-messages";
 import { Dropdown } from "@/components/dropdown";
@@ -63,7 +63,8 @@ export function GiveScholarship({
         const { registered } = picked;
         const course = registered ? { registrationId: picked.id, seen: registered.seen, claimId } : { courseId: picked.id };
         result = await giveScholarshipAction({ studentId, note, course });
-      } catch {
+      } catch (failure) {
+        unstable_rethrow(failure); // signed out meanwhile: a redirect
         return setErrors({ sending: "Nothing was saved. Check your connection and try again." });
       }
       dialog.current?.close();

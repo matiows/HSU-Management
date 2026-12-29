@@ -8,6 +8,7 @@ import {
   expectBeside,
   expectNoSidewaysScroll,
   expectNothingCut,
+  expectPicked,
   expectTapArea,
   openDropdown,
   pickOption,
@@ -146,6 +147,10 @@ test.describe("the section “Scholarship”", () => {
     await expect(row.getByTestId("scholarship-note")).toContainText(NOTE);
     await expect(section(page)).toContainText(ONLY_ONE);
     await expect(page.getByTestId("history-payment")).toContainText("Covered by scholarship");
+    // The box "Status" follows: with the old one still in it, "Save status" would take Active back.
+    const statusForm = page.getByTestId("status-form");
+    await expectPicked(dropdown(statusForm, "status"), "ACTIVE");
+    await expect(statusForm.getByRole("button", { name: "Save status" })).toBeDisabled();
 
     const field = messageBox(page).getByRole("textbox", { name: "Message" });
     await expect(field).toBeInViewport({ ratio: 1 });
@@ -232,6 +237,18 @@ test.describe("the section “Scholarship”", () => {
     await covered(page).getByRole("link", { name: "Open application" }).click();
     await expect(page).toHaveURL(`/scholarships/applications/${application.id}`);
     await expect(messageBox(page)).toBeVisible();
+  });
+
+  test("signed out while the popup was open: the sign-in page comes, and nothing is given", async ({ page }) => {
+    const { student } = await register();
+    await signInAs(page);
+    await page.goto(`/students/${student.id}`);
+    await giveButton(page).click();
+    await page.context().clearCookies();
+    await giveIt(page);
+    await expect(page).toHaveURL(/\/\?next=/);
+    await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();
+    expect(await db.scholarshipGrant.count({ where: { studentId: student.id } })).toBe(0);
   });
 
   test("two Admins with the page open: the second gives nothing and reads what changed", async ({ page, browser }) => {

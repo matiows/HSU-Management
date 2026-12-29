@@ -1,5 +1,5 @@
 # 03: Give a scholarship directly
-Status: done (branch `slice-8-scholarships`, commits ae97982 to 7dd7e63; no migration)
+Status: done (branch `slice-8-scholarships`, commits ae97982 to 7dd7e63; reviewed 30 Dec 2026; no migration)
 Blocked by: 01
 Type: AFK
 

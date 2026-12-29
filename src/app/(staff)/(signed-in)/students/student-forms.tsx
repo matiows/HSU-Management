@@ -42,6 +42,12 @@ export function StatusForm({
 }) {
   const [state, action] = useActionState(setStatusAction.bind(null, studentId), undefined as FormState);
   const [status, setStatus] = useState(state?.values?.status ?? currentStatus);
+  // Something else on the page can change it (a scholarship that is given): the box follows, or "Save status" would undo that.
+  const [known, setKnown] = useState(currentStatus);
+  if (known !== currentStatus) {
+    setKnown(currentStatus);
+    setStatus(currentStatus);
+  }
   const statusOption = STUDENT_STATUS_OPTIONS.find((option) => option.value === status);
   const label = statusOption?.label ?? status;
   const { success, onChange } = useSuccessUntilChange(state);
