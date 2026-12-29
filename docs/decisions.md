@@ -1585,6 +1585,30 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
   Course history → Status (UI pass, D5) stays. After giving one, the page moves to the message there.
 - **The email subject** of message 4 is the course and the college, as for the others.
 
+**Set while building ticket 04** (30 Dec 2026, for the owner to confirm)
+
+- **Every change on the edit link is checked again,** not only another course. A claim is also covered
+  then when the student got a scholarship meanwhile. Saving without a change does nothing.
+- **Only the term changed:** the course stays covered, also when the scholarship ended since. The full
+  fee behind it becomes the new term's, for a move by staff too (before: the old one stayed).
+- **From the next course to a repeated one:** the claim from the Submit is open again, so its waiting
+  time counts from the Submit.
+- **A receipt after all:** when the student sends one, on the edit link or on an older payment link, the
+  course isn't covered any more and the receipt waits. Ticking again doesn't cover it either: the claim
+  says "Has a scholarship and sent a receipt", and an Admin decides. After a declined receipt the tick
+  covers it.
+- **A course the site covered, cancelled, and paid and failed since** isn't one that "an Admin gave the
+  scholarship for": as a repeat it is a claim.
+- **The warning on a receipt** ("This student has a scholarship. Ask an Admin before approving.") also
+  shows when they ticked the box, applied, or were given the scholarship after they sent it. It doesn't
+  stop anybody from approving. For an Admin it has a link to the student's scholarship.
+- **"Covered automatically"** lists what is covered now. A course that was cancelled, paid or covered by an
+  Admin leaves it. One that is covered again after an edit is "Not told yet" again.
+- **While a message is open, its row stays where it is,** also once it was sent, so that it doesn't jump
+  away; closing it moves it down to those who were told.
+- **The history of a student** says what the student changed or cancelled on the Existing form, for
+  everybody (before: only that they did).
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
 Amharic first, a switch to English, can be edited before sending.
 
