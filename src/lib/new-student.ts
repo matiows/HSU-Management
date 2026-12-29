@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { isUniqueViolation } from "@/lib/admin-actor";
 import { auditedLabeledChangeIn } from "@/lib/audit";
+import { feesAfterChange } from "@/lib/course-change-rules";
 import { db, readAtOnce } from "@/lib/db";
 import {
   editTokenExpiry,
@@ -23,6 +24,7 @@ import {
   createScholarshipRows,
   deleteRegistrationRows,
   lockForStudent,
+  lockStudentStatus,
   lockStudentWhole,
   newEditToken,
   openPaymentPath,
@@ -33,6 +35,7 @@ import {
   type SupportContacts,
 } from "@/lib/registration-submit";
 import { parseScholarshipAnswers, type ScholarshipAnswers } from "@/lib/scholarship-rules";
+import { statusWithoutCover } from "@/lib/scholarships";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
 import { phoneKey } from "@/lib/student-directory-rules";
 import {
@@ -553,7 +556,11 @@ export async function editNewFormByToken(
       );
 
       if (chosen) {
-        const fees = feeSnapshot(chosen.fee);
+        const current = await tx.registration.findUniqueOrThrow({
+          where: { id: registration.id },
+          select: { paymentStatus: true, feeAmount: true, amountDue: true },
+        });
+        const fees = feesAfterChange({ termId: registration.termId, ...current }, chosen);
         await auditedLabeledChangeIn(
           tx,
           {
@@ -565,13 +572,7 @@ export async function editNewFormByToken(
           async (inner) => {
             const updated = await inner.registration.update({
               where: { id: registration.id },
-              data: {
-                termId: chosen.id,
-                termCourseId: chosen.termCourseId,
-                feeAmount: fees.feeAmount,
-                amountDue: fees.amountDue,
-                scholarshipPercent: 0,
-              },
+              data: { termId: chosen.id, termCourseId: chosen.termCourseId, ...fees },
             });
             // Pending receipts keep the same Storage path/name; only amountExpected updates.
             await inner.paymentSubmission.updateMany({
@@ -581,8 +582,8 @@ export async function editNewFormByToken(
             return {
               before: {
                 termId: registration.termId,
-                feeAmount: registration.feeAmount,
-                amountDue: registration.amountDue,
+                feeAmount: current.feeAmount,
+                amountDue: current.amountDue,
               },
               after: {
                 termId: updated.termId,
@@ -651,6 +652,9 @@ export async function cancelNewFormByToken(
   const state = await db.$transaction(async (tx) => {
     const locked = await lockForStudent(tx, registration, now, seenTermCourseId);
     if (locked !== "editable") return locked;
+    // The link of a course that the site covered on the Existing form opens here too.
+    const covered = await tx.registration.count({ where: { id: registration.id, paymentStatus: "COVERED_BY_SCHOLARSHIP" } });
+    const statusBefore = covered ? await lockStudentStatus(tx, studentId) : undefined;
     const receipts = await receiptRows(tx, registration.id);
     storagePaths = receipts.storagePaths;
     await auditedLabeledChangeIn(
@@ -662,6 +666,7 @@ export async function cancelNewFormByToken(
         entityId: registration.id,
       },
       async (inner) => {
+        const studentStatus = statusBefore && (await statusWithoutCover(inner, { registrationId: registration.id, studentId, now: statusBefore }));
         await deleteRegistrationRows(inner, {
           registrationId: registration.id,
           paymentIds: receipts.paymentIds,
@@ -674,8 +679,9 @@ export async function cancelNewFormByToken(
             studentId,
             termId: registration.termId,
             editToken: registration.editToken,
+            studentStatus: statusBefore,
           },
-          after: { cancelled: true },
+          after: { cancelled: true, studentStatus },
           result: undefined,
         };
       },

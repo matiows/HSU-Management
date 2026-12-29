@@ -1,4 +1,4 @@
-import type { PaymentStatus, Prisma, StudentStatus } from "@prisma/client";
+import type { Prisma, StudentStatus } from "@prisma/client";
 import { undoActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { parseCancelReason } from "@/lib/cancel-rules";
@@ -8,14 +8,12 @@ import { canBeUndone, COVERED_BY_NOW, reviewedText } from "@/lib/payment-rules";
 import { NEW_RECEIPT_CAME, NEWEST_FIRST, receiptOwner, REGISTRATION_CANCELLED } from "@/lib/payments";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
-import { COVER } from "@/lib/scholarship-review-rules";
-import { notAsConfirmed, statusAfterUndo, type StatusAfterUndo, type UndoSeen } from "@/lib/undo-rules";
+import { APPROVE, statusPlan } from "@/lib/status-plan";
+import { notAsConfirmed, type StatusAfterUndo, type UndoSeen } from "@/lib/undo-rules";
 
 // An Admin undoes an approval made by mistake (Slice 7): what the popup says, and the undo itself.
 // The rules are in `undo-rules.ts`. Taking back a decline is `backToReview` in `payments.ts`.
 
-/** Never rename: "Also delete this student" finds out with it whether a payment was ever approved. */
-const APPROVE = "registration.approveReceipt";
 const UNDO = "registration.undoApproval";
 
 const NOT_ANY_MORE = "This approval can't be undone any more. Nothing was changed.";
@@ -44,44 +42,15 @@ const isNewest = ({ id, registration }: Receipt) => registration.payments[0]?.id
 const undoable = (receipt: Receipt) =>
   canBeUndone({ status: receipt.status, newest: isNewest(receipt), paymentStatus: receipt.registration.paymentStatus });
 
-/**
- * What an undo of this receipt's last approval does to the student's status. Later changes are found
- * in the history, by its own times: an entry is written under the student's lock, so their order is
- * the order in which things happened.
- */
-async function statusPlan(tx: Prisma.TransactionClient, receipt: Receipt, now: StudentStatus): Promise<StatusAfterUndo> {
-  const { studentId } = receipt.registration;
-  const approval = await tx.auditEntry.findFirst({
-    where: { action: APPROVE, entityId: receipt.registrationId, before: { path: ["paymentId"], equals: receipt.id } },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, createdAt: true },
-  });
-  // Without it nobody can say what came after.
-  if (!approval) return statusAfterUndo({ now, before: null, setSince: false, paidSince: false, coveredSince: false });
-
-  const since = { id: { not: approval.id }, createdAt: { gte: approval.createdAt } } satisfies Prisma.AuditEntryWhereInput;
-  const setSince = await tx.auditEntry.count({
-    where: { ...since, action: "student.setStatus", entityType: "Student", entityId: studentId },
-  });
-  /** Whether this happened to another course of theirs since, and still is so. */
-  const another = async (action: string, paymentStatus: PaymentStatus): Promise<boolean> => {
-    const later = await tx.auditEntry.findMany({
-      where: { ...since, action, before: { path: ["studentId"], equals: studentId } },
-      select: { entityId: true },
-    });
-    const still = await tx.registration.count({
-      where: { id: { in: later.map(({ entityId }) => entityId), not: receipt.registrationId }, paymentStatus },
-    });
-    return still > 0;
-  };
-  return statusAfterUndo({
-    now,
+/** What an undo of this receipt's last approval does to the student's status. */
+const planFor = (tx: Prisma.TransactionClient, receipt: Receipt, now: StudentStatus): Promise<StatusAfterUndo> =>
+  statusPlan(tx, {
+    studentId: receipt.registration.studentId,
+    registrationId: receipt.registrationId,
+    entry: { action: APPROVE, before: { path: ["paymentId"], equals: receipt.id } },
     before: receipt.statusBeforeApproval,
-    setSince: setSince > 0,
-    paidSince: await another(APPROVE, "APPROVED"),
-    coveredSince: await another(COVER, "COVERED_BY_SCHOLARSHIP"),
+    now,
   });
-}
 
 /** What the popup is built from. */
 export type UndoOffer = { approvedAt: string | null; status: StatusAfterUndo };
@@ -94,7 +63,7 @@ export async function undoOffer(actorId: string, receiptId: string): Promise<Und
     if (!receipt || !undoable(receipt)) return null;
     return {
       approvedAt: receipt.reviewedAt?.toISOString() ?? null,
-      status: await statusPlan(tx, receipt, receipt.registration.student.status),
+      status: await planFor(tx, receipt, receipt.registration.student.status),
     };
   });
 }
@@ -132,7 +101,7 @@ export async function undoApproval(
     const receipt = await tx.paymentSubmission.findUniqueOrThrow({ where: { id: receiptId }, select: receiptSelect });
     const refused = await whyNotUndone(tx, receipt, seen);
     if (refused) return fail(refused);
-    const status = await statusPlan(tx, receipt, studentStatus);
+    const status = await planFor(tx, receipt, studentStatus);
     const changed = notAsConfirmed(seen, status);
     if (changed) return fail(changed);
 

@@ -1,14 +1,17 @@
-import type { Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import type { CourseResult, Prisma, StudentStatus } from "@prisma/client";
 import type { CancelSeen } from "@/lib/cancel-rules";
 import { cancelRegistration } from "@/lib/registration-cancel";
 import { giveScholarship, studentScholarship, type GiveInput } from "@/lib/scholarship-giving";
 import type { ApplicationSeen } from "@/lib/scholarship-review-rules";
 import { lockRegistration, lockStudentWhole } from "@/lib/registration-submit";
 import { approveApplication, declineApplication, getApplication, putApplicationBack } from "@/lib/scholarships";
+import { listStudentChangeHistory } from "@/lib/students";
+import { createStudent, createTermWith, registerIn } from "./existing-helpers";
 import { createStaff, db } from "./helpers";
 import { existingForm, forms, load, nextNow, type FORMS, type Made, type Place, type Ticks } from "./registered-helpers";
 
-/** Slice 8 tickets 01 to 03: applications, made through the real forms, and what an Admin does with them. */
+/** Slice 8: applications, made through the real forms, what an Admin does with them, and courses covered by the site itself. */
 
 export type Applied = Made & { applicationId: string };
 
@@ -164,3 +167,50 @@ export async function given<T extends { studentId: string; registrationId: strin
 
 export const claimOf = async (registrationId: string) =>
   db.staffFlag.findFirstOrThrow({ where: { registrationId, type: "SPONSORSHIP_CLAIM_MISMATCH" }, orderBy: { createdAt: "desc" } });
+
+// ---------- Covered by the site itself (ticket 04) ----------
+
+/**
+ * A student whose scholarship covered a course in a term that is over, by default Bible Study, which they
+ * passed. `status`: set since, without a line in the history, as from before this site.
+ */
+export async function onScholarship(
+  course: { id: string },
+  { result = "PASSED", status = "ACTIVE" }: { result?: CourseResult; status?: StudentStatus } = {},
+) {
+  const student = await createStudent({ firstName: `Marta${randomUUID().slice(0, 8)}` });
+  const over = await createTermWith([course.id], { startsOn: "2026-01-05" });
+  const { id: registrationId } = await registerIn(student.id, over, course.id);
+  await given({ studentId: student.id, registrationId });
+  await db.registration.update({ where: { id: registrationId }, data: { result } });
+  await db.student.update({ where: { id: student.id }, data: { status } });
+  const [grant] = await grantsOf(student.id);
+  return { studentId: student.id, name: student.firstName, grantId: grant.id, registrationId };
+}
+
+/** Ticks "I already have a scholarship" and sends no receipt, unless asked for. */
+export const ticked = (place: Place, studentId: string, course: { id: string }, ticks: Ticks = {}) =>
+  existingForm(place, { claims: true, withReceipt: false, ...ticks }, studentId, course.id);
+
+/** As ticket 05 will end one: under the student's lock, all of it. */
+export async function endIt(studentId: string) {
+  return db.$transaction(async (tx) => {
+    await lockStudentWhole(tx, studentId);
+    const { count } = await tx.scholarshipGrant.updateMany({ where: { studentId, status: "ACTIVE" }, data: { status: "REVOKED", revokedAt: new Date() } });
+    return { ok: count > 0 };
+  });
+}
+
+/** How a registration stands for the money; null when it was cancelled. */
+export async function standsAt(registrationId: string) {
+  const registration = await load(registrationId);
+  if (!registration) return null;
+  const { paymentStatus, amountDue, feeAmount, scholarshipPercent, choice, claimsSponsorship, flags } = registration;
+  return { paymentStatus, amountDue, feeAmount, scholarshipPercent, choice, claimsSponsorship, openClaims: flags.filter(({ resolved }) => !resolved).length };
+}
+
+/** The student's change history as staff read it, the newest first. */
+export async function historyOf(studentId: string) {
+  const { entries } = await listStudentChangeHistory(studentId);
+  return entries.map(({ summary, detail, staffName }) => [staffName, summary, detail]);
+}

@@ -611,7 +611,7 @@ describe("history", () => {
     await given(paid, { courseId: courses.apologetics.id });
     expect((await undoOffer(admin.id, receiptId))!.status).toMatchObject({ from: "ACTIVE", to: "NOT_ACTIVE" });
 
-    const other = await given(await existingForm(next(), { claims: true, withReceipt: false }, paid.studentId, courses.apologetics.id));
+    const other = await given(await existingForm(next(), {}, paid.studentId, courses.apologetics.id));
     const { approvedAt, status } = (await undoOffer(admin.id, receiptId))!;
     expect(status).toMatchObject({ from: "ACTIVE", to: "ACTIVE" });
     const seen = { approvedAt, from: status.from, to: status.to };

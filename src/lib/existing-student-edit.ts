@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type StudentStatus } from "@prisma/client";
 import { auditedLabeledChangeIn } from "@/lib/audit";
 import { windowState } from "@/lib/catalog-rules";
 import { db, readAtOnce } from "@/lib/db";
@@ -14,13 +14,15 @@ import {
   parseExistingEdit,
   type ExistingChoice,
 } from "@/lib/existing-student-rules";
-import { feeSnapshot, isEditTokenActive } from "@/lib/new-student-rules";
+import { feesAfterChange } from "@/lib/course-change-rules";
+import { isEditTokenActive } from "@/lib/new-student-rules";
 import { claimOpenForStudent, countsAsReceipt, statusForStudent, thanksLines, type ThanksLine } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
   deleteRegistrationRows,
   lockForStudent,
+  lockStudentStatus,
   moveRegistrationRows,
   openPaymentPath,
   receiptRows,
@@ -29,12 +31,15 @@ import {
   supportContacts,
   type SupportContacts,
 } from "@/lib/registration-submit";
+import { coverBySite, scholarshipFor } from "@/lib/scholarship-next-course";
+import { statusWithoutCover, uncoverRegistration } from "@/lib/scholarships";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
 import { registeredTermStart, type TermStartInfo } from "@/lib/term-rules";
 import { withWindow } from "@/lib/term-window";
 
 // Existing-form thank-you page, edit link and cancel (Slice 6 ticket 05).
-// Edits and cancel are audited with the actor "Existing student form".
+// Edits and cancel are audited with the actor "Existing student form". A course that the site covered with
+// a scholarship by itself is edited and cancelled like any other: its owner must not notice a difference.
 
 const AUTO_RESOLVE_NOTE = "Unticked by the student on the Existing student form.";
 
@@ -215,6 +220,11 @@ export type ExistingEditResult =
  * Change term, course or the scholarship tick. Feedback, scholarship answers
  * and an uploaded receipt are not editable. Writes one audit row per saved
  * change; an edit that changes nothing writes nothing.
+ *
+ * With a scholarship on file every change is checked again. Another term keeps a covered course covered,
+ * also once the scholarship has ended. Another course stays covered when the scholarship covers that one by
+ * itself too (`scholarshipFor`); if not, or without the tick, the registration is first put back to how it
+ * was before the scholarship, and then edited like any other. And a course that wasn't covered may be now.
  */
 export async function editExistingFormByToken(
   token: string,
@@ -262,8 +272,10 @@ export async function editExistingFormByToken(
     termCourseId: registration.termCourseId,
     courseId: currentCourseId,
     courseCode: registration.termCourse.course.code,
+    courseNameEn: registration.termCourse.course.nameEn,
     choice: registration.choice,
-    fees: { feeAmount: registration.feeAmount, amountDue: registration.amountDue },
+    /** Only asked for in another term. */
+    fee: registration.feeAmount,
   };
   if (termChanging || courseChanging) {
     const terms = await choicesWithout(registration, now);
@@ -277,8 +289,9 @@ export async function editExistingFormByToken(
       termCourseId: card.termCourseId,
       courseId: card.courseId,
       courseCode: card.code,
+      courseNameEn: card.nameEn,
       choice: card.choice,
-      fees: termChanging ? feeSnapshot(term.fee) : target.fees,
+      fee: term.fee,
     };
   }
 
@@ -306,12 +319,16 @@ export async function editExistingFormByToken(
   const snapshot = (r: {
     termId: string;
     courseId: string;
+    course: string;
+    term: string;
     choice: string;
     feeAmount: number;
     amountDue: number;
     claimsSponsorship: boolean;
     paymentStatus: string;
     hasReceipt: boolean;
+    /** Only where a scholarship can have to do with it. */
+    studentStatus: StudentStatus | undefined;
   }) => ({ studentId: registration.studentId, ...r });
 
   try {
@@ -321,7 +338,7 @@ export async function editExistingFormByToken(
       // Read again under the lock: a receipt may have come in through the payment page or another tab, or been reviewed.
       const current = await tx.registration.findUniqueOrThrow({
         where: { id: registration.id },
-        select: { paymentStatus: true, claimsSponsorship: true, payments: { select: { status: true } } },
+        select: { paymentStatus: true, claimsSponsorship: true, feeAmount: true, amountDue: true, payments: { select: { status: true } } },
       });
       const payment = paymentAfter(current);
       if (!payment.ok) {
@@ -329,6 +346,23 @@ export async function editExistingFormByToken(
           ? failEdit("RECEIPT_DECLINED", "The receipt for this registration was declined.")
           : failEdit("RECEIPT_SENT", "A receipt was already sent for this registration.");
       }
+      const { studentId } = registration;
+      const hadReceipt = hasReceipt(current);
+      const ticked = payment.value.claimsSponsorship;
+      // After the registration, as everywhere. Without the tick no scholarship has to do with this.
+      const statusBefore = current.claimsSponsorship || ticked ? await lockStudentStatus(tx, studentId) : undefined;
+      const covered = current.paymentStatus === "COVERED_BY_SCHOLARSHIP";
+      const goesOnFrom =
+        covered && !courseChanging
+          ? null
+          : await scholarshipFor(tx, {
+              studentId,
+              courseId: target.courseId,
+              ticked,
+              hasReceipt: hadReceipt || Boolean(promoted),
+              except: registration.id,
+            });
+      const staysCovered = covered && ticked && (!courseChanging || goesOnFrom !== null);
       await auditedLabeledChangeIn(
         tx,
         {
@@ -338,14 +372,16 @@ export async function editExistingFormByToken(
           entityId: registration.id,
         },
         async (inner) => {
+          const uncovered =
+            covered && !staysCovered ? await uncoverRegistration(inner, { registrationId: registration.id, studentId, now: statusBefore! }) : null;
+          const fees = feesAfterChange({ termId: registration.termId, ...current, ...uncovered }, { id: target.termId, fee: target.fee });
           const updated = await inner.registration.update({
             where: { id: registration.id },
             data: {
               termId: target.termId,
               termCourseId: target.termCourseId,
               choice: target.choice,
-              feeAmount: target.fees.feeAmount,
-              amountDue: target.fees.amountDue,
+              ...fees,
               claimsSponsorship: payment.value.claimsSponsorship,
               ...(payment.value.paymentStatus ? { paymentStatus: payment.value.paymentStatus } : {}),
             },
@@ -355,7 +391,7 @@ export async function editExistingFormByToken(
               registrationId: registration.id,
               fromCourseId: currentCourseId,
               toCourseId: target.courseId,
-              amountDue: target.fees.amountDue,
+              amountDue: fees.amountDue,
             });
           }
           if (promoted) {
@@ -364,7 +400,7 @@ export async function editExistingFormByToken(
               studentId: registration.studentId,
               registrationId: registration.id,
               bankAccountId,
-              amountExpected: target.fees.amountDue,
+              amountExpected: fees.amountDue,
             });
           }
           if (payment.value.flag === "raise") {
@@ -381,32 +417,38 @@ export async function editExistingFormByToken(
               data: { resolved: true, resolvedAt: now, note: AUTO_RESOLVE_NOTE },
             });
           }
-          const hadReceipt = hasReceipt(current);
           return {
             before: snapshot({
               termId: registration.termId,
               courseId: currentCourseId,
+              course: registration.termCourse.course.nameEn,
+              term: registration.term.label,
               choice: registration.choice,
-              feeAmount: registration.feeAmount,
-              amountDue: registration.amountDue,
+              feeAmount: current.feeAmount,
+              amountDue: current.amountDue,
               claimsSponsorship: current.claimsSponsorship,
               paymentStatus: current.paymentStatus,
               hasReceipt: hadReceipt,
+              studentStatus: statusBefore,
             }),
             after: snapshot({
               termId: updated.termId,
               courseId: target.courseId,
+              course: target.courseNameEn,
+              term: target.termLabel,
               choice: updated.choice,
               feeAmount: updated.feeAmount,
               amountDue: updated.amountDue,
               claimsSponsorship: updated.claimsSponsorship,
               paymentStatus: updated.paymentStatus,
               hasReceipt: hadReceipt || Boolean(promoted),
+              studentStatus: uncovered?.studentStatus ?? statusBefore,
             }),
             result: undefined,
           };
         },
       );
+      if (goesOnFrom && !staysCovered) await coverBySite(tx, registration.id, goesOnFrom);
       return null;
     });
     if (refused) {
@@ -432,7 +474,8 @@ export type ExistingCancelResult =
 /**
  * Deletes the registration with its feedback, pending payment / file /
  * scholarship rows, flags and the receipt in Storage. Never the student.
- * The audit row keeps the student id so it stays in their change history. `seenTermCourseId`: the course
+ * A scholarship that covered the course stays with them, and their status goes back to what it was before
+ * (`statusWithoutCover`). The audit row keeps the student id so it stays in their change history. `seenTermCourseId`: the course
  * in a term that the page showed; another one by now isn't cancelled before they have seen it.
  */
 export async function cancelExistingFormByToken(
@@ -461,6 +504,12 @@ export async function cancelExistingFormByToken(
   const state = await db.$transaction(async (tx) => {
     const locked = await lockForStudent(tx, registration, now, seenTermCourseId);
     if (locked !== "editable") return locked;
+    const current = await tx.registration.findUniqueOrThrow({
+      where: { id: registration.id },
+      select: { paymentStatus: true, claimsSponsorship: true },
+    });
+    const covered = current.paymentStatus === "COVERED_BY_SCHOLARSHIP";
+    const statusBefore = covered ? await lockStudentStatus(tx, registration.studentId) : undefined;
     const receipts = await receiptRows(tx, registration.id);
     storagePaths = receipts.storagePaths;
     await auditedLabeledChangeIn(
@@ -472,6 +521,8 @@ export async function cancelExistingFormByToken(
         entityId: registration.id,
       },
       async (inner) => {
+        const { id: registrationId, studentId } = registration;
+        const studentStatus = statusBefore && (await statusWithoutCover(inner, { registrationId, studentId, now: statusBefore }));
         await deleteRegistrationRows(inner, {
           registrationId: registration.id,
           paymentIds: receipts.paymentIds,
@@ -484,13 +535,16 @@ export async function cancelExistingFormByToken(
             studentId: registration.studentId,
             termId: registration.termId,
             courseId: registration.termCourse.courseId,
+            course: registration.termCourse.course.nameEn,
+            term: registration.term.label,
             choice: registration.choice,
-            paymentStatus: registration.paymentStatus,
-            claimsSponsorship: registration.claimsSponsorship,
+            ...current,
+            receipts: receipts.paymentIds.length,
             wantsScholarship: registration.wantsScholarship,
             feedbackAnswers: registration.feedbackAnswers ?? null,
+            studentStatus: statusBefore,
           },
-          after: { cancelled: true },
+          after: { cancelled: true, studentStatus },
           result: undefined,
         };
       },

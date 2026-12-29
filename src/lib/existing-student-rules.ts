@@ -250,7 +250,7 @@ export type ExistingPaymentOutcome = {
   paymentStatus: "PENDING_REVIEW" | "AWAITING_SCHOLARSHIP";
   wantsScholarship: boolean;
   claimsSponsorship: boolean;
-  /** Slice 6: no grants exist yet, so a claim always raises the staff flag. */
+  /** A tick always raises the claim; a scholarship that covers the course closes it at once. */
   raisesSponsorshipFlag: boolean;
 };
 

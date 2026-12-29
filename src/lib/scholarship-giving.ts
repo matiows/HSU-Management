@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { scholarshipsActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
+import { courseCardsForTerm } from "@/lib/existing-student-rules";
 import { isPastCourse } from "@/lib/payment-rules";
 import { REGISTRATION_CANCELLED } from "@/lib/payments";
 import { lockRegistration, lockStudentStatus, lockStudentWhole } from "@/lib/registration-submit";
@@ -21,7 +22,9 @@ import {
   scholarshipStanding,
   standingText,
   waitingText,
+  type Standing,
 } from "@/lib/scholarship-give-rules";
+import { coverageFor } from "@/lib/scholarship-cover-rules";
 import { applicationChangedSince, type ApplicationSeen } from "@/lib/scholarship-review-rules";
 import { coverRegistration, grantSelect, runningScholarship, seenNow, standingSelect } from "@/lib/scholarships";
 import { lastTold, toldText, type ReadyMessage } from "@/lib/student-message-rules";
@@ -119,7 +122,7 @@ export type CoveredCourse = {
 export type StudentScholarship = {
   hasScholarship: boolean;
   text: string;
-  /** The course it is for, when that one isn't covered (yet). */
+  /** The course it is for, when that one isn't covered (yet); null also when registering for it wouldn't be enough. */
   waiting: { text: string; note: string | null } | null;
   /** Written when it was given, if no course below shows it. Only for Admins. */
   note: string | null;
@@ -168,14 +171,15 @@ export async function studentScholarship(actorId: string, studentId: string): Pr
   const coveredNow = grants.flatMap(({ registration, ...grant }) =>
     registration?.paymentStatus === "COVERED_BY_SCHOLARSHIP" ? [{ ...grant, registration, term: registration.term }] : [],
   );
-  const waitsFor = running?.waitsFor;
-  const shown = [...coveredNow.map(({ id }) => id), ...(waitsFor ? [running!.id] : [])];
+  const waiting = running && waitsFor(running, grants, file);
+  const shown = [...coveredNow.map(({ id }) => id), ...(waiting ? [running.id] : [])];
+  const noted = running ? [running.id, running.firstId].filter((id) => !shown.includes(id)) : [];
   const options = mayGive ? giveOptions(file, running !== null) : [];
   return {
     hasScholarship: running !== null,
     text: standingText(standing),
-    waiting: waitsFor ? { text: waitingText(waitsFor.nameEn, isWaitedFor(file, waitsFor.id)), note: noteOf.get(running!.id) ?? null } : null,
-    note: running && !shown.includes(running.firstId) ? (noteOf.get(running.firstId) ?? null) : null,
+    waiting: waiting ? { text: waiting, note: noteOf.get(running.id) ?? null } : null,
+    note: noted.map((id) => noteOf.get(id)).find(Boolean) ?? null,
     covered: newestTermFirst(coveredNow).map(({ id, registrationId, registration, application, createdAt, grantedBy }) => ({
       registrationId: registrationId!,
       courseNameEn: registration.termCourse.course.nameEn,
@@ -193,8 +197,31 @@ export async function studentScholarship(actorId: string, studentId: string): Pr
   };
 }
 
+/**
+ * What the scholarship waits for, when it covers nothing now. null when that course isn't one it would
+ * cover: they passed it since, or it is a repeat that only an Admin can cover.
+ */
+function waitsFor(
+  running: NonNullable<Standing["running"]>,
+  grants: readonly Prisma.ScholarshipGrantGetPayload<{ select: typeof grantSelect }>[],
+  { catalog, registrations }: OnFile,
+): string | null {
+  if (!running.waitsFor) return null;
+  const { id: courseId, nameEn } = running.waitsFor;
+  if (isWaitedFor(registrations, courseId)) return waitingText(nameEn, true);
+  const [card] = courseCardsForTerm({ catalog, registrations, termCourseIds: [courseId] });
+  const covers = coverageFor({
+    ticked: true,
+    hasReceipt: false,
+    choice: card?.choice ?? null,
+    courseId,
+    grants: grants.map((grant) => ({ ...grant, courseId: grant.course.id })),
+  });
+  return covers && waitingText(nameEn, false);
+}
+
 /** They are in this course now, and nothing covers it: then it isn't waiting for them to register. */
-const isWaitedFor = ({ registrations }: OnFile, courseId: string): boolean =>
+const isWaitedFor = (registrations: OnFile["registrations"], courseId: string): boolean =>
   registrations.some(
     (registration) =>
       registration.courseId === courseId &&

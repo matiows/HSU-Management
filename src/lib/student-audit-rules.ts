@@ -82,6 +82,7 @@ export function studentAuditDetail(action: string, after: unknown, before?: unkn
     const gone = fields(before);
     return courseText(gone) && lines(courseText(gone), cancelledStanding(gone), statusText(gone, stored));
   }
+  if (action === "registration.newForm.cancel") return statusText(fields(before), stored);
   if (action === "registration.staffCancel") {
     const gone = fields(before);
     return [courseText(gone), reason && `Reason: ${reason}`, cancelledStanding(gone)].filter(Boolean).join("\n") || null;

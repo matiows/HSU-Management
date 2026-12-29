@@ -1,4 +1,4 @@
-import type { CourseResult, PaymentReviewStatus, Prisma } from "@prisma/client";
+import type { CourseResult, PaymentReviewStatus, PaymentStatus, Prisma, StudentStatus } from "@prisma/client";
 import { scholarshipsActor } from "@/lib/admin-actor";
 import { answerRows, type AnswerRow } from "@/lib/application-answers";
 import { auditedChangeIn, auditedLabeledChangeIn, type ChangeOutcome } from "@/lib/audit";
@@ -28,6 +28,7 @@ import {
   type Decision,
   type ReviewKind,
 } from "@/lib/scholarship-review-rules";
+import { statusPlan } from "@/lib/status-plan";
 import { formatCourseResult, formatStudentName } from "@/lib/student-directory-rules";
 import { toldOfDeclinedApplication, type ReadyMessage, type Told } from "@/lib/student-message-rules";
 import { messageRegistrationSelect, readyMessage, toldMessageSelect } from "@/lib/student-messages";
@@ -190,6 +191,7 @@ export const grantSelect = {
   carriedFromId: true,
   registrationId: true,
   course: { select: { id: true, nameEn: true } },
+  grantedById: true,
   grantedBy: { select: { name: true } },
   revokedAt: true,
   revokedBy: { select: { name: true } },
@@ -431,6 +433,56 @@ export async function coverRegistration(
   return "staffUserId" in actor
     ? auditedChangeIn(tx, { ...actor, ...change }, apply)
     : auditedLabeledChangeIn(tx, { ...actor, ...change }, apply);
+}
+
+/** Where the scholarship that covers a registration is in the history. */
+const coverEntry = (grantId: string) =>
+  ({ action: COVER, after: { path: ["grantId"], equals: grantId } }) satisfies Prisma.AuditEntryWhereInput;
+
+/**
+ * For whoever takes a covered course away: the student's status goes back to what it was before, unless
+ * somebody set it since, or another payment or scholarship keeps them Active. `now`: their status, read
+ * under their lock. Returns what it is then. Part of the caller's change, which says it in the history.
+ */
+export async function statusWithoutCover(
+  tx: Prisma.TransactionClient,
+  { registrationId, studentId, now }: { registrationId: string; studentId: string; now: StudentStatus },
+): Promise<StudentStatus> {
+  const grant = await tx.scholarshipGrant.findUnique({ where: { registrationId }, select: { id: true, studentStatusBefore: true } });
+  if (!grant) return now;
+  const { to } = await statusPlan(tx, { studentId, registrationId, entry: coverEntry(grant.id), before: grant.studentStatusBefore, now });
+  if (to !== now) await tx.student.update({ where: { id: studentId }, data: { status: to }, select: { id: true } });
+  return to;
+}
+
+/**
+ * The opposite of `coverRegistration`: everything is again as it was just before, the full fee is due, and
+ * the claims that the scholarship answered wait for an Admin again. The scholarship stays with the student,
+ * for the course it covered, as after a cancel. Part of the caller's change, which says it in the history,
+ * under the locks on the registration and then the student.
+ */
+export async function uncoverRegistration(
+  tx: Prisma.TransactionClient,
+  { registrationId, studentId, now }: { registrationId: string; studentId: string; now: StudentStatus },
+): Promise<{ paymentStatus: PaymentStatus; amountDue: number; studentStatus: StudentStatus }> {
+  // First: it goes by the scholarship that covers the registration.
+  const studentStatus = await statusWithoutCover(tx, { registrationId, studentId, now });
+  const { feeAmount, grant } = await tx.registration.findUniqueOrThrow({
+    where: { id: registrationId },
+    select: { feeAmount: true, grant: { select: { id: true, paymentStatusBefore: true } } },
+  });
+  const stands = { paymentStatus: grant?.paymentStatusBefore ?? "AWAITING_SCHOLARSHIP", amountDue: feeAmount };
+  await tx.registration.update({ where: { id: registrationId }, data: { ...stands, scholarshipPercent: 0 }, select: { id: true } });
+  if (grant) {
+    const cover = await tx.auditEntry.findFirst({ where: { ...coverEntry(grant.id), entityId: registrationId }, select: { after: true } });
+    const closedClaims = (cover?.after as { closedClaims?: string[] } | null)?.closedClaims ?? [];
+    await tx.staffFlag.updateMany({
+      where: { id: { in: closedClaims }, registrationId },
+      data: { resolved: false, resolvedById: null, resolvedAt: null },
+    });
+    await tx.scholarshipGrant.update({ where: { id: grant.id }, data: { registrationId: null }, select: { id: true } });
+  }
+  return { ...stands, studentStatus };
 }
 
 // ---------- Deciding ----------
