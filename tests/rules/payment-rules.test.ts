@@ -25,8 +25,7 @@ describe("payment state of a registration", () => {
     ["DECLINED", "Receipt declined"],
     ["NOT_SUBMITTED", "Not paid"],
     ["AWAITING_SCHOLARSHIP", "Waiting for scholarship"],
-    // Not used before Slice 8. A scholarship that covers the fee counts as paid (decisions → Payment).
-    ["COVERED_BY_SCHOLARSHIP", "Paid"],
+    ["COVERED_BY_SCHOLARSHIP", "Covered by scholarship"],
   ])("%s reads %s", (status, label) => {
     expect(PAYMENT_STATE_LABELS[paymentState(status)]).toBe(label);
   });

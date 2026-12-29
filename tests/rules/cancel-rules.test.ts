@@ -49,8 +49,6 @@ describe("why a registration can't be cancelled", () => {
     const waiting = "A receipt is waiting for review. Approve or decline it first.";
     expect(whyNotCancelled(standing({ paymentStatus: "PENDING_REVIEW", receipts: ["PENDING"] }))).toBe(waiting);
     expect(whyNotCancelled(standing({ paymentStatus: "PENDING_REVIEW" }))).toBe(waiting);
-    // Covered by a scholarship while a receipt still waits (Slice 8): nobody has looked at that money yet.
-    expect(whyNotCancelled(standing({ paymentStatus: "COVERED_BY_SCHOLARSHIP", receipts: ["PENDING"] }))).toBe(waiting);
   });
 
   it("the payment was approved", () => {
@@ -79,7 +77,7 @@ describe("why a registration can't be cancelled", () => {
 });
 
 describe("what the popup says", () => {
-  const says = (over: Partial<Parameters<typeof alsoDeleted>[0]> = {}) => alsoDeleted({ declinedReceipts: 0, hasApplication: false, ...over });
+  const says = (over: Partial<Parameters<typeof alsoDeleted>[0]> = {}) => alsoDeleted({ declinedReceipts: 0, moneyReceipts: 0, hasApplication: false, covered: false, ...over });
 
   it("nothing more when nothing more is deleted", () => {
     expect(says()).toEqual([]);
@@ -100,7 +98,7 @@ describe("what the popup says", () => {
 });
 
 describe("the registration changed since the popup was opened", () => {
-  const seen = { termCourseId: "bible-spring-1", enrolled: false, declinedReceipts: 1, hasApplication: false };
+  const seen = { termCourseId: "bible-spring-1", enrolled: false, declinedReceipts: 1, moneyReceipts: 0, hasApplication: false, covered: false };
   const now = { ...seen, courseNameEn: "Bible Study", termLabel: "2026-2027: Spring 1 (1-2/2027)" };
 
   it("null when it is what was confirmed", () => {

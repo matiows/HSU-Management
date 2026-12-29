@@ -15,7 +15,7 @@ import {
   type ExistingChoice,
 } from "@/lib/existing-student-rules";
 import { feeSnapshot, isEditTokenActive } from "@/lib/new-student-rules";
-import { countsAsReceipt, thanksLines, type ThanksLine } from "@/lib/payment-rules";
+import { countsAsReceipt, statusForStudent, thanksLines, type ThanksLine } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
@@ -51,7 +51,9 @@ async function loadByToken(token: string) {
         termCourse: { include: { course: true } },
         // Never the reasons for a decline: students don't read them.
         payments: { select: { status: true } },
-        scholarshipApplications: { include: { courses: true } },
+        // Never the answers: they are private, and only staff who decide read them.
+        scholarshipApplications: { select: { id: true } },
+        grant: { select: { paymentStatusBefore: true } },
         flags: true,
       },
     }),
@@ -148,11 +150,12 @@ export async function getExistingThankYouByToken(token: string, now = new Date()
     courseNameEn: registration.termCourse.course.nameEn,
   };
   const claimOpen = registration.flags.some((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH" && !flag.resolved);
+  const seen = { ...registration, paymentStatus: statusForStudent(registration) };
   const shown = {
     summary,
     termStart: registeredTermStart(registration.term, now),
-    statusLines: thanksLines({ ...registration, claimOpen }),
-    paymentPath: openPaymentPath(registration),
+    statusLines: thanksLines({ ...seen, claimOpen }),
+    paymentPath: openPaymentPath(seen),
     contacts,
   };
 

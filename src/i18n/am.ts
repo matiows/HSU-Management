@@ -242,6 +242,8 @@ export const amStaffMessages = {
     enrolledOnHsu:
       "ሰላም {name}፣ ለ{course} ({term}) በHSU ተመዝግበዋል። ኮርሱ በ{date} ይጀምራል። ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦ https://learn.holysophia.net",
     registrationCancelled: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።",
+    scholarshipApproved:
+      "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ ተቀባይነት አግኝቷል። ለዚህ ኮርስ ምንም መክፈል አይጠበቅብዎትም። እንኳን ደስ አለዎት።",
   },
   /** Left out of `enrolledOnHsu` once the term has started. */
   startSentence: "ኮርሱ በ{date} ይጀምራል።",

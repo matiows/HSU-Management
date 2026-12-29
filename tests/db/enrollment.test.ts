@@ -170,7 +170,7 @@ describe("who is in “Not enrolled”", () => {
       "TO_REVIEW",
       "DECLINED",
       "WAITING_FOR_SCHOLARSHIP",
-      "PAID",
+      "COVERED",
     ]);
   });
 

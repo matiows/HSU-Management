@@ -27,7 +27,12 @@ type PanelProps = {
 export function PaymentPanel(props: PanelProps) {
   const { lang, t, view } = props;
   const copy = t.newForm;
-  useTopOnChange(view.status);
+  /** A receipt was refused because none is taken any more. */
+  const [closed, setClosed] = useState(false);
+  // The page that came with that refusal can still ask for one (`statusForStudent`): then it says
+  // nothing about the payment any more, like a page that takes none.
+  const status = closed && (view.status === "upload" || view.status === "declined") ? "received" : view.status;
+  useTopOnChange(status);
 
   if (view.status === "missing") {
     return (
@@ -41,7 +46,7 @@ export function PaymentPanel(props: PanelProps) {
     );
   }
 
-  const { status, summary, termStart } = view;
+  const { summary, termStart } = view;
   return (
     <section className="space-y-5" data-testid="payment-page">
       <header className="space-y-1">
@@ -67,7 +72,9 @@ export function PaymentPanel(props: PanelProps) {
         <SummaryRow label={copy.thanks.summary.course} value={lang === "am" ? summary.courseNameAm : summary.courseNameEn} />
       </dl>
 
-      {(status === "upload" || status === "declined") && <ReceiptForm {...props} amountDue={view.amountDue} />}
+      {(status === "upload" || status === "declined") && (
+        <ReceiptForm {...props} amountDue={view.amountDue} onClosed={() => setClosed(true)} />
+      )}
 
       <SupportContacts contacts={view.contacts} t={t.support} />
     </section>
@@ -75,14 +82,14 @@ export function PaymentPanel(props: PanelProps) {
 }
 
 type SavedPayment = { bankAccountId: string; receipt: SavedReceipt };
-type FormProps = Omit<PanelProps, "view"> & { amountDue: number };
+type FormProps = Omit<PanelProps, "view"> & { amountDue: number; onClosed: () => void };
 
 function ReceiptForm(props: FormProps) {
   const saved = useSavedForm<SavedPayment>("payment");
   return <Form key={saved ? "restored" : "empty"} {...props} saved={saved} />;
 }
 
-function Form({ lang, t, token, banks, paymentNote, amountDue, saved }: FormProps & { saved: SavedPayment | null }) {
+function Form({ lang, t, token, banks, paymentNote, amountDue, onClosed, saved }: FormProps & { saved: SavedPayment | null }) {
   const [bankAccountId, setBankAccountId] = useState(banks.find((bank) => bank.id === saved?.bankAccountId)?.id ?? "");
   /** Send was clicked without a receipt: say so under the field until there is one. */
   const [attempted, setAttempted] = useState(false);
@@ -112,7 +119,9 @@ function Form({ lang, t, token, banks, paymentNote, amountDue, saved }: FormProp
           receiptMimeType: receipt.receiptMimeType,
         });
         // Sent, or no longer possible: the page that came with the answer says how it stands.
-        if (!result.ok && result.code === "VALIDATION") setError(t.newForm.errors.generic);
+        if (result.ok) return;
+        if (result.code === "CLOSED") onClosed();
+        else setError(t.newForm.errors.generic);
       } catch {
         setError(t.newForm.errors.generic);
       }

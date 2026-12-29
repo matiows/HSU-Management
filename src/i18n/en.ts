@@ -232,6 +232,8 @@ export const enStaffMessages: StaffMessages = {
       "Hello {name}, you're enrolled in {course} ({term}) on HSU. The course starts on {date}. Sign in here to find it: https://learn.holysophia.net",
     registrationCancelled:
       "Hello {name}, your registration for {course} ({term}) has been cancelled. If you have any questions, contact us.",
+    scholarshipApproved:
+      "Hello {name}, your scholarship application for {course} ({term}) was approved. You don't have to pay anything for this course. Congratulations.",
   },
   startSentence: "The course starts on {date}.",
   signInSentence: "Sign in here to find it:",

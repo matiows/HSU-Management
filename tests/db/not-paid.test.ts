@@ -270,7 +270,7 @@ describe("what a row offers to cancel", () => {
       courseNameEn: "Bible Study",
       termLabel: term.label,
       refused: null,
-      seen: { termCourseId: student.termCourseId, enrolled: true, declinedReceipts: 2, hasApplication: true },
+      seen: { termCourseId: student.termCourseId, enrolled: true, declinedReceipts: 2, moneyReceipts: 0, hasApplication: true, covered: false },
       canDeleteStudent: false,
     });
   });

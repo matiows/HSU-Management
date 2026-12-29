@@ -67,11 +67,13 @@ const standing = ({ choice, paymentStatus, result, payments, _count }: Cancellab
   lateSubmissions: _count.lateSubmissions,
 });
 
-const seenNow = ({ termCourseId, enrolledOnHsuAt, payments, scholarshipApplications }: Cancellable): CancelSeen => ({
+const seenNow = ({ termCourseId, paymentStatus, enrolledOnHsuAt, payments, scholarshipApplications }: Cancellable): CancelSeen => ({
   termCourseId,
   enrolled: enrolledOnHsuAt !== null,
   declinedReceipts: payments.filter((payment) => payment.status === "DECLINED").length,
+  moneyReceipts: payments.filter((payment) => payment.status !== "DECLINED").length,
   hasApplication: scholarshipApplications.length > 0,
+  covered: paymentStatus === "COVERED_BY_SCHOLARSHIP",
 });
 
 /** `deletable` comes from `deletableWith`. null where there is no "Cancel registration" at all: a past or a finished course. */
@@ -144,8 +146,8 @@ export type CancelInput = {
 
 /**
  * Assistant, Admin or Super Admin cancels a registration: it goes with its receipts, messages, flags
- * and scholarship application, and the course no longer counts as taken. The student stays, as they
- * were, unless an Admin deletes them too. All of it or nothing, decided under the registration's lock,
+ * and scholarship application, and the course no longer counts as taken. A scholarship that covers it
+ * stays with the student. The student stays, as they were, unless an Admin deletes them too. All of it or nothing, decided under the registration's lock,
  * so of everything that happens at the same moment one thing counts.
  */
 export async function cancelRegistration(

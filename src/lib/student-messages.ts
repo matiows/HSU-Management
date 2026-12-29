@@ -1,5 +1,5 @@
 import type { Prisma, StaffUser } from "@prisma/client";
-import { cancelActor, enrollmentActor, paymentsActor, scholarshipClaimActor } from "@/lib/admin-actor";
+import { cancelActor, enrollmentActor, paymentsActor, scholarshipClaimActor, scholarshipsActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { staffCancelled } from "@/lib/cancelled-registrations";
 import { db, readAtOnce } from "@/lib/db";
@@ -130,6 +130,7 @@ const SENT_BY: Record<StudentMessageKind, (actorId: string) => Promise<Result<St
   noScholarship: scholarshipClaimActor,
   enrolledOnHsu: enrollmentActor,
   registrationCancelled: cancelActor,
+  scholarshipApproved: scholarshipsActor,
 };
 
 /** Messages about one receipt; the others are about the registration. */

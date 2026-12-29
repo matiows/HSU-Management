@@ -8,6 +8,9 @@ import type { PaymentState } from "@/lib/payment-rules";
 /** Label of a SPONSORSHIP_CLAIM_MISMATCH flag on the student page and its history row. */
 export const SCHOLARSHIP_CLAIM_LABEL = "Says they have a scholarship, but none is on file";
 
+/** The part of the student page with these flags, for a link to it. */
+export const CLAIMS_SECTION = "scholarship-claims";
+
 /** Under every "Mark as checked" button: the button only hides the flag (UI fixes 09). */
 export const MARK_CHECKED_HINT =
   "This only removes the reminder. It doesn't change the registration or message the student.";
@@ -23,6 +26,7 @@ export function claimNeedsPaymentLink(state: PaymentState): boolean {
 
 const CLAIM_RECEIPT: Record<PaymentState, string> = {
   PAID: "Receipt approved",
+  COVERED: "Covered by scholarship",
   TO_REVIEW: "Receipt uploaded, waiting for review",
   DECLINED: "Receipt declined",
   NOT_PAID: "No receipt uploaded",
@@ -31,15 +35,14 @@ const CLAIM_RECEIPT: Record<PaymentState, string> = {
 
 /**
  * Receipt and hold lines of a scholarship claim. The student was told the registration "stays on
- * hold until you pay", so it is on hold exactly while there is no good receipt (owner, 20 Dec 2026).
+ * hold until you pay", so it is on hold exactly while there is no good receipt (owner, 20 Dec 2026),
+ * and no scholarship either.
  */
 export function claimPaymentLines(state: PaymentState): { receipt: string; hold: string; onHold: boolean } {
+  const receipt = CLAIM_RECEIPT[state];
+  if (state === "COVERED") return { receipt, hold: "Not on hold: a scholarship covers the course", onHold: false };
   const onHold = state !== "PAID" && state !== "TO_REVIEW";
-  return {
-    receipt: CLAIM_RECEIPT[state],
-    hold: onHold ? "On hold until they pay or a scholarship is found" : "Not on hold: they paid",
-    onHold,
-  };
+  return { receipt, hold: onHold ? "On hold until they pay or a scholarship is found" : "Not on hold: they paid", onHold };
 }
 
 /** `Registration.feedbackAnswers` as the Existing form stores it. */

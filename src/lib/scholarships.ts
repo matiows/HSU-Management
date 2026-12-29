@@ -1,0 +1,427 @@
+import type { CourseResult, PaymentReviewStatus, Prisma } from "@prisma/client";
+import { scholarshipsActor } from "@/lib/admin-actor";
+import { answerRows, type AnswerRow } from "@/lib/application-answers";
+import { auditedChangeIn, auditedLabeledChangeIn, type ChangeOutcome } from "@/lib/audit";
+import { db, readAtOnce } from "@/lib/db";
+import { historyPaymentState, paymentState, receiptStatusLabel, statusOncePaid, type PaymentState } from "@/lib/payment-rules";
+import { NEWEST_FIRST, REGISTRATION_CANCELLED } from "@/lib/payments";
+import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
+import { fail, ok, type Result } from "@/lib/result";
+import {
+  alreadyDecidedText,
+  applicationChangedSince,
+  applicationMessageKind,
+  applicationToldText,
+  COVER,
+  receiptNote,
+  type ApplicationSeen,
+  type CoverWhy,
+  type Decision,
+  type ReviewKind,
+} from "@/lib/scholarship-review-rules";
+import { formatCourseResult, formatStudentName } from "@/lib/student-directory-rules";
+import { lastTold, type ReadyMessage } from "@/lib/student-message-rules";
+import { messageRegistrationSelect, readyMessage, toldMessageSelect } from "@/lib/student-messages";
+import { newestTermFirst } from "@/lib/term-rules";
+
+// Scholarship review (Slice 8), for Admins and Super Admins: who is waiting, one application with its
+// private answers, approving it, and covering a registration. The rules are in
+// `scholarship-review-rules.ts`. Only `getApplication` ever loads the answers.
+
+export const SCHOLARSHIP_PAGE_SIZE = 50;
+
+const ALREADY_COVERED = "A scholarship already covers this course. Nothing was changed.";
+
+const studentNameParts = { title: true, firstName: true, middleName: true, lastName: true } as const;
+
+const rowSelect = {
+  studentId: true,
+  student: { select: studentNameParts },
+  term: { select: { label: true } },
+  termCourse: { select: { course: { select: { nameEn: true } } } },
+} satisfies Prisma.RegistrationSelect;
+
+const decisionSelect = {
+  status: true,
+  reviewedAt: true,
+  reviewedBy: { select: { name: true } },
+} satisfies Prisma.ScholarshipApplicationSelect;
+
+/** The numbers of a page that exists: past the last page is the last page. */
+function pageOf(total: number, page: number) {
+  const pageCount = Math.max(1, Math.ceil(total / SCHOLARSHIP_PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), pageCount);
+  return { total, page: safePage, pageSize: SCHOLARSHIP_PAGE_SIZE, pageCount };
+}
+
+// ---------- The lists ----------
+
+const WAITING_APPLICATION = {
+  status: "PENDING",
+  registrationId: { not: null },
+} satisfies Prisma.ScholarshipApplicationWhereInput;
+const OPEN_CLAIM = { type: "SPONSORSHIP_CLAIM_MISMATCH", resolved: false } satisfies Prisma.StaffFlagWhereInput;
+
+export type ScholarshipRow = {
+  /** Of the application, or of the claim's flag. */
+  id: string;
+  studentId: string;
+  studentName: string;
+  courseNameEn: string;
+  termLabel: string;
+};
+
+function toRow(id: string, { studentId, student, term, termCourse }: Prisma.RegistrationGetPayload<{ select: typeof rowSelect }>): ScholarshipRow {
+  return { id, studentId, studentName: formatStudentName(student), courseNameEn: termCourse.course.nameEn, termLabel: term.label };
+}
+
+export type ToReviewRow = ScholarshipRow & { kind: ReviewKind; cameIn: Date };
+
+/** Applications that wait and open "I already have a scholarship" claims. */
+export async function countToReview(): Promise<number> {
+  return readAtOnce(
+    async (tx) => (await tx.scholarshipApplication.count({ where: WAITING_APPLICATION })) + (await tx.staffFlag.count({ where: OPEN_CLAIM })),
+  );
+}
+
+/** The same in one list, the longest wait first, 50 per page. */
+export async function listToReview(page: number) {
+  return readAtOnce(async (tx) => {
+    const select = { id: true, createdAt: true } as const;
+    const applications = await tx.scholarshipApplication.findMany({ where: WAITING_APPLICATION, select });
+    const claims = await tx.staffFlag.findMany({ where: OPEN_CLAIM, select });
+    const everything = [
+      ...applications.map((application) => ({ ...application, kind: "application" as const })),
+      ...claims.map((claim) => ({ ...claim, kind: "claim" as const })),
+    ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+    const numbers = pageOf(everything.length, page);
+    const shown = everything.slice((numbers.page - 1) * numbers.pageSize, numbers.page * numbers.pageSize);
+
+    const where = { id: { in: shown.map(({ id }) => id) } };
+    const withRegistration = { id: true, registration: { select: rowSelect } } as const;
+    const found = [
+      ...(await tx.scholarshipApplication.findMany({ where, select: withRegistration })),
+      ...(await tx.staffFlag.findMany({ where, select: withRegistration })),
+    ];
+    const byId = new Map(found.map(({ id, registration }) => [id, registration!]));
+    const rows: ToReviewRow[] = shown.map(({ id, kind, createdAt }) => ({ ...toRow(id, byId.get(id)!), kind, cameIn: createdAt }));
+    return { rows, ...numbers };
+  });
+}
+
+export type DecidedRow = ScholarshipRow &
+  Decision & {
+    /** "Not told yet" or "Message: 3 Jan by …"; null when there is nothing to tell. */
+    told: string | null;
+  };
+
+/** Applications that were decided, the last decision first, 50 per page. */
+export async function listReviewed(page: number) {
+  const where = { status: { in: ["APPROVED", "DECLINED"] }, registrationId: { not: null } } satisfies Prisma.ScholarshipApplicationWhereInput;
+  return readAtOnce(async (tx) => {
+    const numbers = pageOf(await tx.scholarshipApplication.count({ where }), page);
+    const applications = await tx.scholarshipApplication.findMany({
+      where,
+      orderBy: [{ reviewedAt: "desc" }, { id: "desc" }],
+      skip: (numbers.page - 1) * numbers.pageSize,
+      take: numbers.pageSize,
+      select: {
+        id: true,
+        ...decisionSelect,
+        registration: { select: { ...rowSelect, paymentStatus: true, messages: { select: toldMessageSelect } } },
+      },
+    });
+    const rows = applications.map(({ id, registration, ...decision }): DecidedRow => {
+      const { paymentStatus, messages, ...row } = registration!;
+      return { ...toRow(id, row), ...decision, told: applicationToldText({ ...decision, paymentStatus }, messages) };
+    });
+    return { rows, ...numbers };
+  });
+}
+
+// ---------- One application ----------
+
+const standingSelect = {
+  termCourseId: true,
+  paymentStatus: true,
+  term: { select: { label: true } },
+  termCourse: { select: { course: { select: { nameEn: true } } } },
+  payments: { select: { id: true, status: true }, orderBy: NEWEST_FIRST, take: 1 },
+} satisfies Prisma.RegistrationSelect;
+
+const courseSelect = {
+  id: true,
+  choice: true,
+  result: true,
+  paymentStatus: true,
+  term: { select: { label: true, startsOn: true } },
+  termCourse: { select: { course: { select: { nameEn: true } } } },
+} satisfies Prisma.RegistrationSelect;
+
+const hasScholarship = async (tx: Prisma.TransactionClient, studentId: string): Promise<boolean> =>
+  (await tx.scholarshipGrant.count({ where: { studentId, status: "ACTIVE" } })) > 0;
+
+/** `scholarship`: whether the student has one, which is not part of the registration. */
+function seenNow(
+  { termCourseId, paymentStatus, payments }: Prisma.RegistrationGetPayload<{ select: typeof standingSelect }>,
+  scholarship: boolean,
+): ApplicationSeen {
+  return { termCourseId, paymentStatus, receiptId: payments[0]?.id ?? null, hasScholarship: scholarship };
+}
+
+export type ApplicationCourse = {
+  registrationId: string;
+  courseNameEn: string;
+  termLabel: string;
+  resultLabel: string;
+  result: CourseResult;
+  /** null for past courses, which were never paid here. */
+  paymentState: PaymentState | null;
+  /** The course this application is for. */
+  current: boolean;
+};
+
+export type ApplicationDetails = Decision & {
+  id: string;
+  cameIn: Date;
+  answers: AnswerRow[];
+  student: { id: string; name: string; phone: string | null; email: string | null };
+  registrationId: string;
+  courseNameEn: string;
+  termLabel: string;
+  /** What the course costs, also once nothing is due. */
+  fee: number;
+  paymentState: PaymentState;
+  /** The last one they sent, as it was reviewed, and what that means for the money. */
+  receipt: { id: string; status: PaymentReviewStatus; statusLabel: string; note: string } | null;
+  /** Another scholarship that they have. */
+  scholarship: { courseNameEn: string } | null;
+  /** All of the student's courses, the newest term first. */
+  courses: ApplicationCourse[];
+  /** Goes back with a decision: only what the Admin read is decided. */
+  seen: ApplicationSeen;
+};
+
+/**
+ * One application with the private answers: only for Admins and Super Admins, checked here for every
+ * read. null for everybody else, and when it is gone with its registration.
+ */
+export async function getApplication(actorId: string, applicationId: string): Promise<ApplicationDetails | null> {
+  if (!(await scholarshipsActor(actorId)).ok) return null;
+  const found = await readAtOnce((tx) =>
+    tx.scholarshipApplication.findUnique({
+      where: { id: applicationId },
+      select: {
+        id: true,
+        createdAt: true,
+        answers: true,
+        ...decisionSelect,
+        registration: { select: { ...standingSelect, id: true, feeAmount: true } },
+        student: {
+          select: {
+            ...studentNameParts,
+            id: true,
+            phone: true,
+            email: true,
+            registrations: { select: courseSelect },
+            grants: {
+              where: { status: "ACTIVE" },
+              select: { applicationId: true, course: { select: { nameEn: true } } },
+              orderBy: { createdAt: "desc" },
+            },
+          },
+        },
+      },
+    }),
+  );
+  if (!found?.registration) return null;
+  const { id, createdAt, answers, status, reviewedAt, reviewedBy, registration, student } = found;
+  const other = student.grants.find((grant) => grant.applicationId !== id);
+  const { paymentStatus } = registration;
+  const [receipt] = registration.payments;
+  return {
+    id,
+    cameIn: createdAt,
+    status,
+    reviewedAt,
+    reviewedBy,
+    answers: answerRows(answers),
+    student: { id: student.id, name: formatStudentName(student), phone: student.phone, email: student.email },
+    registrationId: registration.id,
+    courseNameEn: registration.termCourse.course.nameEn,
+    termLabel: registration.term.label,
+    fee: registration.feeAmount,
+    paymentState: paymentState(paymentStatus),
+    receipt: receipt
+      ? { ...receipt, statusLabel: receiptStatusLabel({ status: receipt.status, paymentStatus }), note: receiptNote(receipt.status, paymentStatus) }
+      : null,
+    scholarship: other ? { courseNameEn: other.course.nameEn } : null,
+    courses: newestTermFirst(student.registrations).map((course) => ({
+      registrationId: course.id,
+      courseNameEn: course.termCourse.course.nameEn,
+      termLabel: course.term.label,
+      result: course.result,
+      resultLabel: formatCourseResult(course.result),
+      paymentState: historyPaymentState(course),
+      current: course.id === registration.id,
+    })),
+    seen: seenNow(registration, student.grants.length > 0),
+  };
+}
+
+/** Message 1 for an application that was approved, for whoever may decide; null while there is nothing to tell. */
+export async function applicationMessage(actorId: string, applicationId: string): Promise<ReadyMessage | null> {
+  if (!(await scholarshipsActor(actorId)).ok) return null;
+  const application = await readAtOnce((tx) =>
+    tx.scholarshipApplication.findUnique({
+      where: { id: applicationId },
+      select: {
+        status: true,
+        reviewedAt: true,
+        registration: { select: { ...messageRegistrationSelect, id: true, messages: { select: toldMessageSelect } } },
+      },
+    }),
+  );
+  if (!application?.registration) return null;
+  const { status, reviewedAt, registration } = application;
+  const kind = applicationMessageKind({ status, paymentStatus: registration.paymentStatus });
+  if (!kind) return null;
+  return readyMessage({
+    about: { registrationId: registration.id, receiptId: null, kind },
+    registration,
+    address: null,
+    told: lastTold(registration.messages, kind, reviewedAt),
+  });
+}
+
+// ---------- Covering a registration ----------
+
+export type CoverInput = {
+  registrationId: string;
+  /** The Admin who gave it, or what the site is called when it did so itself. */
+  actor: { staffUserId: string } | { actorLabel: string };
+  /** Said in the change history. */
+  why: CoverWhy;
+  applicationId?: string;
+  /** The scholarship for an earlier course that goes on with this one. */
+  carriedFromId?: string;
+  /** Private: only on the scholarship itself, never in the history. */
+  note?: string;
+};
+
+/**
+ * Covers one registration with a full scholarship: nothing is due any more, and the student becomes
+ * Active, unless Graduated. One entry in the history. How things stood before is kept with the
+ * scholarship, for an undo and for the student's own pages. Part of the caller's transaction, which it
+ * locks in the order of `approveReceipt`: the registration, then the student. Who may do it, and
+ * whether it is still what they saw, is for the caller. Refused, without writing anything, when the
+ * registration is gone or covered already.
+ */
+export async function coverRegistration(
+  tx: Prisma.TransactionClient,
+  { registrationId, actor, why, applicationId, carriedFromId, note }: CoverInput,
+): Promise<Result<{ studentId: string; grantId: string }>> {
+  const locked = await lockRegistration(tx, registrationId);
+  if (!locked) return fail(REGISTRATION_CANCELLED);
+  if (locked.paymentStatus === "COVERED_BY_SCHOLARSHIP") return fail(ALREADY_COVERED);
+  const { studentId, scholarshipPercent, term, termCourse } = await tx.registration.findUniqueOrThrow({
+    where: { id: registrationId },
+    select: {
+      studentId: true,
+      scholarshipPercent: true,
+      term: { select: { label: true } },
+      termCourse: { select: { courseId: true, course: { select: { nameEn: true } } } },
+    },
+  });
+  const statusBefore = await lockStudentStatus(tx, studentId);
+  const studentStatus = statusOncePaid(statusBefore);
+  const covered = { paymentStatus: "COVERED_BY_SCHOLARSHIP", amountDue: 0, scholarshipPercent: 100 } as const;
+
+  const apply = async (): Promise<ChangeOutcome<Result<{ studentId: string; grantId: string }>>> => {
+    const grant = await tx.scholarshipGrant.create({
+      data: {
+        studentId,
+        courseId: termCourse.courseId,
+        percent: covered.scholarshipPercent,
+        registrationId,
+        applicationId,
+        carriedFromId,
+        note,
+        grantedById: "staffUserId" in actor ? actor.staffUserId : null,
+        paymentStatusBefore: locked.paymentStatus,
+        studentStatusBefore: statusBefore,
+      },
+    });
+    await tx.registration.update({ where: { id: registrationId }, data: covered });
+    if (studentStatus !== statusBefore) await tx.student.update({ where: { id: studentId }, data: { status: studentStatus } });
+    const { paymentStatus, amountDue } = locked;
+    return {
+      before: { studentId, paymentStatus, amountDue, scholarshipPercent, studentStatus: statusBefore },
+      after: {
+        studentId,
+        ...covered,
+        studentStatus,
+        grantId: grant.id,
+        ...(applicationId && { applicationId }),
+        why,
+        course: termCourse.course.nameEn,
+        term: term.label,
+      },
+      result: ok({ studentId, grantId: grant.id }),
+    };
+  };
+  const change = { action: COVER, entityType: "Registration", entityId: registrationId };
+  return "staffUserId" in actor
+    ? auditedChangeIn(tx, { ...actor, ...change }, apply)
+    : auditedLabeledChangeIn(tx, { ...actor, ...change }, apply);
+}
+
+// ---------- Deciding ----------
+
+/**
+ * An Admin or Super Admin approves an application: the scholarship covers the course. Only what the
+ * page said (`seen`), all of it or nothing, and under the registration's lock, so of everything that
+ * happens at the same moment one thing counts.
+ */
+export async function approveApplication(
+  actorId: string,
+  applicationId: string,
+  seen: ApplicationSeen,
+  now = new Date(),
+): Promise<Result<{ studentId: string; registrationId: string }>> {
+  const actor = await scholarshipsActor(actorId);
+  if (!actor.ok) return actor;
+  const owner = await db.scholarshipApplication.findUnique({
+    where: { id: applicationId },
+    select: { registrationId: true, studentId: true },
+  });
+  if (!owner?.registrationId) return fail(REGISTRATION_CANCELLED);
+  const { registrationId, studentId } = owner;
+
+  return db.$transaction(async (tx) => {
+    if (!(await lockRegistration(tx, registrationId))) return fail(REGISTRATION_CANCELLED);
+    await lockStudentStatus(tx, studentId);
+    const application = await tx.scholarshipApplication.findUniqueOrThrow({ where: { id: applicationId }, select: decisionSelect });
+    if (application.status !== "PENDING") return fail(alreadyDecidedText(application));
+    const registration = await tx.registration.findUniqueOrThrow({ where: { id: registrationId }, select: standingSelect });
+    const changed = applicationChangedSince(seen, {
+      ...seenNow(registration, await hasScholarship(tx, studentId)),
+      courseNameEn: registration.termCourse.course.nameEn,
+      termLabel: registration.term.label,
+    });
+    if (changed) return fail(`${changed} Nothing was approved. Check it again.`);
+
+    const covered = await coverRegistration(tx, {
+      registrationId,
+      actor: { staffUserId: actor.value.id },
+      why: "application",
+      applicationId,
+    });
+    if (!covered.ok) return covered;
+    await tx.scholarshipApplication.update({
+      where: { id: applicationId, status: "PENDING" },
+      data: { status: "APPROVED", reviewedById: actor.value.id, reviewedAt: now },
+    });
+    return ok({ studentId, registrationId });
+  });
+}

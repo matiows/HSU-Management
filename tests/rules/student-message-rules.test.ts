@@ -170,7 +170,7 @@ describe("message 5: enrolled on HSU (approved 26 Dec 2026)", () => {
   });
 
   it("the other messages know nothing of a start date or HSU", () => {
-    for (const kind of ["paymentApproved", "paymentDeclined", "notPaidYet", "noScholarship", "registrationCancelled"] as const) {
+    for (const kind of ["paymentApproved", "paymentDeclined", "notPaidYet", "noScholarship", "registrationCancelled", "scholarshipApproved"] as const) {
       expect(messageTexts(kind, { ...facts, startDate: "4 Jan 2027", newToHsu: true })).toEqual(messageTexts(kind, facts));
     }
   });

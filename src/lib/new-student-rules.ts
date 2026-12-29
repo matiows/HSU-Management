@@ -187,12 +187,13 @@ export type EditTokenRegistration = {
 
 /**
  * Edit is allowed until 48h after submit, until receipt Approved (Track B),
+ * until a scholarship covers the course (the student isn't told which of these ended it),
  * and until staff enrolled the student on HSU, whichever comes first.
  */
 export function isEditTokenActive(registration: EditTokenRegistration, now: Date): boolean {
   if (!registration.editToken || !registration.editTokenExpiresAt) return false;
   if (registration.editTokenExpiresAt.getTime() <= now.getTime()) return false;
-  if (registration.paymentStatus === "APPROVED") return false;
+  if (registration.paymentStatus === "APPROVED" || registration.paymentStatus === "COVERED_BY_SCHOLARSHIP") return false;
   // HSU has this course by now: a change here would leave the two sites different without anyone noticing.
   if (registration.enrolledOnHsuAt) return false;
   return true;

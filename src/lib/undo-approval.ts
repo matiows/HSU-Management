@@ -1,13 +1,14 @@
-import type { Prisma, StudentStatus } from "@prisma/client";
+import type { PaymentStatus, Prisma, StudentStatus } from "@prisma/client";
 import { undoActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { parseCancelReason } from "@/lib/cancel-rules";
 import { formatAddis } from "@/lib/catalog-rules";
 import { db, readAtOnce } from "@/lib/db";
 import { canBeUndone, reviewedText } from "@/lib/payment-rules";
-import { NEW_RECEIPT_CAME, NEWEST_FIRST, receiptOwner, REGISTRATION_CANCELLED } from "@/lib/payments";
+import { COVERED_BY_NOW, NEW_RECEIPT_CAME, NEWEST_FIRST, receiptOwner, REGISTRATION_CANCELLED } from "@/lib/payments";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
+import { COVER } from "@/lib/scholarship-review-rules";
 import { notAsConfirmed, statusAfterUndo, type StatusAfterUndo, type UndoSeen } from "@/lib/undo-rules";
 
 // An Admin undoes an approval made by mistake (Slice 7): what the popup says, and the undo itself.
@@ -56,20 +57,30 @@ async function statusPlan(tx: Prisma.TransactionClient, receipt: Receipt, now: S
     select: { id: true, createdAt: true },
   });
   // Without it nobody can say what came after.
-  if (!approval) return statusAfterUndo({ now, before: null, setSince: false, paidSince: false });
+  if (!approval) return statusAfterUndo({ now, before: null, setSince: false, paidSince: false, coveredSince: false });
 
   const since = { id: { not: approval.id }, createdAt: { gte: approval.createdAt } } satisfies Prisma.AuditEntryWhereInput;
   const setSince = await tx.auditEntry.count({
     where: { ...since, action: "student.setStatus", entityType: "Student", entityId: studentId },
   });
-  const laterApprovals = await tx.auditEntry.findMany({
-    where: { ...since, action: APPROVE, before: { path: ["studentId"], equals: studentId } },
-    select: { entityId: true },
+  /** Whether this happened to another course of theirs since, and still is so. */
+  const another = async (action: string, paymentStatus: PaymentStatus): Promise<boolean> => {
+    const later = await tx.auditEntry.findMany({
+      where: { ...since, action, before: { path: ["studentId"], equals: studentId } },
+      select: { entityId: true },
+    });
+    const still = await tx.registration.count({
+      where: { id: { in: later.map(({ entityId }) => entityId), not: receipt.registrationId }, paymentStatus },
+    });
+    return still > 0;
+  };
+  return statusAfterUndo({
+    now,
+    before: receipt.statusBeforeApproval,
+    setSince: setSince > 0,
+    paidSince: await another(APPROVE, "APPROVED"),
+    coveredSince: await another(COVER, "COVERED_BY_SCHOLARSHIP"),
   });
-  const stillPaid = await tx.registration.count({
-    where: { id: { in: laterApprovals.map(({ entityId }) => entityId), not: receipt.registrationId }, paymentStatus: "APPROVED" },
-  });
-  return statusAfterUndo({ now, before: receipt.statusBeforeApproval, setSince: setSince > 0, paidSince: stillPaid > 0 });
 }
 
 /** What the popup is built from. */
@@ -174,6 +185,7 @@ async function whyNotUndone(tx: Prisma.TransactionClient, receipt: Receipt, seen
     if (!undone) return NOT_ANY_MORE;
     return `This approval was already undone by ${undone.staffUser?.name ?? "a staff member"}, ${formatAddis(undone.createdAt)}. Nothing was changed.`;
   }
+  if (receipt.registration.paymentStatus === "COVERED_BY_SCHOLARSHIP") return COVERED_BY_NOW;
   if (!undoable(receipt)) return isNewest(receipt) ? NOT_ANY_MORE : NEW_RECEIPT_CAME;
   if ((receipt.reviewedAt?.toISOString() ?? null) !== seen.approvedAt) {
     return `This receipt was reviewed again since you opened it. ${reviewedText(receipt)}. Nothing was changed.`;

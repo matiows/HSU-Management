@@ -16,29 +16,33 @@ export type StatusFacts = {
   setSince: boolean;
   /** Another payment of this student was approved after this one, and still is. */
   paidSince: boolean;
+  /** A scholarship covered another course of this student after the approval, and still does. */
+  coveredSince: boolean;
 };
 
 /** `why` it stays; null when it goes back. */
 export type StatusAfterUndo = {
   from: StudentStatus;
   to: StudentStatus;
-  why: "SET_SINCE" | "PAID_SINCE" | "SAME" | "UNKNOWN" | null;
+  why: "SET_SINCE" | "PAID_SINCE" | "COVERED_SINCE" | "SAME" | "UNKNOWN" | null;
 };
 
 /** The status goes back to what it was before the approval, but never over something that came later. */
-export function statusAfterUndo({ now, before, setSince, paidSince }: StatusFacts): StatusAfterUndo {
+export function statusAfterUndo({ now, before, setSince, paidSince, coveredSince }: StatusFacts): StatusAfterUndo {
   const stays = (why: StatusAfterUndo["why"]): StatusAfterUndo => ({ from: now, to: now, why });
   if (before === null) return stays("UNKNOWN");
   // The status alone doesn't tell: Active, Not active and Active again looks as if nothing happened.
   if (setSince || now !== statusOncePaid(before)) return stays("SET_SINCE");
   if (before === now) return stays("SAME");
   if (paidSince) return stays("PAID_SINCE");
+  if (coveredSince) return stays("COVERED_SINCE");
   return { from: now, to: before, why: null };
 }
 
 const WHY_IT_STAYS: Record<NonNullable<StatusAfterUndo["why"]>, string> = {
   SET_SINCE: "because someone changed it after the approval",
   PAID_SINCE: "because another payment of theirs was approved after this one",
+  COVERED_SINCE: "because a scholarship covered another course of theirs after the approval",
   SAME: "as it was before the approval",
   UNKNOWN: "because the site doesn't know what it was before the approval",
 };

@@ -16,7 +16,7 @@ import {
   parseNewStudentBasicInfo,
   type NewStudentBasicInput,
 } from "@/lib/new-student-rules";
-import { thanksLines, type ThanksLine } from "@/lib/payment-rules";
+import { statusForStudent, thanksLines, type ThanksLine } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
@@ -405,7 +405,9 @@ async function loadRegistrationByToken(token: string) {
         student: { include: { registrations: { select: { id: true, termId: true } } } },
         term: true,
         termCourse: { include: { course: true } },
-        scholarshipApplications: true,
+        // Never the answers: they are private, and only staff who decide read them.
+        scholarshipApplications: { select: { id: true } },
+        grant: { select: { paymentStatusBefore: true } },
       },
     }),
   );
@@ -441,6 +443,7 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
   };
 
   const editable = isEditTokenActive(registration, now);
+  const seen = { ...registration, paymentStatus: statusForStudent(registration) };
   return {
     status: editable ? "editable" : "readonly",
     registrationId: registration.id,
@@ -448,8 +451,8 @@ export async function getThankYouByToken(token: string, now = new Date()): Promi
     summary,
     termStart: registeredTermStart(registration.term, now),
     // The New form has no "I already have a scholarship".
-    statusLines: thanksLines({ ...registration, claimOpen: false }),
-    paymentPath: openPaymentPath(registration),
+    statusLines: thanksLines({ ...seen, claimOpen: false }),
+    paymentPath: openPaymentPath(seen),
     eligibleTerms: terms.map(({ id, label, fee, startsOn, started }) => ({ id, label, fee, startsOn, started })),
     currentTermId: registration.termId,
     termCourseId: registration.termCourseId,

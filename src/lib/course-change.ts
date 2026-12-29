@@ -6,7 +6,6 @@ import {
   choiceAfterChange,
   COURSE_CHANGE,
   feesAfterChange,
-  isSettled,
   offeredTerms,
   whyNotChanged,
   whyNotInto,
@@ -59,7 +58,8 @@ const refusal = ({ choice, result, _count }: Changeable) => whyNotChanged({ choi
 const seenNow = ({ termCourseId, enrolledOnHsuAt, paymentStatus, amountDue }: Changeable): ChangeSeen => ({
   termCourseId,
   enrolled: enrolledOnHsuAt !== null,
-  paid: isSettled(paymentStatus),
+  paid: paymentStatus === "APPROVED",
+  covered: paymentStatus === "COVERED_BY_SCHOLARSHIP",
   amountDue,
 });
 
@@ -135,8 +135,9 @@ export type ChangeInput = {
 /**
  * Any staff member changes the course or term of a registration. Receipts, payment, messages and both
  * of the student's links stay with it, and stored files keep their names. What was worked out from the
- * course or term is worked out again: the amount due, unless it was paid; the choice on record, with
- * the result flags on the student's other courses; the course a scholarship application is for. The
+ * course or term is worked out again: the amount due, unless it was paid or a scholarship covers it; the
+ * choice on record, with the result flags on the student's other courses; the course a scholarship
+ * application, or the scholarship that covers it, is for. The
  * mark "enrolled on HSU" goes, because it was about the old course. All of it or nothing, under the
  * lock on all of the student's courses, so of everything that happens at the same moment one thing counts.
  */

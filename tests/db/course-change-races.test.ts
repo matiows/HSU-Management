@@ -137,7 +137,7 @@ describe("exactly one of the two counts", () => {
     for (let round = 0; round < ROUNDS; round++) {
       const made = await declined(place(), "existing", { upload: { bytes: otherFile() } });
       const input = await inputFor(made.registrationId, other, courses.science);
-      const seen = { termCourseId: made.termCourseId, enrolled: false, declinedReceipts: 1, hasApplication: false };
+      const seen = { termCourseId: made.termCourseId, enrolled: false, declinedReceipts: 1, moneyReceipts: 0, hasApplication: false, covered: false };
       const [changed, cancelled] = await race(
         round,
         () => changeCourse(admin.id, made.registrationId, input, nextNow()),

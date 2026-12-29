@@ -184,8 +184,8 @@ describe("the amount due", () => {
   it("the popup says the same amount", () => {
     for (const status of ["NOT_SUBMITTED", "PENDING_REVIEW", "APPROVED", "COVERED_BY_SCHOLARSHIP"] as const) {
       for (const term of [{ id: "running", fee: 1900 }, { id: "coming", fee: 2000 }]) {
-        const paid = status === "APPROVED" || status === "COVERED_BY_SCHOLARSHIP";
-        expect(amountAfterChange({ termId: "running", seen: { amountDue: 1700, paid } }, term)).toBe(feesAfterChange(registration(status), term).amountDue);
+        const seen = { amountDue: 1700, paid: status === "APPROVED", covered: status === "COVERED_BY_SCHOLARSHIP" };
+        expect(amountAfterChange({ termId: "running", seen }, term)).toBe(feesAfterChange(registration(status), term).amountDue);
       }
     }
   });
@@ -199,14 +199,14 @@ describe("what the popup says", () => {
   });
 
   it("about the amount", () => {
-    expect(amountText({ amountDue: 1700, paid: false }, 2000)).toBe("The amount due changes from 1,700 to 2,000 birr.");
-    expect(amountText({ amountDue: 1700, paid: false }, 1700)).toBe("The amount due stays 1,700 birr.");
-    expect(amountText({ amountDue: 1700, paid: true }, 1700)).toBe("It stays paid. The amount stays 1,700 birr.");
+    expect(amountText({ amountDue: 1700, paid: false, covered: false }, 2000)).toBe("The amount due changes from 1,700 to 2,000 birr.");
+    expect(amountText({ amountDue: 1700, paid: false, covered: false }, 1700)).toBe("The amount due stays 1,700 birr.");
+    expect(amountText({ amountDue: 1700, paid: true, covered: false }, 1700)).toBe("It stays paid. The amount stays 1,700 birr.");
   });
 });
 
 describe("the registration changed since the popup was opened", () => {
-  const seen: ChangeSeen = { termCourseId: "bible@running", enrolled: false, paid: false, amountDue: 1700 };
+  const seen: ChangeSeen = { termCourseId: "bible@running", enrolled: false, paid: false, covered: false, amountDue: 1700 };
   const now = { ...seen, courseNameEn: "Bible Study", termLabel: "Term running" };
 
   it("null when it is what was confirmed", () => {

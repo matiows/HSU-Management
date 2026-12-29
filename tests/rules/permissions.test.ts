@@ -67,6 +67,15 @@ describe("role permissions", () => {
     }
   });
 
+  it("Admins and Super Admins open Scholarship review (Slice 8 ticket 01)", () => {
+    for (const role of ["ADMIN", "SUPER_ADMIN"] as const) {
+      expect(sectionsFor(role).find((s) => s.section === "scholarshipReview")).toMatchObject({ label: "Scholarship review", href: "/scholarships" });
+    }
+    for (const role of ["TEACHER", "ASSISTANT"] as const) {
+      expect(sectionsFor(role).some((s) => s.section === "scholarshipReview")).toBe(false);
+    }
+  });
+
   it("Assistants can't set results or manage terms", () => {
     expect(canAccess("ASSISTANT", "resultsStatus")).toBe(false);
     expect(canAccess("ASSISTANT", "termsCourses")).toBe(false);

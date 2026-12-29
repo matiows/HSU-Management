@@ -4,7 +4,14 @@ import { auditedChangeIn } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
 import { parseDeclineReason, type DeclineInput, type StoredReason } from "@/lib/decline-rules";
 import { ensurePaymentToken } from "@/lib/payment-link";
-import { alreadyReviewedText, birr, canGoBackToReview, statusOncePaid, type Review } from "@/lib/payment-rules";
+import {
+  alreadyReviewedText,
+  birr,
+  canGoBackToReview,
+  receiptStatusLabel,
+  statusOncePaid,
+  type Review,
+} from "@/lib/payment-rules";
 import { choseWithNothingOnFile, sameFileBefore } from "@/lib/receipt-warnings";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
@@ -22,6 +29,14 @@ export const REGISTRATION_CANCELLED = "This registration was cancelled.";
 const FILE_NOT_FOUND = "This receipt's file could not be found.";
 const NO_WAY_BACK = "This receipt can't go back to review any more. Nothing was changed.";
 export const NEW_RECEIPT_CAME = "The student already sent a new receipt. Nothing was changed.";
+/** For whoever reviews a receipt, or takes a review back, once a scholarship covers its registration. */
+export const COVERED_BY_NOW = "A scholarship covers this course now. Nothing was changed.";
+
+/** Waits for review. A receipt of a covered registration doesn't: the money goes back outside the site. */
+const TO_REVIEW = {
+  status: "PENDING",
+  registration: { paymentStatus: { not: "COVERED_BY_SCHOLARSHIP" } },
+} satisfies Prisma.PaymentSubmissionWhereInput;
 
 /** The order of the review list. The id settles receipts that came in at the same moment. */
 const OLDEST_FIRST = [{ createdAt: "asc" }, { id: "asc" }] satisfies Prisma.PaymentSubmissionOrderByWithRelationInput[];
@@ -84,14 +99,14 @@ export type WaitingRow = ReceiptRow & { usedBefore: boolean };
 /** Receipts waiting for review, oldest first. */
 export async function listReceiptsToReview(): Promise<WaitingRow[]> {
   return readAtOnce(async (tx) => {
-    const receipts = await tx.paymentSubmission.findMany({ where: { status: "PENDING" }, orderBy: OLDEST_FIRST, select: rowSelect });
+    const receipts = await tx.paymentSubmission.findMany({ where: TO_REVIEW, orderBy: OLDEST_FIRST, select: rowSelect });
     const before = await sameFileBefore(tx, receipts.map(({ id }) => id));
     return receipts.map((receipt) => ({ ...toRow(receipt), usedBefore: before.has(receipt.id) }));
   });
 }
 
 export async function countReceiptsToReview(): Promise<number> {
-  return db.paymentSubmission.count({ where: { status: "PENDING" } });
+  return db.paymentSubmission.count({ where: TO_REVIEW });
 }
 
 export type ReviewedRow = ReceiptRow &
@@ -150,7 +165,7 @@ export async function listReviewedReceipts(page: number) {
 export async function nextReceiptToReview(receiptId: string): Promise<string | null> {
   const current = await db.paymentSubmission.findUnique({ where: { id: receiptId }, select: { createdAt: true } });
   const oldest = (where: Prisma.PaymentSubmissionWhereInput) =>
-    db.paymentSubmission.findFirst({ where: { ...where, status: "PENDING" }, orderBy: OLDEST_FIRST, select: { id: true } });
+    db.paymentSubmission.findFirst({ where: { ...where, ...TO_REVIEW }, orderBy: OLDEST_FIRST, select: { id: true } });
   const after =
     current &&
     (await oldest({
@@ -194,7 +209,7 @@ export async function getReceipt(receiptId: string) {
     const usedBefore = await tx.paymentSubmission.findMany({
       where: { id: { in: (await sameFileBefore(tx, [receiptId])).get(receiptId) ?? [] } },
       orderBy: NEWEST_FIRST,
-      select: { ...rowSelect, status: true },
+      select: { ...rowSelect, status: true, registration: { select: { ...rowSelect.registration.select, paymentStatus: true } } },
     });
     return { receipt, usedBefore, checkCourse: await choseWithNothingOnFile(tx, receipt.registration) };
   });
@@ -202,10 +217,14 @@ export async function getReceipt(receiptId: string) {
   const { receipt, usedBefore, checkCourse } = found;
   const { registration } = receipt;
   const { id, phone, email } = registration.student;
+  const { paymentStatus } = registration;
   const { studentName, ...row } = toRow(receipt);
   return {
     ...row,
     status: receipt.status,
+    statusLabel: receiptStatusLabel({ status: receipt.status, paymentStatus }),
+    /** A scholarship covers the registration: nobody reviews this receipt any more. */
+    covered: paymentStatus === "COVERED_BY_SCHOLARSHIP",
     reviewedBy: receipt.reviewedBy,
     reviewedAt: receipt.reviewedAt,
     reviewReason: receipt.reviewReason,
@@ -214,7 +233,7 @@ export async function getReceipt(receiptId: string) {
     canGoBack: canGoBackToReview({
       status: receipt.status,
       newest: registration.payments[0]?.id === receipt.id,
-      paymentStatus: registration.paymentStatus,
+      paymentStatus,
     }),
     /** When the student was told that this receipt wasn't accepted, also once it is back in review. */
     toldDeclined: toldOfDecline(receipt.messages),
@@ -226,7 +245,8 @@ export async function getReceipt(receiptId: string) {
     /** Earlier receipts that are exactly the same file, newest first, as they stand now: of any student, and of this one. */
     usedBefore: usedBefore.map((earlier) => {
       const { id, studentName, termLabel } = toRow(earlier);
-      return { id, studentName, termLabel, status: earlier.status };
+      const statusLabel = receiptStatusLabel({ status: earlier.status, paymentStatus: earlier.registration.paymentStatus });
+      return { id, studentName, termLabel, statusLabel };
     }),
     /** The student chose from every course, because nothing was on file. */
     checkCourse,
@@ -238,7 +258,11 @@ export async function getReceipt(receiptId: string) {
     bank: receipt.bankAccount,
     earlier: registration.payments
       .filter((payment) => payment.createdAt < receipt.createdAt)
-      .map(({ createdAt, ...payment }) => ({ ...payment, receivedAt: createdAt })),
+      .map(({ createdAt, ...payment }) => ({
+        ...payment,
+        statusLabel: receiptStatusLabel({ status: payment.status, paymentStatus }),
+        receivedAt: createdAt,
+      })),
   };
 }
 
@@ -272,23 +296,24 @@ export async function receiptOwner(receiptId: string) {
 /** A waiting receipt, as long as the amount due and the course are the ones the reviewer compared it with. */
 const stillWaiting = (receiptId: string, amountSeen: number, termCourseSeen: string | undefined) =>
   ({
+    ...TO_REVIEW,
     id: receiptId,
-    status: "PENDING",
-    registration: { amountDue: amountSeen, termCourseId: termCourseSeen },
+    registration: { ...TO_REVIEW.registration, amountDue: amountSeen, termCourseId: termCourseSeen },
   }) satisfies Prisma.PaymentSubmissionWhereInput;
 
 /**
- * Why a review changed nothing: somebody was first, the student or staff changed the registration, or the
- * receipt is gone.
+ * Why a review changed nothing: somebody was first, a scholarship covers the course, the student or
+ * staff changed the registration, or the receipt is gone.
  */
 async function whyNotReviewed(tx: Prisma.TransactionClient, receiptId: string, amountSeen: number): Promise<string> {
   const review = await tx.paymentSubmission.findUnique({
     where: { id: receiptId },
-    select: { ...reviewSelect, registration: { select: { amountDue: true, ...rowSelect.registration.select } } },
+    select: { ...reviewSelect, registration: { select: { amountDue: true, paymentStatus: true, ...rowSelect.registration.select } } },
   });
   if (!review) return REGISTRATION_CANCELLED;
   if (review.status !== "PENDING") return alreadyReviewedText(review);
-  const { amountDue, term, termCourse } = review.registration;
+  const { amountDue, paymentStatus, term, termCourse } = review.registration;
+  if (paymentStatus === "COVERED_BY_SCHOLARSHIP") return COVERED_BY_NOW;
   const what =
     amountDue !== amountSeen ? `the amount due is now ${birr(amountDue)}` : `it is for ${termCourse.course.nameEn}, ${term.label} now`;
   return `This registration changed: ${what}. Check the receipt again.`;
@@ -436,6 +461,7 @@ export async function backToReview(actorId: string, receiptId: string): Promise<
     const { status, ...review } = receipt;
     const newest = receipts[0].id === receiptId;
     if (!canGoBackToReview({ status, newest, paymentStatus: registration.paymentStatus })) {
+      if (registration.paymentStatus === "COVERED_BY_SCHOLARSHIP") return fail(COVERED_BY_NOW);
       return fail(status === "DECLINED" && !newest ? NEW_RECEIPT_CAME : NO_WAY_BACK);
     }
 

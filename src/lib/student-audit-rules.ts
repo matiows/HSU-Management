@@ -1,6 +1,7 @@
 import type { PaymentStatus } from "@prisma/client";
 import { formatAddis } from "@/lib/catalog-rules";
 import { birr, PAYMENT_STATE_LABELS, paymentState } from "@/lib/payment-rules";
+import { COVER, COVER_WHY_LABELS } from "@/lib/scholarship-review-rules";
 import { reasonText } from "@/lib/staff-message-texts";
 
 export const STUDENT_HISTORY_PAGE_SIZE = 20;
@@ -23,6 +24,7 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.declineReceipt": "Declined a receipt",
   "registration.backToReview": "Put a receipt back to review",
   "registration.undoApproval": "Undid the approval of a receipt",
+  [COVER]: "Covered a course with a scholarship",
   "registration.studentMessage": "Copied or opened a message to the student",
   "registration.sendPaymentLink": "Sent a payment link",
   "registration.paymentPage.receipt": "Uploaded a receipt",
@@ -46,8 +48,9 @@ const courseText = ({ course, term }: Record<string, unknown>): string | null =>
 
 /**
  * What else the change history says: the reason for a decline, which leaves the receipt on "Back to
- * review", or for undoing an approval, the course an HSU mark was about, from what to what a
- * registration was changed, and everything about one that staff cancelled: nothing else is left of it.
+ * review", or for undoing an approval, the course an HSU mark was about, why which course was covered
+ * by a scholarship, from what to what a registration was changed, and everything about one that staff
+ * cancelled: nothing else is left of it.
  */
 export function studentAuditDetail(action: string, after: unknown, before?: unknown): string | null {
   const stored = fields(after);
@@ -57,6 +60,10 @@ export function studentAuditDetail(action: string, after: unknown, before?: unkn
   const reason = text(stored.reason);
   if (action === "registration.undoApproval") return reason && `Reason: ${reason}`;
   if (action === "registration.markEnrolled" || action === "registration.markNotEnrolled") return courseText(stored);
+  if (action === COVER) {
+    const why = Object.hasOwn(COVER_WHY_LABELS, String(stored.why)) ? COVER_WHY_LABELS[stored.why as keyof typeof COVER_WHY_LABELS] : null;
+    return [why, courseText(stored)].filter(Boolean).join("\n") || null;
+  }
   if (action === "registration.changeCourse") return courseChangeText(fields(before), stored);
   if (action === "registration.staffCancel") {
     const gone = fields(before);

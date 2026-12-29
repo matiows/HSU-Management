@@ -66,8 +66,8 @@ export async function lockRegistrations(tx: Prisma.TransactionClient, registrati
 
 /**
  * First step of a student's edit or cancel, inside its transaction: locks the registration and says
- * whether the edit link still works. `ended`: since the page was read, staff approved the receipt or
- * marked the student as enrolled on HSU. `moved`: staff changed its course or term, so it isn't what
+ * whether the edit link still works. `ended`: since the page was read, staff approved the receipt, a
+ * scholarship covered the course, or staff marked the student as enrolled on HSU. `moved`: staff changed its course or term, so it isn't what
  * the student was looking at (`seenTermCourseId`, or else the copy that was read). `gone`: it was
  * cancelled since.
  */
@@ -91,7 +91,10 @@ export async function lockStudentRegistrations(tx: Prisma.TransactionClient, stu
   await tx.$queryRaw`SELECT "id" FROM "Registration" WHERE "studentId" = ${studentId} ORDER BY "id" FOR UPDATE`;
 }
 
-/** For a thank-you page: the student's payment page, once staff sent the link or declined a receipt, and while it takes one; else null. */
+/**
+ * For a thank-you page: the student's payment page, once staff sent the link or declined a receipt, and
+ * while it takes one; else null. With the status the student sees (`statusForStudent`).
+ */
 export function openPaymentPath(registration: { paymentToken: string | null; paymentStatus: PaymentStatus }): string | null {
   const { paymentToken, paymentStatus } = registration;
   return paymentToken && takesReceipt(paymentStatus) ? paymentPagePath(paymentToken) : null;
@@ -184,8 +187,8 @@ export async function createScholarshipRows(
 
 /**
  * What follows a registration to another course or term, whoever changes it: a receipt that waits is
- * compared with the new amount (its file keeps its path and name), and an application that waits is for
- * the new course.
+ * compared with the new amount (its file keeps its path and name), an application that waits is for the
+ * new course, and so is the scholarship that covers it.
  */
 export async function moveRegistrationRows(
   tx: Prisma.TransactionClient,
@@ -198,6 +201,7 @@ export async function moveRegistrationRows(
     where: { application: { registrationId, status: "PENDING" }, courseId: fromCourseId },
     data: { courseId: toCourseId },
   });
+  await tx.scholarshipGrant.updateMany({ where: { registrationId }, data: { courseId: toCourseId } });
 }
 
 /**
@@ -218,8 +222,9 @@ export async function receiptRows(tx: Prisma.TransactionClient, registrationId: 
 
 /**
  * Deletes everything that belongs to a registration before the registration itself (cancel): its
- * payment, file and scholarship rows, the messages remembered for it, and its flags, also those on
- * another course that say this one no longer fits the result there.
+ * payment, file and application rows, the messages remembered for it, and its flags, also those on
+ * another course that say this one no longer fits the result there. A scholarship that covers it stays
+ * with the student; it just no longer covers this course.
  */
 export async function deleteRegistrationRows(
   tx: Prisma.TransactionClient,
@@ -230,6 +235,7 @@ export async function deleteRegistrationRows(
     where: { OR: [{ registrationId }, { type: "RESULT_CONFLICT", note: { startsWith: conflictNoteStart(registrationId) } }] },
   });
   await tx.studentMessage.deleteMany({ where: { registrationId } });
+  await tx.scholarshipGrant.updateMany({ where: { registrationId }, data: { registrationId: null } });
   if (input.paymentIds.length) {
     await tx.paymentSubmission.deleteMany({ where: { id: { in: input.paymentIds } } });
   }

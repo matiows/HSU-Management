@@ -1,7 +1,7 @@
 import { auditedLabeledChangeIn } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
 import { fullStudentName } from "@/lib/existing-student-rules";
-import { paymentPageState, takesReceipt, type PaymentPageState } from "@/lib/payment-rules";
+import { paymentPageState, statusForStudent, takesReceipt, type PaymentPageState } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
@@ -31,6 +31,8 @@ async function loadByToken(token: string) {
         studentId: true,
         paymentStatus: true,
         amountDue: true,
+        feeAmount: true,
+        grant: { select: { paymentStatusBefore: true } },
         student: { select: { firstName: true, middleName: true, lastName: true } },
         term: { select: { label: true, startsOn: true, endsOn: true } },
         termCourse: { select: { course: { select: { code: true, nameAm: true, nameEn: true } } } },
@@ -54,8 +56,9 @@ export async function getPaymentPage(token: string, now = new Date()): Promise<P
   const [contacts, registration] = await Promise.all([supportContacts(), loadByToken(token)]);
   if (!registration) return { status: "missing", contacts };
   const { course } = registration.termCourse;
+  const status = statusForStudent(registration);
   return {
-    status: paymentPageState(registration.paymentStatus),
+    status: paymentPageState(status),
     summary: {
       fullName: fullStudentName(registration.student),
       termLabel: registration.term.label,
@@ -63,7 +66,8 @@ export async function getPaymentPage(token: string, now = new Date()): Promise<P
       courseNameEn: course.nameEn,
     },
     termStart: registeredTermStart(registration.term, now),
-    amountDue: registration.amountDue,
+    // A page that reads as before the scholarship also names the amount from before it.
+    amountDue: status === registration.paymentStatus ? registration.amountDue : registration.feeAmount,
     contacts,
   };
 }

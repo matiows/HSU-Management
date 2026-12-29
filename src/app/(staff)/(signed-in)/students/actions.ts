@@ -69,11 +69,12 @@ export async function changeCourseAction(registrationId: string, { termCourseId,
       termCourseId: String(seen.termCourseId),
       enrolled: Boolean(seen.enrolled),
       paid: Boolean(seen.paid),
+      covered: Boolean(seen.covered),
       amountDue: Number(seen.amountDue),
     },
   });
   // Also when refused: the registration isn't as the page showed it.
-  for (const section of ["/students", "/payments", "/enrollment"]) revalidatePath(section, "layout");
+  for (const section of ["/students", "/payments", "/enrollment", "/scholarships"]) revalidatePath(section, "layout");
   if (!result.ok) return { error: result.error };
   const { courseNameEn, termLabel, tickRemoved } = result.value;
   const enrolled = tickRemoved ? " The student is in “Not enrolled” again. Take them out of the old course on HSU." : "";
