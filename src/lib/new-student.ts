@@ -9,10 +9,10 @@ import {
   findStarterCourse,
   isDuplicatePrimaryContact,
   isEditTokenActive,
+  isValidNewStudentPhone,
   listEligibleTerms,
   nextNewFormOpening,
   NEW_FORM_ACTOR_LABEL,
-  normalizePhoneDigits,
   parseNewStudentBasicInfo,
   type NewStudentBasicInput,
 } from "@/lib/new-student-rules";
@@ -33,6 +33,7 @@ import {
 } from "@/lib/registration-submit";
 import { parseScholarshipAnswers, type ScholarshipAnswers } from "@/lib/scholarship-rules";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
+import { phoneKey } from "@/lib/student-directory-rules";
 import {
   registeredTermStart,
   soonestFirst,
@@ -170,10 +171,9 @@ export async function primaryContactTaken(phone: string, email: string): Promise
 
 /** Blur helpers: check one primary field at a time. */
 export async function primaryPhoneTaken(phone: string): Promise<boolean> {
-  const digits = normalizePhoneDigits(phone);
-  if (digits.length < 9) return false;
+  if (!isValidNewStudentPhone(phone)) return false;
   const others = await db.student.findMany({ select: { phone: true } });
-  return others.some((other) => other.phone && normalizePhoneDigits(other.phone) === digits);
+  return others.some((other) => phoneKey(other.phone) === phoneKey(phone));
 }
 
 export async function primaryEmailTaken(email: string): Promise<boolean> {
@@ -241,7 +241,7 @@ export async function submitNewStudentForm(
     return failSubmit("VALIDATION", "That bank account is not available.", contacts);
   }
 
-  const phoneDigits = normalizePhoneDigits(parsed.value.phone);
+  const samePhone = phoneKey(parsed.value.phone);
   const emailKey = parsed.value.email;
   const editToken = newEditToken();
   const editTokenExpiresAt = editTokenExpiry(now);
@@ -275,8 +275,8 @@ export async function submitNewStudentForm(
 
   try {
     const created = await db.$transaction(async (tx) => {
-      // Serialize concurrent submits that share the same phone digits or email.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-phone:${phoneDigits}`}))`;
+      // Serialize concurrent submits that share the same phone, however it is written, or email.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-phone:${samePhone}`}))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-email:${emailKey}`}))`;
 
       const others = await tx.student.findMany({
@@ -498,12 +498,12 @@ export async function editNewFormByToken(
   const chosen = termChanging ? (await termsToChangeTo(registration, now)).find((term) => term.id === input.termId) : null;
   if (termChanging && !chosen) return ineligible;
 
-  const phoneDigits = normalizePhoneDigits(parsed.value.phone);
+  const samePhone = phoneKey(parsed.value.phone);
   const emailKey = parsed.value.email;
 
   try {
     const state = await db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-phone:${phoneDigits}`}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-phone:${samePhone}`}))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-email:${emailKey}`}))`;
       const locked = await lockForStudent(tx, registration, now);
       if (locked !== "editable") return locked;

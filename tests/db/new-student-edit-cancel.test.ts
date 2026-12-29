@@ -158,6 +158,20 @@ describe("edit and cancel via edit token", () => {
     expect(result).toMatchObject({ ok: false, code: "DUPLICATE" });
   });
 
+  it("rejects on edit another student's phone that is on file with the country code, and accepts their own", async () => {
+    await db.student.create({
+      data: { firstName: "Other", lastName: "Person", phone: "+251 911 777 666", email: "other@example.com", source: "CSV_IMPORT" },
+    });
+    const created = await submit();
+    const { termId, student } = await db.registration.findUniqueOrThrow({ where: { id: created.registrationId }, include: { student: true } });
+    const save = (phone: string) =>
+      editNewFormByToken(created.editToken, { firstName: "Mulu", middleName: "Bekele", lastName: "Ayele", phone, email: "mulu@example.com", termId }, now);
+    expect(await save("0911777666")).toMatchObject({ ok: false, code: "DUPLICATE" });
+    const own = student.phone!.replace(/\D/g, "").slice(-9);
+    expect(await save(`0${own}`)).toEqual({ ok: true });
+    expect(await save(`+251${own}`)).toEqual({ ok: true });
+  });
+
   it("cancels the registration and deletes a NEW_FORM student with no other regs", async () => {
     const created = await submit();
     const cancelled = await cancelNewFormByToken(created.editToken, now);

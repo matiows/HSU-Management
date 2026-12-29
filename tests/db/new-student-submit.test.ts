@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createCourse, setCourseActive } from "@/lib/courses";
-import { getNewFormEligibility, primaryContactTaken, submitNewStudentForm } from "@/lib/new-student";
+import { getNewFormEligibility, primaryContactTaken, primaryPhoneTaken, submitNewStudentForm } from "@/lib/new-student";
 import { updateContacts } from "@/lib/settings";
 import type { TermRowInput } from "@/lib/term-rules";
 import { openTermNow } from "@/lib/terms";
@@ -170,6 +170,22 @@ describe("submitNewStudentForm", () => {
     expect(await db.student.count()).toBe(1);
   });
 
+  it("recognises a returning student whose number is on file with the country code", async () => {
+    const termId = await makeOpenTerm();
+    await db.student.create({
+      data: { firstName: "Sara", lastName: "Tadesse", phone: "+251 911 777 666", email: "sara@example.com", source: "CSV_IMPORT", status: "ACTIVE" },
+    });
+    for (const phone of ["0911777666", "0911 777 666", "251911777666"]) {
+      expect(await primaryPhoneTaken(phone)).toBe(true);
+      expect(await primaryContactTaken(phone, "another@example.com")).toBe(true);
+      const again = await submitNewStudentForm(basic({ termId, phone, email: "another@example.com" }), now);
+      expect(again).toMatchObject({ ok: false, code: "DUPLICATE" });
+    }
+    expect(await primaryPhoneTaken("0911777667")).toBe(false);
+    expect(await db.student.count()).toBe(1);
+    expect(await db.registration.count()).toBe(0);
+  });
+
   it("rejects a duplicate primary email ignoring case", async () => {
     const termId = await makeOpenTerm();
     expect((await submitNewStudentForm(basic({ termId }), now)).ok).toBe(true);
@@ -237,5 +253,19 @@ describe("submitNewStudentForm", () => {
     expect(fails).toHaveLength(1);
     expect(fails[0]).toMatchObject({ ok: false, code: "DUPLICATE" });
     expect(await db.student.count()).toBe(1);
+  });
+
+  it("nor when one writes the shared phone with 0 and the other with the country code", async () => {
+    const termId = await makeOpenTerm();
+    for (let round = 0; round < 5; round++) {
+      const number = `91155500${round}`;
+      const results = await Promise.all([
+        submitNewStudentForm(basic({ termId, phone: `0${number}`, email: `a${round}@example.com` }), now),
+        submitNewStudentForm(basic({ termId, phone: `+251${number}`, email: `b${round}@example.com` }), now),
+      ]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.find((r) => !r.ok)).toMatchObject({ code: "DUPLICATE" });
+      expect(await db.student.count()).toBe(round + 1);
+    }
   });
 });

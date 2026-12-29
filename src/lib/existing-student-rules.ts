@@ -1,15 +1,13 @@
 import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { findStarterCourse, type CatalogCourseRef } from "@/lib/new-student-rules";
 import { fail, ok, type Result } from "@/lib/result";
-import { digitsOnly } from "@/lib/student-directory-rules";
+import { digitsOnly, PHONE_MATCH_DIGITS, phoneKey } from "@/lib/student-directory-rules";
 import { hasStarted, latestRegistration, nextOpening, nextToOpen, type NextOpening, type TermStart } from "@/lib/term-rules";
 
 /** Existing-form rules (Slice 6). Pure: safe in client components. */
 
 export const EXISTING_SEARCH_MIN_CHARS = 3;
 export const EXISTING_PHONE_MIN_DIGITS = 9;
-/** Phones match when their last 9 digits are equal (`09…` and `+2519…`). */
-export const PHONE_MATCH_DIGITS = 9;
 export const EXISTING_SEARCH_LIMIT = 10;
 export const FEEDBACK_COMMENT_MAX = 1000;
 
@@ -46,12 +44,6 @@ export type ExistingSearchFields = {
   secondaryPhone: string | null;
 };
 
-function lastPhoneDigits(value: string | null | undefined): string | null {
-  const digits = digitsOnly(value ?? "");
-  if (digits.length < PHONE_MATCH_DIGITS) return null;
-  return digits.slice(-PHONE_MATCH_DIGITS);
-}
-
 export function fullStudentName(student: {
   firstName: string;
   middleName: string | null;
@@ -66,9 +58,9 @@ export function fullStudentName(student: {
 export function matchesExistingSearch(student: ExistingSearchFields, query: SearchQuery): boolean {
   if (query.kind === "too_short") return false;
   if (query.kind === "phone") {
-    const wanted = lastPhoneDigits(query.digits);
-    if (!wanted) return false;
-    return lastPhoneDigits(student.phone) === wanted || lastPhoneDigits(student.secondaryPhone) === wanted;
+    const wanted = phoneKey(query.digits);
+    if (wanted.length < PHONE_MATCH_DIGITS) return false;
+    return phoneKey(student.phone) === wanted || phoneKey(student.secondaryPhone) === wanted;
   }
   const haystacks = [
     student.firstName,
