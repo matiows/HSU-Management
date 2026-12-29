@@ -80,6 +80,7 @@ export function TabbedHeader<Tab extends string>({
  * `actions` sit at the top right, across from the title (on their own line on phones).
  */
 export function SettingsSection({
+  id,
   title,
   description,
   wide = false,
@@ -87,6 +88,8 @@ export function SettingsSection({
   actions,
   children,
 }: {
+  /** For a link that opens the page at this section. */
+  id?: string;
   title: string;
   description?: string;
   wide?: boolean;
@@ -97,6 +100,7 @@ export function SettingsSection({
 }) {
   return (
     <section
+      id={id}
       className={`grid gap-x-10 gap-y-3 border-b border-line py-6 last:border-b-0 ${wide ? "" : "lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"}`}
     >
       <div className={actions ? "flex flex-wrap items-start justify-between gap-x-6 gap-y-3" : undefined}>

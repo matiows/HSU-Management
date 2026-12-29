@@ -1,6 +1,5 @@
 import { Message } from "@/components/form-parts";
 import { StaffLink } from "@/components/staff-link";
-import { RECEIPT_STATUS_LABELS } from "@/lib/payment-rules";
 import type { ReceiptDetails } from "@/lib/payments";
 import { USED_BEFORE } from "@/lib/receipt-warning-rules";
 
@@ -13,7 +12,7 @@ export function UsedBefore({ receipts, linkClass }: { receipts: ReceiptDetails["
   return (
     <Message type="warning" title={USED_BEFORE} testId="used-before">
       <ul className="space-y-1">
-        {receipts.map(({ id, studentName, termLabel, status }) => (
+        {receipts.map(({ id, studentName, termLabel, statusLabel }) => (
           <li key={id} className="gap-x-3 lg:flex lg:items-baseline">
             {/* On small screens the room to tap reaches under the line below, so each name stays with its own. */}
             <StaffLink
@@ -23,7 +22,7 @@ export function UsedBefore({ receipts, linkClass }: { receipts: ReceiptDetails["
               {studentName}
             </StaffLink>
             <span className="block min-w-0 break-words text-12 text-muted">
-              {termLabel} · {RECEIPT_STATUS_LABELS[status]}
+              {termLabel} · {statusLabel}
             </span>
           </li>
         ))}

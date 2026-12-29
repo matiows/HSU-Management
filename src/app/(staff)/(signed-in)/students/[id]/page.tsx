@@ -22,7 +22,7 @@ import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { NOT_TOLD } from "@/lib/student-message-rules";
-import { SCHOLARSHIP_CLAIM_LABEL, claimNeedsPaymentLink, claimPaymentLines } from "@/lib/student-page-rules";
+import { CLAIMS_SECTION, SCHOLARSHIP_CLAIM_LABEL, claimNeedsPaymentLink, claimPaymentLines } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { getStudentPage, listStudentChangeHistory, pastHistoryOptions } from "@/lib/students";
 import { CancelRegistration } from "../../cancel-registration";
@@ -246,7 +246,9 @@ export default async function StudentPage({
         ) : null}
 
         {scholarshipClaims.length > 0 ? (
+          // Scholarship review opens a claim here.
           <SettingsSection
+            id={CLAIMS_SECTION}
             title="Scholarship claims"
             description={
               canResolveClaims
