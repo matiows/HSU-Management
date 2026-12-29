@@ -13,6 +13,7 @@ import { isEditTokenActive } from "@/lib/new-student-rules";
 import {
   canBeUndone,
   canGoBackToReview,
+  claimOpenForStudent,
   coveredReceiptText,
   historyPaymentState,
   PAYMENT_STATE_LABELS,
@@ -103,6 +104,20 @@ describe("what the student sees", () => {
     expect(statusForStudent({ paymentStatus: "APPROVED", grant: { paymentStatusBefore: "DECLINED" } })).toBe("APPROVED");
     expect(statusForStudent({ paymentStatus: COVERED, grant: null })).toBe(COVERED);
     expect(statusForStudent({ paymentStatus: COVERED, grant: { paymentStatusBefore: null } })).toBe(COVERED);
+  });
+
+  it("“We'll check your scholarship” stays when the scholarship answered the claim, and stays away when somebody did before", () => {
+    const covered = new Date("2027-01-03T13:05:00.123Z");
+    const claim = { type: "SPONSORSHIP_CLAIM_MISMATCH", resolved: true, resolvedAt: covered } as const;
+    const registration = { paymentStatus: COVERED, grant: { createdAt: covered } } as const;
+    expect(claimOpenForStudent({ ...registration, flags: [claim] })).toBe(true);
+    expect(claimOpenForStudent({ ...registration, flags: [{ ...claim, resolvedAt: new Date("2027-01-03T13:05:00.122Z") }] })).toBe(false);
+    expect(claimOpenForStudent({ ...registration, flags: [{ ...claim, type: "RESULT_CONFLICT" }] })).toBe(false);
+    expect(claimOpenForStudent({ ...registration, flags: [] })).toBe(false);
+    // Without a scholarship it goes by the claim alone.
+    const uncovered = { paymentStatus: "DECLINED", grant: null } as const;
+    expect(claimOpenForStudent({ ...uncovered, flags: [claim] })).toBe(false);
+    expect(claimOpenForStudent({ ...uncovered, flags: [{ ...claim, resolved: false, resolvedAt: null }] })).toBe(true);
   });
 
   it("no receipt is taken", () => {

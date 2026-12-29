@@ -231,21 +231,25 @@ export type GiveResult = Result<{ studentId: string; registrationId: string | nu
  * can be given is worked out again under the locks, so of everything that happens at the same moment one
  * thing counts, and a student never has two.
  */
-export async function giveScholarship(actorId: string, { studentId, note: written, course }: GiveInput, now = new Date()): Promise<GiveResult> {
+export async function giveScholarship(actorId: string, { studentId, note: written, course }: GiveInput): Promise<GiveResult> {
   const actor = await scholarshipsActor(actorId);
   if (!actor.ok) return actor;
   const note = parseGiveNote(written);
   if (!note.ok) return note;
   const by = { staffUserId: actor.value.id, studentId, note: note.value };
-  return "registrationId" in course ? coverNow({ ...by, ...course }, now) : waitForCourse({ ...by, courseId: course.courseId });
+  return "registrationId" in course ? coverNow({ ...by, ...course }) : waitForCourse({ ...by, courseId: course.courseId });
 }
 
 type By = { staffUserId: string; studentId: string; note: string };
 
-async function coverNow(
-  { staffUserId, studentId, note, registrationId, seen, claimId }: By & Extract<GiveInput["course"], { registrationId: string }>,
-  now: Date,
-): Promise<GiveResult> {
+async function coverNow({
+  staffUserId,
+  studentId,
+  note,
+  registrationId,
+  seen,
+  claimId,
+}: By & Extract<GiveInput["course"], { registrationId: string }>): Promise<GiveResult> {
   const owner = await db.registration.findUnique({ where: { id: registrationId }, select: { studentId: true } });
   if (owner?.studentId !== studentId) return fail(REGISTRATION_CANCELLED);
 
@@ -272,7 +276,6 @@ async function coverNow(
       why: claimId ? "claim" : "direct",
       carriedFromId: running?.id,
       note,
-      now,
     });
     return covered.ok ? ok({ studentId, registrationId, courseNameEn }) : covered;
   });

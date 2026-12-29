@@ -353,7 +353,6 @@ export type CoverInput = {
   carriedFromId?: string;
   /** Private: only on the scholarship itself, never in the history. */
   note?: string;
-  now?: Date;
 };
 
 /**
@@ -368,7 +367,7 @@ export type CoverInput = {
  */
 export async function coverRegistration(
   tx: Prisma.TransactionClient,
-  { registrationId, actor, why, applicationId, carriedFromId, note, now = new Date() }: CoverInput,
+  { registrationId, actor, why, applicationId, carriedFromId, note }: CoverInput,
 ): Promise<Result<{ studentId: string; grantId: string }>> {
   const locked = await lockRegistration(tx, registrationId);
   if (!locked) return fail(REGISTRATION_CANCELLED);
@@ -401,14 +400,15 @@ export async function coverRegistration(
         paymentStatusBefore: locked.paymentStatus,
         studentStatusBefore: statusBefore,
       },
-      select: { id: true },
+      select: { id: true, createdAt: true },
     });
     await tx.registration.update({ where: { id: registrationId }, data: covered });
     if (studentStatus !== statusBefore) await tx.student.update({ where: { id: studentId }, data: { status: studentStatus } });
     const closedClaims = (await tx.staffFlag.findMany({ where: { ...OPEN_CLAIM, registrationId }, select: { id: true } })).map(({ id }) => id);
     await tx.staffFlag.updateMany({
       where: { id: { in: closedClaims } },
-      data: { resolved: true, resolvedById: staffUserId, resolvedAt: now },
+      // At the very same time: that is how `claimOpenForStudent` knows it was the scholarship.
+      data: { resolved: true, resolvedById: staffUserId, resolvedAt: grant.createdAt },
     });
     const { paymentStatus, amountDue } = locked;
     return {
@@ -501,7 +501,6 @@ export async function approveApplication(actorId: string, applicationId: string,
       why: "application",
       applicationId,
       carriedFromId: running?.id,
-      now,
     });
     if (!covered.ok) return covered;
     await tx.scholarshipApplication.update({

@@ -1,4 +1,4 @@
-import type { PaymentReviewStatus, PaymentStatus, RegistrationChoice, ScholarshipStatus, StudentStatus } from "@prisma/client";
+import type { FlagType, PaymentReviewStatus, PaymentStatus, RegistrationChoice, ScholarshipStatus, StudentStatus } from "@prisma/client";
 import { formatAddis } from "@/lib/catalog-rules";
 
 /**
@@ -65,6 +65,27 @@ export function statusForStudent(registration: {
 }): PaymentStatus {
   const { paymentStatus, grant } = registration;
   return paymentStatus === "COVERED_BY_SCHOLARSHIP" ? (grant?.paymentStatusBefore ?? paymentStatus) : paymentStatus;
+}
+
+/**
+ * The same for "I already have a scholarship": the scholarship that covers the course also answered that
+ * claim (`coverRegistration` gives both the same time), and the student must not notice. One that somebody
+ * answered before stays answered.
+ */
+export function claimOpenForStudent({
+  paymentStatus,
+  grant,
+  flags,
+}: {
+  paymentStatus: PaymentStatus;
+  grant: { createdAt: Date } | null;
+  flags: readonly { type: FlagType; resolved: boolean; resolvedAt: Date | null }[];
+}): boolean {
+  const coveredAt = paymentStatus === "COVERED_BY_SCHOLARSHIP" ? grant?.createdAt : undefined;
+  return flags.some(
+    ({ type, resolved, resolvedAt }) =>
+      type === "SPONSORSHIP_CLAIM_MISMATCH" && (!resolved || (coveredAt !== undefined && resolvedAt !== null && resolvedAt >= coveredAt)),
+  );
 }
 
 // ---------- The student's payment page ----------
