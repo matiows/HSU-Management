@@ -9,7 +9,6 @@ import { NEWEST_FIRST, REGISTRATION_CANCELLED } from "@/lib/payments";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import { coveredOrder } from "@/lib/scholarship-cover-rules";
-import { coveredText } from "@/lib/scholarship-give-rules";
 import {
   afterDecline,
   afterDeclineText,
@@ -176,8 +175,7 @@ export async function countCoveredToTell(): Promise<number> {
 
 export type CoveredRow = ScholarshipRow & {
   registrationId: string;
-  /** When, and that the site did it. */
-  covered: string;
+  coveredAt: Date;
   /** "Not told yet" or "Message: 3 Jan by …". */
   told: string;
 };
@@ -200,7 +198,7 @@ export async function listCoveredBySite(page: number, open?: string) {
       ({ id, registrationId, coveredAt, message }): CoveredRow => ({
         ...toRow(id, byId.get(registrationId)!),
         registrationId,
-        covered: coveredText({ at: coveredAt, by: null }),
+        coveredAt,
         told: toldText(message),
       }),
     );

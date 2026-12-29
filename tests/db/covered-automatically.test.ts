@@ -64,7 +64,7 @@ describe("the tab “Covered automatically”", () => {
       studentName: expect.stringMatching(/^Marta[0-9a-f]{8} Kebede$/),
       courseNameEn: "Science and Religion",
       termLabel: term.label,
-      covered: expect.stringMatching(/^Covered .+ by the site$/),
+      coveredAt: (await db.scholarshipGrant.findUniqueOrThrow({ where: { registrationId: three.registrationId } })).createdAt,
       told: "Not told yet",
     });
     expect(rows[3].told).toMatch(/^Message: .+ by Hana Test$/);

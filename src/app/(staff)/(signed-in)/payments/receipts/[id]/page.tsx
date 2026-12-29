@@ -14,6 +14,7 @@ import { bankText, coveredReceiptText, reviewedText } from "@/lib/payment-rules"
 import { getReceipt } from "@/lib/payments";
 import { canAccess } from "@/lib/permissions";
 import { CHECK_COURSE } from "@/lib/receipt-warning-rules";
+import { RECEIPT_WITH_SCHOLARSHIP } from "@/lib/scholarship-cover-rules";
 import { siteAddress } from "@/lib/site-address";
 import { declineReasonOptions, reasonText } from "@/lib/staff-message-texts";
 import { requireStaff } from "@/lib/staff-session";
@@ -122,6 +123,16 @@ export default async function ReceiptPage({
               {receipt.covered && (
                 <Message type="warning" testId="covered-receipt">
                   {coveredReceiptText(receipt.status)}
+                </Message>
+              )}
+              {receipt.needsAdmin && (
+                <Message type="warning" testId="receipt-needs-admin">
+                  <p>{RECEIPT_WITH_SCHOLARSHIP}</p>
+                  {canAccess(staff.role, "scholarshipReview") && (
+                    <StaffLink href={`/students/${student.id}#scholarship`} className={`inline-block ${textLink} max-md:py-1.5`}>
+                      Open the student&apos;s scholarship
+                    </StaffLink>
+                  )}
                 </Message>
               )}
               {scholarship && !receipt.covered && (

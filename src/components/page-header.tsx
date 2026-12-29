@@ -47,7 +47,8 @@ export function TabbedHeader<Tab extends string>({
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
-      <nav aria-label={title} className="-mb-px flex gap-5 overflow-x-auto">
+      {/* On the narrowest phones closer together; a tab that still doesn't fit goes on a second line, never out of sight. */}
+      <nav aria-label={title} className="-mb-px flex flex-wrap gap-x-2.5 min-[400px]:gap-x-5">
         {tabs.map((tab) => {
           const isCurrent = tab.key === current;
           return (
@@ -63,7 +64,7 @@ export function TabbedHeader<Tab extends string>({
               {tab.count !== undefined && (
                 <>
                   {" "}
-                  <span className="tabular ml-0.5 rounded bg-hover px-1.5 text-12 font-medium text-brand">{tab.count}</span>
+                  <span className="tabular rounded bg-hover px-1 text-12 font-medium text-brand min-[400px]:ml-0.5 min-[400px]:px-1.5">{tab.count}</span>
                 </>
               )}
             </StaffLink>

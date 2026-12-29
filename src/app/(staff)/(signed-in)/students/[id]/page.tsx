@@ -19,6 +19,7 @@ import {
 import { paymentLinkMessage } from "@/lib/payment-link";
 import { cancelledMessage } from "@/lib/registration-cancel";
 import { siteAddress } from "@/lib/site-address";
+import { RECEIPT_WITH_SCHOLARSHIP } from "@/lib/scholarship-cover-rules";
 import { coveredMessage, studentScholarship } from "@/lib/scholarship-giving";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
@@ -448,6 +449,11 @@ export default async function StudentPage({
                           ) : null}
                           {row.courseChange ? <ChangeCourse offer={row.courseChange} studentName={student.name} /> : null}
                           {canCancel && row.cancel ? <CancelRegistration offer={row.cancel} studentName={student.name} slot="history" /> : null}
+                          {row.receiptNeedsAdmin ? (
+                            <div className="basis-full">
+                              <FlagLine testId="history-receipt-needs-admin">{RECEIPT_WITH_SCHOLARSHIP}</FlagLine>
+                            </div>
+                          ) : null}
                         </div>
                       ) : null}
                       {row.enrollment ? (
