@@ -13,7 +13,9 @@ import { applicationMessage, getApplication } from "@/lib/scholarships";
 import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
+import { alreadyToldText } from "@/lib/student-message-rules";
 import { ApproveApplication } from "./approve-application";
+import { ApplicationBackToReview, DeclineApplication } from "./decline-application";
 
 const STATUS_TONES = { PENDING: "warning", APPROVED: "success", DECLINED: "danger", ARCHIVED: "neutral" } as const;
 const RESULT_TONES = { PASSED: "success", FAILED: "danger", UNSET: "neutral" } as const;
@@ -118,7 +120,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                     Open receipt
                   </StaffLink>
                 </p>
-                <p>{receipt.note}</p>
+                {receipt.note && <p>{receipt.note}</p>}
               </Message>
             )}
             {scholarship && (
@@ -131,7 +133,32 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               {decided ? (
                 <p data-testid="application-decision">{decided}</p>
               ) : (
-                <ApproveApplication applicationId={application.id} seen={application.seen} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ApproveApplication applicationId={application.id} seen={application.seen} />
+                  {application.declineText && (
+                    <DeclineApplication
+                      applicationId={application.id}
+                      seen={application.seen}
+                      studentName={student.name}
+                      course={`${application.courseNameEn} · ${application.termLabel}`}
+                      whatHappens={application.declineText}
+                    />
+                  )}
+                </div>
+              )}
+              {application.afterDecline && <p data-testid="application-after">{application.afterDecline}</p>}
+              {application.canGoBack && (
+                <ApplicationBackToReview
+                  applicationId={application.id}
+                  seen={application.seen}
+                  decidedAt={application.reviewedAt?.toISOString() ?? null}
+                />
+              )}
+              {/* Also once it waits again: whoever decides next may have to tell them it was a mistake. */}
+              {application.toldDeclined && (application.canGoBack || !decided) && (
+                <Message type="warning" testId="already-told">
+                  {alreadyToldText(application.toldDeclined, "application")}
+                </Message>
               )}
               <MessageSlot slot="application" testId="application-message" />
             </div>

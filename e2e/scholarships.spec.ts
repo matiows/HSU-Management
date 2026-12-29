@@ -18,7 +18,6 @@ import {
   testTermLabel,
 } from "./helpers";
 import {
-  addApplication,
   addDeclinedReceipt,
   addReceipt,
   createRegistration,
@@ -29,6 +28,7 @@ import {
   removePaymentData,
   type TestTerm,
 } from "./payment-helpers";
+import { applyFor, applyWithReceiptFor, approveElsewhere, decisionButton, decisionMessage, signInAs } from "./scholarship-helpers";
 
 /** Slice 8 ticket 01: Admins see applications and claims, read an application and approve it. */
 
@@ -50,41 +50,14 @@ test.afterEach(async () => {
   await removePaymentData(tag);
 });
 
-/** A student who applied, and nothing else unless asked for. */
-async function apply(name = "Applicant", options: Parameters<typeof createRegistration>[2] & { appliedAt?: Date; needReason?: string } = {}) {
-  const { appliedAt, needReason, ...registration } = options;
-  const made = await createRegistration(tag, place, { name, paymentStatus: "AWAITING_SCHOLARSHIP", wantsScholarship: true, ...registration });
-  const application = await addApplication(made.registration, place.course.id, { needReason, createdAt: appliedAt });
-  return { ...made, application, path: `/scholarships/applications/${application.id}` };
-}
-
-/** The same with a receipt that waits. */
-async function applyWithReceipt(name?: string, options: Parameters<typeof apply>[1] = {}) {
-  const made = await apply(name, { ...options, paymentStatus: "PENDING_REVIEW" });
-  return { ...made, receipt: await addReceipt(tag, made.registration) };
-}
-
-async function signInAs(page: Page, role: Parameters<typeof createTestStaff>[0] = "ADMIN") {
-  const staff = await createTestStaff(role);
-  await signInAndWait(page, staff);
-  return staff;
-}
+const apply = (name?: string, options?: Parameters<typeof applyFor>[3]) => applyFor(tag, place, name, options);
+const applyWithReceipt = (name?: string, options?: Parameters<typeof applyFor>[3]) => applyWithReceiptFor(tag, place, name, options);
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const rows = (page: Page) => page.getByTestId("scholarship-row").filter({ hasText: tag });
-const approveButton = (page: Page) => page.getByRole("button", { name: "Approve", exact: true });
-const message = (page: Page) => page.getByTestId("application-message");
+const approveButton = (page: Page) => decisionButton(page, "Approve");
+const message = decisionMessage;
 const stored = (id: string) => db.registration.findUniqueOrThrow({ where: { id }, include: { payments: true, grant: true, student: true } });
-
-/** As an Admin approves it, from another browser. */
-async function approveElsewhere(page: Page, path: string) {
-  const other = await page.context().browser()!.newPage({ baseURL: "http://127.0.0.1:3210" });
-  await signInAs(other);
-  await other.goto(path);
-  await approveButton(other).click();
-  await expect(message(other)).toContainText("Application approved.");
-  await other.close();
-}
 
 test.describe("who may", () => {
   test("an Admin opens Scholarship review from the menu", async ({ page }) => {
