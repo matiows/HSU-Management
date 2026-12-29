@@ -9,7 +9,9 @@ import {
   coveredText,
   GIVE_NOTE_MAX,
   GIVE_SCHOLARSHIP,
+  givenText,
   giveReceiptNote,
+  giveWords,
   linkPopupText,
   nextChangedSince,
   nothingToGiveText,
@@ -196,11 +198,22 @@ describe("the claims box: what the site knows", () => {
 
 describe("the popup", () => {
   it("a receipt comes first: the money goes back outside the site, in the words of an application", () => {
-    expect(giveReceiptNote("PENDING")).toBe("A receipt for this course waits for review. If you give the scholarship, give the money back outside the site.");
-    expect(giveReceiptNote("DECLINED")).toBe("Their receipt for this course was declined. If you give the scholarship and money came in, give it back outside the site.");
-    expect(giveReceiptNote(null)).toBeNull();
+    expect(giveReceiptNote("PENDING", false)).toBe("A receipt for this course waits for review. If you give the scholarship, give the money back outside the site.");
+    expect(giveReceiptNote("DECLINED", false)).toBe("Their receipt for this course was declined. If you give the scholarship and money came in, give it back outside the site.");
+    expect(giveReceiptNote("PENDING", true)).toBe("A receipt for this course waits for review. If you cover the course, give the money back outside the site.");
+    expect(giveReceiptNote(null, false)).toBeNull();
     // The application page keeps its own words.
     expect(receiptNote("PENDING", "PENDING_REVIEW", "PENDING")).toBe("If you approve this application, give the money back outside the site.");
+  });
+
+  it("nobody reads “give” for somebody who has a scholarship already", () => {
+    expect(Object.values(giveWords(false))).toEqual(["Give scholarship", "Give a scholarship", "Give scholarship"]);
+    expect(Object.values(giveWords(true))).toEqual(["Cover with their scholarship", "Cover with their scholarship", "Cover this course"]);
+  });
+
+  it("then says what was done: covered with a message to send, or waiting without one", () => {
+    expect(givenText("Apologetics", true)).toBe("The scholarship covers Apologetics. The message for the student is below.");
+    expect(givenText("Apologetics", false)).toBe("Scholarship given. It will cover Apologetics when they register.");
   });
 
   it("says what happens, for a course they are registered for, with the scholarship they have, and for the next one", () => {

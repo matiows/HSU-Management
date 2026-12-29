@@ -19,10 +19,11 @@ import {
 import { paymentLinkMessage } from "@/lib/payment-link";
 import { cancelledMessage } from "@/lib/registration-cancel";
 import { siteAddress } from "@/lib/site-address";
+import { coveredMessage, studentScholarship } from "@/lib/scholarship-giving";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { NOT_TOLD } from "@/lib/student-message-rules";
-import { CLAIMS_SECTION, SCHOLARSHIP_CLAIM_LABEL, claimNeedsPaymentLink, claimPaymentLines } from "@/lib/student-page-rules";
+import { CLAIMS_SECTION, claimNeedsPaymentLink, claimPaymentLines } from "@/lib/student-page-rules";
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { getStudentPage, listStudentChangeHistory, pastHistoryOptions } from "@/lib/students";
 import { CancelRegistration } from "../../cancel-registration";
@@ -30,6 +31,7 @@ import { ArriveHere } from "../arrive-here";
 import { ChangeCourse } from "../change-course";
 import { ChangeHistoryPanel } from "../change-history";
 import { EnrollmentButton } from "../enrollment-button";
+import { GiveScholarship } from "../give-scholarship";
 import { HistoryRow, ResultChangedNote, ResultChangesProvider, ResultPicker, SaveResultsForm } from "../result-changes";
 import {
   AddHistoryForm,
@@ -95,6 +97,41 @@ function FlagLine({ testId, children }: { testId: string; children: React.ReactN
   );
 }
 
+/** Opens or closes the message to the student about one course. */
+function MessageLink({ href, open, courseName }: { href: string; open: boolean; courseName: string }) {
+  return (
+    <StaffLink
+      href={href}
+      scroll={false}
+      aria-label={`${open ? "Close" : "Open"} the message about ${courseName}`}
+      className={rowLinkClass}
+    >
+      {open ? "Close message" : "Open message"}
+    </StaffLink>
+  );
+}
+
+const rowLinkClass = "px-1 text-12 font-medium text-brand underline underline-offset-2 hover:decoration-2 max-md:py-2";
+
+/** Bold as long as nobody told the student. */
+function Told({ text, testId }: { text: string; testId?: string }) {
+  return (
+    <span className={text === NOT_TOLD ? "font-medium text-foreground" : ""} data-testid={testId}>
+      {text}
+    </span>
+  );
+}
+
+/** What the Admin wrote when they gave a scholarship; only Admins get one. */
+function ScholarshipNote({ note }: { note: string | null }) {
+  if (!note) return null;
+  return (
+    <p className="text-12 text-muted" data-testid="scholarship-note">
+      Note: <span className="whitespace-pre-line text-brand [overflow-wrap:anywhere]">{note}</span>
+    </p>
+  );
+}
+
 export default async function StudentPage({
   params,
   searchParams,
@@ -102,9 +139,10 @@ export default async function StudentPage({
   params: Promise<{ id: string }>;
   /**
    * The registration whose message is open: `message` after its payment link was sent, `enrolled` once
-   * it is marked as enrolled on HSU, `cancelled` once staff cancelled it.
+   * it is marked as enrolled on HSU, `cancelled` once staff cancelled it, `covered` once a scholarship
+   * covers it.
    */
-  searchParams: Promise<{ message?: string; enrolled?: string; cancelled?: string }>;
+  searchParams: Promise<{ message?: string; enrolled?: string; cancelled?: string; covered?: string }>;
 }) {
   const staff = await requireStaff();
   if (!canAccess(staff.role, "studentDirectory")) return <NoAccess />;
@@ -115,15 +153,19 @@ export default async function StudentPage({
   const canOpenReceipts = canAccess(staff.role, "paymentReview");
   const canMark = canMarkEnrolled(staff.role);
   const canCancel = canCancelRegistration(staff.role);
-  const [{ id }, { message: messageFor, enrolled: enrolledFor, cancelled: cancelledFor }] = await Promise.all([params, searchParams]);
-  const [student, changeHistory, courseChanges, cancelMessage] = await Promise.all([
+  const [{ id }, { message: messageFor, enrolled: enrolledFor, cancelled: cancelledFor, covered: coveredFor }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const [student, changeHistory, courseChanges, cancelMessage, scholarship] = await Promise.all([
     getStudentPage(id, { withDelete: canDeleteStudent(staff.role) }),
     listStudentChangeHistory(id, 1),
     courseChangeOffers(staff.id, id),
     cancelledFor ? cancelledMessage(staff.id, cancelledFor, id) : null,
+    studentScholarship(staff.id, id),
   ]);
 
-  if (!student) {
+  if (!student || !scholarship) {
     return (
       // Keeps a message shown before the student was deleted by someone else.
       <ActionMessages>
@@ -143,15 +185,21 @@ export default async function StudentPage({
   const markedFor = history.find((row) => row.id === enrolledFor)?.id;
   const enrolledMessage = markedFor && canMark ? await enrollmentMessage(staff.id, markedFor) : null;
   const openMessage = (row: { id: string }) => (row.id === markedFor ? enrolledMessage : null);
-  /** This page with the message about HSU of one course open, or of none. */
-  const hrefWith = (enrolled?: string) => {
-    const query = new URLSearchParams({
-      ...(linkMessage && linkSentFor && { message: linkSentFor }),
-      ...(cancelMessage && cancelledFor && { cancelled: cancelledFor }),
-      ...(enrolled && { enrolled }),
-    });
+  const coveredCourse = scholarship.covered.find((course) => course.registrationId === coveredFor);
+  const scholarshipMessage = coveredCourse ? await coveredMessage(staff.id, coveredCourse.registrationId) : null;
+  /** This page with another message about HSU or about the scholarship open, or with none; the others stay. */
+  const hrefWith = (change: { enrolled?: string; covered?: string }) => {
+    const open = {
+      message: linkMessage ? linkSentFor : undefined,
+      cancelled: cancelMessage ? cancelledFor : undefined,
+      enrolled: enrolledMessage ? markedFor : undefined,
+      covered: scholarshipMessage ? coveredFor : undefined,
+      ...change,
+    };
+    const query = new URLSearchParams(Object.entries(open).flatMap(([name, value]) => (value ? [[name, value]] : [])));
     return query.size ? `/students/${id}?${query}` : `/students/${id}`;
   };
+  const giveChoices = (scholarship.give?.options ?? []).map((option) => ({ ...option, openHref: hrefWith({ covered: option.id }) }));
   const historyOptions = canEditResults ? await pastHistoryOptions() : null;
   const profileInitial = Object.fromEntries(
     PROFILE_FIELDS.map((field) => [
@@ -252,35 +300,43 @@ export default async function StudentPage({
             title="Scholarship claims"
             description={
               canResolveClaims
-                ? "The student ticked “I already have a scholarship” on the Existing student form. Check our records. No scholarship and no receipt: send the payment link. With a receipt: mark it as checked."
+                ? "The student ticked “I already have a scholarship” on the Existing student form. Check our records. If they have one: give the scholarship. If not, and there is no receipt: send the payment link. With a receipt: mark it as checked."
                 : "The student ticked “I already have a scholarship” on the Existing student form. An Admin checks it."
             }
           >
             <ul className="space-y-3" data-testid="scholarship-claim-list">
               {scholarshipClaims.map((claim) => {
                 const payment = claimPaymentLines(claim.paymentState);
+                const place = `${claim.courseNameEn} · ${claim.termLabel}`;
+                const choices = giveChoices.filter((option) => option.id === claim.registrationId);
+                const giveIt = choices.length > 0 && (
+                  <GiveScholarship
+                    studentId={student.id}
+                    studentName={student.name}
+                    choices={choices}
+                    hasScholarship={scholarship.hasScholarship}
+                    claimId={claim.id}
+                    refusalSlot="flags"
+                  />
+                );
                 return (
                   <li key={claim.id}>
                     <Message type="warning" title={claim.label} testId="scholarship-claim-flag">
-                      <p className="break-words">
-                        {claim.courseNameEn} · {claim.termLabel}
-                      </p>
+                      {claim.detail ? <p className="break-words">{claim.detail}</p> : null}
+                      <p className="break-words">{place}</p>
                       <ul className="space-y-0.5" data-testid="scholarship-claim-payment">
                         <li>{payment.receipt}</li>
                         <li className={payment.onHold ? "font-medium" : undefined}>{payment.hold}</li>
                       </ul>
                       {!canResolveClaims ? null : claimNeedsPaymentLink(claim.paymentState) ? (
-                        <SendPaymentLinkForm
-                          studentId={student.id}
-                          flagId={claim.id}
-                          detail={`${claim.courseNameEn} · ${claim.termLabel}`}
-                        />
+                        <SendPaymentLinkForm studentId={student.id} flagId={claim.id} about={claim.linkPopup} beside={giveIt} />
                       ) : (
                         <ResolveScholarshipClaimForm
                           studentId={student.id}
                           flagId={claim.id}
                           label={claim.label}
-                          detail={`${claim.courseNameEn} · ${claim.termLabel}`}
+                          detail={place}
+                          beside={giveIt}
                         />
                       )}
                     </Message>
@@ -291,11 +347,83 @@ export default async function StudentPage({
           </SettingsSection>
         ) : null}
 
+        <SettingsSection
+          id="scholarship"
+          roomy
+          title="Scholarship"
+          description={`Whether the student has one, and the courses it covered. No student page shows it.${
+            scholarship.give ? " Only Admins and Super Admins can give one and read the notes." : ""
+          }`}
+        >
+          {/* From the claims box too, which is gone by then. */}
+          <MessageSlot slot="scholarship" testId="scholarship-message" className="mb-3" />
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <p className="break-words font-medium text-brand" data-testid="scholarship-standing">
+                {scholarship.text}
+              </p>
+              {scholarship.waiting ? (
+                <p className="break-words" data-testid="scholarship-waiting">
+                  {scholarship.waiting.text}
+                </p>
+              ) : null}
+              <ScholarshipNote note={scholarship.waiting?.note ?? scholarship.note} />
+            </div>
+            {scholarship.covered.length > 0 ? (
+              <ul className="divide-y divide-line rounded-lg border border-line">
+                {scholarship.covered.map((course) => {
+                  const message = course === coveredCourse ? scholarshipMessage : null;
+                  return (
+                    <li key={course.registrationId} className="min-w-0 space-y-1 px-3 py-2.5" data-testid="scholarship-covered">
+                      <p className="break-words text-brand">
+                        {course.courseNameEn} · {course.termLabel}
+                      </p>
+                      <p className="break-words text-12 text-muted">
+                        {course.given} · <Told text={course.told} testId="scholarship-told" />
+                      </p>
+                      <ScholarshipNote note={course.note} />
+                      {!scholarship.give ? null : course.applicationId ? (
+                        <StaffLink href={`/scholarships/applications/${course.applicationId}`} className={`-ml-1 inline-block ${rowLinkClass}`}>
+                          Open application
+                        </StaffLink>
+                      ) : (
+                        <div className="-ml-1">
+                          <MessageLink
+                            href={hrefWith({ covered: message ? undefined : course.registrationId })}
+                            open={message !== null}
+                            courseName={course.courseNameEn}
+                          />
+                        </div>
+                      )}
+                      {message ? (
+                        <BringOnScreen className="pt-1">
+                          <StudentMessageBox key={message.texts.en.body} message={message} />
+                        </BringOnScreen>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {giveChoices.length > 0 ? (
+              <GiveScholarship
+                studentId={student.id}
+                studentName={student.name}
+                choices={giveChoices}
+                hasScholarship={scholarship.hasScholarship}
+                refusalSlot="scholarship"
+              />
+            ) : scholarship.give ? (
+              <p className="text-12 text-muted">{scholarship.give.nothing}</p>
+            ) : null}
+          </div>
+        </SettingsSection>
+
         <ResultChangesProvider studentId={student.id} rows={history}>
           <SettingsSection
             wide
             title="Course history"
-            description="Newest term first. Scholarship details come later."
+            description="Newest term first."
             actions={canEditResults ? <SaveResultsForm /> : undefined}
           >
             {/* A deleted or cancelled row disappears, so its message shows at the top of the history. */}
@@ -362,8 +490,8 @@ export default async function StudentPage({
                                 : `${row.unresolvedConflictCount} result conflicts`}
                             </FlagLine>
                           ) : null}
-                          {row.scholarshipClaimCount > 0 ? (
-                            <FlagLine testId="history-scholarship-claim">{SCHOLARSHIP_CLAIM_LABEL}</FlagLine>
+                          {row.scholarshipClaim ? (
+                            <FlagLine testId="history-scholarship-claim">{row.scholarshipClaim}</FlagLine>
                           ) : null}
                           {canEditResults && row.choice === "STAFF_SELECTED" ? (
                             <DeleteHistoryForm
@@ -385,7 +513,7 @@ export default async function StudentPage({
                           {canOpenReceipts && row.receiptId ? (
                             <StaffLink
                               href={`/payments/receipts/${row.receiptId}`}
-                              className="px-1 text-12 font-medium text-brand underline underline-offset-2 hover:decoration-2 max-md:py-2"
+                              className={rowLinkClass}
                             >
                               Open receipt
                             </StaffLink>
@@ -409,9 +537,7 @@ export default async function StudentPage({
                               {row.enrollment.told ? (
                                 <>
                                   {" · "}
-                                  <span className={row.enrollment.told === NOT_TOLD ? "font-medium text-foreground" : ""}>
-                                    {row.enrollment.told}
-                                  </span>
+                                  <Told text={row.enrollment.told} />
                                 </>
                               ) : null}
                             </span>
@@ -419,22 +545,19 @@ export default async function StudentPage({
                           {canMark && row.result === "UNSET" ? (
                             <>
                               {row.enrollment.marked ? (
-                                <StaffLink
-                                  href={hrefWith(openMessage(row) ? undefined : row.id)}
-                                  scroll={false}
-                                  aria-label={`${openMessage(row) ? "Close" : "Open"} the message about ${row.courseNameEn}`}
-                                  className="px-1 text-12 font-medium text-brand underline underline-offset-2 hover:decoration-2 max-md:py-2"
-                                >
-                                  {openMessage(row) ? "Close message" : "Open message"}
-                                </StaffLink>
+                                <MessageLink
+                                  href={hrefWith({ enrolled: openMessage(row) ? undefined : row.id })}
+                                  open={openMessage(row) !== null}
+                                  courseName={row.courseNameEn}
+                                />
                               ) : null}
                               <EnrollmentButton
                                 registration={{ registrationId: row.id, termCourseId: row.enrollment.termCourseId, name: student.name }}
                                 isMarked={row.enrollment.marked !== null}
                                 courseName={row.courseNameEn}
                                 slot={`enrollment-${row.id}`}
-                                openHref={hrefWith(row.id)}
-                                closedHref={hrefWith()}
+                                openHref={hrefWith({ enrolled: row.id })}
+                                closedHref={hrefWith({ enrolled: undefined })}
                               />
                             </>
                           ) : null}

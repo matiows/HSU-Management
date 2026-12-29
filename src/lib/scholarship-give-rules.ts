@@ -171,6 +171,23 @@ export function claimAnsweredText(answered: { at: Date; by: string } | null): st
 
 // ---------- The popup ----------
 
+/** Somebody who has a scholarship gets no second one: the same one covers the course. */
+export const giveWords = (hasScholarship: boolean) =>
+  hasScholarship
+    ? { button: "Cover with their scholarship", title: "Cover with their scholarship", confirm: "Cover this course" }
+    : { button: "Give scholarship", title: "Give a scholarship", confirm: "Give scholarship" };
+
+/** Once it is given, in the section. `registered`: covered at once, with a message to send. */
+export const givenText = (courseNameEn: string, registered: boolean): string =>
+  registered
+    ? `The scholarship covers ${courseNameEn}. The message for the student is below.`
+    : `Scholarship given. It will cover ${courseNameEn} when they register.`;
+
+/** In the popup, in place of everything else, for a course somebody applied for. */
+export const APPLICATION_WAITS_NOTE = "An application for this course waits for review. Decide it there: nothing is given here.";
+
+export const GIVE_NOTE_HINT = "For example why. Only Admins and Super Admins can read it.";
+
 export const GIVE_NOTE_MAX = 500;
 
 /** Only for Admins: it stays with the scholarship, never in the history, a message or on a student page. */
@@ -182,10 +199,10 @@ export function parseGiveNote(written: string): Result<string> {
 }
 
 /** The first thing the popup says when they sent a receipt for the course; null without one. */
-export function giveReceiptNote(receipt: PaymentReviewStatus | null): string | null {
+export function giveReceiptNote(receipt: PaymentReviewStatus | null, hasScholarship: boolean): string | null {
   if (!receipt) return null;
   const standing = receipt === "DECLINED" ? "Their receipt for this course was declined." : "A receipt for this course waits for review.";
-  return `${standing} ${moneyBackText(receipt, "you give the scholarship")}`;
+  return `${standing} ${moneyBackText(receipt, hasScholarship ? "you cover the course" : "you give the scholarship")}`;
 }
 
 /** What happens then. `amountDue`: null for a course they aren't registered for yet. */

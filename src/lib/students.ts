@@ -277,8 +277,8 @@ export type StudentHistoryRow = {
   choice: RegistrationChoice;
   choiceLabel: string;
   unresolvedConflictCount: number;
-  /** Unresolved "I already have a scholarship" flags on this registration. */
-  scholarshipClaimCount: number;
+  /** Unresolved "I already have a scholarship" on this registration: what the site knows about it. */
+  scholarshipClaim: string | null;
   /** Existing-form feedback about this course, from later registrations. */
   feedback: HistoryFeedback[];
   /** null for past courses added by staff or imported. */
@@ -689,6 +689,7 @@ export async function getStudentPage(id: string, { withDelete = false } = {}): P
     })),
   );
 
+  const standing = scholarshipStanding(student.grants);
   const history = registrations.map((reg) => ({
     id: reg.id,
     termCourseId: reg.termCourseId,
@@ -700,14 +701,13 @@ export async function getStudentPage(id: string, { withDelete = false } = {}): P
     choice: reg.choice,
     choiceLabel: formatRegistrationChoice(reg.choice),
     unresolvedConflictCount: reg.flags.filter((flag) => flag.type === "RESULT_CONFLICT").length,
-    scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
+    scholarshipClaim: reg.flags.some((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH") ? claimKnown(standing, reg).label : null,
     feedback: feedback.get(reg.id) ?? [],
     paymentState: historyPaymentState(reg),
     receiptId: reg.payments[0]?.id ?? null,
     enrollment: courseEnrollment(reg),
     cancel: cancelOffer(reg, deletable),
   }));
-  const standing = scholarshipStanding(student.grants);
   const scholarshipClaims: StudentScholarshipClaim[] = registrations.flatMap((reg) =>
     reg.flags
       .filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH")

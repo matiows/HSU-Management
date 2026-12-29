@@ -100,7 +100,8 @@ test.describe("student page: Existing-form feedback and scholarship claim", () =
     const button = form.getByRole("button", { name: "Mark as checked" });
     await expect(button).toBeVisible();
     await expectBeside(form.getByTestId("mark-checked-hint"), button);
-    await expect(form.getByTestId("mark-checked-hint")).toHaveText(HINT);
+    // Beside it is "Give scholarship" (scholarship-give.spec.ts), so the hint says which button it is about.
+    await expect(form.getByTestId("mark-checked-hint")).toHaveText(`Mark as checked: ${HINT}`);
 
     // The note opens only from "Add a note".
     await expect(form.getByLabel("Note (optional)")).toHaveCount(0);

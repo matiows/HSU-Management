@@ -93,7 +93,7 @@ function giveOptions(file: OnFile, hasScholarship: boolean): GiveOption[] {
         amountDue: registration.amountDue,
         seen: seenNow(registration, hasScholarship),
       },
-      receiptNote: giveReceiptNote(registration.payments[0]?.status ?? null),
+      receiptNote: giveReceiptNote(registration.payments[0]?.status ?? null, hasScholarship),
       applicationId: waitingApplication(file, registration.courseId),
     })),
     ...(next

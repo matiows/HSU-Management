@@ -158,6 +158,15 @@ export type ApplicationSeen = {
   hasScholarship: boolean;
 };
 
+/** What the page said, as the browser sends it back: it is only compared. */
+export const seenFromBrowser = (seen: ApplicationSeen): ApplicationSeen => ({
+  termCourseId: String(seen.termCourseId),
+  paymentStatus: String(seen.paymentStatus) as PaymentStatus,
+  amountDue: Number(seen.amountDue),
+  receiptId: seen.receiptId === null ? null : String(seen.receiptId),
+  hasScholarship: seen.hasScholarship === true,
+});
+
 /** Why the page isn't true any more, or null: then nothing is decided and the Admin looks again. */
 export function applicationChangedSince(
   seen: ApplicationSeen,
