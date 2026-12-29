@@ -14,8 +14,9 @@ import { messageRegistrationSelect, readyMessage, receiptMessage, toldMessageSel
 export const NOT_PAID_PAGE_SIZE = 50;
 
 /**
- * The receipt was declined, the payment link was sent, or the scholarship application was declined. Decided by the registration alone, so a new
- * receipt, an approval or a scholarship takes them off. A finished course stays until it is paid.
+ * The receipt was declined, the payment link was sent, or the scholarship application was declined.
+ * Decided by the registration alone, so a new receipt, an approval or a scholarship takes them off. A
+ * finished course stays until it is paid.
  */
 const NOT_PAID = {
   choice: { notIn: [...PAST_COURSE] },
