@@ -16,6 +16,7 @@ import {
 import { choseWithNothingOnFile, sameFileBefore } from "@/lib/receipt-warnings";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
+import { receiptNeedsAdmin } from "@/lib/scholarship-cover-rules";
 import { createDownloadLink } from "@/lib/storage";
 import { formatStudentName } from "@/lib/student-directory-rules";
 import { receiptToldText, toldOfDecline } from "@/lib/student-message-rules";
@@ -195,7 +196,15 @@ export async function getReceipt(receiptId: string) {
             termCourseId: true,
             paymentStatus: true,
             student: {
-              select: { ...studentNameParts, id: true, phone: true, email: true, source: true, _count: { select: { registrations: true } } },
+              select: {
+                ...studentNameParts,
+                id: true,
+                phone: true,
+                email: true,
+                source: true,
+                grants: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
+                _count: { select: { registrations: true } },
+              },
             },
             payments: { select: { id: true, createdAt: true, ...reviewSelect, ...reasonSelect }, orderBy: NEWEST_FIRST },
             scholarshipApplications: { where: { status: "PENDING" }, select: { id: true }, take: 1 },
@@ -241,6 +250,8 @@ export async function getReceipt(receiptId: string) {
       applied: registration.scholarshipApplications.length > 0,
       claims: registration.flags.length > 0,
     },
+    /** The student has a scholarship that doesn't cover this course: the reviewer asks an Admin first (`RECEIPT_WITH_SCHOLARSHIP`). */
+    needsAdmin: receipt.status === "PENDING" && receiptNeedsAdmin(paymentStatus, registration.student.grants.length > 0),
     /** Earlier receipts that are exactly the same file, newest first, as they stand now: of any student, and of this one. */
     usedBefore: usedBefore.map((earlier) => {
       const { id, studentName, termLabel } = toRow(earlier);

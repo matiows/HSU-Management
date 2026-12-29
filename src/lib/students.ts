@@ -21,6 +21,7 @@ import { COVERED_BY_NOW, historyPaymentState, paymentState, type PaymentState } 
 import { cancelOffer, cancelSelect, deletableWith, type CancelOffer } from "@/lib/registration-cancel";
 import { lockRegistration, lockStudentRegistrations } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
+import { receiptNeedsAdmin } from "@/lib/scholarship-cover-rules";
 import { claimKnown, linkPopupText, scholarshipStanding } from "@/lib/scholarship-give-rules";
 import { grantSelect } from "@/lib/scholarships";
 import {
@@ -285,6 +286,8 @@ export type StudentHistoryRow = {
   paymentState: PaymentState | null;
   /** The newest receipt, for the link to it; only roles that review payments can open it. */
   receiptId: string | null;
+  /** That receipt waits, and the student has a scholarship: an Admin decides first (`RECEIPT_WITH_SCHOLARSHIP`). */
+  receiptNeedsAdmin: boolean;
   /** "Enrolled on HSU"; null where there is none to show (`courseEnrollment`). */
   enrollment: CourseEnrollment | null;
   /** "Cancel registration"; null where there is none (`cancelOffer`). */
@@ -705,6 +708,7 @@ export async function getStudentPage(id: string, { withDelete = false } = {}): P
     feedback: feedback.get(reg.id) ?? [],
     paymentState: historyPaymentState(reg),
     receiptId: reg.payments[0]?.id ?? null,
+    receiptNeedsAdmin: receiptNeedsAdmin(reg.paymentStatus, standing.running !== null),
     enrollment: courseEnrollment(reg),
     cancel: cancelOffer(reg, deletable),
   }));

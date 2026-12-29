@@ -8,6 +8,8 @@ import { ensurePaymentToken } from "@/lib/payment-link";
 import { NEWEST_FIRST, REGISTRATION_CANCELLED } from "@/lib/payments";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
+import { coveredOrder } from "@/lib/scholarship-cover-rules";
+import { coveredText } from "@/lib/scholarship-give-rules";
 import {
   afterDecline,
   afterDeclineText,
@@ -30,7 +32,7 @@ import {
 } from "@/lib/scholarship-review-rules";
 import { statusPlan } from "@/lib/status-plan";
 import { formatCourseResult, formatStudentName } from "@/lib/student-directory-rules";
-import { toldOfDeclinedApplication, type ReadyMessage, type Told } from "@/lib/student-message-rules";
+import { lastTold, toldOfDeclinedApplication, toldText, type ReadyMessage, type Told } from "@/lib/student-message-rules";
 import { messageRegistrationSelect, readyMessage, toldMessageSelect } from "@/lib/student-messages";
 import { newestTermFirst } from "@/lib/term-rules";
 
@@ -145,6 +147,63 @@ export async function listReviewed(page: number) {
       const { paymentStatus, messages, ...row } = registration!;
       return { ...toRow(id, row), ...decision, told: applicationToldText({ ...decision, paymentStatus }, messages) };
     });
+    return { rows, ...numbers };
+  });
+}
+
+/** Covered now, and by the site itself: nobody gave it for this course, so nobody has told the student either. */
+const COVERED_BY_SITE = {
+  grantedById: null,
+  registration: { paymentStatus: "COVERED_BY_SCHOLARSHIP" },
+} satisfies Prisma.ScholarshipGrantWhereInput;
+
+/** All of them, with the last message since it was covered: whether they were told decides about the order. */
+async function coveredBySite(tx: Prisma.TransactionClient) {
+  const grants = await tx.scholarshipGrant.findMany({
+    where: COVERED_BY_SITE,
+    select: { id: true, createdAt: true, registrationId: true, registration: { select: { messages: { select: toldMessageSelect } } } },
+  });
+  return grants.map(({ id, createdAt, registrationId, registration }) => {
+    const message = lastTold(registration!.messages, "scholarshipCovers", createdAt);
+    return { id, registrationId: registrationId!, coveredAt: createdAt, message, told: message !== null };
+  });
+}
+
+/** Whom an Admin still has to tell that a scholarship covers their course. */
+export async function countCoveredToTell(): Promise<number> {
+  return readAtOnce(async (tx) => (await coveredBySite(tx)).filter(({ told }) => !told).length);
+}
+
+export type CoveredRow = ScholarshipRow & {
+  registrationId: string;
+  /** When, and that the site did it. */
+  covered: string;
+  /** "Not told yet" or "Message: 3 Jan by …". */
+  told: string;
+};
+
+/**
+ * Every course that the site covers by itself, who wasn't told yet first, then the newest first, 50 per
+ * page. `open`: the registration whose message is being sent, which keeps its place (`coveredOrder`).
+ */
+export async function listCoveredBySite(page: number, open?: string) {
+  return readAtOnce(async (tx) => {
+    const everything = coveredOrder(await coveredBySite(tx), open);
+    const numbers = pageOf(everything.length, page);
+    const shown = everything.slice((numbers.page - 1) * numbers.pageSize, numbers.page * numbers.pageSize);
+    const registrations = await tx.registration.findMany({
+      where: { id: { in: shown.map(({ registrationId }) => registrationId) } },
+      select: { id: true, ...rowSelect },
+    });
+    const byId = new Map(registrations.map((registration) => [registration.id, registration]));
+    const rows = shown.map(
+      ({ id, registrationId, coveredAt, message }): CoveredRow => ({
+        ...toRow(id, byId.get(registrationId)!),
+        registrationId,
+        covered: coveredText({ at: coveredAt, by: null }),
+        told: toldText(message),
+      }),
+    );
     return { rows, ...numbers };
   });
 }
