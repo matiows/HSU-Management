@@ -172,20 +172,21 @@ export const claimOf = async (registrationId: string) =>
 
 /**
  * A student whose scholarship covered a course in a term that is over, by default Bible Study, which they
- * passed. `status`: set since, without a line in the history, as from before this site.
+ * passed. `status`: set since, without a line in the history, as from before this site. `has`: false for
+ * somebody who is just the same, but never had a scholarship.
  */
 export async function onScholarship(
   course: { id: string },
-  { result = "PASSED", status = "ACTIVE" }: { result?: CourseResult; status?: StudentStatus } = {},
+  { result = "PASSED", status = "ACTIVE", has = true }: { result?: CourseResult; status?: StudentStatus; has?: boolean } = {},
 ) {
   const student = await createStudent({ firstName: `Marta${randomUUID().slice(0, 8)}` });
   const over = await createTermWith([course.id], { startsOn: "2026-01-05" });
   const { id: registrationId } = await registerIn(student.id, over, course.id);
-  await given({ studentId: student.id, registrationId });
+  if (has) await given({ studentId: student.id, registrationId });
   await db.registration.update({ where: { id: registrationId }, data: { result } });
   await db.student.update({ where: { id: student.id }, data: { status } });
   const [grant] = await grantsOf(student.id);
-  return { studentId: student.id, name: student.firstName, grantId: grant.id, registrationId };
+  return { studentId: student.id, name: student.firstName, grantId: grant?.id ?? null, registrationId };
 }
 
 /** Ticks "I already have a scholarship" and sends no receipt, unless asked for. */
