@@ -1,7 +1,7 @@
 import type { ScholarshipStatus } from "@prisma/client";
 import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { fail, ok, type Result } from "@/lib/result";
-import { digitsOnly } from "@/lib/student-directory-rules";
+import { digitsOnly, PHONE_MATCH_DIGITS, phoneKey } from "@/lib/student-directory-rules";
 import { nextOpening, type NextOpening } from "@/lib/term-rules";
 
 /** Same basic shape as staff profile email checks. */
@@ -81,7 +81,7 @@ export function normalizePhoneDigits(value: string): string {
 
 /** At least 9 digits after stripping spaces, dashes, and a leading `+`. */
 export function isValidNewStudentPhone(value: string): boolean {
-  return normalizePhoneDigits(value).length >= 9;
+  return normalizePhoneDigits(value).length >= PHONE_MATCH_DIGITS;
 }
 
 export function isValidEmailShape(value: string): boolean {
@@ -95,17 +95,18 @@ export function emailForStore(value: string): string {
 }
 
 /**
- * True when another student's primary phone digits or primary email (lowercased)
- * equals the candidate. Secondary contacts are ignored.
+ * True when another student has the candidate's primary phone (`phoneKey`, so also when one is written
+ * with 0 and the other with the country code) or primary email (lowercased). Secondary contacts are
+ * ignored.
  */
 export function isDuplicatePrimaryContact(
   candidate: PrimaryContactCandidate,
   others: OtherPrimaryContacts[],
 ): boolean {
-  const phoneDigits = normalizePhoneDigits(candidate.phone);
+  const phone = phoneKey(candidate.phone);
   const emailKey = emailForStore(candidate.email);
   return others.some((other) => {
-    if (phoneDigits && other.phone && normalizePhoneDigits(other.phone) === phoneDigits) return true;
+    if (phone && phoneKey(other.phone) === phone) return true;
     if (emailKey && other.email && emailForStore(other.email) === emailKey) return true;
     return false;
   });

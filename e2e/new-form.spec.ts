@@ -143,14 +143,17 @@ test.describe("new student form", () => {
     const tag = testTag();
     await openEligibleTerm(tag);
     await setSupportContacts(tag);
-    const phone = `0922${randomUUID().replace(/\D/g, "").slice(0, 6).padEnd(6, "0")}`;
+    const number = `922${randomUUID().replace(/\D/g, "").slice(0, 6).padEnd(6, "0")}`;
+    // On file with the country code, typed with 0.
+    const onFile = `+251${number}`;
+    const phone = `0${number}`;
     const email = `dup-${tag.toLowerCase()}@example.com`;
 
     await db.student.create({
       data: {
         firstName: "Existing",
         lastName: "Student",
-        phone,
+        phone: onFile,
         email: `other-${tag.toLowerCase()}@example.com`,
         source: "CSV_IMPORT",
         status: "ACTIVE",
@@ -177,7 +180,7 @@ test.describe("new student form", () => {
       await expect(page.getByTestId("course-confirm")).toHaveCount(0);
       await expectNoSidewaysScroll(page);
     } finally {
-      await db.student.deleteMany({ where: { OR: [{ phone }, { email }] } });
+      await db.student.deleteMany({ where: { OR: [{ phone: onFile }, { phone }, { email }] } });
       await removeTestData(tag);
     }
   });

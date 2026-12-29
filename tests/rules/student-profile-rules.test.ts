@@ -94,6 +94,14 @@ describe("findDuplicateContacts", () => {
     ]);
   });
 
+  it("matches a phone written with 0 and one written with the country code, both ways", () => {
+    const hits = findDuplicateContacts({ phone: "0911234567", secondaryPhone: "+251 922 334 455" }, others);
+    expect(hits.map((hit) => [hit.field, hit.studentId])).toEqual([
+      ["phone", "s1"],
+      ["secondaryPhone", "s2"],
+    ]);
+  });
+
   it("matches emails ignoring case, on primary or secondary email", () => {
     const hits = findDuplicateContacts({ email: "abel@example.COM", secondaryEmail: "SARA@example.com" }, others);
     expect(hits.map((hit) => [hit.field, hit.studentId])).toEqual([

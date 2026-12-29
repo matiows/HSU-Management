@@ -112,14 +112,14 @@ describe("updateStudentProfile", () => {
     const warned = await updateStudentProfile(
       superAdmin.id,
       s.id,
-      profileInput({ phone: "0911234567".replace(/^0/, "251"), email: "ABEL@example.com" }),
+      profileInput({ phone: "0911234567", email: "ABEL@example.com" }),
     );
     expect(warned.ok).toBe(true);
     if (!warned.ok) return;
     expect(warned.value.saved).toBe(false);
     if (warned.value.saved) return;
     expect(warned.value.duplicates).toEqual([
-      { field: "phone", value: "251911234567", studentId: other.id, studentName: "Abel Tesfaye" },
+      { field: "phone", value: "0911234567", studentId: other.id, studentName: "Abel Tesfaye" },
       { field: "email", value: "ABEL@example.com", studentId: other.id, studentName: "Abel Tesfaye" },
     ]);
     expect((await db.student.findUniqueOrThrow({ where: { id: s.id } })).phone).toBeNull();

@@ -1,5 +1,5 @@
 import { fail, ok, type Result } from "@/lib/result";
-import { digitsOnly } from "@/lib/student-directory-rules";
+import { phoneKey } from "@/lib/student-directory-rules";
 
 /** Profile fields a Super Admin can edit (source, application id, status and Telegram are not here). */
 export const PROFILE_FIELDS = [
@@ -155,7 +155,7 @@ export type DuplicateContact = {
 const CONTACT_FIELDS = ["phone", "secondaryPhone", "email", "secondaryEmail"] as const;
 
 /**
- * Other students who already have one of these phones (digits only, on either phone field)
+ * Other students who already have one of these phones (`phoneKey`, on either phone field)
  * or emails (ignoring case, on either email field).
  */
 export function findDuplicateContacts(candidate: ContactCandidate, others: OtherStudentContacts[]): DuplicateContact[] {
@@ -164,13 +164,13 @@ export function findDuplicateContacts(candidate: ContactCandidate, others: Other
     const value = candidate[field]?.trim();
     if (!value) continue;
     const isPhone = field === "phone" || field === "secondaryPhone";
-    const key = isPhone ? digitsOnly(value) : value.toLowerCase();
+    const key = isPhone ? phoneKey(value) : value.toLowerCase();
     if (!key) continue;
     for (const other of others) {
       const theirs = isPhone ? [other.phone, other.secondaryPhone] : [other.email, other.secondaryEmail];
       const matches = theirs.some((v) => {
         if (!v) return false;
-        return (isPhone ? digitsOnly(v) : v.trim().toLowerCase()) === key;
+        return (isPhone ? phoneKey(v) : v.trim().toLowerCase()) === key;
       });
       if (matches) hits.push({ field, value, studentId: other.id, studentName: other.name });
     }

@@ -211,7 +211,10 @@ describe("isDuplicatePrimaryContact", () => {
     },
   ];
 
-  it("matches primary phone by digits only", () => {
+  it("matches primary phone however it is written, with 0 or with the country code", () => {
+    for (const phone of ["0911234567", "0911 23 45 67", "911234567"]) {
+      expect(isDuplicatePrimaryContact({ phone, email: "fresh@example.com" }, others)).toBe(true);
+    }
     expect(isDuplicatePrimaryContact({ phone: "251911234567", email: "fresh@example.com" }, others)).toBe(true);
     expect(isDuplicatePrimaryContact({ phone: "+251-911-234-567", email: "fresh@example.com" }, others)).toBe(true);
   });
