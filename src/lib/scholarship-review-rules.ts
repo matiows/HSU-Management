@@ -16,10 +16,14 @@ export const DECLINE_APPLICATION = "registration.declineApplication";
 export const APPLICATION_BACK = "registration.applicationBackToReview";
 
 /** Why a course is covered. Stored in the history: never rename one. */
-export type CoverWhy = "application";
+export type CoverWhy = "application" | "direct" | "claim";
 
 /** The first line of the entry in the change history. */
-export const COVER_WHY_LABELS: Record<CoverWhy, string> = { application: "Scholarship application approved" };
+export const COVER_WHY_LABELS: Record<CoverWhy, string> = {
+  application: "Scholarship application approved",
+  direct: "Given by an Admin, without an application",
+  claim: "Given for “I already have a scholarship”",
+};
 
 export const APPLICATION_STATUS_LABELS: Record<ScholarshipStatus, string> = {
   PENDING: "To review",
@@ -57,9 +61,14 @@ export function alreadyDecidedText(decision: Decision): string {
 export function receiptNote(receipt: PaymentReviewStatus, paymentStatus: PaymentStatus, application: ScholarshipStatus): string | null {
   if (paymentStatus === "COVERED_BY_SCHOLARSHIP") return coveredReceiptText(receipt);
   if (application === "DECLINED") return null;
+  return moneyBackText(receipt, "you approve this application");
+}
+
+/** What covering a course means for the money of a receipt. `doing`: e.g. "you approve this application". */
+export function moneyBackText(receipt: PaymentReviewStatus, doing: string): string {
   return receipt === "DECLINED"
-    ? "If you approve this application and money came in, give it back outside the site."
-    : "If you approve this application, give the money back outside the site.";
+    ? `If ${doing} and money came in, give it back outside the site.`
+    : `If ${doing}, give the money back outside the site.`;
 }
 
 // ---------- Declining ----------

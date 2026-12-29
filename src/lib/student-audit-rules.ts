@@ -1,6 +1,7 @@
 import type { PaymentStatus } from "@prisma/client";
 import { formatAddis } from "@/lib/catalog-rules";
 import { birr, PAYMENT_STATE_LABELS, paymentState } from "@/lib/payment-rules";
+import { GIVE_SCHOLARSHIP, waitingText } from "@/lib/scholarship-give-rules";
 import { APPLICATION_BACK, COVER, COVER_WHY_LABELS, DECLINE_APPLICATION } from "@/lib/scholarship-review-rules";
 import { reasonText } from "@/lib/staff-message-texts";
 
@@ -25,6 +26,7 @@ const ACTION_LABELS: Record<string, string> = {
   "registration.backToReview": "Put a receipt back to review",
   "registration.undoApproval": "Undid the approval of a receipt",
   [COVER]: "Covered a course with a scholarship",
+  [GIVE_SCHOLARSHIP]: "Gave a scholarship",
   [DECLINE_APPLICATION]: "Declined a scholarship application",
   [APPLICATION_BACK]: "Put a scholarship application back to review",
   "registration.studentMessage": "Copied or opened a message to the student",
@@ -54,8 +56,8 @@ const ONLY_THE_COURSE = ["registration.markEnrolled", "registration.markNotEnrol
 /**
  * What else the change history says: the reason for a decline, which leaves the receipt on "Back to
  * review", or for undoing an approval, the course an HSU mark or an application was about, why which course was covered
- * by a scholarship, from what to what a registration was changed, and everything about one that staff
- * cancelled: nothing else is left of it.
+ * by a scholarship, or for which course one waits, from what to what a registration was changed, and everything
+ * about one that staff cancelled: nothing else is left of it.
  */
 export function studentAuditDetail(action: string, after: unknown, before?: unknown): string | null {
   const stored = fields(after);
@@ -69,6 +71,7 @@ export function studentAuditDetail(action: string, after: unknown, before?: unkn
     const why = Object.hasOwn(COVER_WHY_LABELS, String(stored.why)) ? COVER_WHY_LABELS[stored.why as keyof typeof COVER_WHY_LABELS] : null;
     return [why, courseText(stored)].filter(Boolean).join("\n") || null;
   }
+  if (action === GIVE_SCHOLARSHIP) return text(stored.course) && waitingText(String(stored.course), false);
   if (action === "registration.changeCourse") return courseChangeText(fields(before), stored);
   if (action === "registration.staffCancel") {
     const gone = fields(before);

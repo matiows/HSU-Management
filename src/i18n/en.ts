@@ -234,6 +234,7 @@ export const enStaffMessages: StaffMessages = {
       "Hello {name}, your registration for {course} ({term}) has been cancelled. If you have any questions, contact us.",
     scholarshipApproved:
       "Hello {name}, your scholarship application for {course} ({term}) was approved. You don't have to pay anything for this course. Congratulations.",
+    scholarshipCovers: "Hello {name}, your scholarship covers {course} ({term}). You don't have to pay anything for this course.",
     scholarshipDeclined:
       "Hello {name}, your scholarship application for {course} ({term}) wasn't approved this time. To keep your registration, pay {amount} birr and upload the receipt screenshot with this link: {link}",
     scholarshipDeclinedWithReceipt:

@@ -52,6 +52,7 @@ const ABOUT_THE_COURSE: readonly StudentMessageKind[] = [
   "enrolledOnHsu",
   "registrationCancelled",
   "scholarshipApproved",
+  "scholarshipCovers",
   "scholarshipDeclined",
   "scholarshipDeclinedWithReceipt",
 ];
