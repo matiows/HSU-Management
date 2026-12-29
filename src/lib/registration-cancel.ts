@@ -13,7 +13,7 @@ import { db, readAtOnce } from "@/lib/db";
 import { fullStudentName } from "@/lib/existing-student-rules";
 import { isPastCourse } from "@/lib/payment-rules";
 import { canDeleteStudent } from "@/lib/permissions";
-import { deleteRegistrationRows, lockRegistration, receiptRows, removeStoredObjects } from "@/lib/registration-submit";
+import { deleteRegistrationRows, lockRegistration, lockStudentWhole, receiptRows, removeStoredObjects } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import { messageTexts } from "@/lib/staff-message-texts";
 import type { ReadyMessage, StudentMessageKind } from "@/lib/student-message-rules";
@@ -180,7 +180,7 @@ export async function cancelRegistration(
     if (deleteStudent) {
       // After the registration, as `approveReceipt`. A new registration of this student either came
       // first and is counted below, or waits for this lock and then finds no student.
-      await tx.$queryRaw`SELECT "id" FROM "Student" WHERE "id" = ${studentId} FOR UPDATE`;
+      await lockStudentWhole(tx, studentId);
       if (!(await deletableWith(tx, [registration])).has(registrationId)) return fail(KEEP_STUDENT);
       student = await tx.student.findUniqueOrThrow({ where: { id: studentId } });
     }

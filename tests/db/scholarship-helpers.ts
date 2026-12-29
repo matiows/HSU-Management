@@ -1,12 +1,14 @@
+import type { Prisma } from "@prisma/client";
 import type { CancelSeen } from "@/lib/cancel-rules";
 import { cancelRegistration } from "@/lib/registration-cancel";
+import { giveScholarship, studentScholarship, type GiveInput } from "@/lib/scholarship-giving";
 import type { ApplicationSeen } from "@/lib/scholarship-review-rules";
-import { lockRegistration } from "@/lib/registration-submit";
+import { lockRegistration, lockStudentWhole } from "@/lib/registration-submit";
 import { approveApplication, declineApplication, getApplication, putApplicationBack } from "@/lib/scholarships";
 import { createStaff, db } from "./helpers";
 import { existingForm, forms, load, nextNow, type FORMS, type Made, type Place, type Ticks } from "./registered-helpers";
 
-/** Slice 8 tickets 01 and 02: applications, made through the real forms, and what an Admin does with them. */
+/** Slice 8 tickets 01 to 03: applications, made through the real forms, and what an Admin does with them. */
 
 export type Applied = Made & { applicationId: string };
 
@@ -79,11 +81,22 @@ export async function backAgain<T extends Applied>(made: T, actorId?: string): P
 }
 
 /** Both wait for the registration while somebody else holds it, `first` in front: so `first` counts. */
-export async function queued<A, B>(registrationId: string, first: () => Promise<A>, second: () => Promise<B>): Promise<[A, B]> {
+export const queued = <A, B>(registrationId: string, first: () => Promise<A>, second: () => Promise<B>) =>
+  queuedBehind((tx) => lockRegistration(tx, registrationId), first, second);
+
+/** The same for the student, for whatever isn't about one registration that both have. */
+export const queuedAtStudent = <A, B>(studentId: string, first: () => Promise<A>, second: () => Promise<B>) =>
+  queuedBehind((tx) => lockStudentWhole(tx, studentId), first, second);
+
+async function queuedBehind<A, B>(
+  hold: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  first: () => Promise<A>,
+  second: () => Promise<B>,
+): Promise<[A, B]> {
   let both: Promise<[A, B]> | undefined;
   const pause = () => new Promise((resolve) => setTimeout(resolve, 400));
   await db.$transaction(async (tx) => {
-    await lockRegistration(tx, registrationId);
+    await hold(tx);
     const one = first();
     await pause();
     const two = second();
@@ -114,3 +127,40 @@ export async function cancelSeen(registrationId: string): Promise<CancelSeen> {
 export async function staffCancel(actorId: string, registrationId: string, seen?: CancelSeen, deleteStudent = false) {
   return cancelRegistration(actorId, registrationId, { reason: "Moved away.", deleteStudent, seen: seen ?? (await cancelSeen(registrationId)) });
 }
+
+// ---------- Given directly (ticket 03) ----------
+
+export const NOTE = "Had one before this site.";
+
+/** What the section and the claims box offer an Admin, read now. */
+export async function offeredTo(actorId: string, studentId: string) {
+  const section = await studentScholarship(actorId, studentId);
+  if (!section?.give) throw new Error("nothing is offered to this person");
+  return section.give;
+}
+
+/** `registrationId`: covered at once. `courseId`: waits until they register. `claimId`: from the claims box. */
+export type For = { registrationId: string; claimId?: string } | { courseId: string };
+
+/** As the popup sends it, with what it says now: also for a course it doesn't offer (any more). */
+export async function giveInput(actorId: string, studentId: string, course: For, note = NOTE): Promise<GiveInput> {
+  if ("courseId" in course) return { studentId, note, course };
+  const { registrationId, claimId = null } = course;
+  const option = (await offeredTo(actorId, studentId)).options.find(({ id }) => id === registrationId);
+  if (!option?.registered) throw new Error("this registration isn't offered");
+  return { studentId, note, course: { registrationId, claimId, seen: option.registered.seen } };
+}
+
+export async function give(actorId: string, studentId: string, course: For, note?: string) {
+  return giveScholarship(actorId, await giveInput(actorId, studentId, course, note));
+}
+
+/** Given by an Admin; throws when refused. */
+export async function given<T extends { studentId: string; registrationId: string }>(made: T, course: For = made, note?: string): Promise<T> {
+  const result = await give((await createStaff("ADMIN")).id, made.studentId, course, note);
+  if (!result.ok) throw new Error(result.error);
+  return made;
+}
+
+export const claimOf = async (registrationId: string) =>
+  db.staffFlag.findFirstOrThrow({ where: { registrationId, type: "SPONSORSHIP_CLAIM_MISMATCH" }, orderBy: { createdAt: "desc" } });

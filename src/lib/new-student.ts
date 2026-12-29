@@ -23,6 +23,7 @@ import {
   createScholarshipRows,
   deleteRegistrationRows,
   lockForStudent,
+  lockStudentWhole,
   newEditToken,
   openPaymentPath,
   receiptRows,
@@ -643,13 +644,10 @@ export async function cancelNewFormByToken(
   if (!isEditTokenActive(registration, now)) return expired;
 
   const studentId = registration.studentId;
-  const otherRegs = await db.registration.count({
-    where: { studentId, id: { not: registration.id } },
-  });
-  const deleteStudent = otherRegs === 0 && registration.student.source === "NEW_FORM";
   const scholarshipIds = registration.scholarshipApplications.map((app) => app.id);
 
   let storagePaths: string[] = [];
+  let deleteStudent = false;
   const state = await db.$transaction(async (tx) => {
     const locked = await lockForStudent(tx, registration, now, seenTermCourseId);
     if (locked !== "editable") return locked;
@@ -683,6 +681,12 @@ export async function cancelNewFormByToken(
       },
     );
 
+    // A student who is only here because of this form goes too, but never together with a scholarship an
+    // Admin gave them: then the student stays. Under their lock, as it may be given at this moment.
+    if (registration.student.source === "NEW_FORM" && (await lockStudentWhole(tx, studentId))) {
+      deleteStudent =
+        (await tx.registration.count({ where: { studentId } })) === 0 && (await tx.scholarshipGrant.count({ where: { studentId } })) === 0;
+    }
     if (deleteStudent) {
       await auditedLabeledChangeIn(
         tx,

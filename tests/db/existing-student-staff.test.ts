@@ -97,6 +97,8 @@ describe("student page: \"I already have a scholarship\" flag", () => {
         id: flag.id,
         registrationId,
         label: "Says they have a scholarship, but none is on file",
+        detail: null,
+        linkPopup: ["No scholarship was found for Science and Religion · 2026-2027: Fall 3 (staff-06)."],
         termLabel: "2026-2027: Fall 3 (staff-06)",
         courseNameEn: "Science and Religion",
         paymentState: "WAITING_FOR_SCHOLARSHIP",

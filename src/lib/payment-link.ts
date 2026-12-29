@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { scholarshipClaimActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
-import { isPastCourse } from "@/lib/payment-rules";
+import { COVERED_BY_NOW, isPastCourse } from "@/lib/payment-rules";
 import { lockRegistration, newEditToken } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import { lastTold, type ReadyMessage } from "@/lib/student-message-rules";
@@ -59,6 +59,7 @@ export async function sendPaymentLink(
     const locked = await lockRegistration(tx, registrationId);
     if (!locked) return fail(CLAIM_NOT_FOUND);
     const { paymentStatus } = locked;
+    if (paymentStatus === "COVERED_BY_SCHOLARSHIP") return fail(COVERED_BY_NOW);
     if (paymentStatus !== "AWAITING_SCHOLARSHIP" && paymentStatus !== "NOT_SUBMITTED") return fail(NOT_WAITING);
     if (!(await ensurePaymentToken(tx, registrationId))) return fail(NOT_WAITING);
 

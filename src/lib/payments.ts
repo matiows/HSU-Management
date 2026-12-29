@@ -8,6 +8,7 @@ import {
   alreadyReviewedText,
   birr,
   canGoBackToReview,
+  COVERED_BY_NOW,
   receiptStatusLabel,
   statusOncePaid,
   type Review,
@@ -29,8 +30,6 @@ export const REGISTRATION_CANCELLED = "This registration was cancelled.";
 const FILE_NOT_FOUND = "This receipt's file could not be found.";
 const NO_WAY_BACK = "This receipt can't go back to review any more. Nothing was changed.";
 export const NEW_RECEIPT_CAME = "The student already sent a new receipt. Nothing was changed.";
-/** For whoever reviews a receipt, or takes a review back, once a scholarship covers its registration. */
-export const COVERED_BY_NOW = "A scholarship covers this course now. Nothing was changed.";
 
 /** Waits for review. A receipt of a covered registration doesn't: the money goes back outside the site. */
 const TO_REVIEW = {

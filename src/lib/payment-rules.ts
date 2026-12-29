@@ -29,6 +29,9 @@ export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
 /** An amount in a sentence for staff, e.g. "1,600 birr". */
 export const birr = (amount: number): string => `${amount.toLocaleString("en-US")} birr`;
 
+/** For whoever reviews a receipt, takes a review back, or answers a claim, once a scholarship covers its registration. */
+export const COVERED_BY_NOW = "A scholarship covers this course now. Nothing was changed.";
+
 export function paymentState(status: PaymentStatus): PaymentState {
   return STATE_OF[status];
 }

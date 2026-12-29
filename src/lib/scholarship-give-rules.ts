@@ -1,4 +1,4 @@
-import type { CourseResult, GrantStatus, PaymentReviewStatus, PaymentStatus, RegistrationChoice } from "@prisma/client";
+import type { GrantStatus, PaymentReviewStatus, PaymentStatus, RegistrationChoice } from "@prisma/client";
 import { formatAddis, formatAddisDay } from "@/lib/catalog-rules";
 import { courseCardsForTerm, furthestCourse, type CardRegistration } from "@/lib/existing-student-rules";
 import type { CatalogCourseRef } from "@/lib/new-student-rules";

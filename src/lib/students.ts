@@ -17,10 +17,12 @@ import {
   findResultConflicts,
   laterRegistrationIdFromNote,
 } from "@/lib/result-conflict-rules";
-import { historyPaymentState, paymentState, type PaymentState } from "@/lib/payment-rules";
+import { COVERED_BY_NOW, historyPaymentState, paymentState, type PaymentState } from "@/lib/payment-rules";
 import { cancelOffer, cancelSelect, deletableWith, type CancelOffer } from "@/lib/registration-cancel";
 import { lockRegistration, lockStudentRegistrations } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
+import { claimKnown, linkPopupText, scholarshipStanding } from "@/lib/scholarship-give-rules";
+import { grantSelect } from "@/lib/scholarships";
 import {
   formatStudentAuditAction,
   studentAuditDetail,
@@ -49,7 +51,6 @@ import {
   claimNeedsPaymentLink,
   feedbackByAboutRegistration,
   noteAfterResolve,
-  SCHOLARSHIP_CLAIM_LABEL,
   type HistoryFeedback,
 } from "@/lib/student-page-rules";
 import {
@@ -294,7 +295,11 @@ export type StudentHistoryRow = {
 export type StudentScholarshipClaim = {
   id: string;
   registrationId: string;
+  /** What the site knows about it, e.g. that none is on file (`claimKnown`), and since when. */
   label: string;
+  detail: string | null;
+  /** What the popup of "Send payment link" says about that. */
+  linkPopup: string[];
   termLabel: string;
   courseNameEn: string;
   /** Without a good receipt the registration is on hold (`claimPaymentLines`). */
@@ -567,6 +572,9 @@ async function resolveFlag(
     });
     if (!registration || !flag) return fail(notFound);
     const resolved = { flagId, studentId: flag.registration.studentId };
+    if (flag.resolved && type === "SPONSORSHIP_CLAIM_MISMATCH" && registration.paymentStatus === "COVERED_BY_SCHOLARSHIP") {
+      return fail(COVERED_BY_NOW); // the scholarship answered it, not this click
+    }
     if (flag.resolved) return ok(resolved);
     if (type === "SPONSORSHIP_CLAIM_MISMATCH" && claimNeedsPaymentLink(paymentState(registration.paymentStatus))) {
       return fail(CLAIM_NEEDS_LINK);
@@ -630,6 +638,7 @@ export async function resolveScholarshipClaim(
 }
 
 const studentPageInclude = {
+  grants: { select: grantSelect },
   registrations: {
     include: {
       term: { select: { id: true, label: true, startsOn: true } },
@@ -698,13 +707,15 @@ export async function getStudentPage(id: string, { withDelete = false } = {}): P
     enrollment: courseEnrollment(reg),
     cancel: cancelOffer(reg, deletable),
   }));
+  const standing = scholarshipStanding(student.grants);
   const scholarshipClaims: StudentScholarshipClaim[] = registrations.flatMap((reg) =>
     reg.flags
       .filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH")
       .map((flag) => ({
         id: flag.id,
         registrationId: reg.id,
-        label: SCHOLARSHIP_CLAIM_LABEL,
+        ...claimKnown(standing, reg),
+        linkPopup: linkPopupText(standing, `${reg.termCourse.course.nameEn} · ${reg.term.label}`),
         termLabel: reg.term.label,
         courseNameEn: reg.termCourse.course.nameEn,
         paymentState: paymentState(reg.paymentStatus),

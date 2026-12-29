@@ -57,6 +57,16 @@ export async function lockStudentStatus(tx: Prisma.TransactionClient, studentId:
 }
 
 /**
+ * The same, and nothing new can be put on file about the student meanwhile: a form that is being submitted
+ * for them either came first, or waits. For whoever deletes the student, or gives a scholarship for a
+ * course they aren't registered for. false when they are gone.
+ */
+export async function lockStudentWhole(tx: Prisma.TransactionClient, studentId: string): Promise<boolean> {
+  const locked = await tx.$queryRaw<unknown[]>`SELECT "id" FROM "Student" WHERE "id" = ${studentId} FOR UPDATE`;
+  return locked.length > 0;
+}
+
+/**
  * The same lock for several registrations, always taken in the order of their ids: two people whose
  * lists overlap then wait for each other instead of blocking each other. Read them afterwards.
  */

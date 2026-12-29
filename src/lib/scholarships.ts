@@ -3,9 +3,9 @@ import { scholarshipsActor } from "@/lib/admin-actor";
 import { answerRows, type AnswerRow } from "@/lib/application-answers";
 import { auditedChangeIn, auditedLabeledChangeIn, type ChangeOutcome } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
-import { historyPaymentState, paymentState, receiptStatusLabel, statusOncePaid, type PaymentState } from "@/lib/payment-rules";
+import { COVERED_BY_NOW, historyPaymentState, paymentState, receiptStatusLabel, statusOncePaid, type PaymentState } from "@/lib/payment-rules";
 import { ensurePaymentToken } from "@/lib/payment-link";
-import { COVERED_BY_NOW, NEWEST_FIRST, REGISTRATION_CANCELLED } from "@/lib/payments";
+import { NEWEST_FIRST, REGISTRATION_CANCELLED } from "@/lib/payments";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import {
@@ -150,7 +150,7 @@ export async function listReviewed(page: number) {
 
 // ---------- One application ----------
 
-const standingSelect = {
+export const standingSelect = {
   termCourseId: true,
   paymentStatus: true,
   amountDue: true,
@@ -172,18 +172,31 @@ const courseSelect = {
  * The student's running scholarship: they have one or none (spec 3). It has a row per course, each
  * carried on from the one before, so the newest that wasn't ended is where it stands.
  */
-const RUNNING = {
+export const RUNNING = {
   where: { status: "ACTIVE" },
   orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   take: 1,
 } satisfies Prisma.Student$grantsArgs;
 
 /** Under the student's lock (`lockStudentStatus`), or another one can come in between. */
-const runningScholarship = (tx: Prisma.TransactionClient, studentId: string) =>
+export const runningScholarship = (tx: Prisma.TransactionClient, studentId: string) =>
   tx.scholarshipGrant.findFirst({ where: { ...RUNNING.where, studentId }, orderBy: RUNNING.orderBy, select: { id: true } });
 
+/** What says where a student's scholarship stands (`scholarshipStanding`). Never the note, which is only for Admins. */
+export const grantSelect = {
+  id: true,
+  status: true,
+  createdAt: true,
+  carriedFromId: true,
+  registrationId: true,
+  course: { select: { id: true, nameEn: true } },
+  grantedBy: { select: { name: true } },
+  revokedAt: true,
+  revokedBy: { select: { name: true } },
+} satisfies Prisma.ScholarshipGrantSelect;
+
 /** `scholarship`: whether the student has one, which is not part of the registration. */
-function seenNow(
+export function seenNow(
   { termCourseId, paymentStatus, amountDue, payments }: Prisma.RegistrationGetPayload<{ select: typeof standingSelect }>,
   scholarship: boolean,
 ): ApplicationSeen {
@@ -340,19 +353,22 @@ export type CoverInput = {
   carriedFromId?: string;
   /** Private: only on the scholarship itself, never in the history. */
   note?: string;
+  now?: Date;
 };
 
 /**
  * Covers one registration with a full scholarship: nothing is due any more, and the student becomes
- * Active, unless Graduated. One entry in the history. How things stood before is kept with the
- * scholarship, for an undo and for the student's own pages. Part of the caller's transaction, which it
+ * Active, unless Graduated. An open "I already have a scholarship" is answered with it, by the same
+ * person, or by nobody when the site did it. One entry in the history, which says which claims those
+ * were. How things stood before is kept with the scholarship, for an undo and for the student's own
+ * pages. Part of the caller's transaction, which it
  * locks in the order of `approveReceipt`: the registration, then the student. Who may do it, and
  * whether it is still what they saw, is for the caller. Refused, without writing anything, when the
  * registration is gone or covered already.
  */
 export async function coverRegistration(
   tx: Prisma.TransactionClient,
-  { registrationId, actor, why, applicationId, carriedFromId, note }: CoverInput,
+  { registrationId, actor, why, applicationId, carriedFromId, note, now = new Date() }: CoverInput,
 ): Promise<Result<{ studentId: string; grantId: string }>> {
   const locked = await lockRegistration(tx, registrationId);
   if (!locked) return fail(REGISTRATION_CANCELLED);
@@ -369,6 +385,7 @@ export async function coverRegistration(
   const statusBefore = await lockStudentStatus(tx, studentId);
   const studentStatus = statusOncePaid(statusBefore);
   const covered = { paymentStatus: "COVERED_BY_SCHOLARSHIP", amountDue: 0, scholarshipPercent: 100 } as const;
+  const staffUserId = "staffUserId" in actor ? actor.staffUserId : null;
 
   const apply = async (): Promise<ChangeOutcome<Result<{ studentId: string; grantId: string }>>> => {
     const grant = await tx.scholarshipGrant.create({
@@ -380,7 +397,7 @@ export async function coverRegistration(
         applicationId,
         carriedFromId,
         note,
-        grantedById: "staffUserId" in actor ? actor.staffUserId : null,
+        grantedById: staffUserId,
         paymentStatusBefore: locked.paymentStatus,
         studentStatusBefore: statusBefore,
       },
@@ -388,6 +405,11 @@ export async function coverRegistration(
     });
     await tx.registration.update({ where: { id: registrationId }, data: covered });
     if (studentStatus !== statusBefore) await tx.student.update({ where: { id: studentId }, data: { status: studentStatus } });
+    const closedClaims = (await tx.staffFlag.findMany({ where: { ...OPEN_CLAIM, registrationId }, select: { id: true } })).map(({ id }) => id);
+    await tx.staffFlag.updateMany({
+      where: { id: { in: closedClaims } },
+      data: { resolved: true, resolvedById: staffUserId, resolvedAt: now },
+    });
     const { paymentStatus, amountDue } = locked;
     return {
       before: { studentId, paymentStatus, amountDue, scholarshipPercent, studentStatus: statusBefore },
@@ -397,6 +419,7 @@ export async function coverRegistration(
         studentStatus,
         grantId: grant.id,
         ...(applicationId && { applicationId }),
+        ...(closedClaims.length > 0 && { closedClaims }),
         why,
         course: termCourse.course.nameEn,
         term: term.label,
@@ -478,6 +501,7 @@ export async function approveApplication(actorId: string, applicationId: string,
       why: "application",
       applicationId,
       carriedFromId: running?.id,
+      now,
     });
     if (!covered.ok) return covered;
     await tx.scholarshipApplication.update({
