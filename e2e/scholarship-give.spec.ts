@@ -78,6 +78,11 @@ async function giveIt(page: Page, note = NOTE) {
 }
 
 test.describe("the section “Scholarship”", () => {
+  // One after theirs, so that the popup always asks which course: other tests' courses come and go meanwhile.
+  test.beforeEach(async () => {
+    await createTestCourses([{ tag: `${tag}Z`, nameEn: `After ${tag}` }]);
+  });
+
   test("for the course they take next: it waits, there is no message, and no second one", async ({ page, isMobile }) => {
     const [first, next] = await createTestCourses([
       { tag: `${tag}A`, nameEn: `First ${tag}` },
@@ -240,10 +245,11 @@ test.describe("the section “Scholarship”", () => {
   });
 
   test("signed out while the popup was open: the sign-in page comes, and nothing is given", async ({ page }) => {
-    const { student } = await register();
+    const { student, registration } = await register();
     await signInAs(page);
     await page.goto(`/students/${student.id}`);
     await giveButton(page).click();
+    await pickOption(dropdown(popup(page), "course"), registration.id);
     await page.context().clearCookies();
     await giveIt(page);
     await expect(page).toHaveURL(/\/\?next=/);
