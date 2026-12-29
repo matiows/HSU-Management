@@ -21,7 +21,7 @@ export const COVER_WHY_LABELS: Record<CoverWhy, string> = { application: "Schola
 export const APPLICATION_STATUS_LABELS: Record<ScholarshipStatus, string> = {
   PENDING: "To review",
   APPROVED: "Approved",
-  DECLINED: "Rejected",
+  DECLINED: "Declined",
   ARCHIVED: "Archived",
 };
 

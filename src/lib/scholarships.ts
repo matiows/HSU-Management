@@ -158,8 +158,19 @@ const courseSelect = {
   termCourse: { select: { course: { select: { nameEn: true } } } },
 } satisfies Prisma.RegistrationSelect;
 
-const hasScholarship = async (tx: Prisma.TransactionClient, studentId: string): Promise<boolean> =>
-  (await tx.scholarshipGrant.count({ where: { studentId, status: "ACTIVE" } })) > 0;
+/**
+ * The student's running scholarship: they have one or none (spec 3). It has a row per course, each
+ * carried on from the one before, so the newest that wasn't ended is where it stands.
+ */
+const RUNNING = {
+  where: { status: "ACTIVE" },
+  orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  take: 1,
+} satisfies Prisma.Student$grantsArgs;
+
+/** Under the student's lock (`lockStudentStatus`), or another one can come in between. */
+const runningScholarship = (tx: Prisma.TransactionClient, studentId: string) =>
+  tx.scholarshipGrant.findFirst({ where: { ...RUNNING.where, studentId }, orderBy: RUNNING.orderBy, select: { id: true } });
 
 /** `scholarship`: whether the student has one, which is not part of the registration. */
 function seenNow(
@@ -194,7 +205,7 @@ export type ApplicationDetails = Decision & {
   paymentState: PaymentState;
   /** The last one they sent, as it was reviewed, and what that means for the money. */
   receipt: { id: string; status: PaymentReviewStatus; statusLabel: string; note: string } | null;
-  /** Another scholarship that they have. */
+  /** The one they have already, while this application waits: approving lets it go on with this course. */
   scholarship: { courseNameEn: string } | null;
   /** All of the student's courses, the newest term first. */
   courses: ApplicationCourse[];
@@ -224,11 +235,7 @@ export async function getApplication(actorId: string, applicationId: string): Pr
             phone: true,
             email: true,
             registrations: { select: courseSelect },
-            grants: {
-              where: { status: "ACTIVE" },
-              select: { applicationId: true, course: { select: { nameEn: true } } },
-              orderBy: { createdAt: "desc" },
-            },
+            grants: { ...RUNNING, select: { course: { select: { nameEn: true } } } },
           },
         },
       },
@@ -236,7 +243,7 @@ export async function getApplication(actorId: string, applicationId: string): Pr
   );
   if (!found?.registration) return null;
   const { id, createdAt, answers, status, reviewedAt, reviewedBy, registration, student } = found;
-  const other = student.grants.find((grant) => grant.applicationId !== id);
+  const [running] = student.grants;
   const { paymentStatus } = registration;
   const [receipt] = registration.payments;
   return {
@@ -255,7 +262,7 @@ export async function getApplication(actorId: string, applicationId: string): Pr
     receipt: receipt
       ? { ...receipt, statusLabel: receiptStatusLabel({ status: receipt.status, paymentStatus }), note: receiptNote(receipt.status, paymentStatus) }
       : null,
-    scholarship: other ? { courseNameEn: other.course.nameEn } : null,
+    scholarship: running && status === "PENDING" ? { courseNameEn: running.course.nameEn } : null,
     courses: newestTermFirst(student.registrations).map((course) => ({
       registrationId: course.id,
       courseNameEn: course.termCourse.course.nameEn,
@@ -265,7 +272,7 @@ export async function getApplication(actorId: string, applicationId: string): Pr
       paymentState: historyPaymentState(course),
       current: course.id === registration.id,
     })),
-    seen: seenNow(registration, student.grants.length > 0),
+    seen: seenNow(registration, running !== undefined),
   };
 }
 
@@ -379,9 +386,10 @@ export async function coverRegistration(
 // ---------- Deciding ----------
 
 /**
- * An Admin or Super Admin approves an application: the scholarship covers the course. Only what the
- * page said (`seen`), all of it or nothing, and under the registration's lock, so of everything that
- * happens at the same moment one thing counts.
+ * An Admin or Super Admin approves an application: the scholarship covers the course. A student who has
+ * one already keeps that one, and it goes on with this course. Only what the page said (`seen`), all of
+ * it or nothing, and under the registration's lock, so of everything that happens at the same moment one
+ * thing counts.
  */
 export async function approveApplication(
   actorId: string,
@@ -404,8 +412,9 @@ export async function approveApplication(
     const application = await tx.scholarshipApplication.findUniqueOrThrow({ where: { id: applicationId }, select: decisionSelect });
     if (application.status !== "PENDING") return fail(alreadyDecidedText(application));
     const registration = await tx.registration.findUniqueOrThrow({ where: { id: registrationId }, select: standingSelect });
+    const running = await runningScholarship(tx, studentId);
     const changed = applicationChangedSince(seen, {
-      ...seenNow(registration, await hasScholarship(tx, studentId)),
+      ...seenNow(registration, running !== null),
       courseNameEn: registration.termCourse.course.nameEn,
       termLabel: registration.term.label,
     });
@@ -416,6 +425,7 @@ export async function approveApplication(
       actor: { staffUserId: actor.value.id },
       why: "application",
       applicationId,
+      carriedFromId: running?.id,
     });
     if (!covered.ok) return covered;
     await tx.scholarshipApplication.update({

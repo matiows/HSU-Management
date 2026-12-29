@@ -122,7 +122,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             )}
             {scholarship && (
               <Message type="warning" title="This student already has a scholarship" testId="application-scholarship">
-                For {scholarship.courseNameEn}.
+                For {scholarship.courseNameEn}. If you approve, the same scholarship covers this course too.
               </Message>
             )}
 

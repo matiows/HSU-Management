@@ -67,9 +67,9 @@ export async function lockRegistrations(tx: Prisma.TransactionClient, registrati
 /**
  * First step of a student's edit or cancel, inside its transaction: locks the registration and says
  * whether the edit link still works. `ended`: since the page was read, staff approved the receipt, a
- * scholarship covered the course, or staff marked the student as enrolled on HSU. `moved`: staff changed its course or term, so it isn't what
- * the student was looking at (`seenTermCourseId`, or else the copy that was read). `gone`: it was
- * cancelled since.
+ * scholarship covered the course, or staff marked the student as enrolled on HSU. `moved`: staff changed
+ * its course or term, so it isn't what the student was looking at (`seenTermCourseId`, or else the copy
+ * that was read). `gone`: it was cancelled since.
  */
 export async function lockForStudent(
   tx: Prisma.TransactionClient,

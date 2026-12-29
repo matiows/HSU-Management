@@ -147,8 +147,9 @@ export type CancelInput = {
 /**
  * Assistant, Admin or Super Admin cancels a registration: it goes with its receipts, messages, flags
  * and scholarship application, and the course no longer counts as taken. A scholarship that covers it
- * stays with the student. The student stays, as they were, unless an Admin deletes them too. All of it or nothing, decided under the registration's lock,
- * so of everything that happens at the same moment one thing counts.
+ * stays with the student. The student stays, as they were, unless an Admin deletes them too. All of it or
+ * nothing, decided under the registration's lock, so of everything that happens at the same moment one
+ * thing counts.
  */
 export async function cancelRegistration(
   actorId: string,

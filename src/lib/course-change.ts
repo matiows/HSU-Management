@@ -137,9 +137,9 @@ export type ChangeInput = {
  * of the student's links stay with it, and stored files keep their names. What was worked out from the
  * course or term is worked out again: the amount due, unless it was paid or a scholarship covers it; the
  * choice on record, with the result flags on the student's other courses; the course a scholarship
- * application, or the scholarship that covers it, is for. The
- * mark "enrolled on HSU" goes, because it was about the old course. All of it or nothing, under the
- * lock on all of the student's courses, so of everything that happens at the same moment one thing counts.
+ * application, or the scholarship that covers it, is for. The mark "enrolled on HSU" goes, because it was
+ * about the old course. All of it or nothing, under the lock on all of the student's courses, so of
+ * everything that happens at the same moment one thing counts.
  */
 export async function changeCourse(
   actorId: string,

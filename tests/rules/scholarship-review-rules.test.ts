@@ -24,6 +24,7 @@ describe("who decided", () => {
     expect(decidedText(approved)).toBe("Approved by Sara Test, 3 Jan 2027, 4:05 PM");
     expect(decidedText({ status: "PENDING", reviewedBy: null, reviewedAt: null })).toBeNull();
     expect(APPLICATION_STATUS_LABELS.PENDING).toBe("To review");
+    expect(decidedText({ ...approved, status: "DECLINED" })).toBe("Declined by Sara Test, 3 Jan 2027, 4:05 PM");
   });
 
   it("tells the second Admin that nothing changed", () => {

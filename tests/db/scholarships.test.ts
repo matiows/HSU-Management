@@ -183,8 +183,27 @@ describe("one application", () => {
     const page = (await getApplication(admin.id, second.applicationId))!;
     expect(page.scholarship).toEqual({ courseNameEn: "Science and Religion" });
     expect(page.seen.hasScholarship).toBe(true);
-    // Not about itself, once it is approved.
+    // Only what an Admin still has to know before deciding.
     expect((await getApplication(admin.id, first.applicationId))!.scholarship).toBeNull();
+  });
+
+  it("approved for a student who has a scholarship: the same one goes on, never a second (spec 3)", async () => {
+    const first = await covered(await applied(place()));
+    const second = await covered(await appliedToo(next(), first.studentId, courses.apologetics.id));
+    const [one, two] = await grantsOf(first.studentId);
+    expect([one, two]).toMatchObject([
+      { registrationId: first.registrationId, carriedFromId: null },
+      { registrationId: second.registrationId, carriedFromId: one.id },
+    ]);
+  });
+
+  it("one that was ended doesn't go on: it is a new scholarship", async () => {
+    const first = await covered(await applied(place()));
+    await db.scholarshipGrant.updateMany({ where: { studentId: first.studentId }, data: { status: "REVOKED" } });
+    const second = await appliedToo(next(), first.studentId, courses.apologetics.id);
+    expect((await getApplication((await createStaff("ADMIN")).id, second.applicationId))!.scholarship).toBeNull();
+    await covered(second);
+    expect((await grantsOf(first.studentId))[1]).toMatchObject({ status: "ACTIVE", carriedFromId: null });
   });
 });
 
