@@ -1,4 +1,3 @@
-import { ActionMessages } from "@/components/action-messages";
 import { NoAccess } from "@/components/no-access";
 import { Pager } from "@/components/pager";
 import { canAccess } from "@/lib/permissions";
@@ -44,15 +43,13 @@ export default async function CoveredAutomaticallyPage({
   return (
     <div className="space-y-5">
       <ScholarshipsHeader current="covered" />
-      <ActionMessages key={list.page}>
-        <div className="space-y-3">
-          <p className="text-muted">
-            Courses the site covered by itself, because the student already has a scholarship. The site doesn&apos;t tell them: open
-            the message and send it.
-          </p>
-          <CoveredList rows={list.rows} open={open} href={(row) => hrefTo(list.page, row)} />
-        </div>
-      </ActionMessages>
+      <div className="space-y-3">
+        <p className="text-muted">
+          Courses the site covered by itself, because the student already has a scholarship. The site doesn&apos;t tell them: open the
+          message and send it.
+        </p>
+        <CoveredList rows={list.rows} open={open} href={(row) => hrefTo(list.page, row)} />
+      </div>
       <Pager list={list} href={(to) => hrefTo(to)} />
     </div>
   );

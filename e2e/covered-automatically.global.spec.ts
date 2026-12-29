@@ -21,8 +21,9 @@ test.afterEach(async () => {
   await removePaymentData(tag);
 });
 
-test("nobody, then 51: the count is who wasn't told, they come first on all pages, 50 on a page", async ({ page }) => {
+test("nobody, then 51: the count is who wasn't told, they come first on all pages, 50 on a page", async ({ page, context }) => {
   test.setTimeout(60_000);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const admin = await createTestStaff("ADMIN");
   await signInAndWait(page, admin);
   await page.goto("/scholarships/covered");
@@ -80,4 +81,13 @@ test("nobody, then 51: the count is who wasn't told, they come first on all page
   await page.getByRole("link", { name: /Open message/ }).click();
   await expect(page.getByTestId("student-message-box")).toBeVisible();
   await expect(names).toHaveText([`Student 1 ${tag}`]);
+
+  // One is told: the tab counts one less at once, and the others wait on.
+  await page.goto("/scholarships/covered");
+  await page.getByRole("link", { name: `Open message: Student 2 ${tag}`, exact: true }).click();
+  await page.getByRole("button", { name: "Copy message" }).click();
+  await expect(tab(49)).toBeVisible();
+  await expect(names.first()).toHaveText(`Student 2 ${tag}`);
+  await page.getByRole("link", { name: `Close message: Student 2 ${tag}`, exact: true }).click();
+  await expect(names.first()).toHaveText(`Student 3 ${tag}`);
 });
