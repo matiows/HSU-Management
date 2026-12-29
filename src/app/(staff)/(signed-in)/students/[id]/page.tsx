@@ -97,13 +97,13 @@ function FlagLine({ testId, children }: { testId: string; children: React.ReactN
   );
 }
 
-/** Opens or closes the message to the student about one course. */
-function MessageLink({ href, open, courseName }: { href: string; open: boolean; courseName: string }) {
+/** Opens or closes the message to the student about a course, or about the scholarship that covers it. */
+function MessageLink({ href, open, about }: { href: string; open: boolean; about: string }) {
   return (
     <StaffLink
       href={href}
       scroll={false}
-      aria-label={`${open ? "Close" : "Open"} the message about ${courseName}`}
+      aria-label={`${open ? "Close" : "Open"} the message about ${about}`}
       className={rowLinkClass}
     >
       {open ? "Close message" : "Open message"}
@@ -347,78 +347,6 @@ export default async function StudentPage({
           </SettingsSection>
         ) : null}
 
-        <SettingsSection
-          id="scholarship"
-          roomy
-          title="Scholarship"
-          description={`Whether the student has one, and the courses it covered. No student page shows it.${
-            scholarship.give ? " Only Admins and Super Admins can give one and read the notes." : ""
-          }`}
-        >
-          {/* From the claims box too, which is gone by then. */}
-          <MessageSlot slot="scholarship" testId="scholarship-message" className="mb-3" />
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <p className="break-words font-medium text-brand" data-testid="scholarship-standing">
-                {scholarship.text}
-              </p>
-              {scholarship.waiting ? (
-                <p className="break-words" data-testid="scholarship-waiting">
-                  {scholarship.waiting.text}
-                </p>
-              ) : null}
-              <ScholarshipNote note={scholarship.waiting?.note ?? scholarship.note} />
-            </div>
-            {scholarship.covered.length > 0 ? (
-              <ul className="divide-y divide-line rounded-lg border border-line">
-                {scholarship.covered.map((course) => {
-                  const message = course === coveredCourse ? scholarshipMessage : null;
-                  return (
-                    <li key={course.registrationId} className="min-w-0 space-y-1 px-3 py-2.5" data-testid="scholarship-covered">
-                      <p className="break-words text-brand">
-                        {course.courseNameEn} · {course.termLabel}
-                      </p>
-                      <p className="break-words text-12 text-muted">
-                        {course.given} · <Told text={course.told} testId="scholarship-told" />
-                      </p>
-                      <ScholarshipNote note={course.note} />
-                      {!scholarship.give ? null : course.applicationId ? (
-                        <StaffLink href={`/scholarships/applications/${course.applicationId}`} className={`-ml-1 inline-block ${rowLinkClass}`}>
-                          Open application
-                        </StaffLink>
-                      ) : (
-                        <div className="-ml-1">
-                          <MessageLink
-                            href={hrefWith({ covered: message ? undefined : course.registrationId })}
-                            open={message !== null}
-                            courseName={course.courseNameEn}
-                          />
-                        </div>
-                      )}
-                      {message ? (
-                        <BringOnScreen className="pt-1">
-                          <StudentMessageBox key={message.texts.en.body} message={message} />
-                        </BringOnScreen>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-            {giveChoices.length > 0 ? (
-              <GiveScholarship
-                studentId={student.id}
-                studentName={student.name}
-                choices={giveChoices}
-                hasScholarship={scholarship.hasScholarship}
-                refusalSlot="scholarship"
-              />
-            ) : scholarship.give ? (
-              <p className="text-12 text-muted">{scholarship.give.nothing}</p>
-            ) : null}
-          </div>
-        </SettingsSection>
-
         <ResultChangesProvider studentId={student.id} rows={history}>
           <SettingsSection
             wide
@@ -548,7 +476,7 @@ export default async function StudentPage({
                                 <MessageLink
                                   href={hrefWith({ enrolled: openMessage(row) ? undefined : row.id })}
                                   open={openMessage(row) !== null}
-                                  courseName={row.courseNameEn}
+                                  about={row.courseNameEn}
                                 />
                               ) : null}
                               <EnrollmentButton
@@ -591,6 +519,78 @@ export default async function StudentPage({
             )}
           </SettingsSection>
         </ResultChangesProvider>
+
+        <SettingsSection
+          id="scholarship"
+          roomy
+          title="Scholarship"
+          description={`Whether the student has one, and the courses it covered. No student page shows it.${
+            scholarship.give ? " Only Admins and Super Admins can give one and read the notes." : ""
+          }`}
+        >
+          {/* From the claims box too, which is gone by then. */}
+          <MessageSlot slot="scholarship" testId="scholarship-message" className="mb-3" />
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <p className="break-words font-medium text-brand" data-testid="scholarship-standing">
+                {scholarship.text}
+              </p>
+              {scholarship.waiting ? (
+                <p className="break-words" data-testid="scholarship-waiting">
+                  {scholarship.waiting.text}
+                </p>
+              ) : null}
+              <ScholarshipNote note={scholarship.waiting?.note ?? scholarship.note} />
+            </div>
+            {scholarship.covered.length > 0 ? (
+              <ul className="divide-y divide-line rounded-lg border border-line">
+                {scholarship.covered.map((course) => {
+                  const message = course === coveredCourse ? scholarshipMessage : null;
+                  return (
+                    <li key={course.registrationId} className="min-w-0 space-y-1 px-3 py-2.5" data-testid="scholarship-covered">
+                      <p className="break-words text-brand">
+                        {course.courseNameEn} · {course.termLabel}
+                      </p>
+                      <p className="break-words text-12 text-muted">
+                        {course.given} · <Told text={course.told} testId="scholarship-told" />
+                      </p>
+                      <ScholarshipNote note={course.note} />
+                      {!scholarship.give ? null : course.applicationId ? (
+                        <StaffLink href={`/scholarships/applications/${course.applicationId}`} className={`-ml-1 inline-block ${rowLinkClass}`}>
+                          Open application
+                        </StaffLink>
+                      ) : (
+                        <div className="-ml-1">
+                          <MessageLink
+                            href={hrefWith({ covered: message ? undefined : course.registrationId })}
+                            open={message !== null}
+                            about={`the scholarship for ${course.courseNameEn}`}
+                          />
+                        </div>
+                      )}
+                      {message ? (
+                        <BringOnScreen className="pt-1">
+                          <StudentMessageBox key={message.texts.en.body} message={message} />
+                        </BringOnScreen>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {giveChoices.length > 0 ? (
+              <GiveScholarship
+                studentId={student.id}
+                studentName={student.name}
+                choices={giveChoices}
+                hasScholarship={scholarship.hasScholarship}
+                refusalSlot="scholarship"
+              />
+            ) : scholarship.give ? (
+              <p className="text-12 text-muted">{scholarship.give.nothing}</p>
+            ) : null}
+          </div>
+        </SettingsSection>
 
         {canEditResults ? (
           <SettingsSection

@@ -937,6 +937,7 @@ test.describe("student page layout", () => {
         "Result conflicts",
         "Scholarship claims",
         "Course history",
+        "Scholarship",
         "Status",
         "Add past course history",
         "Profile",
