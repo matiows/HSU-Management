@@ -272,11 +272,16 @@ is named by its page (`/payments/receipts/…`), never by the student. A file th
 read is skipped and named, and the command then ends with an error code. Locally: the same
 command without `npx dotenv …` and `--production`.
 
+## Backup
+
+Every night (02:17 Addis Ababa time) GitHub Actions copies all tables of the live database, puts the
+copy into an empty database and compares the counts, and keeps 30 daily and 12 monthly copies. **Tables
+only, no receipt files.** It also opens the live site, so the free database never pauses.
+
+It runs from a separate private repository in the owner's GitHub account, never from this one: this one
+is public, and the copies hold student data. How to restore is in that repository's README. It signs in
+as `hsu_backup`, a database login that can only read; its password is only in that repository's secrets.
+
 ## Planned, not built yet
 
-- Weekly backup of **tables only** (no receipt files) to a `backups` branch via
-  GitHub Actions, using a read-only database role. **Not while the repo is
-  public** (since 26 Dec 2026): it would publish student data. Make the repo
-  private first or store the backup somewhere private.
-- Keep-awake job hitting the live site every 3 days so the free project never pauses.
 - Google Drive sync for files (server storage first).

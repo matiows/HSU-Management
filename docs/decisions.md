@@ -809,6 +809,23 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   closed tab doesn't lose it (owner, 19 Dec 2026; needs email sending, a
   later build). Until then the thank-you page says nothing extra.
 
+## The end of V1 (owner, 29 Dec 2026)
+
+- **V1 ends with** Scholarships (Slice 8), the staff dashboard, a clean-up and the owner's trial run.
+  Late submissions (Slice 9), the student Telegram bot (Slice 10) and the rest of "Ready to launch"
+  (Slice 11) move to V2.
+- **Backup and keep-awake** stay in V1 and are running: every night, outside this public repository
+  (`docs/setup.md` → Backup).
+- **Home becomes a dashboard** for every role: what waits for them, how many, and how long the oldest
+  has waited; a click opens that list. Quiet when nothing waits. The same numbers stand in the menu.
+  - Everyone: students registered for the current term.
+  - Teacher: still to enroll on HSU, results missing after a term ended, warnings about late results.
+  - Assistant: receipts to review, not paid.
+  - Admin: all of these, scholarships to decide, and "Covered automatically" not told yet.
+  - Super Admin: also staff who haven't signed in yet.
+  - No emails and no Telegram alerts in V1.
+- **Removed from the site until V2:** the public page `/late-submission` and "CSV import" in the menu.
+
 ## UI/UX pass (owner, 18–19 Dec 2026)
 
 Review of every student and staff page (1280px and 360px, Amharic and
@@ -1485,6 +1502,18 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **Approve and Decline only,** no Archive. Decided applications stay under
   "Reviewed".
 
+**Before tickets 02 to 05** (owner, 29 Dec 2026)
+
+- **Declined by mistake:** a declined application has "Back to review" for Admins, as a declined
+  receipt has. Also when the student sent a receipt since: the Admin sees it, and if they then
+  approve, the money is given back outside the site.
+- **No ready message** when a scholarship is given for a course the student hasn't registered for
+  yet, and none when a scholarship is ended. Message 4 is only for a course they are registered for.
+- **"Give scholarship" while an application for that course waits:** the Admin is sent to the
+  application and decides there.
+- **Undo** is a button that is always there, not a message that disappears. It warns when the student
+  was already told, and when. A later course that the scholarship moved on to is undone first.
+
 **Set while building ticket 01** (29 Dec 2026, for the owner to confirm)
 
 - **The list:** an application and a claim are each one row, "Application" or "Says they have one".
@@ -1492,8 +1521,9 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **Approve is one click,** as for a receipt, without a popup. If anything changed since the page was
   opened (course, receipt, payment, another scholarship), nothing is approved and the Admin reads
   what is different; the next click counts.
-- **A student who already has a scholarship** can still be approved for this course; the page only
-  warns.
+- **A student who already has a scholarship** can still be approved for this course. The page says so
+  first, and they keep one scholarship: the same one covers this course too, so ending it later ends
+  all of it.
 - **Money that came in:** the page of the application, the receipt's page and the popup for
   cancelling all say that it must be given back outside the site. After a declined receipt: "If
   money came in, give it back outside the site."

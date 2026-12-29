@@ -20,6 +20,11 @@ already did.
       page, instead of "Your scholarship application was received."
 - [ ] The student's status doesn't change. History says who declined it.
 - [ ] "Reviewed" shows Declined, who, when, and "Not told yet" or the date.
+- [ ] A declined application has "Back to review" for Admins, as a declined receipt has (owner,
+      29 Dec 2026): it waits in "To review" again, and the payment and the thank-you page read as
+      before the decline. Also when the student sent a receipt since: the page shows it, it stays in
+      Payment review, and approving says to give the money back. When the student was already told of
+      the decline, the page says so and when.
 - [ ] Two Admins at the same moment, or one approving while the other declines: one
       decision counts and the other reads who decided.
 - [ ] A student cancelling at the same moment: nothing is left behind.

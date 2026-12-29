@@ -13,6 +13,7 @@ An Admin ends a scholarship for later courses, or takes back one given by mistak
 - [ ] The next registration with the tick is a normal claim; the box says that it
       ended, when and by whom.
 - [ ] One that was waiting for a course they haven't registered for is ended too.
+- [ ] No ready message for the student (owner, 29 Dec 2026).
 
 **Undo** (on a covered course: student page and the application's page)
 - [ ] At any time, also after the term has started or the course has a pass or fail
