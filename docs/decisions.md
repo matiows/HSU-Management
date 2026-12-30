@@ -1612,6 +1612,32 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **The history of a student** says what the student changed or cancelled on the Existing form, for
   everybody (before: only that they did).
 
+**Set while building ticket 05** (30 Dec 2026, for the owner to confirm)
+
+- **What "Undo" takes back.** On the first course of a scholarship the scholarship goes too, as if it was
+  never given, with a next course it only waits for. On a course it went on to, by the site or with "Cover
+  with their scholarship", only that course is taken back; the scholarship itself runs until it is ended.
+- **A course that was taken back** isn't covered by the site again, also not when the student changes their
+  registration or registers for it anew: it is a claim until an Admin covers it, or gives a scholarship for
+  exactly that course.
+- **A scholarship that only waits for a course** can't be undone, only ended: it covers nothing yet.
+- **The amount due** after an undo is the full fee of the term the course is in by then. A course that was
+  paid before is paid again, with the amount as it was paid, also when it was moved to another term since.
+- **An undo asks nobody to pay.** An application or a claim waits for an Admin again; the student joins "Not
+  paid" once it is declined or the payment link is sent. Whoever was in "Not paid" before is there again.
+- **The student's status** stays as it is when somebody set it since, or when another payment or scholarship
+  keeps them Active. The popup says which, as for "Undo approval".
+- **Only what the popup said is done.** When something changed since it was opened (the course, the amount,
+  the status, the scholarship ended, the student was told), nothing is undone, and the Admin reads what is
+  different. The reason they typed is kept.
+- **After an undo there is no message to send.** The popup says when the student was already told that the
+  course is covered, and by whom; staff tell them themselves that it was a mistake.
+- **A student whose scholarship was undone** can be deleted with their registration, like one who never had
+  one. One whose scholarship ended stays on file.
+- **"Cancel registration"** says "The scholarship itself has ended already." for a covered course once the
+  scholarship ended (before: "The scholarship itself stays.").
+- **The reason** is up to 500 characters. All staff who can open the student read it in the change history.
+
 **Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
 Amharic first, a switch to English, can be edited before sending.
 
