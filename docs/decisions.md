@@ -1636,6 +1636,8 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
   one. One whose scholarship ended stays on file.
 - **"Cancel registration"** says "The scholarship itself has ended already." for a covered course once the
   scholarship ended (before: "The scholarship itself stays.").
+- **Money that was given back:** when an undo makes a receipt count again, the popup says to decline it, or to
+  undo its approval too, if the money was given back already.
 - **The reason** is up to 500 characters. All staff who can open the student read it in the change history.
 
 **Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:

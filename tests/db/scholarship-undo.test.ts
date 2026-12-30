@@ -59,7 +59,7 @@ const STAYS =
 const DUE = "The amount due is 1,700 birr again.";
 const APPLICATION = "The application is in “To review” again.";
 const CLAIM = "“I already have a scholarship” waits for an answer again.";
-const RECEIPT = "The receipt waits for review again, in Payment review.";
+const RECEIPT = "The receipt waits for review again, in Payment review. If the money was given back already, decline it there.";
 const NOT_PAID = "The student is in “Not paid” in Payment review again.";
 
 let courses: Courses;
@@ -134,7 +134,7 @@ const STATES: Record<string, State> = {
       return made;
     },
     cover: approveIt,
-    says: [APPLICATION, "The course is paid again: the receipt was approved."],
+    says: [APPLICATION, "The course is paid again: the receipt was approved. If the money was given back already, undo that approval too."],
     lists: ["Scholarship review: application"],
   },
   "an application and a declined receipt": {

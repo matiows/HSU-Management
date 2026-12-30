@@ -88,12 +88,13 @@ const FATE_TEXT: Record<ScholarshipFate, string> = {
   ended: "Only this course is taken back. The scholarship itself has ended already.",
 };
 
+/** While it was covered, staff were told to give the money of a receipt back (`moneyBackText`): then it doesn't count any more. */
 function paymentAfterUndo({ paymentStatus, askedToPay }: UndoFacts): string | null {
   switch (paymentState(paymentStatus)) {
     case "TO_REVIEW":
-      return "The receipt waits for review again, in Payment review.";
+      return "The receipt waits for review again, in Payment review. If the money was given back already, decline it there.";
     case "PAID":
-      return "The course is paid again: the receipt was approved.";
+      return "The course is paid again: the receipt was approved. If the money was given back already, undo that approval too.";
     case "DECLINED":
       return "The student is in “Not paid” in Payment review again.";
     case "NOT_PAID":

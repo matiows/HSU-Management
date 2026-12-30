@@ -212,7 +212,7 @@ test.describe("undo", () => {
     await expect(says(page)).toHaveText([
       GOES,
       "The application is in “To review” again.",
-      "The receipt waits for review again, in Payment review.",
+      "The receipt waits for review again, in Payment review. If the money was given back already, decline it there.",
       "The amount due is 1,600 birr again.",
       "The student's status goes back from Active to Prospective.",
     ]);
