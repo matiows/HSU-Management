@@ -102,7 +102,9 @@ npm run typecheck
   three courses), then the production-build command above.
 - First run of browser tests: `npx playwright install chromium`.
 - GitHub Actions (`.github/workflows/tests.yml`) runs everything on every pull
-  request and on `main`, against a fresh local Supabase inside the runner.
+  request and on `main`, against a fresh local Supabase inside the runner: three
+  jobs side by side (rules and database; browser on desktop; browser on phone, then
+  the tests that change shared data), 20 minutes at most each.
 - npm on Node 26 only runs install scripts listed under `allowScripts` in
   `package.json`. When a package that needs one is added or upgraded, run
   `npm install-scripts ls` and approve it.

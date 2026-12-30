@@ -9,61 +9,52 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Local Supabase started by `prepare`; never a real database.
+  DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+  DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+  NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+  SUPABASE_STORAGE_BUCKET: hsu-files
+  # Test-only value; production's lives in Vercel.
+  SEARCH_LIMIT_SECRET: ci-only-search-limit-secret
+
+# Three jobs side by side, each on its own computer with its own database.
 jobs:
-  test:
+  code:
+    name: Rule and database tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      # Local Supabase started below; never a real database.
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-      SUPABASE_STORAGE_BUCKET: hsu-files
-      # Test-only value; production's lives in Vercel.
-      SEARCH_LIMIT_SECRET: ci-only-search-limit-secret
     steps:
       - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - run: npm ci
-
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 3.5.0
-
-      - name: Start local Supabase
-        run: supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-
-      - name: Use the local Supabase keys
-        run: |
-          supabase status -o env \
-            | sed -n -e 's/^PUBLISHABLE_KEY=/SUPABASE_PUBLISHABLE_KEY=/p' -e 's/^SECRET_KEY=/SUPABASE_SECRET_KEY=/p' \
-            | tr -d '"' >> "$GITHUB_ENV"
-
-      - name: Apply migrations
-        run: npx prisma migrate deploy
-
+      - uses: ./.github/actions/prepare
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
 
-      - name: Rule and database tests
-        run: npm test
-
-      # After the database tests, which empty the tables: the browser tests need the three courses.
+  browser:
+    name: Browser tests (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/prepare
+      # The browser tests need the three courses.
       - run: npm run db:seed
-
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --project=${{ matrix.project }}
 
-      - name: Browser tests
-        run: npm run test:e2e
+      # They change shared data, so they run alone, after the others of this job.
+      - name: Tests that change shared data
+        if: matrix.project == 'phone'
+        run: npm run test:e2e -- --project=global-state --no-deps
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report
           retention-days: 7
