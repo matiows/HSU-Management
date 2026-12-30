@@ -163,7 +163,8 @@ test.describe("the tab “Covered automatically”", () => {
     await page.goto(`/students/${student.id}`);
     await expect(page.getByTestId("scholarship-claim-list")).toHaveCount(0);
     await expect(page.getByTestId("history-payment").first()).toContainText("Covered by scholarship");
-    const cover = page.getByTestId("scholarship-covered").filter({ hasText: courseB.nameEn });
+    // By its own line: the popup of "Undo" on the first course names this one too.
+    const cover = page.getByTestId("scholarship-covered").filter({ has: page.getByText(`${courseB.nameEn} · ${term.label}`, { exact: true }) });
     await expect(cover).toContainText("by the site");
     await expect(cover.getByTestId("scholarship-told")).toHaveText("Not told yet");
     await expect(page.getByTestId("change-history")).toContainText("The student ticked “I already have a scholarship”, and has one");
