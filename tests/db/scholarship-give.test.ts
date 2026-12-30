@@ -20,7 +20,6 @@ import { createStaff, db, resetDatabase } from "./helpers";
 import { decline, existingForm, linkSent, load, newForm, nextNow, type Term } from "./registered-helpers";
 import {
   applied,
-  appliedToo,
   approve,
   cancelSeen,
   claimOf,

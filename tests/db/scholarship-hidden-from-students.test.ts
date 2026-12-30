@@ -4,8 +4,9 @@ import { assertLocalSupabase } from "@/lib/local-only";
 
 /**
  * Slice 8 tickets 01, 03 and 04, the owner's rules: no student page changes in a way that shows a scholarship
- * exists, and only Admins read a student's answers and the note a scholarship was given with. The site's client is replaced by one that keeps its
- * queries, so this file imports it afterwards.
+ * exists, and only Admins read a student's answers and the note a scholarship was given with. Ticket 05: nor
+ * that one was undone or ended. The site's client is replaced by one that keeps its queries, so this file
+ * imports it afterwards.
  */
 
 assertLocalSupabase(process.env);
@@ -21,7 +22,7 @@ const { FORMS, UNREADABLE, decline, forms, load, nextNow, storedReceipts } = awa
 const { approve: approveReceipt, moved, somebody, tick } = await import("./course-change-helpers");
 const { sendPaymentLink } = await import("@/lib/payment-link");
 const { submitExistingStudentForm } = await import("@/lib/existing-student");
-const { applied, claimOf, covered, declineIt, give, given, grantsOf, hasEnded, NOTE, onScholarship, pageSeen, staffCancel, standsAt, ticked } =
+const { applied, claimOf, covered, declineIt, give, given, grantsOf, hasEnded, NOTE, onScholarship, pageSeen, staffCancel, standsAt, takenBack, ticked, ending, END_REASON, UNDO_REASON } =
   await import("./scholarship-helpers");
 const { ensurePrivateBucket } = await import("@/lib/storage");
 const { cancelNewFormByToken, editNewFormByToken, getThankYouByToken } = await import("@/lib/new-student");
@@ -260,76 +261,78 @@ describe("a scholarship given directly (ticket 03)", () => {
 /** One page or answer of a student, apart from their name, their ids, their links and the time of day. */
 const plain = (page: unknown) =>
   JSON.stringify(page)
-    .replaceAll(/Marta[0-9a-f]{8}/g, "NAME")
+    .replaceAll(/(Marta|Mulu|Sara)[0-9a-f]{8}/gi, "NAME")
+    .replaceAll(/\b09\d{8}\b/g, "PHONE")
+    .replaceAll(/receipt_\d{8}-\d{6}/g, "receipt_TIME")
     .replaceAll(/\bcm[a-z0-9]{20,}/g, "ID")
     .replaceAll(/[\w-]{43}/g, "TOKEN")
     .replaceAll(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "TIME");
 
-describe("the next course covered by the site itself (ticket 04): two students do the same, one has a scholarship", () => {
-  type Edit = Partial<Parameters<typeof editExistingFormByToken>[1]> & { withReceipt?: boolean };
-  type Student = { studentId: string; made: Awaited<ReturnType<typeof ticked>> | null; paymentToken: string | null };
+type Edit = Partial<Parameters<typeof editExistingFormByToken>[1]> & { withReceipt?: boolean };
+type Student = { studentId: string; made: Awaited<ReturnType<typeof ticked>> | null; paymentToken: string | null };
 
-  /** What the two of them do, and what each reads after every step. The first has a scholarship. */
-  async function pair() {
-    const twins: Student[] = [];
-    for (const has of [true, false]) {
-      twins.push({ studentId: (await onScholarship(place.courses.bible, { result: "FAILED", status: "DEFERRED", has })).studentId, made: null, paymentToken: null });
-    }
-    /** Everything they can open now: also what the page gets and doesn't show. */
-    const opened = async ({ studentId, made, paymentToken }: Student) => ({
-      thankYou: made && (await thankYou.existing(made.editToken)),
-      // Their link also opens under the New form's address.
-      thankYouNew: made && (await thankYou.new(made.editToken)),
-      payment: paymentToken && (await getPaymentPage(paymentToken, nextNow())),
-      picked: await picked(studentId),
-    });
-    /** Both do `step`: the same answer, and the same pages afterwards. Returns the answer and whether the first is covered. */
-    const both = async (step: (student: Student) => Promise<unknown>) => {
-      const seen = [];
-      for (const student of twins) seen.push(plain({ answer: await step(student), pages: await opened(student) }));
-      expect(seen[0]).toBe(seen[1]);
-      expect(seen[0]).not.toMatch(/COVERED|grant/i);
-      const [first, second] = await Promise.all(twins.map(async ({ made }) => made && (await standsAt(made.registrationId))?.paymentStatus));
-      expect(second).not.toBe("COVERED_BY_SCHOLARSHIP");
-      return { covered: first === "COVERED_BY_SCHOLARSHIP", answer: JSON.parse(seen[0]).answer };
-    };
-    const { bible, science } = place.courses;
-    const terms = await client.term.findMany({ where: { label: { contains: "test-hidden" } }, orderBy: { startsOn: "asc" } });
-    const register = (course = science, over: { withReceipt?: boolean } = {}) =>
-      both(async (student) => {
-        const result = await submitExistingStudentForm(
-          { studentId: student.studentId, termId: terms[0].id, courseId: course.id, hasScholarship: true, ...(over.withReceipt ? await receipt() : {}) },
-          nextNow(),
-        );
-        if (!result.ok) throw new Error(result.error);
-        const registration = (await load(result.value.registrationId))!;
-        const { registrationId, editToken } = result.value;
-        student.made = { registrationId, editToken, studentId: student.studentId, termCourseId: registration.termCourseId, basic: undefined as never };
-        return result;
-      });
-    const edit = ({ withReceipt, ...change }: Edit) =>
-      both(async ({ made }) => {
-        const { termId, termCourseId, claimsSponsorship } = (await load(made!.registrationId))!;
-        const { courseId } = await client.termCourse.findUniqueOrThrow({ where: { id: termCourseId } });
-        const file = withReceipt ? await receipt() : {};
-        return editExistingFormByToken(made!.editToken, { termId, courseId, seenTermCourseId: termCourseId, hasScholarship: claimsSponsorship, ...file, ...change }, nextNow());
-      });
-    const cancel = () => both(({ made }) => cancelExistingFormByToken(made!.editToken, nextNow(), undefined));
-    /** Staff do something with both; only the pages are compared. */
-    const staff = (what: (made: NonNullable<Student["made"]>) => Promise<unknown>) =>
-      both(async (student) => {
-        await what(student.made!);
-        student.paymentToken = (await load(student.made!.registrationId))?.paymentToken ?? null;
-      });
-    const sendsLink = () =>
-      staff(async ({ registrationId }) => {
-        expect((await sendPaymentLink((await createStaff("ADMIN")).id, (await claimOf(registrationId)).id, nextNow())).ok).toBe(true);
-      });
-    const pays = () => both(async ({ paymentToken }) => submitPaymentReceipt(paymentToken!, await receipt(), nextNow()));
-    return { twins, both, register, edit, cancel, staff, sendsLink, pays, bible, science, terms };
+/** What the two of them do, and what each reads after every step. The first has a scholarship. */
+async function pair() {
+  const twins: Student[] = [];
+  for (const has of [true, false]) {
+    twins.push({ studentId: (await onScholarship(place.courses.bible, { result: "FAILED", status: "DEFERRED", has })).studentId, made: null, paymentToken: null });
   }
-  const OK = { ok: true };
+  /** Everything they can open now: also what the page gets and doesn't show. */
+  const opened = async ({ studentId, made, paymentToken }: Student) => ({
+    thankYou: made && (await thankYou.existing(made.editToken)),
+    // Their link also opens under the New form's address.
+    thankYouNew: made && (await thankYou.new(made.editToken)),
+    payment: paymentToken && (await getPaymentPage(paymentToken, nextNow())),
+    picked: await picked(studentId),
+  });
+  /** Both do `step`: the same answer, and the same pages afterwards. Returns the answer and whether the first is covered. */
+  const both = async (step: (student: Student) => Promise<unknown>) => {
+    const seen = [];
+    for (const student of twins) seen.push(plain({ answer: await step(student), pages: await opened(student) }));
+    expect(seen[0]).toBe(seen[1]);
+    expect(seen[0]).not.toMatch(/COVERED|grant/i);
+    const [first, second] = await Promise.all(twins.map(async ({ made }) => made && (await standsAt(made.registrationId))?.paymentStatus));
+    expect(second).not.toBe("COVERED_BY_SCHOLARSHIP");
+    return { covered: first === "COVERED_BY_SCHOLARSHIP", answer: JSON.parse(seen[0]).answer };
+  };
+  const { bible, science } = place.courses;
+  const terms = await client.term.findMany({ where: { label: { contains: "test-hidden" } }, orderBy: { startsOn: "asc" } });
+  const register = (course = science, over: { withReceipt?: boolean } = {}) =>
+    both(async (student) => {
+      const result = await submitExistingStudentForm(
+        { studentId: student.studentId, termId: terms[0].id, courseId: course.id, hasScholarship: true, ...(over.withReceipt ? await receipt() : {}) },
+        nextNow(),
+      );
+      if (!result.ok) throw new Error(result.error);
+      const registration = (await load(result.value.registrationId))!;
+      const { registrationId, editToken } = result.value;
+      student.made = { registrationId, editToken, studentId: student.studentId, termCourseId: registration.termCourseId, basic: undefined as never };
+      return result;
+    });
+  const edit = ({ withReceipt, ...change }: Edit) =>
+    both(async ({ made }) => {
+      const { termId, termCourseId, claimsSponsorship } = (await load(made!.registrationId))!;
+      const { courseId } = await client.termCourse.findUniqueOrThrow({ where: { id: termCourseId } });
+      const file = withReceipt ? await receipt() : {};
+      return editExistingFormByToken(made!.editToken, { termId, courseId, seenTermCourseId: termCourseId, hasScholarship: claimsSponsorship, ...file, ...change }, nextNow());
+    });
+  const cancel = () => both(({ made }) => cancelExistingFormByToken(made!.editToken, nextNow(), undefined));
+  /** Staff do something with both; only the pages are compared. */
+  const staff = (what: (made: NonNullable<Student["made"]>) => Promise<unknown>) =>
+    both(async (student) => {
+      await what(student.made!);
+      student.paymentToken = (await load(student.made!.registrationId))?.paymentToken ?? null;
+    });
+  const sendsLink = () =>
+    staff(async ({ registrationId }) => {
+      expect((await sendPaymentLink((await createStaff("ADMIN")).id, (await claimOf(registrationId)).id, nextNow())).ok).toBe(true);
+    });
+  const pays = () => both(async ({ paymentToken }) => submitPaymentReceipt(paymentToken!, await receipt(), nextNow()));
+  return { twins, both, register, edit, cancel, staff, sendsLink, pays, bible, science, terms };
+}
+const OK = { ok: true };
 
+describe("the next course covered by the site itself (ticket 04): two students do the same, one has a scholarship", () => {
   it("submit, another term, a repeat, the next course again, untick, tick, cancel, register again", async () => {
     const { register, edit, cancel, bible, science, terms } = await pair();
     expect((await register()).covered).toBe(true);
@@ -414,9 +417,105 @@ describe("the next course covered by the site itself (ticket 04): two students d
   });
 });
 
+describe("undone or ended (ticket 05)", () => {
+  /** Beside each other: one was covered and undone, the other never had a scholarship. Word for word, and everything they do next. */
+  const same = (seen: unknown[]) => expect(plain(seen[0])).toBe(plain(seen[1]));
+
+  it.each(CASES)("%s form, %s: an application approved and undone reads as one that nobody opened, and so does all they do next", async (form, standing) => {
+    const twins = [await madeAs(form, standing), await madeAs(form, standing)];
+    const before = await everyPage(form, twins[0]);
+    await covered(twins[0]);
+    await takenBack(twins[0].registrationId);
+    expect(await everyPage(form, twins[0])).toEqual(before);
+    same(await Promise.all(twins.map((made) => everyPage(form, made))));
+    if (standing === "a declined receipt") same([await submitPaymentReceipt(twins[0].paymentToken!, await receipt(), nextNow()), await submitPaymentReceipt(twins[1].paymentToken!, await receipt(), nextNow())]);
+    same([await tries[form](twins[0]), await tries[form](twins[1])]);
+    same(await Promise.all(twins.map(async (made) => [await load(made.registrationId), await everyPage(form, made).catch(String)])));
+  });
+
+  it.each(DIRECT)("%s form, %s: one given directly and undone, the same", async (form, standing) => {
+    const twins = [await madePlain(form, standing), await madePlain(form, standing)];
+    const before = await everyPage(form, twins[0]);
+    // A course that is paid can't be covered directly; one that waits for the next course can only be ended.
+    if (standing === "an approved receipt") {
+      await given(twins[0], { courseId: nextOf(form) });
+      await hasEnded(twins[0].studentId);
+    } else {
+      await given(twins[0]);
+      await takenBack(twins[0].registrationId);
+    }
+    expect(await everyPage(form, twins[0])).toEqual(before);
+    same(await Promise.all(twins.map((made) => everyPage(form, made))));
+    same([await tries[form](twins[0]), await tries[form](twins[1])]);
+    // Taken back it was never given: a cancel deletes both. One that ended was given, and keeps the student on file, which they aren't told.
+    const left = await Promise.all(twins.map(({ studentId }) => client.student.count({ where: { id: studentId } })));
+    expect(left[0]).toBe(left[1]);
+  });
+
+  it("a course the site covered, undone: they edit, tick again, get the payment link, pay and cancel like the other one", async () => {
+    const { twins, register, edit, cancel, staff, sendsLink, pays, both, bible, science, terms } = await pair();
+    expect((await register()).covered).toBe(true);
+    await takenBack(twins[0].made!.registrationId);
+    expect((await both(async () => null)).covered).toBe(false);
+    expect(await edit({ termId: terms[1].id })).toEqual({ covered: false, answer: OK });
+    expect(await edit({ courseId: bible.id })).toEqual({ covered: false, answer: OK });
+    expect(await edit({ courseId: science.id })).toEqual({ covered: false, answer: OK });
+    expect((await sendsLink()).covered).toBe(false);
+    expect(await pays()).toEqual({ covered: false, answer: OK });
+    expect((await staff(({ registrationId }) => decline(registrationId))).covered).toBe(false);
+    expect(await cancel()).toEqual({ covered: false, answer: OK });
+    expect((await register()).covered).toBe(false);
+  });
+
+  it("a scholarship that ended: the next registration, an edit and a cancel like the other one", async () => {
+    const { twins, register, edit, cancel, both, bible, science, terms } = await pair();
+    await hasEnded(twins[0].studentId);
+    expect((await both(async () => null)).covered).toBe(false);
+    expect((await register()).covered).toBe(false);
+    expect(await edit({ termId: terms[1].id })).toEqual({ covered: false, answer: OK });
+    expect(await edit({ courseId: bible.id })).toEqual({ covered: false, answer: OK });
+    expect(await edit({ courseId: science.id, hasScholarship: false, withReceipt: true })).toEqual({ covered: false, answer: OK });
+    expect(await cancel()).toEqual({ covered: false, answer: OK });
+  });
+
+  it("the reason, the note and who did it: not in anything a student gets, and no query for a student asks for them", async () => {
+    const { twins, register, edit, cancel, both, science, terms } = await pair();
+    await register();
+    await takenBack(twins[0].made!.registrationId);
+    await hasEnded(twins[0].studentId);
+    queries.length = 0;
+    const seen = [await both(async () => null), await edit({ termId: terms[1].id }), await edit({ courseId: science.id }), await cancel(), await register(), await cancel()];
+    const about = queries.filter((query) => /ScholarshipGrant/.test(query));
+    expect(about.length).toBeGreaterThan(5);
+    expect(about.filter((query) => /(SELECT|RETURNING)[^;]*"note"/.test(query))).toEqual([]);
+    expect(queries.filter((query) => /SELECT[^;]*("StaffUser"|"AuditEntry")/.test(query))).toEqual([]);
+    expect(JSON.stringify(seen)).not.toMatch(new RegExp([UNDO_REASON, END_REASON, NOTE, "Test ADMIN"].join("|")));
+  });
+
+  it("an undo and an ending read no answers and no note; only an Admin's own section shows the note", async () => {
+    const made = await madeAs("existing", "a receipt in review");
+    await covered(made);
+    const { studentId } = await given(await madePlain("existing", "no receipt"));
+    queries.length = 0;
+    await takenBack(made.registrationId);
+    // `ending` opens the section first, as the Admin does: only the ending itself is watched.
+    const end = await ending(studentId);
+    queries.splice(0, queries.length, ...queries.filter((query) => /"answers"/.test(query)));
+    expect((await end()).ok).toBe(true);
+    expect(asksForAnswers().filter((query) => !/"note"/.test(query))).toEqual([]);
+    const staff = await createStaff("TEACHER");
+    const history = JSON.stringify([await listStudentChangeHistory(studentId), await listStudentChangeHistory(made.studentId), await studentScholarship(staff.id, studentId)]);
+    expect(history).toContain(END_REASON);
+    expect(history).toContain(UNDO_REASON);
+    expect(JSON.stringify([history, await client.auditEntry.findMany()])).not.toContain(NOTE);
+  });
+});
+
+/** Reads of what a student wrote, or of the note. */
+const asksForAnswers = () => queries.filter((query) => /"answers"|"note"/.test(query) && /Scholarship/.test(query));
+
 describe("the answers", () => {
   const SECRET = "Zebra-Quilt: my father lost his work";
-  const asksForAnswers = () => queries.filter((query) => /"answers"|"note"/.test(query) && /Scholarship/.test(query));
 
   it("only the page of one application asks the database for them", async () => {
     const made: Made[] = [];
