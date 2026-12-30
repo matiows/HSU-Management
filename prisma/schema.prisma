@@ -423,6 +423,8 @@ model ScholarshipGrant {
   /// by the first one, because they never change when a scholarship covers a course.
   paymentStatusBefore PaymentStatus?
   studentStatusBefore StudentStatus?
+  /// When an Admin took it back as a mistake: then it reads as never given. Empty for one that ended.
+  undoneAt            DateTime?
 
   @@index([studentId, courseId, status])
 }
