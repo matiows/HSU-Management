@@ -80,6 +80,8 @@ export type GrantRow = {
   grantedBy: { name: string } | null;
   revokedAt: Date | null;
   revokedBy: { name: string } | null;
+  /** Taken back as a mistake: it was never given. */
+  undoneAt: Date | null;
 };
 
 export type Standing = {
@@ -95,13 +97,14 @@ export const newestFirst = (a: Row, b: Row) => b.createdAt.getTime() - a.created
 
 /**
  * A student has one scholarship or none. It has a row per course, each carried on from the one before, so
- * the newest that wasn't ended says where it stands, and the first one since when they have it.
+ * the newest that wasn't ended says where it stands, and the first one since when they have it. A course
+ * that was taken back counts for neither; it only still leads to the first one.
  */
 export function scholarshipStanding(grants: readonly GrantRow[]): Standing {
   const [running] = grants.filter(({ status }) => status === "ACTIVE").sort(newestFirst);
   if (!running) {
     const [ended] = grants
-      .filter(({ status }) => status === "REVOKED")
+      .filter(({ status, undoneAt }) => status === "REVOKED" && !undoneAt)
       .sort((a, b) => (b.revokedAt?.getTime() ?? 0) - (a.revokedAt?.getTime() ?? 0));
     return { running: null, ended: ended ? { at: ended.revokedAt ?? ended.createdAt, by: ended.revokedBy?.name ?? null } : null };
   }

@@ -29,11 +29,13 @@ import {
   type Decision,
   type ReviewKind,
 } from "@/lib/scholarship-review-rules";
+import { UNDO_SCHOLARSHIP } from "@/lib/scholarship-undo-rules";
 import { statusPlan } from "@/lib/status-plan";
 import { formatCourseResult, formatStudentName } from "@/lib/student-directory-rules";
 import { lastTold, toldOfDeclinedApplication, toldText, type ReadyMessage, type Told } from "@/lib/student-message-rules";
 import { messageRegistrationSelect, readyMessage, toldMessageSelect } from "@/lib/student-messages";
 import { newestTermFirst } from "@/lib/term-rules";
+import type { StatusAfterUndo } from "@/lib/undo-rules";
 
 // Scholarship review (Slice 8), for Admins and Super Admins: who is waiting, one application with its
 // private answers, approving or declining it, and covering a registration. The rules are in
@@ -252,6 +254,7 @@ export const grantSelect = {
   grantedBy: { select: { name: true } },
   revokedAt: true,
   revokedBy: { select: { name: true } },
+  undoneAt: true,
 } satisfies Prisma.ScholarshipGrantSelect;
 
 /** `scholarship`: whether the student has one, which is not part of the registration. */
@@ -496,50 +499,96 @@ export async function coverRegistration(
 const coverEntry = (grantId: string) =>
   ({ action: COVER, after: { path: ["grantId"], equals: grantId } }) satisfies Prisma.AuditEntryWhereInput;
 
+/** What the student's status becomes when nothing covers this course any more. `now`: read under the student's lock, or for a popup. */
+async function statusPlanWithout(
+  tx: Prisma.TransactionClient,
+  grant: { id: string; studentStatusBefore: StudentStatus | null },
+  { registrationId, studentId, now }: Uncovering,
+): Promise<StatusAfterUndo> {
+  return statusPlan(tx, { studentId, registrationId, entry: coverEntry(grant.id), before: grant.studentStatusBefore, now });
+}
+
+/** `now`: the student's status, read under their lock. */
+type Uncovering = { registrationId: string; studentId: string; now: StudentStatus };
+
+const setStatusTo = async (tx: Prisma.TransactionClient, studentId: string, { from, to }: StatusAfterUndo) => {
+  if (to !== from) await tx.student.update({ where: { id: studentId }, data: { status: to }, select: { id: true } });
+};
+
 /**
  * For whoever takes a covered course away: the student's status goes back to what it was before, unless
- * somebody set it since, or another payment or scholarship keeps them Active. `now`: their status, read
- * under their lock. Returns what it is then. Part of the caller's change, which says it in the history.
+ * somebody set it since, or another payment or scholarship keeps them Active. Returns what it is then. Part
+ * of the caller's change, which says it in the history.
  */
-export async function statusWithoutCover(
-  tx: Prisma.TransactionClient,
-  { registrationId, studentId, now }: { registrationId: string; studentId: string; now: StudentStatus },
-): Promise<StudentStatus> {
+export async function statusWithoutCover(tx: Prisma.TransactionClient, uncovering: Uncovering): Promise<StudentStatus> {
+  const { registrationId, studentId, now } = uncovering;
   const grant = await tx.scholarshipGrant.findUnique({ where: { registrationId }, select: { id: true, studentStatusBefore: true } });
   if (!grant) return now;
-  const { to } = await statusPlan(tx, { studentId, registrationId, entry: coverEntry(grant.id), before: grant.studentStatusBefore, now });
-  if (to !== now) await tx.student.update({ where: { id: studentId }, data: { status: to }, select: { id: true } });
-  return to;
+  const status = await statusPlanWithout(tx, grant, uncovering);
+  await setStatusTo(tx, studentId, status);
+  return status.to;
+}
+
+/** How a registration stands once its scholarship is taken away. */
+export type WithoutCover = {
+  paymentStatus: PaymentStatus;
+  feeAmount: number;
+  amountDue: number;
+  /** The claims that the scholarship answered: they wait for an Admin again. */
+  claimIds: string[];
+  status: StatusAfterUndo;
+};
+
+/**
+ * What `uncoverRegistration` puts back, without changing anything: also for the popup of "Undo". The full
+ * fee of its term is due again. What was paid before stays as it was paid, as everywhere, also when the
+ * course was moved to another term since.
+ */
+export async function standsWithoutCover(tx: Prisma.TransactionClient, uncovering: Uncovering): Promise<WithoutCover> {
+  const { registrationId, now } = uncovering;
+  const { feeAmount, grant } = await tx.registration.findUniqueOrThrow({
+    where: { id: registrationId },
+    select: { feeAmount: true, grant: { select: { id: true, paymentStatusBefore: true, studentStatusBefore: true } } },
+  });
+  if (!grant) {
+    return { paymentStatus: "AWAITING_SCHOLARSHIP", feeAmount, amountDue: feeAmount, claimIds: [], status: { from: now, to: now, why: "UNKNOWN" } };
+  }
+  const cover = await tx.auditEntry.findFirst({ where: { ...coverEntry(grant.id), entityId: registrationId }, select: { before: true, after: true } });
+  const closedClaims = (cover?.after as { closedClaims?: string[] } | null)?.closedClaims ?? [];
+  const claims = await tx.staffFlag.findMany({ where: { id: { in: closedClaims }, registrationId }, select: { id: true } });
+  const paymentStatus = grant.paymentStatusBefore ?? "AWAITING_SCHOLARSHIP";
+  const paid = paymentStatus === "APPROVED" ? (cover?.before as { amountDue?: number } | null)?.amountDue : undefined;
+  const fee = paid ?? feeAmount;
+  return {
+    paymentStatus,
+    feeAmount: fee,
+    amountDue: fee,
+    claimIds: claims.map(({ id }) => id),
+    status: await statusPlanWithout(tx, grant, uncovering),
+  };
 }
 
 /**
- * The opposite of `coverRegistration`: everything is again as it was just before, the full fee is due, and
- * the claims that the scholarship answered wait for an Admin again. The scholarship stays with the student,
- * for the course it covered, as after a cancel. Part of the caller's change, which says it in the history,
- * under the locks on the registration and then the student.
+ * The opposite of `coverRegistration`: everything is again as it was just before (`standsWithoutCover`). The
+ * scholarship stays with the student, for the course it covered, as after a cancel; an undo takes it back
+ * after this (`scholarship-undo.ts`). Part of the caller's change, which says it in the history, under the
+ * locks on the registration and then the student.
  */
 export async function uncoverRegistration(
   tx: Prisma.TransactionClient,
-  { registrationId, studentId, now }: { registrationId: string; studentId: string; now: StudentStatus },
+  uncovering: Uncovering,
 ): Promise<{ paymentStatus: PaymentStatus; amountDue: number; studentStatus: StudentStatus }> {
+  const { registrationId, studentId } = uncovering;
   // First: it goes by the scholarship that covers the registration.
-  const studentStatus = await statusWithoutCover(tx, { registrationId, studentId, now });
-  const { feeAmount, grant } = await tx.registration.findUniqueOrThrow({
-    where: { id: registrationId },
-    select: { feeAmount: true, grant: { select: { id: true, paymentStatusBefore: true } } },
-  });
-  const stands = { paymentStatus: grant?.paymentStatusBefore ?? "AWAITING_SCHOLARSHIP", amountDue: feeAmount };
-  await tx.registration.update({ where: { id: registrationId }, data: { ...stands, scholarshipPercent: 0 }, select: { id: true } });
-  if (grant) {
-    const cover = await tx.auditEntry.findFirst({ where: { ...coverEntry(grant.id), entityId: registrationId }, select: { after: true } });
-    const closedClaims = (cover?.after as { closedClaims?: string[] } | null)?.closedClaims ?? [];
-    await tx.staffFlag.updateMany({
-      where: { id: { in: closedClaims }, registrationId },
-      data: { resolved: false, resolvedById: null, resolvedAt: null },
-    });
-    await tx.scholarshipGrant.update({ where: { id: grant.id }, data: { registrationId: null }, select: { id: true } });
-  }
-  return { ...stands, studentStatus };
+  const { paymentStatus, feeAmount, amountDue, claimIds, status } = await standsWithoutCover(tx, uncovering);
+  await setStatusTo(tx, studentId, status);
+  const stands = { paymentStatus, feeAmount, amountDue, scholarshipPercent: 0 };
+  await tx.registration.update({ where: { id: registrationId }, data: stands, select: { id: true } });
+  // Nothing was expected any more once the course was moved while it was covered.
+  await tx.paymentSubmission.updateMany({ where: { registrationId, status: "PENDING" }, data: { amountExpected: amountDue } });
+  await tx.staffFlag.updateMany({ where: { id: { in: claimIds } }, data: { resolved: false, resolvedById: null, resolvedAt: null } });
+  await tx.scholarshipGrant.updateMany({ where: { registrationId }, data: { registrationId: null } });
+  return { paymentStatus, amountDue, studentStatus: status.to };
 }
 
 // ---------- Deciding ----------
@@ -676,15 +725,9 @@ export async function putApplicationBack(
     return auditedChangeIn(tx, change, async () => {
       const waitsAgain = paymentStatus === "NOT_SUBMITTED" && payments.length === 0 ? "AWAITING_SCHOLARSHIP" : paymentStatus;
       if (waitsAgain !== paymentStatus) await tx.registration.update({ where: { id: registrationId }, data: { paymentStatus: waitsAgain } });
-      const { reviewedById } = await tx.scholarshipApplication.findUniqueOrThrow({ where: { id: applicationId }, select: { reviewedById: true } });
-      await tx.scholarshipApplication.update({
-        where: { id: applicationId, status: "DECLINED" },
-        // Staff may have changed the course since; only an application that waits follows along.
-        data: { status: "PENDING", reviewedById: null, reviewedAt: null, courses: { deleteMany: {}, create: { courseId: termCourse.courseId } } },
-        select: WITHOUT_ANSWERS,
-      });
+      const decision = await applicationWaitsAgain(tx, { applicationId, from: "DECLINED", courseId: termCourse.courseId });
       return {
-        before: { studentId, applicationId, applicationStatus: "DECLINED", paymentStatus, reviewedById, reviewedAt: decidedAt },
+        before: { studentId, applicationId, applicationStatus: "DECLINED", paymentStatus, ...decision },
         after: { studentId, applicationId, applicationStatus: "PENDING", paymentStatus: waitsAgain, ...courseOf(registration) },
         result: ok(null),
       };
@@ -692,12 +735,34 @@ export async function putApplicationBack(
   });
 }
 
+/**
+ * An application that was decided waits for review again, for the course of its registration by now: staff
+ * may have changed that since, and only one that waits follows along. Returns the decision, which is only in
+ * the history from now on. Part of the caller's change, under the locks of the registration and the student.
+ */
+export async function applicationWaitsAgain(
+  tx: Tx,
+  { applicationId, from, courseId }: { applicationId: string; from: "APPROVED" | "DECLINED"; courseId: string },
+): Promise<{ reviewedById: string | null; reviewedAt: string | null }> {
+  const { reviewedById, reviewedAt } = await tx.scholarshipApplication.findUniqueOrThrow({
+    where: { id: applicationId },
+    select: { reviewedById: true, reviewedAt: true },
+  });
+  await tx.scholarshipApplication.update({
+    where: { id: applicationId, status: from },
+    data: { status: "PENDING", reviewedById: null, reviewedAt: null, courses: { deleteMany: {}, create: { courseId } } },
+    select: WITHOUT_ANSWERS,
+  });
+  return { reviewedById, reviewedAt: reviewedAt?.toISOString() ?? null };
+}
+
 /** For the history: which course it was about. Never anything the student wrote. */
 const courseOf = ({ term, termCourse }: Standing["registration"]) => ({ course: termCourse.course.nameEn, term: term.label });
 
+/** Who made it wait again: with "Back to review", or by undoing the scholarship it was approved for. */
 async function lastPutBack(tx: Tx, registrationId: string): Promise<{ by: string; at: Date } | null> {
   const last = await tx.auditEntry.findFirst({
-    where: { entityType: "Registration", entityId: registrationId, action: APPLICATION_BACK },
+    where: { entityType: "Registration", entityId: registrationId, action: { in: [APPLICATION_BACK, UNDO_SCHOLARSHIP] } },
     orderBy: { createdAt: "desc" },
     select: { createdAt: true, staffUser: { select: { name: true } } },
   });

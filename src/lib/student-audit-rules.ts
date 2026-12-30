@@ -3,6 +3,7 @@ import { formatAddis } from "@/lib/catalog-rules";
 import { birr, PAYMENT_STATE_LABELS, paymentState } from "@/lib/payment-rules";
 import { GIVE_SCHOLARSHIP, waitingText } from "@/lib/scholarship-give-rules";
 import { APPLICATION_BACK, COVER, COVER_WHY_LABELS, DECLINE_APPLICATION } from "@/lib/scholarship-review-rules";
+import { END_SCHOLARSHIP, FATE_IN_HISTORY, UNDO_SCHOLARSHIP } from "@/lib/scholarship-undo-rules";
 import { reasonText } from "@/lib/staff-message-texts";
 import { formatStudentStatus } from "@/lib/student-directory-rules";
 
@@ -30,6 +31,8 @@ const ACTION_LABELS: Record<string, string> = {
   [GIVE_SCHOLARSHIP]: "Gave a scholarship",
   [DECLINE_APPLICATION]: "Declined a scholarship application",
   [APPLICATION_BACK]: "Put a scholarship application back to review",
+  [UNDO_SCHOLARSHIP]: "Undid the scholarship for a course",
+  [END_SCHOLARSHIP]: "Ended a scholarship",
   "registration.studentMessage": "Copied or opened a message to the student",
   "registration.sendPaymentLink": "Sent a payment link",
   "registration.paymentPage.receipt": "Uploaded a receipt",
@@ -59,8 +62,9 @@ const ONLY_THE_COURSE = ["registration.markEnrolled", "registration.markNotEnrol
 /**
  * What else the change history says: the reason for a decline, which leaves the receipt on "Back to
  * review", or for undoing an approval, the course an HSU mark or an application was about, why which course was covered
- * by a scholarship, or for which course one waits, from what to what a registration was changed, what became
- * of the scholarship that covered it, and everything about one that was cancelled: nothing else is left of it.
+ * by a scholarship, or for which course one waits, what an undo took back and why, or why a scholarship ended,
+ * from what to what a registration was changed, what became of the scholarship that covered it, and everything
+ * about one that was cancelled: nothing else is left of it.
  */
 export function studentAuditDetail(action: string, after: unknown, before?: unknown): string | null {
   const stored = fields(after);
@@ -73,6 +77,13 @@ export function studentAuditDetail(action: string, after: unknown, before?: unkn
   if (action === COVER) {
     const why = Object.hasOwn(COVER_WHY_LABELS, String(stored.why)) ? COVER_WHY_LABELS[stored.why as keyof typeof COVER_WHY_LABELS] : null;
     return [why, courseText(stored)].filter(Boolean).join("\n") || null;
+  }
+  if (action === UNDO_SCHOLARSHIP) {
+    const fate = Object.hasOwn(FATE_IN_HISTORY, String(stored.scholarship)) && FATE_IN_HISTORY[stored.scholarship as keyof typeof FATE_IN_HISTORY];
+    return lines(courseText(stored), fate, statusText(fields(before), stored), reason && `Reason: ${reason}`);
+  }
+  if (action === END_SCHOLARSHIP) {
+    return lines(text(stored.waitedFor) && `It was waiting for ${stored.waitedFor}`, reason && `Reason: ${reason}`);
   }
   if (action === GIVE_SCHOLARSHIP) return text(stored.course) && waitingText(String(stored.course), false);
   if (action === "registration.changeCourse") return courseChangeText(fields(before), stored);

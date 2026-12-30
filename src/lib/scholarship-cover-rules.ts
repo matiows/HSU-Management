@@ -19,6 +19,8 @@ export type CoverageGrant = {
   carriedFromId: string | null;
   /** The Admin who gave it; null when the site did it itself. */
   grantedById: string | null;
+  /** When an Admin took it back as a mistake. */
+  undoneAt: Date | null;
 };
 
 /**
@@ -26,7 +28,8 @@ export type CoverageGrant = {
  * row it goes on from, else null. Only with the tick, without a receipt that counts, and for the next
  * course or exactly the one an Admin gave it for. `kind`: what the course is to them by now, as on the
  * form; null when it doesn't offer it. Somebody with nothing on file can pick any course there, and nobody
- * knows which is their next: then only the exact one counts, and for the others an Admin decides.
+ * knows which is their next: then only the exact one counts, and for the others an Admin decides. And never
+ * a course that an Admin took back: an Admin has to cover that one again.
  */
 export function coverageFor({
   ticked,
@@ -44,8 +47,23 @@ export function coverageFor({
   if (!ticked || hasReceipt || !kind) return null;
   const active = grants.filter(({ status }) => status === "ACTIVE").sort(newestFirst);
   const [running] = active;
-  if (!running) return null;
+  if (!running || wasTakenBack(courseId, grants)) return null;
   return kind === "next" || waitsForExactly(courseId, running, active) ? running.id : null;
+}
+
+/** An Admin undid it for this course, and none covered it, or gave it for that course, since. */
+function wasTakenBack(courseId: string, grants: readonly CoverageGrant[]): boolean {
+  const ofThisCourse = grants.filter((grant) => grant.courseId === courseId);
+  const byId = new Map(grants.map((grant) => [grant.id, grant]));
+  /** It only waited when the scholarship it came from was undone, and went with it: nobody decided about this course. */
+  const wentAlong = ({ carriedFromId, undoneAt }: CoverageGrant) =>
+    carriedFromId !== null && byId.get(carriedFromId)?.undoneAt?.getTime() === undoneAt?.getTime();
+  return ofThisCourse.some(
+    (taken) =>
+      taken.undoneAt !== null &&
+      !wentAlong(taken) &&
+      !ofThisCourse.some(({ grantedById, undoneAt, createdAt }) => grantedById !== null && undoneAt === null && createdAt > taken.undoneAt!),
+  );
 }
 
 /**

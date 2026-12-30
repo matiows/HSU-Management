@@ -117,6 +117,7 @@ const grant = (id: string, over: Partial<GrantRow> = {}): GrantRow => ({
   grantedBy: { name: "Sara Test" },
   revokedAt: null,
   revokedBy: null,
+  undoneAt: null,
   ...over,
 });
 

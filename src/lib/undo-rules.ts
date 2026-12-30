@@ -3,9 +3,13 @@ import { statusOncePaid } from "@/lib/payment-rules";
 import { formatStudentStatus } from "@/lib/student-directory-rules";
 
 /**
- * Undoing an approval (Slice 7): what happens to the student's status, and how the popup says it.
- * Pure: safe in client components. The database part is in `undo-approval.ts`.
+ * Undoing an approval (Slice 7) or a course that a scholarship covered (Slice 8): what happens to the
+ * student's status, and how the popup says it. Pure: safe in client components. The database parts are in
+ * `undo-approval.ts` and `scholarship-undo.ts`.
  */
+
+/** What is undone, and made the student Active: the approval of a receipt, or a scholarship that covered a course. */
+export type Undone = "approval" | "cover";
 
 export type StatusFacts = {
   /** The student's status as it is now. */
@@ -39,16 +43,25 @@ export function statusAfterUndo({ now, before, setSince, paidSince, coveredSince
   return { from: now, to: before, why: null };
 }
 
-const WHY_IT_STAYS: Record<NonNullable<StatusAfterUndo["why"]>, string> = {
-  SET_SINCE: "because someone changed it after the approval",
-  PAID_SINCE: "because another payment of theirs was approved after this one",
-  COVERED_SINCE: "because a scholarship covered another course of theirs after the approval",
-  SAME: "as it was before the approval",
-  UNKNOWN: "because the site doesn't know what it was before the approval",
+const WHY_IT_STAYS: Record<Undone, Record<NonNullable<StatusAfterUndo["why"]>, string>> = {
+  approval: {
+    SET_SINCE: "because someone changed it after the approval",
+    PAID_SINCE: "because another payment of theirs was approved after this one",
+    COVERED_SINCE: "because a scholarship covered another course of theirs after the approval",
+    SAME: "as it was before the approval",
+    UNKNOWN: "because the site doesn't know what it was before the approval",
+  },
+  cover: {
+    SET_SINCE: "because someone changed it after this course was covered",
+    PAID_SINCE: "because a payment of theirs was approved after this course was covered",
+    COVERED_SINCE: "because a scholarship covered another course of theirs after this one",
+    SAME: "as it was before this course was covered",
+    UNKNOWN: "because the site doesn't know what it was before this course was covered",
+  },
 };
 
-export function statusAfterUndoText({ from, to, why }: StatusAfterUndo): string {
-  if (why) return `The student's status stays ${formatStudentStatus(from)}, ${WHY_IT_STAYS[why]}.`;
+export function statusAfterUndoText({ from, to, why }: StatusAfterUndo, undone: Undone = "approval"): string {
+  if (why) return `The student's status stays ${formatStudentStatus(from)}, ${WHY_IT_STAYS[undone][why]}.`;
   return `The student's status goes back from ${formatStudentStatus(from)} to ${formatStudentStatus(to)}.`;
 }
 

@@ -26,6 +26,7 @@ function row(id: string, courseId: string, over: Partial<CoverageGrant> & { admi
     registrationId: `registration-${id}`,
     carriedFromId: null,
     grantedById: admin ? "admin" : null,
+    undoneAt: null,
     ...rest,
   };
 }
@@ -140,6 +141,7 @@ describe("a scholarship and a receipt", () => {
       grantedBy: { name: "Sara Test" },
       revokedAt: null,
       revokedBy: null,
+      undoneAt: null,
     },
   ]);
 

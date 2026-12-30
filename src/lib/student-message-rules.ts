@@ -106,9 +106,13 @@ export function toldOfDeclinedApplication(messages: Messages): Told | null {
   return toldNo(messages, SCHOLARSHIP_DECLINED, "scholarshipApproved");
 }
 
-const WHAT_THEY_READ = { receipt: "this receipt wasn't accepted", application: "this application wasn't approved" };
+const WHAT_THEY_READ = {
+  receipt: "this receipt wasn't accepted",
+  application: "this application wasn't approved",
+  scholarship: "a scholarship covers this course",
+};
 
-/** Beside "Back to review", and once it waits again: the student then needs to hear it was a mistake. */
+/** Beside "Back to review", once it waits again, and in the popup of "Undo": the student then needs to hear it was a mistake. */
 export function alreadyToldText({ at, by }: Told, about: keyof typeof WHAT_THEY_READ = "receipt"): string {
   return `The student was already told on ${formatAddisDayMonth(at)}, by ${by}, that ${WHAT_THEY_READ[about]}.`;
 }

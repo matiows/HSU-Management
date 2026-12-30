@@ -27,7 +27,7 @@ import {
 import { coverageFor } from "@/lib/scholarship-cover-rules";
 import { applicationChangedSince, type ApplicationSeen } from "@/lib/scholarship-review-rules";
 import { coverRegistration, grantSelect, runningScholarship, seenNow, standingSelect } from "@/lib/scholarships";
-import { lastTold, toldText, type ReadyMessage } from "@/lib/student-message-rules";
+import { lastTold, toldText, type ReadyMessage, type Told } from "@/lib/student-message-rules";
 import { messageRegistrationSelect, readyMessage, toldMessageSelect } from "@/lib/student-messages";
 import { newestTermFirst } from "@/lib/term-rules";
 
@@ -35,7 +35,7 @@ import { newestTermFirst } from "@/lib/term-rules";
 // application, and the message to the student. The rules are in `scholarship-give-rules.ts`; covering a
 // course is `coverRegistration` in `scholarships.ts`.
 
-const STUDENT_NOT_FOUND = "That student is not in the directory.";
+export const STUDENT_NOT_FOUND = "That student is not in the directory.";
 const COURSE_NOT_FOUND = "That course is not in the catalog.";
 const HAS_ONE_ALREADY = "They have a scholarship already, so a second one can't be given.";
 const APPLICATION_WAITS = "An application for this course waits for review. Decide it there. Nothing was given.";
@@ -56,8 +56,8 @@ const onFileSelect = {
   scholarshipApplications: { where: { status: "PENDING" }, select: { id: true } },
 } satisfies Prisma.RegistrationSelect;
 
-/** Everything that decides which courses a scholarship can be given for. */
-async function onFile(tx: Tx, studentId: string) {
+/** Everything that decides which courses a scholarship can be given for, and which one it waits for. */
+export async function onFile(tx: Tx, studentId: string) {
   const catalog = await tx.course.findMany({ select: { id: true, nameEn: true, sequence: true, active: true } });
   const registrations = (await tx.registration.findMany({ where: { studentId }, select: onFileSelect })).map((registration) => ({
     ...registration,
@@ -130,6 +130,8 @@ export type StudentScholarship = {
   covered: CoveredCourse[];
   /** For whoever may give one, else null. `nothing`: why there is nothing to pick. */
   give: { options: GiveOption[]; nothing: string | null } | null;
+  /** For whoever may end the one that runs, else null. `firstId` goes back to the server; `waitsFor`: the course it waits for. */
+  end: { firstId: string; waitsFor: string | null } | null;
 };
 
 /**
@@ -171,44 +173,42 @@ export async function studentScholarship(actorId: string, studentId: string): Pr
   const coveredNow = grants.flatMap(({ registration, ...grant }) =>
     registration?.paymentStatus === "COVERED_BY_SCHOLARSHIP" ? [{ ...grant, registration, term: registration.term }] : [],
   );
-  const waiting = running && waitsFor(running, grants, file);
-  const shown = [...coveredNow.map(({ id }) => id), ...(waiting ? [running.id] : [])];
+  const waiting = waitsFor(standing, grants, file);
+  const shown = [...coveredNow.map(({ id }) => id), ...(running && waiting ? [running.id] : [])];
   const noted = running ? [running.id, running.firstId].filter((id) => !shown.includes(id)) : [];
   const options = mayGive ? giveOptions(file, running !== null) : [];
   return {
     hasScholarship: running !== null,
     text: standingText(standing),
-    waiting: waiting ? { text: waiting, note: noteOf.get(running.id) ?? null } : null,
+    waiting: running && waiting ? { text: waitingText(waiting.nameEn, waiting.registered), note: noteOf.get(running.id) ?? null } : null,
     note: noted.map((id) => noteOf.get(id)).find(Boolean) ?? null,
     covered: newestTermFirst(coveredNow).map(({ id, registrationId, registration, application, createdAt, grantedBy }) => ({
       registrationId: registrationId!,
       courseNameEn: registration.termCourse.course.nameEn,
       termLabel: registration.term.label,
       given: coveredText({ at: createdAt, by: grantedBy?.name ?? null }),
-      told: toldText(
-        application
-          ? lastTold(registration.messages, "scholarshipApproved", application.reviewedAt)
-          : lastTold(registration.messages, "scholarshipCovers", createdAt),
-      ),
+      told: toldText(toldOfCover(registration.messages, { application, createdAt })),
       note: noteOf.get(id) ?? null,
       applicationId: application?.id ?? null,
     })),
     give: mayGive ? { options, nothing: options.length > 0 ? null : running ? HAS_ONE_ALREADY : nothingToGiveText(file) } : null,
+    end: mayGive && running ? { firstId: running.firstId, waitsFor: waiting?.nameEn ?? null } : null,
   };
 }
 
 /**
- * What the scholarship waits for, when it covers nothing now. null when that course isn't one it would
- * cover: they passed it since, or it is a repeat that only an Admin can cover.
+ * The course the scholarship waits for, when it covers nothing now. `registered`: they are in it already.
+ * null when that course isn't one it would cover: they passed it since, an Admin took it back, or it is a
+ * repeat that only an Admin can cover.
  */
-function waitsFor(
-  running: NonNullable<Standing["running"]>,
+export function waitsFor(
+  { running }: Standing,
   grants: readonly Prisma.ScholarshipGrantGetPayload<{ select: typeof grantSelect }>[],
   { catalog, registrations }: OnFile,
-): string | null {
-  if (!running.waitsFor) return null;
+): { nameEn: string; registered: boolean } | null {
+  if (!running?.waitsFor) return null;
   const { id: courseId, nameEn } = running.waitsFor;
-  if (isWaitedFor(registrations, courseId)) return waitingText(nameEn, true);
+  if (isWaitedFor(registrations, courseId)) return { nameEn, registered: true };
   const [card] = courseCardsForTerm({ catalog, registrations, termCourseIds: [courseId] });
   const covers = coverageFor({
     ticked: true,
@@ -217,7 +217,7 @@ function waitsFor(
     courseId,
     grants: grants.map((grant) => ({ ...grant, courseId: grant.course.id })),
   });
-  return covers && waitingText(nameEn, false);
+  return covers ? { nameEn, registered: false } : null;
 }
 
 /** They are in this course now, and nothing covers it: then it isn't waiting for them to register. */
@@ -355,6 +355,13 @@ async function waitForCourse({ staffUserId, studentId, note, courseId }: By & { 
 }
 
 // ---------- Telling the student ----------
+
+/** The last time they were told that this scholarship covers the course: with the message about their application, or with message 4. */
+export const toldOfCover = (
+  messages: Parameters<typeof lastTold>[0],
+  { application, createdAt }: { application: { reviewedAt: Date | null } | null; createdAt: Date },
+): Told | null =>
+  application ? lastTold(messages, "scholarshipApproved", application.reviewedAt) : lastTold(messages, "scholarshipCovers", createdAt);
 
 /**
  * Message 4 for a course that a scholarship covers, for whoever may give one. null for a course covered by
