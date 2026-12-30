@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { changeCourse } from "@/lib/course-change";
 import { markEnrolled } from "@/lib/enrollment";
@@ -95,7 +96,7 @@ async function giving(studentId: string, course: For) {
 
 /** They passed Bible Study, and have nothing. */
 async function without() {
-  const { id } = await createStudent({ firstName: "Lidia", status: "DEFERRED" });
+  const { id } = await createStudent({ firstName: `Lidia${randomUUID().slice(0, 8)}`, status: "DEFERRED" });
   await addHistory(id, courses.bible.id, "PASSED", "2026-01-01");
   return id;
 }

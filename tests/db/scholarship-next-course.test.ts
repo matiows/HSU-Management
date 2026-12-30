@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { listWaiting } from "@/lib/enrollment";
 import { cancelExistingFormByToken, editExistingFormByToken, getExistingThankYouByToken, type ExistingEditInput } from "@/lib/existing-student-edit";
@@ -457,7 +458,7 @@ describe("the student's status, once nothing covers the course any more", () => 
 
   it("“Undo approval” still sees the right thing after it", async () => {
     const admin = await createStaff("ADMIN");
-    const { id: studentId } = await createStudent({ firstName: "Lidia", status: "DEFERRED" });
+    const { id: studentId } = await createStudent({ firstName: `Lidia${randomUUID().slice(0, 8)}`, status: "DEFERRED" });
     await addHistory(studentId, courses.bible.id, "PASSED", "2026-01-01");
     const paid = await existingForm(place(), {}, studentId);
     const receiptId = await approveReceipt(paid);

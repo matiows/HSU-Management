@@ -1,5 +1,5 @@
 # 04: Next course covered by itself
-Status: done (branch `slice-8-scholarships`, commits 7d4e034 to 68cbb8e; no migration)
+Status: done (branch `slice-8-scholarships`, commits 7d4e034 to 68cbb8e, and af8780b; reviewed 30 Dec 2026; no migration)
 Blocked by: 03
 Type: AFK
 
