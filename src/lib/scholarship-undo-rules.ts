@@ -121,11 +121,13 @@ export const undoneText = (courseNameEn: string): string => `Undone. The scholar
 
 /** Goes back to the server with the undo: only what the Admin read is done. */
 export type CoverUndoSeen = {
-  /** Which scholarship it was about: the course may have been taken back and covered again since. */
+  /**
+   * Which scholarship it was about: the course may have been taken back and covered again since. What the
+   * payment, the application and the claim go back to never changes for the same one.
+   */
   grantId: string;
   termCourseId: string;
   scholarship: ScholarshipFate;
-  paymentStatus: PaymentStatus;
   amountDue: number;
   /** The student's status. */
   from: StudentStatus;
@@ -139,7 +141,6 @@ export const undoSeenFromBrowser = (seen: CoverUndoSeen): CoverUndoSeen => ({
   grantId: String(seen.grantId),
   termCourseId: String(seen.termCourseId),
   scholarship: String(seen.scholarship) as ScholarshipFate,
-  paymentStatus: String(seen.paymentStatus) as PaymentStatus,
   amountDue: Number(seen.amountDue),
   from: String(seen.from) as StudentStatus,
   to: String(seen.to) as StudentStatus,

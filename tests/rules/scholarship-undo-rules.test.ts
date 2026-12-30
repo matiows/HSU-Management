@@ -239,7 +239,6 @@ describe("what changed since the popup of Undo was opened", () => {
     grantId: "g",
     termCourseId: "tc",
     scholarship: "stays",
-    paymentStatus: "AWAITING_SCHOLARSHIP",
     amountDue: 1600,
     from: "ACTIVE",
     to: "PROSPECTIVE",
