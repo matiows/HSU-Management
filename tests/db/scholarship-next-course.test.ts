@@ -22,10 +22,11 @@ import {
   cancelSeen,
   claimOf,
   covered,
-  endIt,
+  END_REASON,
   given,
   grantsOf,
   historyOf,
+  hasEnded,
   onScholarship,
   standsAt,
   staffCancel,
@@ -210,7 +211,7 @@ describe("Submit", () => {
     const asked = await appliedToo(place(), applying.studentId, courses.science.id);
     expect(await standsAt(asked.registrationId)).toMatchObject({ paymentStatus: "AWAITING_SCHOLARSHIP", amountDue: 1700, openClaims: 0 });
     const gone = await onScholarship(courses.bible);
-    await endIt(gone.studentId);
+    await hasEnded(gone.studentId);
     const made = await ticked(place(), gone.studentId, courses.science);
     expect(await standsAt(made.registrationId)).toEqual({ ...WAITS, choice: "NEXT_COURSE" });
     expect(await claimText(made)).toBe("Had a scholarship that ended");
@@ -236,12 +237,13 @@ describe("the edit link", () => {
     const made = await covering();
     await edited(made, { term: nextTerm });
     expect(await standsAt(made.registrationId)).toEqual({ ...IS_COVERED, feeAmount: 2000, choice: "NEXT_COURSE" });
-    await endIt(made.studentId);
+    await hasEnded(made.studentId);
     await edited(made, { term });
     expect(await standsAt(made.registrationId)).toEqual({ ...IS_COVERED, feeAmount: 1700, choice: "NEXT_COURSE" });
     expect(await grantsOf(made.studentId)).toHaveLength(2);
-    expect((await historyOf(made.studentId)).slice(0, 2)).toEqual([
+    expect((await historyOf(made.studentId)).slice(0, 3)).toEqual([
       [FORM, "Edited Existing-form registration", `From: Science and Religion · ${SPRING}\nTo: Science and Religion · ${WINTER}\nStill covered by the scholarship`],
+      ["Test ADMIN", "Ended a scholarship", `Reason: ${END_REASON}`],
       [FORM, "Edited Existing-form registration", `From: Science and Religion · ${WINTER}\nTo: Science and Religion · ${SPRING}\nStill covered by the scholarship`],
     ]);
   });

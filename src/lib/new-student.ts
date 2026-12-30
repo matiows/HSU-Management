@@ -23,6 +23,7 @@ import {
   createReceiptRows,
   createScholarshipRows,
   deleteRegistrationRows,
+  deleteUndoneScholarships,
   lockForStudent,
   lockStudentStatus,
   lockStudentWhole,
@@ -689,11 +690,14 @@ export async function cancelNewFormByToken(
 
     // A student who is only here because of this form goes too, but never together with a scholarship an
     // Admin gave them: then the student stays. Under their lock, as it may be given at this moment.
+    // One that an Admin took back was never given: it goes with them.
     if (registration.student.source === "NEW_FORM" && (await lockStudentWhole(tx, studentId))) {
       deleteStudent =
-        (await tx.registration.count({ where: { studentId } })) === 0 && (await tx.scholarshipGrant.count({ where: { studentId } })) === 0;
+        (await tx.registration.count({ where: { studentId } })) === 0 &&
+        (await tx.scholarshipGrant.count({ where: { studentId, undoneAt: null } })) === 0;
     }
     if (deleteStudent) {
+      await deleteUndoneScholarships(tx, studentId);
       await auditedLabeledChangeIn(
         tx,
         {

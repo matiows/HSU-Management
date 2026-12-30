@@ -4,6 +4,8 @@ import type { CancelSeen } from "@/lib/cancel-rules";
 import { cancelRegistration } from "@/lib/registration-cancel";
 import { giveScholarship, studentScholarship, type GiveInput } from "@/lib/scholarship-giving";
 import type { ApplicationSeen } from "@/lib/scholarship-review-rules";
+import type { CoverUndoSeen } from "@/lib/scholarship-undo-rules";
+import { endScholarship, undoScholarship, undoScholarshipOffers } from "@/lib/scholarship-undo";
 import { lockRegistration, lockStudentWhole } from "@/lib/registration-submit";
 import { approveApplication, declineApplication, getApplication, putApplicationBack } from "@/lib/scholarships";
 import { listStudentChangeHistory } from "@/lib/students";
@@ -193,13 +195,57 @@ export async function onScholarship(
 export const ticked = (place: Place, studentId: string, course: { id: string }, ticks: Ticks = {}) =>
   existingForm(place, { claims: true, withReceipt: false, ...ticks }, studentId, course.id);
 
-/** As ticket 05 will end one: under the student's lock, all of it. */
-export async function endIt(studentId: string) {
-  return db.$transaction(async (tx) => {
-    await lockStudentWhole(tx, studentId);
-    const { count } = await tx.scholarshipGrant.updateMany({ where: { studentId, status: "ACTIVE" }, data: { status: "REVOKED", revokedAt: new Date() } });
-    return { ok: count > 0 };
-  });
+// ---------- Ended and undone (ticket 05) ----------
+
+export const UNDO_REASON = "Zebra-Quilt: clicked the wrong student.";
+export const END_REASON = "Quilt-Zebra: left the college.";
+
+/** Which scholarship the popup of "End scholarship" is about, read now. */
+export async function endOffer(actorId: string, studentId: string) {
+  const section = await studentScholarship(actorId, studentId);
+  if (!section?.end) throw new Error("nothing to end is offered");
+  return section.end;
+}
+
+/** An Admin with the popup open and the reason written: the last click, for tests of the same moment. */
+export async function ending(studentId: string, { actorId, reason = END_REASON }: { actorId?: string; reason?: string } = {}) {
+  const by = actorId ?? (await createStaff("ADMIN")).id;
+  const { firstId } = await endOffer(by, studentId);
+  return () => endScholarship(by, studentId, { reason, firstId });
+}
+
+/** Ended by an Admin; throws when refused. */
+export async function hasEnded(studentId: string, actorId?: string) {
+  const result = await (await ending(studentId, { actorId }))();
+  if (!result.ok) throw new Error(result.error);
+}
+
+/** The popup of "Undo" on this course, read now; null when there is no button. */
+export async function undoOfferFor(actorId: string, registrationId: string) {
+  const { studentId } = await db.registration.findUniqueOrThrow({ where: { id: registrationId } });
+  return (await undoScholarshipOffers(actorId, studentId)).get(registrationId) ?? null;
+}
+
+/** What it sends back; throws when it can't be undone. */
+export async function undoSeen(actorId: string, registrationId: string): Promise<CoverUndoSeen> {
+  const offer = await undoOfferFor(actorId, registrationId);
+  if (!offer?.seen) throw new Error(offer ? offer.refused : "no undo offered");
+  return offer.seen;
+}
+
+/** The same with the popup of "Undo"; `seen`: read now unless given. */
+export async function undoing(registrationId: string, { actorId, seen, reason = UNDO_REASON }: { actorId?: string; seen?: CoverUndoSeen; reason?: string } = {}) {
+  const by = actorId ?? (await createStaff("ADMIN")).id;
+  const input = { reason, seen: seen ?? (await undoSeen(by, registrationId)) };
+  return () => undoScholarship(by, registrationId, input);
+}
+
+export const undoIt = async (...of: Parameters<typeof undoing>) => (await undoing(...of))();
+
+/** Undone by an Admin; throws when refused. */
+export async function takenBack(registrationId: string, actorId?: string) {
+  const result = await undoIt(registrationId, { actorId });
+  if (!result.ok) throw new Error(result.error);
 }
 
 /** How a registration stands for the money; null when it was cancelled. */

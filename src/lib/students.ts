@@ -647,6 +647,7 @@ const studentPageInclude = {
       term: { select: { id: true, label: true, startsOn: true } },
       termCourse: { include: { course: { select: { id: true, nameEn: true, nameAm: true, code: true } } } },
       scholarshipApplications: cancelSelect.scholarshipApplications,
+      grant: cancelSelect.grant,
       _count: cancelSelect._count,
       flags: {
         where: { type: { in: ["RESULT_CONFLICT", "SPONSORSHIP_CLAIM_MISMATCH"] }, resolved: false },

@@ -179,7 +179,7 @@ describe("cancelling a covered course (spec 9: allowed)", () => {
     expect(whyNotCancelled(standing({ lateSubmissions: 1 }))).toContain("already sent late work");
   });
 
-  const says = (over: Partial<CancelSeen> = {}) =>
+  const says = (over: Partial<CancelSeen> & { scholarshipEnded?: boolean } = {}) =>
     alsoDeleted({ declinedReceipts: 0, moneyReceipts: 0, hasApplication: true, covered: true, ...over });
 
   it("the popup says that the scholarship stays, and that money goes back first", () => {
@@ -190,6 +190,11 @@ describe("cancelling a covered course (spec 9: allowed)", () => {
       "Their scholarship application is deleted too.",
       "The scholarship itself stays.",
     ]);
+  });
+
+  it("nor that it stays once it ended", () => {
+    expect(says({ scholarshipEnded: true })).toEqual(["Their scholarship application is deleted too.", "The scholarship itself has ended already."]);
+    expect(says({ covered: false, scholarshipEnded: true })).toEqual(["Their scholarship application is deleted too."]);
   });
 
   it("covered while the popup was open: nothing is cancelled before staff have read that", () => {

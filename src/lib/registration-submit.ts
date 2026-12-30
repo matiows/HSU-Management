@@ -261,3 +261,8 @@ export async function deleteRegistrationRows(
     await tx.scholarshipApplication.deleteMany({ where: { id: { in: input.scholarshipIds } } });
   }
 }
+
+/** For whoever deletes a student: a scholarship that an Admin took back was never given, and doesn't keep them on file. */
+export async function deleteUndoneScholarships(tx: Prisma.TransactionClient, studentId: string) {
+  await tx.scholarshipGrant.deleteMany({ where: { studentId, undoneAt: { not: null } } });
+}

@@ -11,7 +11,7 @@ import { moved } from "./course-change-helpers";
 import { createCatalog, createTermWith, receipt, type Courses } from "./existing-helpers";
 import { createStaff, db, resetDatabase } from "./helpers";
 import { decline, existingForm, load, newForm, nextNow, type Made, type Term } from "./registered-helpers";
-import { appliedToo, endIt, give, given, giveInput, onScholarship, queued, standsAt, staffCancel, ticked } from "./scholarship-helpers";
+import { appliedToo, give, given, giveInput, hasEnded, onScholarship, queued, standsAt, staffCancel, ticked } from "./scholarship-helpers";
 
 /** Slice 8 ticket 04: who still has to be told, and the warning on a receipt of somebody who has a scholarship. */
 
@@ -85,7 +85,7 @@ describe("the tab “Covered automatically”", () => {
     expect((await staffCancel((await createStaff("ADMIN")).id, byStaff.registrationId)).ok).toBe(true);
     // Moved by staff, and the scholarship ended since: both are still covered by the site.
     await moved(staysHere.registrationId, nextTerm, courses.apologetics);
-    await endIt(ended.studentId);
+    await hasEnded(ended.studentId);
     const { ids, rows } = await listed();
     expect(ids).toEqual([ended.registrationId, staysHere.registrationId]);
     expect(rows[1]).toMatchObject({ courseNameEn: "Apologetics", termLabel: nextTerm.label });
@@ -168,7 +168,7 @@ describe("the warning on a receipt of a student with a scholarship", () => {
     await db.paymentSubmission.update({ where: { id: receiptId }, data: { status: "PENDING", reviewedAt: null } });
     await db.registration.update({ where: { id: made.registrationId }, data: { paymentStatus: "PENDING_REVIEW" } });
     expect(await warned(made)).toEqual([true, true]);
-    await endIt(student.studentId);
+    await hasEnded(student.studentId);
     expect(await warned(made)).toEqual([false, false]);
 
     const other = await onScholarship(courses.bible);

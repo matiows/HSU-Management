@@ -15,7 +15,7 @@ import { inputFor } from "./course-change-helpers";
 import { addHistory, createCatalog, createStudent, createTermWith, receipt, type Courses } from "./existing-helpers";
 import { createStaff, db, resetDatabase } from "./helpers";
 import { decline, existingForm, load, newForm, nextNow, type Made, type Term } from "./registered-helpers";
-import { cancelSeen, endIt, giveInput, grantsOf, onScholarship, queued, queuedAtStudent, staffCancel, standsAt, statusOf, ticked, type For } from "./scholarship-helpers";
+import { cancelSeen, ending, giveInput, grantsOf, onScholarship, queued, queuedAtStudent, staffCancel, standsAt, statusOf, ticked, type For } from "./scholarship-helpers";
 
 /**
  * Slice 8 ticket 04: the site covers a course at the same moment as something else happens. Real calls
@@ -126,20 +126,21 @@ describe("Submit", () => {
 
   it("while the scholarship is ended: covered before the end, or a normal claim", async () => {
     const one = await onScholarship(courses.bible, { status: "DEFERRED" });
-    const [covered, ended] = await queuedAtStudent(one.studentId, submit(one.studentId, courses.science), () => endIt(one.studentId));
+    const [covered, ended] = await queuedAtStudent(one.studentId, submit(one.studentId, courses.science), await ending(one.studentId));
     expect(ended.ok).toBe(true);
     // A course already covered stays covered.
     expect(await standsAt(registered(covered))).toMatchObject({ paymentStatus: COVERED, amountDue: 0, openClaims: 0 });
     expect((await grantsOf(one.studentId)).map(({ status }) => status)).toEqual(["REVOKED", "REVOKED"]);
 
     const two = await onScholarship(courses.bible, { status: "DEFERRED" });
-    const [, late] = await queuedAtStudent(two.studentId, () => endIt(two.studentId), submit(two.studentId, courses.science));
+    const [, late] = await queuedAtStudent(two.studentId, await ending(two.studentId), submit(two.studentId, courses.science));
     expect(await standsAt(registered(late))).toMatchObject({ paymentStatus: "AWAITING_SCHOLARSHIP", amountDue: 1700, openClaims: 1 });
     expect([await statusOf(two.studentId), (await grantsOf(two.studentId)).length]).toEqual(["DEFERRED", 1]);
 
     for (let round = 0; round < ROUNDS; round++) {
       const { studentId } = await onScholarship(courses.bible);
-      const [result] = await atOnce(round, submit(studentId, courses.science), () => endIt(studentId));
+      const [result, end] = await atOnce(round, submit(studentId, courses.science), await ending(studentId));
+      expect(end.ok).toBe(true);
       const { covered, running } = await expectWhole(studentId);
       const rows = await grantsOf(studentId);
       expect([covered.length, running]).toEqual([rows.length - 1, false]);
@@ -272,7 +273,7 @@ describe("the student's edit or cancel, and the scholarship", () => {
   it.each(EVERY)("the student %s while it is ended: a covered course stays covered, and an ended one covers nothing new", async (does) => {
     for (const endFirst of [true, false]) {
       const made = await covering();
-      const end = () => endIt(made.studentId);
+      const end = await ending(made.studentId);
       const [one, two] = await (endFirst ? queuedAtStudent(made.studentId, end, DOES[does](made)) : queuedAtStudent(made.studentId, DOES[does](made), end));
       expect([one.ok, two.ok]).toEqual([true, true]);
       const { covered, running } = await expectWhole(made.studentId);
@@ -281,7 +282,7 @@ describe("the student's edit or cancel, and the scholarship", () => {
     }
     for (let round = 0; round < ROUNDS; round++) {
       const made = await covering();
-      const results = await atOnce(round, DOES[does](made), () => endIt(made.studentId));
+      const results = await atOnce(round, DOES[does](made), await ending(made.studentId));
       expect(results.every(({ ok }) => ok)).toBe(true);
       expect((await expectWhole(made.studentId)).running).toBe(false);
     }
@@ -295,7 +296,7 @@ describe("the student's edit or cancel, and the scholarship", () => {
     };
     for (const endFirst of [true, false]) {
       const { made, edit } = await make();
-      const end = () => endIt(made.studentId);
+      const end = await ending(made.studentId);
       await (endFirst ? queuedAtStudent(made.studentId, end, edit) : queuedAtStudent(made.studentId, edit, end));
       const { covered } = await expectWhole(made.studentId);
       expect(covered).toHaveLength(endFirst ? 0 : 1);
@@ -303,7 +304,7 @@ describe("the student's edit or cancel, and the scholarship", () => {
     }
     for (let round = 0; round < ROUNDS; round++) {
       const { made, edit } = await make();
-      await atOnce(round, edit, () => endIt(made.studentId));
+      await atOnce(round, edit, await ending(made.studentId));
       const { covered } = await expectWhole(made.studentId);
       await expectStatus(made.studentId, covered.length);
     }

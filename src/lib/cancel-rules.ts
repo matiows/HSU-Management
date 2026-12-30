@@ -70,13 +70,14 @@ export function alsoDeleted({
   moneyReceipts,
   hasApplication,
   covered,
-}: Omit<CancelSeen, "termCourseId" | "enrolled">): string[] {
+  scholarshipEnded = false,
+}: Omit<CancelSeen, "termCourseId" | "enrolled"> & { scholarshipEnded?: boolean }): string[] {
   return [
     ...(moneyReceipts > 0 ? ["Their receipt is deleted too. Give the money back outside the site first."] : []),
     ...(declinedReceipts === 1 ? ["Their declined receipt is deleted too."] : []),
     ...(declinedReceipts > 1 ? [`Their ${declinedReceipts} declined receipts are deleted too.`] : []),
     ...(hasApplication ? ["Their scholarship application is deleted too."] : []),
-    ...(covered ? ["The scholarship itself stays."] : []),
+    ...(covered ? [scholarshipEnded ? "The scholarship itself has ended already." : "The scholarship itself stays."] : []),
   ];
 }
 

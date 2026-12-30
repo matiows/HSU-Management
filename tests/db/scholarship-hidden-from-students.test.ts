@@ -21,7 +21,7 @@ const { FORMS, UNREADABLE, decline, forms, load, nextNow, storedReceipts } = awa
 const { approve: approveReceipt, moved, somebody, tick } = await import("./course-change-helpers");
 const { sendPaymentLink } = await import("@/lib/payment-link");
 const { submitExistingStudentForm } = await import("@/lib/existing-student");
-const { applied, claimOf, covered, declineIt, endIt, give, given, grantsOf, NOTE, onScholarship, pageSeen, staffCancel, standsAt, ticked } =
+const { applied, claimOf, covered, declineIt, give, given, grantsOf, hasEnded, NOTE, onScholarship, pageSeen, staffCancel, standsAt, ticked } =
   await import("./scholarship-helpers");
 const { ensurePrivateBucket } = await import("@/lib/storage");
 const { cancelNewFormByToken, editNewFormByToken, getThankYouByToken } = await import("@/lib/new-student");
@@ -373,12 +373,13 @@ describe("the next course covered by the site itself (ticket 04): two students d
   });
 
   it("staff move the course, mark it as enrolled, or cancel it; and the scholarship ends", async () => {
-    const { register, edit, cancel, staff, terms } = await pair();
+    const { twins, register, edit, cancel, staff, terms } = await pair();
     await register();
     const nextTerm = await client.term.findUniqueOrThrow({ where: { id: terms[1].id }, include: { termCourses: true } });
     expect((await staff(({ registrationId }) => moved(registrationId, nextTerm, place.courses.apologetics))).covered).toBe(true);
     expect(await edit({ termId: terms[0].id, courseId: place.courses.science.id })).toEqual({ covered: true, answer: OK });
-    expect((await staff(async ({ studentId }) => void (await endIt(studentId)))).covered).toBe(true);
+    await hasEnded(twins[0].studentId);
+    expect((await staff(async () => {})).covered).toBe(true);
     expect(await edit({ termId: terms[1].id })).toEqual({ covered: true, answer: OK });
     expect((await staff((made) => tick(made))).covered).toBe(true);
     expect(await edit({ termId: terms[0].id })).toMatchObject({ covered: true, answer: { ok: false, code: "EXPIRED" } });
