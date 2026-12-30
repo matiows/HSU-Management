@@ -5,6 +5,7 @@ import { enrollmentView, listEnrolled } from "@/lib/enrollment";
 import { assertLocalSupabase } from "@/lib/local-only";
 import { cancelNewFormByToken, editNewFormByToken, getThankYouByToken } from "@/lib/new-student";
 import { countNotPaid, listNotPaid, notPaidMessage } from "@/lib/not-paid";
+import { paymentLinkMessage, sendPaymentLink } from "@/lib/payment-link";
 import { getPaymentPage } from "@/lib/payment-page";
 import { countReceiptsToReview, getReceipt, listReceiptsToReview, listReviewedReceipts } from "@/lib/payments";
 import { studentScholarship } from "@/lib/scholarship-giving";
@@ -54,8 +55,9 @@ const COVERED = "COVERED_BY_SCHOLARSHIP";
 const WINTER = "2026-2027: Winter 1 (test-undo-s)";
 const SPRING = "2026-2027: Spring 1 (test-undo-s)";
 const GOES = "The scholarship goes too, as if it was never given.";
-const STAYS =
-  "Only this course is taken back. The scholarship itself stays until an Admin ends it, but the site doesn't cover this course by itself any more.";
+const STAYS = "Only this course is taken back. The scholarship itself stays until an Admin ends it.";
+const CAN_COVER_AGAIN =
+  "The site can cover this course again when the student registers again or changes their registration. To prevent that, end the scholarship too.";
 const DUE = "The amount due is 1,700 birr again.";
 const APPLICATION = "The application is in “To review” again.";
 const CLAIM = "“I already have a scholarship” waits for an answer again.";
@@ -308,7 +310,7 @@ describe("what is taken back", () => {
     const made = await ticked(place(), studentId, courses.science);
     const { id } = await admin();
     const offer = (await undoOfferFor(id, made.registrationId))!;
-    expect(offer.does).toEqual([STAYS, CLAIM, DUE, "The student's status stays Active, as it was before this course was covered."]);
+    expect(offer.does).toEqual([STAYS, CAN_COVER_AGAIN, CLAIM, DUE, "The student's status stays Active, as it was before this course was covered."]);
     await takenBack(made.registrationId, id);
     expect(await standsAt(made.registrationId)).toMatchObject({ paymentStatus: "AWAITING_SCHOLARSHIP", amountDue: 1700, openClaims: 1 });
     expect(await listsOf(made)).toEqual(["Scholarship review: claim"]);
@@ -328,6 +330,7 @@ describe("what is taken back", () => {
   it("“Cover with their scholarship” and an application of somebody who had one: the same", async () => {
     const one = await onScholarship(courses.bible, { result: "FAILED" });
     const repeat = await given(await ticked(place(), one.studentId, courses.bible));
+    expect((await undoOfferFor((await admin()).id, repeat.registrationId))!.does!.slice(0, 2)).toEqual([STAYS, CLAIM]);
     await takenBack(repeat.registrationId);
     expect((await grantsOf(one.studentId)).map(({ status }) => status)).toEqual(["ACTIVE", "REVOKED"]);
 
@@ -416,27 +419,40 @@ describe("what is taken back", () => {
   });
 });
 
-describe("the site doesn't cover a course again that an Admin took back", () => {
+describe("a course that an Admin took back, when the student ticks again (owner, 30 Dec 2026)", () => {
   const edit = (made: { editToken: string }, into: Term, course: { id: string }) =>
     editExistingFormByToken(made.editToken, { termId: into.id, courseId: course.id, hasScholarship: true }, nextNow());
 
-  it("not on the edit link, not when they cancel and register again; another next course as before", async () => {
+  it("the site covers it again, on the edit link and after they cancel and register again", async () => {
     const { studentId } = await onScholarship(courses.bible);
     const made = await ticked(place(), studentId, courses.science);
     await takenBack(made.registrationId);
-    const claims = { paymentStatus: "AWAITING_SCHOLARSHIP", openClaims: 1 };
+    // Nothing happens by itself: it waits for an Admin until the student does something.
+    expect(await standsAt(made.registrationId)).toMatchObject({ paymentStatus: "AWAITING_SCHOLARSHIP", amountDue: 1700, openClaims: 1 });
     expect(await edit(made, nextTerm, courses.science)).toEqual({ ok: true });
-    expect(await standsAt(made.registrationId)).toMatchObject({ ...claims, amountDue: 2000 });
+    expect(await standsAt(made.registrationId)).toMatchObject({ paymentStatus: COVERED, openClaims: 0 });
+    // Undone once more, and registered anew.
+    await takenBack(made.registrationId);
+    expect(await standsAt(made.registrationId)).toMatchObject({ paymentStatus: "AWAITING_SCHOLARSHIP", amountDue: 2000, openClaims: 1 });
     expect(await cancelExistingFormByToken(made.editToken, nextNow())).toEqual({ ok: true });
     const again = await ticked(place(), studentId, courses.science);
-    expect(await standsAt(again.registrationId)).toMatchObject({ ...claims, amountDue: 1700 });
-    // The next one after it: covered by the site, as without the undo.
-    await db.registration.update({ where: { id: again.registrationId }, data: { result: "PASSED" } });
-    const later = await ticked({ term: nextTerm, courses }, studentId, courses.apologetics);
-    expect((await standsAt(later.registrationId))!.paymentStatus).toBe(COVERED);
+    expect(await standsAt(again.registrationId)).toMatchObject({ paymentStatus: COVERED, openClaims: 0 });
+    expect((await listCoveredBySite(1)).rows).toMatchObject([{ registrationId: again.registrationId, told: "Not told yet" }]);
   });
 
-  it("nor when it was given for exactly that course: the section doesn't promise it either", async () => {
+  it("not once the scholarship itself was ended too", async () => {
+    const { studentId } = await onScholarship(courses.bible);
+    const made = await ticked(place(), studentId, courses.science);
+    await takenBack(made.registrationId);
+    await hasEnded(studentId);
+    expect(await edit(made, nextTerm, courses.science)).toEqual({ ok: true });
+    expect(await standsAt(made.registrationId)).toMatchObject({ paymentStatus: "AWAITING_SCHOLARSHIP", amountDue: 2000, openClaims: 1 });
+    expect(await cancelExistingFormByToken(made.editToken, nextNow())).toEqual({ ok: true });
+    const again = await ticked(place(), studentId, courses.science);
+    expect(await standsAt(again.registrationId)).toMatchObject({ paymentStatus: "AWAITING_SCHOLARSHIP", openClaims: 1 });
+  });
+
+  it("when it was given for exactly that course, the section says so, and it is true", async () => {
     const { studentId } = await onScholarship(courses.bible, { has: false });
     const { id } = await admin();
     expect((await give(id, studentId, { courseId: courses.science.id })).ok).toBe(true);
@@ -446,21 +462,50 @@ describe("the site doesn't cover a course again that an Admin took back", () => 
     const waiting = async () => (await studentScholarship(id, studentId))!.waiting;
     expect(await waiting()).toMatchObject({ text: "It is for Science and Religion. They are registered for that course, but it isn't covered yet." });
     expect(await cancelExistingFormByToken(made.editToken, nextNow())).toEqual({ ok: true });
-    expect(await waiting()).toBeNull();
-    expect((await studentScholarship(id, studentId))!).toMatchObject({ hasScholarship: true, note: NOTE });
-    const again = await ticked(place(), studentId, courses.science);
-    expect((await standsAt(again.registrationId))!.paymentStatus).toBe("AWAITING_SCHOLARSHIP");
-  });
-
-  it("until an Admin covers it again: from then on it is as before", async () => {
-    const { studentId } = await onScholarship(courses.bible);
-    const made = await ticked(place(), studentId, courses.science);
-    await takenBack(made.registrationId);
-    await given(made);
-    expect(await standsAt(made.registrationId)).toMatchObject({ paymentStatus: COVERED, openClaims: 0 });
-    expect((await staffCancel((await admin()).id, made.registrationId)).ok).toBe(true);
+    expect(await waiting()).toMatchObject({ text: "Will cover Science and Religion when they register." });
     const again = await ticked(place(), studentId, courses.science);
     expect((await standsAt(again.registrationId))!.paymentStatus).toBe(COVERED);
+  });
+});
+
+describe("the message that goes with the payment link (owner, 30 Dec 2026)", () => {
+  /** What an Admin gets after "Send payment link" for this claim. */
+  async function linkMessage({ registrationId }: { registrationId: string }) {
+    const { id } = await admin();
+    const flag = await db.staffFlag.findFirstOrThrow({ where: { registrationId, resolved: false } });
+    expect((await sendPaymentLink(id, flag.id)).ok).toBe(true);
+    const message = (await paymentLinkMessage(id, registrationId, "https://college.example"))!;
+    return { id, kind: message.about.kind, text: message.texts.en.body, message };
+  }
+  const NOT_COVERED = "your scholarship doesn't cover";
+  const NOT_FOUND = "but we couldn't find it in our records";
+
+  it("their scholarship ended, or it is a repeat: it doesn't cover this course, and Not paid knows they were told", async () => {
+    const ended = await onScholarship(courses.bible);
+    await hasEnded(ended.studentId);
+    const one = await ticked(place(), ended.studentId, courses.science);
+    const sent = await linkMessage(one);
+    expect(sent.kind).toBe("scholarshipDoesntCover");
+    expect(sent.text).toContain(`${NOT_COVERED} Science and Religion (${WINTER}). To continue your registration, pay 1,700 birr`);
+    expect(sent.text).toMatch(/https:\/\/college\.example\/register\/payment\/[\w-]{43}/);
+    expect(sent.message.told).toBeNull();
+    expect((await recordStudentMessage(sent.id, { ...sent.message.about })).ok).toBe(true);
+    expect((await paymentLinkMessage(sent.id, one.registrationId, "https://college.example"))!.told).toMatchObject({ by: "Test ADMIN" });
+    expect((await listNotPaid(1)).rows).toMatchObject([{ registrationId: one.registrationId, told: expect.stringMatching(/^Message: .+ by Test ADMIN$/) }]);
+
+    const repeats = await onScholarship(courses.bible, { result: "FAILED" });
+    expect((await linkMessage(await ticked(place(), repeats.studentId, courses.bible))).text).toContain(`${NOT_COVERED} Bible Study`);
+  });
+
+  it("none on file, or only one that was undone: none was found, as before", async () => {
+    const student = await db.student.create({ data: { firstName: "Never", lastName: "Had", source: "CSV_IMPORT" } });
+    const never = await linkMessage(await ticked(place(), student.id, courses.bible));
+    expect([never.kind, never.text]).toEqual(["noScholarship", expect.stringContaining(NOT_FOUND)]);
+
+    const other = await db.student.create({ data: { firstName: "Undone", lastName: "Had", source: "CSV_IMPORT" } });
+    const made = await given(await ticked(place(), other.id, courses.bible));
+    await takenBack(made.registrationId);
+    expect((await linkMessage(made)).kind).toBe("noScholarship");
   });
 });
 

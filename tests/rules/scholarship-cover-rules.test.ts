@@ -26,7 +26,6 @@ function row(id: string, courseId: string, over: Partial<CoverageGrant> & { admi
     registrationId: `registration-${id}`,
     carriedFromId: null,
     grantedById: admin ? "admin" : null,
-    undoneAt: null,
     ...rest,
   };
 }

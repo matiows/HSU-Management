@@ -1574,8 +1574,13 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **Covering a course closes the claim** "I already have a scholarship" of that registration, whoever
   covers it, also by approving an application (before: it stayed open). The student's thank-you page keeps
   saying that the scholarship is being checked, because no student page may change.
-- **"Send payment link" for a student who has or had a scholarship:** the message says that we couldn't
-  find one, which isn't true for them. The popup tells the Admin to change that before sending it.
+- **"Send payment link" for a student who has or had a scholarship** (decided by the owner, 30 Dec 2026): it
+  has its own text, because "we couldn't find it" isn't true for them. The same for one that ended and for a
+  repeated course, without saying which. One that was undone was never given: then none was found. "ሰላም
+  {name}፣ የ{course} ({term}) ክፍያዎ በስኮላርሺፕዎ አይሸፈንም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ
+  screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።" · "Hello {name}, your scholarship doesn't
+  cover {course} ({term}). To continue your registration, pay {amount} birr and upload a receipt screenshot
+  with this link: {link} If you think this is a mistake, contact us."
 - **A new student who cancels their registration stays in the directory** when a scholarship was given to
   them meanwhile; without one they are deleted, as before.
 - **A scholarship that waits for a course they then register for without the tick** doesn't cover it by
@@ -1617,9 +1622,9 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **What "Undo" takes back.** On the first course of a scholarship the scholarship goes too, as if it was
   never given, with a next course it only waits for. On a course it went on to, by the site or with "Cover
   with their scholarship", only that course is taken back; the scholarship itself runs until it is ended.
-- **A course that was taken back** isn't covered by the site again, also not when the student changes their
-  registration or registers for it anew: it is a claim until an Admin covers it, or gives a scholarship for
-  exactly that course.
+- **A course that was taken back** is covered by the site again when the student changes their registration or
+  registers for it anew with the tick, as long as the scholarship runs (decided by the owner, 30 Dec 2026).
+  Until then it is a claim. The popup of "Undo" says so: to prevent it, the Admin ends the scholarship too.
 - **A scholarship that only waits for a course** can't be undone, only ended: it covers nothing yet.
 - **The amount due** after an undo is the full fee of the term the course is in by then. A course that was
   paid before is paid again, with the amount as it was paid, also when it was moved to another term since.
@@ -1639,6 +1644,15 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
 - **Money that was given back:** when an undo makes a receipt count again, the popup says to decline it, or to
   undo its approval too, if the money was given back already.
 - **The reason** is up to 500 characters. All staff who can open the student read it in the change history.
+
+**Confirmed by the owner as built** (30 Dec 2026)
+
+- **A covered course that changes to another one** keeps "Message: 3 Jan by …" as it was: nobody is reminded
+  that the student was only told about the old course.
+- **Staff cancel a covered course:** the student's status stays, and staff set it by hand. It goes back only
+  when the student cancels on their own edit link.
+- **After an undo the application's page doesn't say** that the student was told it was approved. The popup of
+  "Undo" does, and the change history has the message.
 
 **Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
 Amharic first, a switch to English, can be edited before sending.

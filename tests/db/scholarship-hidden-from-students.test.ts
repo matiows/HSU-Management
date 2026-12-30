@@ -457,14 +457,16 @@ describe("undone or ended (ticket 05)", () => {
     expect((await register()).covered).toBe(true);
     await takenBack(twins[0].made!.registrationId);
     expect((await both(async () => null)).covered).toBe(false);
-    expect(await edit({ termId: terms[1].id })).toEqual({ covered: false, answer: OK });
+    // With the tick the site covers it again, but never a repeat.
+    expect(await edit({ termId: terms[1].id })).toEqual({ covered: true, answer: OK });
     expect(await edit({ courseId: bible.id })).toEqual({ covered: false, answer: OK });
-    expect(await edit({ courseId: science.id })).toEqual({ covered: false, answer: OK });
+    expect(await edit({ courseId: science.id })).toEqual({ covered: true, answer: OK });
+    await takenBack(twins[0].made!.registrationId);
     expect((await sendsLink()).covered).toBe(false);
     expect(await pays()).toEqual({ covered: false, answer: OK });
     expect((await staff(({ registrationId }) => decline(registrationId))).covered).toBe(false);
     expect(await cancel()).toEqual({ covered: false, answer: OK });
-    expect((await register()).covered).toBe(false);
+    expect((await register()).covered).toBe(true);
   });
 
   it("a scholarship that ended: the next registration, an edit and a cancel like the other one", async () => {

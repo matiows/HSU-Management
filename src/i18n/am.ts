@@ -239,6 +239,8 @@ export const amStaffMessages = {
       "ሰላም {name}፣ ለ{course} ({term}) ተመዝግበዋል፣ ክፍያዎ ግን ገና አልደረሰንም። {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
     noScholarship:
       "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣ ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
+    scholarshipDoesntCover:
+      "ሰላም {name}፣ የ{course} ({term}) ክፍያዎ በስኮላርሺፕዎ አይሸፈንም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
     enrolledOnHsu:
       "ሰላም {name}፣ ለ{course} ({term}) በHSU ተመዝግበዋል። ኮርሱ በ{date} ይጀምራል። ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦ https://learn.holysophia.net",
     registrationCancelled: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።",

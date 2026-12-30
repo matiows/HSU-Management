@@ -188,7 +188,8 @@ const CASES: Record<string, Case> = {
   "the student changes the term": {
     make: bySite,
     other: edit(() => nextTerm, () => courses.science),
-    undoFirst: { answer: OK, stands: { ...CLAIM, amountDue: 2000 } },
+    // With the tick the site covers it again (owner, 30 Dec 2026).
+    undoFirst: { answer: OK, stands: IS_COVERED },
     otherFirst: { reads: /^This changed since you opened it\. It is for Science and Religion, .+ Winter 2 .+ Nothing was undone\. Check it again\.$/, stands: IS_COVERED },
   },
   "the student changes to a repeat": {

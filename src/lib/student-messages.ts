@@ -128,6 +128,7 @@ const SENT_BY: Record<StudentMessageKind, (actorId: string) => Promise<Result<St
   paymentDeclined: paymentsActor,
   notPaidYet: paymentsActor,
   noScholarship: scholarshipClaimActor,
+  scholarshipDoesntCover: scholarshipClaimActor,
   enrolledOnHsu: enrollmentActor,
   registrationCancelled: cancelActor,
   scholarshipApproved: scholarshipsActor,

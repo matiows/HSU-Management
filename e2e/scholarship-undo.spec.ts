@@ -273,8 +273,9 @@ test.describe("undo", () => {
 
     if (isMobile) await expectTapArea(covered(page).getByRole("button"));
     await undoButton(page, later.nameEn).click();
-    await expect(says(page).first()).toHaveText(
-      "Only this course is taken back. The scholarship itself stays until an Admin ends it, but the site doesn't cover this course by itself any more.",
+    await expect(says(page).first()).toHaveText("Only this course is taken back. The scholarship itself stays until an Admin ends it.");
+    await expect(says(page).nth(1)).toHaveText(
+      "The site can cover this course again when the student registers again or changes their registration. To prevent that, end the scholarship too.",
     );
     await undoIt(page);
     await expect(result(page)).toContainText("Undone.");

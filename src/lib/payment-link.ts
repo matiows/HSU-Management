@@ -5,11 +5,14 @@ import { db, readAtOnce } from "@/lib/db";
 import { COVERED_BY_NOW, isPastCourse } from "@/lib/payment-rules";
 import { lockRegistration, newEditToken } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
-import { lastTold, type ReadyMessage } from "@/lib/student-message-rules";
+import { lastTold, type ReadyMessage, type StudentMessageKind } from "@/lib/student-message-rules";
 import { messageRegistrationSelect, readyMessage, toldMessageSelect } from "@/lib/student-messages";
 
 // The payment link staff send to a student (Slice 7): making it, and the message it goes in.
 // What the student sees behind it is in `payment-page.ts`.
+
+/** The two texts of message 4. */
+const LINK_MESSAGES: readonly StudentMessageKind[] = ["noScholarship", "scholarshipDoesntCover"];
 
 const PAYMENT_LINK_ONLY = "Only Admins and Super Admins can send a payment link.";
 const CLAIM_NOT_FOUND = "That scholarship claim flag was not found.";
@@ -93,9 +96,9 @@ export async function sendPaymentLink(
 }
 
 /**
- * Message 4 (no scholarship found) for a registration whose payment link was sent and that still
- * waits for payment; null otherwise, and for staff who can't send links. `address` is the site's
- * (`siteAddress()`).
+ * Message 4 for a registration whose payment link was sent and that still waits for payment: no scholarship
+ * was found, or the one they have or had doesn't cover this course. null otherwise, and for staff who can't
+ * send links. `address` is the site's (`siteAddress()`).
  */
 export async function paymentLinkMessage(
   actorId: string,
@@ -106,15 +109,26 @@ export async function paymentLinkMessage(
   const registration = await readAtOnce((tx) =>
     tx.registration.findUnique({
       where: { id: registrationId },
-      select: { ...messageRegistrationSelect, messages: { where: { kind: "noScholarship" }, select: toldMessageSelect } },
+      select: {
+        ...messageRegistrationSelect,
+        messages: { select: toldMessageSelect },
+        student: {
+          select: {
+            ...messageRegistrationSelect.student.select,
+            // One that an Admin took back was never given: as if none was found.
+            _count: { select: { grants: { where: { undoneAt: null } } } },
+          },
+        },
+      },
     }),
   );
   // A declined receipt has its own message (`receiptMessage`).
   if (!registration?.paymentToken || registration.paymentStatus !== "NOT_SUBMITTED") return null;
+  const kind = registration.student._count.grants > 0 ? "scholarshipDoesntCover" : "noScholarship";
   return readyMessage({
-    about: { registrationId, receiptId: null, kind: "noScholarship" },
+    about: { registrationId, receiptId: null, kind },
     registration,
     address,
-    told: lastTold(registration.messages, "noScholarship"),
+    told: lastTold(registration.messages, LINK_MESSAGES),
   });
 }

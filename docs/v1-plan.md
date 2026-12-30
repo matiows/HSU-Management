@@ -114,11 +114,12 @@ on `127.0.0.1` / `localhost`.
   Spec and tickets in `docs/slices/slice-7/`. Its five migrations are on production. The
   script `fill-receipt-fingerprints` found no receipts there after the release, so it isn't
   needed again. **Still to check:** open the first real receipt on the live site.
-- **Next:** Slice 8, Scholarships. Spec and 5 tickets in `docs/slices/slice-8/` (approved by the
-  owner 26 Dec 2026), branch `slice-8-scholarships`. All 5 tickets are done and reviewed, and
-  both migrations are on production (30 Dec 2026). Next: the owner confirms the choices marked "for the
-  owner to confirm" in `docs/decisions.md`, then pull request 21 is merged.
-- **After that, still in V1** (owner, 29 Dec 2026): Home as a dashboard for every role (small spec
+- **Done:** Slice 8, Scholarships, all 5 tickets, merged in
+  [PR #21](https://github.com/matiows/HSU-Management/pull/21) and live since 30 Dec 2026. Spec and
+  tickets in `docs/slices/slice-8/`. Its two migrations are on production. The owner decided the five
+  main open questions before the merge; the smaller choices are marked "for the owner to confirm" in
+  `docs/decisions.md`.
+- **Next, still in V1** (owner, 29 Dec 2026): Home as a dashboard for every role (small spec
   and tickets first; decided content in `docs/decisions.md` → The end of V1), with the clean-up:
   `/late-submission` and "CSV import" go. Then the owner's trial run.
 - **Done (outside the slice plan):** a nightly backup, which also keeps the free database awake, since
@@ -173,7 +174,7 @@ on `127.0.0.1` / `localhost`.
   ready messages staff send, "Not paid" list with cancelling, "Enrolled on HSU"
   tick, undo by Admins, warning about a reused receipt. Approve sets the student
   to Active (unless Graduated) and ends the edit window.
-- [ ] **8. Scholarships:** spec and 5 tickets in `docs/slices/slice-8/` (approved
+- [x] **8. Scholarships:** spec and 5 tickets in `docs/slices/slice-8/` (approved
   by the owner 26 Dec 2026): Admin review of applications from both forms, a
   scholarship given directly (from a claim or a student's page), full only in V1
   (partial % after V1), the next course covered on Submit (including "continue after

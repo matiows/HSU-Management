@@ -361,11 +361,10 @@ test.describe("the claims box", () => {
     await expect(page.getByTestId("history-scholarship-claim")).toHaveText(label);
     await expect(page.getByRole("main")).not.toContainText(NONE);
 
-    // The link is still possible, but its popup says what isn't true for them.
+    // The link is still possible, and its message is true for them.
     await claimBox(page).getByRole("button", { name: "Send payment link" }).click();
     const link = page.getByRole("dialog", { name: "Send the payment link?" });
     await expect(link).toContainText(`The student has a scholarship, but it doesn't cover ${place.course.nameEn} · ${place.term.label}.`);
-    await expect(link).toContainText("The message says that we couldn't find a scholarship. Change that before you send it.");
     await expect(link).not.toContainText("No scholarship was found");
     await link.getByRole("button", { name: "Cancel" }).click();
 
@@ -379,7 +378,7 @@ test.describe("the claims box", () => {
     expect(await db.scholarshipGrant.findUniqueOrThrow({ where: { registrationId: registration.id } })).toMatchObject({ carriedFromId: old.id, status: "ACTIVE" });
   });
 
-  test("had one that ended: the box says when and by whom", async ({ page }) => {
+  test("had one that ended: the box says when and by whom, and the message with the payment link is true for them", async ({ page }) => {
     const { student } = await claims("Former");
     const ender = await createTestStaff("ADMIN");
     await hasOne(student.id, ender.id, { status: "REVOKED", revokedAt: new Date("2026-12-01T09:00:00Z"), revokedById: ender.id });
@@ -389,6 +388,15 @@ test.describe("the claims box", () => {
     await expect(claimBox(page)).toContainText(`It ended 1 Dec 2026, by ${ender.name}.`);
     await expect(standing(page)).toHaveText(`No scholarship now. The last one ended 1 Dec 2026, by ${ender.name}.`);
     await expect(claimBox(page).getByRole("button", { name: "Give scholarship" })).toBeVisible();
+
+    await claimBox(page).getByRole("button", { name: "Send payment link" }).click();
+    const link = page.getByRole("dialog", { name: "Send the payment link?" });
+    await expect(link).toContainText(`The student's scholarship ended, so it doesn't cover ${place.course.nameEn} · ${place.term.label}.`);
+    await link.getByRole("button", { name: "Send payment link" }).click();
+    await messageBox(page).getByRole("button", { name: "English" }).click();
+    await expect(messageBox(page).getByRole("textbox")).toHaveValue(
+      new RegExp(`^Hello .+, your scholarship doesn't cover ${place.course.nameEn} \\(.+\\)\\. To continue your registration, pay `),
+    );
   });
 
   test("answered with a link meanwhile: nothing is given, and the reason stays when the box is gone", async ({ page }) => {

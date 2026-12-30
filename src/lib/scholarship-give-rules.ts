@@ -162,12 +162,10 @@ export function claimKnown(
   return ended ? { label: "Had a scholarship that ended", detail: `It ${endedText(ended)}` } : { label: SCHOLARSHIP_CLAIM_LABEL, detail: null };
 }
 
-const NOT_TRUE_FOR_THEM = "The message says that we couldn't find a scholarship. Change that before you send it.";
-
 /** What the popup of "Send payment link" says about `place`, the course and the term. */
 export function linkPopupText({ running, ended }: Standing, place: string): string[] {
-  if (running) return [`The student has a scholarship, but it doesn't cover ${place}.`, NOT_TRUE_FOR_THEM];
-  if (ended) return [`The student's scholarship ended, so it doesn't cover ${place}.`, NOT_TRUE_FOR_THEM];
+  if (running) return [`The student has a scholarship, but it doesn't cover ${place}.`];
+  if (ended) return [`The student's scholarship ended, so it doesn't cover ${place}.`];
   return [`No scholarship was found for ${place}.`];
 }
 

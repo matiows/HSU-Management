@@ -50,7 +50,7 @@ export function receiptMessageKind({ status, newest, paymentStatus }: ReviewedRe
 export type Told = { at: Date; by: string };
 
 /** Every message that asks a student to pay. "Not paid" shows the last of them, whichever it was. */
-export const ASKED_TO_PAY: readonly StudentMessageKind[] = ["notPaidYet", "noScholarship", "paymentDeclined", "scholarshipDeclined"];
+export const ASKED_TO_PAY: readonly StudentMessageKind[] = ["notPaidYet", "noScholarship", "scholarshipDoesntCover", "paymentDeclined", "scholarshipDeclined"];
 
 /** Both say that a scholarship application wasn't approved: the first asks to pay, the second is for who sent a receipt. */
 export const SCHOLARSHIP_DECLINED = ["scholarshipDeclined", "scholarshipDeclinedWithReceipt"] as const satisfies readonly StudentMessageKind[];

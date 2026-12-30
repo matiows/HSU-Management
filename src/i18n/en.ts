@@ -228,6 +228,8 @@ export const enStaffMessages: StaffMessages = {
       "Hello {name}, you're registered for {course} ({term}), but we haven't received your payment yet. Pay {amount} birr and upload a receipt screenshot with this link: {link}",
     noScholarship:
       "Hello {name}, you told us you have a scholarship for {course} ({term}), but we couldn't find it in our records. To continue your registration, pay {amount} birr and upload a receipt screenshot with this link: {link} If you think this is a mistake, contact us.",
+    scholarshipDoesntCover:
+      "Hello {name}, your scholarship doesn't cover {course} ({term}). To continue your registration, pay {amount} birr and upload a receipt screenshot with this link: {link} If you think this is a mistake, contact us.",
     enrolledOnHsu:
       "Hello {name}, you're enrolled in {course} ({term}) on HSU. The course starts on {date}. Sign in here to find it: https://learn.holysophia.net",
     registrationCancelled:

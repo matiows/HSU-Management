@@ -77,16 +77,20 @@ export type UndoFacts = {
   paymentStatus: PaymentStatus;
   /** They have a payment link: only then are they in "Not paid" without a receipt. */
   askedToPay: boolean;
+  /** Not a repeat, and not finished: while the scholarship runs, the site covers it when the student ticks again. */
+  canCoverAgain: boolean;
   amountDue: number;
   status: StatusAfterUndo;
 };
 
 const FATE_TEXT: Record<ScholarshipFate, string> = {
   goes: "The scholarship goes too, as if it was never given.",
-  stays:
-    "Only this course is taken back. The scholarship itself stays until an Admin ends it, but the site doesn't cover this course by itself any more.",
+  stays: "Only this course is taken back. The scholarship itself stays until an Admin ends it.",
   ended: "Only this course is taken back. The scholarship itself has ended already.",
 };
+
+const CAN_COVER_AGAIN =
+  "The site can cover this course again when the student registers again or changes their registration. To prevent that, end the scholarship too.";
 
 /** While it was covered, staff were told to give the money of a receipt back (`moneyBackText`): then it doesn't count any more. */
 function paymentAfterUndo({ paymentStatus, askedToPay }: UndoFacts): string | null {
@@ -107,6 +111,7 @@ function paymentAfterUndo({ paymentStatus, askedToPay }: UndoFacts): string | nu
 export function whatUndoDoes(facts: UndoFacts): string[] {
   return [
     FATE_TEXT[facts.scholarship],
+    facts.scholarship === "stays" && facts.canCoverAgain && CAN_COVER_AGAIN,
     facts.application && "The application is in “To review” again.",
     facts.claim && "“I already have a scholarship” waits for an answer again.",
     paymentAfterUndo(facts),

@@ -48,6 +48,8 @@ const undoSelect = {
   registration: {
     select: {
       termCourseId: true,
+      choice: true,
+      result: true,
       paymentStatus: true,
       paymentToken: true,
       term: { select: { label: true } },
@@ -115,6 +117,7 @@ export async function undoScholarshipOffers(actorId: string, studentId: string):
           claim: stands.claimIds.length > 0,
           paymentStatus,
           askedToPay: registration.paymentToken !== null,
+          canCoverAgain: registration.choice !== "RETAKE" && registration.result === "UNSET",
           amountDue,
           status,
         }),
@@ -221,7 +224,7 @@ export async function undoScholarship(
   });
 }
 
-/** Never given, from now on. Whoever ended one before stays on record. All at the same time: that is how `coverageFor` knows what only went along. */
+/** Never given, from now on. Whoever ended one before stays on record. */
 async function takeBack(tx: Tx, grantIds: string[], staffUserId: string) {
   const undoneAt = new Date();
   await tx.scholarshipGrant.updateMany({

@@ -198,8 +198,8 @@ export async function studentScholarship(actorId: string, studentId: string): Pr
 
 /**
  * The course the scholarship waits for, when it covers nothing now. `registered`: they are in it already.
- * null when that course isn't one it would cover: they passed it since, an Admin took it back, or it is a
- * repeat that only an Admin can cover.
+ * null when that course isn't one it would cover: they passed it since, or it is a repeat that only an
+ * Admin can cover.
  */
 export function waitsFor(
   { running }: Standing,

@@ -246,9 +246,9 @@ a slice may change them with a new migration.
   (`isEditTokenActive`, `takesOne` in `payment-page.ts`).
 - **Ended or undone**: both are `REVOKED`. An ended row keeps what it covers. An undone one has `undoneAt`,
   covers nothing and reads as never given: whoever reads `REVOKED` leaves it out (it doesn't keep a deleted
-  student on file, and doesn't say "ended"), but walks the chain through it. Only `coverageFor` still goes by
-  it: the site doesn't cover that course again until an Admin does. The reason is in the history only. An
-  undo takes the locks registration → student, an ending only the student's.
+  student on file, and doesn't say "ended"), but walks the chain through it. While the scholarship runs, the
+  site covers that course again when the student ticks again. The reason is in the history only. An undo
+  takes the locks registration → student, an ending only the student's.
 - **A student page never gives a scholarship away** (owner): it goes by `statusForStudent`
   (`payment-rules.ts`), the status before the scholarship, never by `paymentStatus`. A claim that the
   scholarship itself answered still reads as open (`claimOpenForStudent`). Saving goes by the real

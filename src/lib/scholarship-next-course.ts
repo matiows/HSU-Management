@@ -21,11 +21,10 @@ export async function scholarshipFor(
 ): Promise<string | null> {
   if (!sent.ticked || sent.hasReceipt) return null;
   const grants = await tx.scholarshipGrant.findMany({
-    // Also what an Admin took back: the site doesn't cover that course again.
-    where: { studentId, OR: [{ status: "ACTIVE" }, { undoneAt: { not: null } }] },
-    select: { id: true, courseId: true, status: true, createdAt: true, registrationId: true, carriedFromId: true, grantedById: true, undoneAt: true },
+    where: { studentId, status: "ACTIVE" },
+    select: { id: true, courseId: true, status: true, createdAt: true, registrationId: true, carriedFromId: true, grantedById: true },
   });
-  if (!grants.some(({ status }) => status === "ACTIVE")) return null;
+  if (grants.length === 0) return null;
   const catalog = await tx.course.findMany({ select: { id: true, sequence: true, active: true } });
   const registrations = await tx.registration.findMany({
     where: { studentId, id: { not: except } },

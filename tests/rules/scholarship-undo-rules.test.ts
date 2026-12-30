@@ -130,9 +130,9 @@ describe("a scholarship that was undone reads as never given", () => {
   });
 });
 
-// ---------- The site doesn't cover it again ----------
+// ---------- The site can cover it again ----------
 
-const covers = (id: string, courseId: string, n: number, from: string | null, over: Partial<CoverageGrant> = {}): CoverageGrant => ({
+const covers = (id: string, courseId: string, n: number, from: string | null, over: Partial<ChainGrant & CoverageGrant> = {}): CoverageGrant => ({
   ...row(id, n, from),
   courseId,
   grantedById: null,
@@ -140,26 +140,17 @@ const covers = (id: string, courseId: string, n: number, from: string | null, ov
 });
 const admin = { grantedById: "admin" } as const;
 
-describe("a course that an Admin took back", () => {
+describe("a course that an Admin took back, when the student ticks again (owner, 30 Dec 2026)", () => {
   const start = covers("start", "BIBLE", 1, null, admin);
   const taken = covers("taken", "SCIENCE", 2, "start", undone);
   const ask = { ticked: true, hasReceipt: false, kind: "next", courseId: "SCIENCE", grants: [start, taken] } as const;
-  const whole = covers("whole", "SCIENCE", 1, null, { ...admin, ...undone });
-  const fresh = covers("fresh", "BIBLE", 25, null, admin);
 
   it.each<[string, Parameters<typeof coverageFor>[0], string | null]>([
-    ["isn't covered by the site again", ask, null],
-    ["another next course is, as before", { ...ask, courseId: "APOLOGETICS" }, "start"],
-    ["nor when it is exactly what the scholarship was given for", { ...ask, grants: [{ ...start, courseId: "SCIENCE", registrationId: null }, taken] }, null],
-    ["nor when an Admin had covered it before the undo", { ...ask, grants: [covers("before", "SCIENCE", 3, "start", { ...admin, ...waits }), start, taken] }, null],
-    ["it is once an Admin covered it again since", { ...ask, grants: [start, taken, covers("again", "SCIENCE", 21, "start", { ...admin, ...waits })] }, "again"],
-    ["not when that was taken back too", { ...ask, grants: [start, taken, covers("again", "SCIENCE", 21, "start", { ...admin, ...undone, undoneAt: day(22) })] }, null],
-    ["nor after a new scholarship for another course", { ...ask, grants: [whole, fresh] }, null],
-    [
-      "a course that only waited when its scholarship was taken back was never looked at",
-      { ...ask, courseId: "APOLOGETICS", grants: [whole, covers("along", "APOLOGETICS", 2, "whole", undone), fresh] },
-      "fresh",
-    ],
+    ["is covered by the site again while the scholarship runs", ask, "start"],
+    ["also when it is exactly what the scholarship was given for", { ...ask, kind: "choose", grants: [{ ...start, courseId: "SCIENCE", registrationId: null }, taken] }, "start"],
+    ["not as a repeat", { ...ask, kind: "again" }, null],
+    ["not once the scholarship ended", { ...ask, grants: [{ ...start, status: "REVOKED" }, taken] }, null],
+    ["not when the scholarship itself was taken back", { ...ask, grants: [covers("whole", "SCIENCE", 1, null, { ...admin, ...undone })] }, null],
   ])("%s", (_what, input, goesOnFrom) => {
     expect(coverageFor(input)).toBe(goesOnFrom);
   });
@@ -174,6 +165,7 @@ const facts = (over: Partial<UndoFacts> = {}): UndoFacts => ({
   claim: false,
   paymentStatus: "AWAITING_SCHOLARSHIP",
   askedToPay: false,
+  canCoverAgain: true,
   amountDue: 1600,
   status: goesBack,
   ...over,
@@ -207,10 +199,14 @@ describe("the popup of Undo", () => {
   });
 
   it("says that the scholarship itself stays, or ended already", () => {
-    expect(whatUndoDoes(facts({ scholarship: "stays", claim: true }))[0]).toBe(
-      "Only this course is taken back. The scholarship itself stays until an Admin ends it, but the site doesn't cover this course by itself any more.",
-    );
-    expect(whatUndoDoes(facts({ scholarship: "ended", claim: true }))[0]).toBe("Only this course is taken back. The scholarship itself has ended already.");
+    const stays = "Only this course is taken back. The scholarship itself stays until an Admin ends it.";
+    expect(whatUndoDoes(facts({ scholarship: "stays", claim: true })).slice(0, 2)).toEqual([
+      stays,
+      "The site can cover this course again when the student registers again or changes their registration. To prevent that, end the scholarship too.",
+    ]);
+    // A repeat, or a finished course: the site never covers that by itself.
+    expect(whatUndoDoes(facts({ scholarship: "stays", canCoverAgain: false }))).toEqual([stays, DUE, STATUS]);
+    expect(whatUndoDoes(facts({ scholarship: "ended" }))).toEqual(["Only this course is taken back. The scholarship itself has ended already.", DUE, STATUS]);
   });
 
   it("says when the student was already told", () => {

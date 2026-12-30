@@ -183,10 +183,9 @@ describe("the claims box: what the site knows", () => {
 
   it("the popup of “Send payment link” never says that none was found when there is or was one", () => {
     const place = "Science and Religion · 2026-2027: Spring 1 (1-2/2027)";
-    const change = "The message says that we couldn't find a scholarship. Change that before you send it.";
     expect(linkPopupText(none, place)).toEqual([`No scholarship was found for ${place}.`]);
-    expect(linkPopupText(running, place)).toEqual([`The student has a scholarship, but it doesn't cover ${place}.`, change]);
-    expect(linkPopupText(ended, place)).toEqual([`The student's scholarship ended, so it doesn't cover ${place}.`, change]);
+    expect(linkPopupText(running, place)).toEqual([`The student has a scholarship, but it doesn't cover ${place}.`]);
+    expect(linkPopupText(ended, place)).toEqual([`The student's scholarship ended, so it doesn't cover ${place}.`]);
   });
 
   it("answered by somebody else meanwhile", () => {
