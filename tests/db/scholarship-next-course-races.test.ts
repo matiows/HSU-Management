@@ -8,14 +8,28 @@ import { assertLocalSupabase } from "@/lib/local-only";
 import { submitPaymentReceipt } from "@/lib/payment-page";
 import { approveReceipt } from "@/lib/payments";
 import { giveScholarship } from "@/lib/scholarship-giving";
-import { COVER } from "@/lib/scholarship-review-rules";
 import { ensurePrivateBucket } from "@/lib/storage";
 import { setStudentStatus } from "@/lib/students";
 import { inputFor } from "./course-change-helpers";
 import { addHistory, createCatalog, createStudent, createTermWith, receipt, type Courses } from "./existing-helpers";
 import { createStaff, db, resetDatabase } from "./helpers";
 import { decline, existingForm, load, newForm, nextNow, type Made, type Term } from "./registered-helpers";
-import { cancelSeen, ending, giveInput, grantsOf, onScholarship, queued, queuedAtStudent, staffCancel, standsAt, statusOf, ticked, type For } from "./scholarship-helpers";
+import {
+  atOnce,
+  cancelSeen,
+  ending,
+  expectWholeIn,
+  giveInput,
+  grantsOf,
+  onScholarship,
+  queued,
+  queuedAtStudent,
+  staffCancel,
+  standsAt,
+  statusOf,
+  ticked,
+  type For,
+} from "./scholarship-helpers";
 
 /**
  * Slice 8 ticket 04: the site covers a course at the same moment as something else happens. Real calls
@@ -49,36 +63,7 @@ beforeEach(async () => {
 
 type Answer = { ok: boolean; code?: string; error?: string };
 
-/** Every covered course with its one row and nothing due, every other one with the full fee and its claim, and one scholarship at most. */
-async function expectWhole(studentId: string) {
-  const grants = await grantsOf(studentId);
-  const registrations = await db.registration.findMany({ where: { studentId }, include: { flags: true, payments: true, termCourse: true } });
-  expect(grants.filter(({ carriedFromId }) => carriedFromId === null).length).toBeLessThanOrEqual(1);
-  const covered = registrations.filter(({ paymentStatus }) => paymentStatus === COVERED);
-  expect(covered.map(({ id }) => id).sort()).toEqual(grants.flatMap(({ registrationId }) => registrationId ?? []).sort());
-  for (const { id, termCourse, amountDue, scholarshipPercent, flags } of covered) {
-    expect([amountDue, scholarshipPercent, flags.filter(({ resolved }) => !resolved)]).toEqual([0, 100, []]);
-    const row = grants.find(({ registrationId }) => registrationId === id)!;
-    expect(row.courseId).toBe(termCourse.courseId);
-    // The line in the history that covered it is the one of this row.
-    const entry = await db.auditEntry.findFirstOrThrow({ where: { action: COVER, entityId: id }, orderBy: { createdAt: "desc" } });
-    expect((entry.after as { grantId: string }).grantId).toBe(row.id);
-  }
-  for (const { amountDue, feeAmount, scholarshipPercent, claimsSponsorship, paymentStatus, flags } of registrations.filter((one) => !covered.includes(one))) {
-    expect([amountDue, scholarshipPercent]).toEqual([feeAmount, 0]);
-    if (claimsSponsorship && paymentStatus === "AWAITING_SCHOLARSHIP") expect(flags.filter(({ resolved }) => !resolved)).toHaveLength(1);
-  }
-  // The course it covered first is in a term that is over.
-  const now = covered.filter(({ termId }) => [term.id, nextTerm.id].includes(termId));
-  return { covered: now.map(({ id }) => id), registrations: registrations.map(({ id }) => id), running: grants.some(({ status }) => status === "ACTIVE") };
-}
-
-/** Really at once, taking turns at who starts. */
-const atOnce = async <A, B>(round: number, one: () => Promise<A>, other: () => Promise<B>): Promise<[A, B]> => {
-  if (round % 2) return Promise.all([one(), other()]);
-  const second = other();
-  return Promise.all([one(), second]);
-};
+const expectWhole = (studentId: string) => expectWholeIn([term.id, nextTerm.id], studentId); // the course it covered first is in a term that is over
 
 /** "I already have a scholarship", as the form sends it. */
 const submit = (studentId: string, course: { id: string }, into = term) => () =>

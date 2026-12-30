@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { CourseResult, Prisma, StudentStatus } from "@prisma/client";
+import { expect } from "vitest";
 import type { CancelSeen } from "@/lib/cancel-rules";
 import { cancelRegistration } from "@/lib/registration-cancel";
 import { giveScholarship, studentScholarship, type GiveInput } from "@/lib/scholarship-giving";
-import type { ApplicationSeen } from "@/lib/scholarship-review-rules";
+import { COVER, type ApplicationSeen } from "@/lib/scholarship-review-rules";
 import type { CoverUndoSeen } from "@/lib/scholarship-undo-rules";
 import { endScholarship, undoScholarship, undoScholarshipOffers } from "@/lib/scholarship-undo";
 import { lockRegistration, lockStudentWhole } from "@/lib/registration-submit";
@@ -110,6 +111,53 @@ async function queuedBehind<A, B>(
     await pause();
   });
   return both!;
+}
+
+/** Really at once, taking turns at who starts. */
+export const atOnce = async <A, B>(round: number, one: () => Promise<A>, other: () => Promise<B>): Promise<[A, B]> => {
+  if (round % 2) return Promise.all([one(), other()]);
+  const second = other();
+  return Promise.all([one(), second]);
+};
+
+/**
+ * Nothing about a student is half done: every covered course has its one row and nothing due; every other one
+ * has the full fee, its claim, and an application that isn't approved; what was undone covers nothing; and they
+ * have one scholarship at most. `termIds`: only the covered courses in these terms are returned.
+ */
+export async function expectWholeIn(termIds: string[], studentId: string) {
+  const grants = await grantsOf(studentId);
+  const registrations = await db.registration.findMany({
+    where: { studentId },
+    include: { flags: true, payments: true, termCourse: true, scholarshipApplications: { select: { status: true, reviewedById: true, courses: true } } },
+  });
+  expect(grants.filter(({ carriedFromId, status }) => carriedFromId === null && status === "ACTIVE").length).toBeLessThanOrEqual(1);
+  for (const { undoneAt, status, registrationId } of grants) if (undoneAt) expect([status, registrationId]).toEqual(["REVOKED", null]);
+  const covered = registrations.filter(({ paymentStatus }) => paymentStatus === "COVERED_BY_SCHOLARSHIP");
+  expect(covered.map(({ id }) => id).sort()).toEqual(grants.flatMap(({ registrationId }) => registrationId ?? []).sort());
+  for (const { id, termCourse, amountDue, scholarshipPercent, flags } of covered) {
+    expect([amountDue, scholarshipPercent, flags.filter(({ resolved }) => !resolved)]).toEqual([0, 100, []]);
+    const row = grants.find(({ registrationId }) => registrationId === id)!;
+    expect(row.courseId).toBe(termCourse.courseId);
+    // The line in the history that covered it is the one of this row.
+    const entry = await db.auditEntry.findFirstOrThrow({ where: { action: COVER, entityId: id }, orderBy: { createdAt: "desc" } });
+    expect((entry.after as { grantId: string }).grantId).toBe(row.id);
+  }
+  for (const registration of registrations.filter((one) => !covered.includes(one))) {
+    const { amountDue, feeAmount, scholarshipPercent, claimsSponsorship, paymentStatus, flags, payments, scholarshipApplications, termCourse } = registration;
+    expect([amountDue, scholarshipPercent]).toEqual([feeAmount, 0]);
+    if (claimsSponsorship && paymentStatus === "AWAITING_SCHOLARSHIP") expect(flags.filter(({ resolved }) => !resolved)).toHaveLength(1);
+    for (const { status, amountExpected } of payments) if (status === "PENDING") expect([paymentStatus, amountExpected]).toEqual(["PENDING_REVIEW", amountDue]);
+    for (const { status, reviewedById, courses } of scholarshipApplications) {
+      expect(status).not.toBe("APPROVED");
+      if (status === "PENDING") expect([reviewedById, courses.map(({ courseId }) => courseId)]).toEqual([null, [termCourse.courseId]]);
+    }
+  }
+  return {
+    covered: covered.filter(({ termId }) => termIds.includes(termId)).map(({ id }) => id),
+    registrations: registrations.map(({ id }) => id),
+    running: grants.some(({ status }) => status === "ACTIVE"),
+  };
 }
 
 export const grantsOf = (studentId: string) => db.scholarshipGrant.findMany({ where: { studentId }, orderBy: { createdAt: "asc" } });
