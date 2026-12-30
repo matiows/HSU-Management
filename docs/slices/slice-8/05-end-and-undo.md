@@ -1,5 +1,5 @@
 # 05: End and undo
-Status: done (branch `slice-8-scholarships`, commits bb3946a to a191dc2, and 123da96; one migration, `20261230003433_scholarship_undone`, on the local database only until its review)
+Status: done (branch `slice-8-scholarships`, commits bb3946a to a191dc2, 123da96 and de53318; one migration, `20261230003433_scholarship_undone`, on the local database only until its review)
 Blocked by: 04
 Type: AFK
 
