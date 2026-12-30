@@ -21,6 +21,7 @@ import { cancelledMessage } from "@/lib/registration-cancel";
 import { siteAddress } from "@/lib/site-address";
 import { RECEIPT_WITH_SCHOLARSHIP } from "@/lib/scholarship-cover-rules";
 import { coveredMessage, studentScholarship } from "@/lib/scholarship-giving";
+import { undoScholarshipOffers } from "@/lib/scholarship-undo";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { NOT_TOLD } from "@/lib/student-message-rules";
@@ -28,9 +29,11 @@ import { CLAIMS_SECTION, claimNeedsPaymentLink, claimPaymentLines } from "@/lib/
 import { dateToInputValue, PROFILE_FIELDS, type ProfileField } from "@/lib/student-profile-rules";
 import { getStudentPage, listStudentChangeHistory, pastHistoryOptions } from "@/lib/students";
 import { CancelRegistration } from "../../cancel-registration";
+import { UndoScholarship } from "../../undo-scholarship";
 import { ArriveHere } from "../arrive-here";
 import { ChangeCourse } from "../change-course";
 import { ChangeHistoryPanel } from "../change-history";
+import { EndScholarship } from "../end-scholarship";
 import { EnrollmentButton } from "../enrollment-button";
 import { GiveScholarship } from "../give-scholarship";
 import { HistoryRow, ResultChangedNote, ResultChangesProvider, ResultPicker, SaveResultsForm } from "../result-changes";
@@ -158,12 +161,13 @@ export default async function StudentPage({
     params,
     searchParams,
   ]);
-  const [student, changeHistory, courseChanges, cancelMessage, scholarship] = await Promise.all([
+  const [student, changeHistory, courseChanges, cancelMessage, scholarship, undoOffers] = await Promise.all([
     getStudentPage(id, { withDelete: canDeleteStudent(staff.role) }),
     listStudentChangeHistory(id, 1),
     courseChangeOffers(staff.id, id),
     cancelledFor ? cancelledMessage(staff.id, cancelledFor, id) : null,
     studentScholarship(staff.id, id),
+    undoScholarshipOffers(staff.id, id),
   ]);
 
   if (!student || !scholarship) {
@@ -531,7 +535,7 @@ export default async function StudentPage({
           roomy
           title="Scholarship"
           description={`Whether the student has one, and the courses it covered. No student page shows it.${
-            scholarship.give ? " Only Admins and Super Admins can give one and read the notes." : ""
+            scholarship.give ? " Only Admins and Super Admins can give, undo or end one, and read the notes." : ""
           }`}
         >
           {/* From the claims box too, which is gone by then. */}
@@ -552,6 +556,7 @@ export default async function StudentPage({
               <ul className="divide-y divide-line rounded-lg border border-line">
                 {scholarship.covered.map((course) => {
                   const message = course === coveredCourse ? scholarshipMessage : null;
+                  const undo = undoOffers.get(course.registrationId);
                   return (
                     <li key={course.registrationId} className="min-w-0 space-y-1 px-3 py-2.5" data-testid="scholarship-covered">
                       <p className="break-words text-brand">
@@ -561,17 +566,20 @@ export default async function StudentPage({
                         {course.given} · <Told text={course.told} testId="scholarship-told" />
                       </p>
                       <ScholarshipNote note={course.note} />
-                      {!scholarship.give ? null : course.applicationId ? (
-                        <StaffLink href={`/scholarships/applications/${course.applicationId}`} className={`-ml-1 inline-block ${rowLinkClass}`}>
-                          Open application
-                        </StaffLink>
-                      ) : (
-                        <div className="-ml-1">
-                          <MessageLink
-                            href={hrefWith({ covered: message ? undefined : course.registrationId })}
-                            open={message !== null}
-                            about={`the scholarship for ${course.courseNameEn}`}
-                          />
+                      {!scholarship.give ? null : (
+                        <div className="-ml-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {course.applicationId ? (
+                            <StaffLink href={`/scholarships/applications/${course.applicationId}`} className={rowLinkClass}>
+                              Open application
+                            </StaffLink>
+                          ) : (
+                            <MessageLink
+                              href={hrefWith({ covered: message ? undefined : course.registrationId })}
+                              open={message !== null}
+                              about={`the scholarship for ${course.courseNameEn}`}
+                            />
+                          )}
+                          {undo ? <UndoScholarship offer={undo} studentName={student.name} slot="scholarship" /> : null}
                         </div>
                       )}
                       {message ? (
@@ -584,16 +592,21 @@ export default async function StudentPage({
                 })}
               </ul>
             ) : null}
-            {giveChoices.length > 0 ? (
-              <GiveScholarship
-                studentId={student.id}
-                studentName={student.name}
-                choices={giveChoices}
-                hasScholarship={scholarship.hasScholarship}
-                refusalSlot="scholarship"
-              />
-            ) : scholarship.give ? (
-              <p className="text-12 text-muted">{scholarship.give.nothing}</p>
+            {scholarship.give ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {giveChoices.length > 0 ? (
+                  <GiveScholarship
+                    studentId={student.id}
+                    studentName={student.name}
+                    choices={giveChoices}
+                    hasScholarship={scholarship.hasScholarship}
+                    refusalSlot="scholarship"
+                  />
+                ) : (
+                  <p className="basis-full text-12 text-muted">{scholarship.give.nothing}</p>
+                )}
+                {scholarship.end ? <EndScholarship studentId={student.id} studentName={student.name} offer={scholarship.end} /> : null}
+              </div>
             ) : null}
           </div>
         </SettingsSection>

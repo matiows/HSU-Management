@@ -9,6 +9,8 @@ import { sendPaymentLink } from "@/lib/payment-link";
 import { givenText } from "@/lib/scholarship-give-rules";
 import { giveScholarship, type GiveInput } from "@/lib/scholarship-giving";
 import { seenFromBrowser } from "@/lib/scholarship-review-rules";
+import { endScholarship, type EndScholarshipInput } from "@/lib/scholarship-undo";
+import { ENDED_TEXT } from "@/lib/scholarship-undo-rules";
 import { requireStaff } from "@/lib/staff-session";
 import {
   addPastHistory,
@@ -159,6 +161,19 @@ export async function giveScholarshipAction({ studentId, note, course }: GiveInp
   for (const section of ["/students", "/payments", "/enrollment", "/scholarships"]) revalidatePath(section, "layout");
   if (!result.ok) return { error: result.error };
   return { message: givenText(result.value.courseNameEn, result.value.registrationId !== null) };
+}
+
+/** Ends the scholarship the popup was about. */
+export async function endScholarshipAction(
+  studentId: string,
+  { reason, firstId }: EndScholarshipInput,
+): Promise<{ error?: string; message?: string }> {
+  const staff = await requireStaff();
+  if (!canAccess(staff.role, "scholarshipReview")) return { error: NO_ACCESS };
+  const result = await endScholarship(staff.id, String(studentId), { reason: String(reason), firstId: String(firstId) });
+  // Also when refused: things aren't as the page showed them.
+  for (const section of ["/students", "/payments", "/enrollment", "/scholarships"]) revalidatePath(section, "layout");
+  return result.ok ? { message: ENDED_TEXT } : { error: result.error };
 }
 
 export async function batchSetResultsAction(_state: FormState, formData: FormData): Promise<FormState> {

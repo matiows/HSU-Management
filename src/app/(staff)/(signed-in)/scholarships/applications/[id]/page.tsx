@@ -9,11 +9,13 @@ import { formatAddis } from "@/lib/catalog-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
 import { canAccess } from "@/lib/permissions";
 import { APPLICATION_STATUS_LABELS, decidedText } from "@/lib/scholarship-review-rules";
+import { undoScholarshipOffers } from "@/lib/scholarship-undo";
 import { applicationMessage, getApplication } from "@/lib/scholarships";
 import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/staff-session";
 import { contactOrNotOnFile } from "@/lib/student-directory-rules";
 import { alreadyToldText } from "@/lib/student-message-rules";
+import { UndoScholarship } from "../../../undo-scholarship";
 import { ApproveApplication } from "./approve-application";
 import { ApplicationBackToReview, DeclineApplication } from "./decline-application";
 
@@ -44,6 +46,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const decided = decidedText(application);
   const fitsTheScreen = !decided && [receipt, scholarship, application.toldDeclined].filter(Boolean).length < 2;
   const message = await applicationMessage(staff.id, id, await siteAddress());
+  const undo = application.status === "APPROVED" ? (await undoScholarshipOffers(staff.id, student.id)).get(application.registrationId) : undefined;
 
   return (
     <ActionMessages>
@@ -147,6 +150,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                   )}
                 </div>
               )}
+              {undo && <UndoScholarship offer={undo} studentName={student.name} slot="application" />}
               {application.afterDecline && <p data-testid="application-after">{application.afterDecline}</p>}
               {application.canGoBack && (
                 <ApplicationBackToReview

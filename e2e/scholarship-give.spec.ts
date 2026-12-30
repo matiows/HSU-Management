@@ -110,7 +110,7 @@ test.describe("the section “Scholarship”", () => {
     await expect(waiting(page)).toHaveText(`Will cover ${next.nameEn} when they register.`);
     await expect(section(page).getByTestId("scholarship-note")).toContainText(NOTE);
     await expect(section(page)).toContainText(ONLY_ONE);
-    await expect(section(page).getByRole("button")).toHaveCount(0);
+    await expect(section(page).getByRole("button")).toHaveText(["End scholarship"]);
     await expect(messageBox(page)).toHaveCount(0);
     await expectNoSidewaysScroll(page);
     expect(await db.scholarshipGrant.findMany({ where: { studentId: student.id } })).toMatchObject([
