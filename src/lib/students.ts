@@ -17,10 +17,13 @@ import {
   findResultConflicts,
   laterRegistrationIdFromNote,
 } from "@/lib/result-conflict-rules";
-import { historyPaymentState, paymentState, type PaymentState } from "@/lib/payment-rules";
+import { COVERED_BY_NOW, historyPaymentState, paymentState, type PaymentState } from "@/lib/payment-rules";
 import { cancelOffer, cancelSelect, deletableWith, type CancelOffer } from "@/lib/registration-cancel";
 import { lockRegistration, lockStudentRegistrations } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
+import { receiptNeedsAdmin } from "@/lib/scholarship-cover-rules";
+import { claimKnown, linkPopupText, scholarshipStanding } from "@/lib/scholarship-give-rules";
+import { grantSelect } from "@/lib/scholarships";
 import {
   formatStudentAuditAction,
   studentAuditDetail,
@@ -49,7 +52,6 @@ import {
   claimNeedsPaymentLink,
   feedbackByAboutRegistration,
   noteAfterResolve,
-  SCHOLARSHIP_CLAIM_LABEL,
   type HistoryFeedback,
 } from "@/lib/student-page-rules";
 import {
@@ -276,14 +278,16 @@ export type StudentHistoryRow = {
   choice: RegistrationChoice;
   choiceLabel: string;
   unresolvedConflictCount: number;
-  /** Unresolved "I already have a scholarship" flags on this registration. */
-  scholarshipClaimCount: number;
+  /** Unresolved "I already have a scholarship" on this registration: what the site knows about it. */
+  scholarshipClaim: string | null;
   /** Existing-form feedback about this course, from later registrations. */
   feedback: HistoryFeedback[];
   /** null for past courses added by staff or imported. */
   paymentState: PaymentState | null;
   /** The newest receipt, for the link to it; only roles that review payments can open it. */
   receiptId: string | null;
+  /** That receipt waits, and the student has a scholarship: an Admin decides first (`RECEIPT_WITH_SCHOLARSHIP`). */
+  receiptNeedsAdmin: boolean;
   /** "Enrolled on HSU"; null where there is none to show (`courseEnrollment`). */
   enrollment: CourseEnrollment | null;
   /** "Cancel registration"; null where there is none (`cancelOffer`). */
@@ -294,7 +298,11 @@ export type StudentHistoryRow = {
 export type StudentScholarshipClaim = {
   id: string;
   registrationId: string;
+  /** What the site knows about it, e.g. that none is on file (`claimKnown`), and since when. */
   label: string;
+  detail: string | null;
+  /** What the popup of "Send payment link" says about that. */
+  linkPopup: string[];
   termLabel: string;
   courseNameEn: string;
   /** Without a good receipt the registration is on hold (`claimPaymentLines`). */
@@ -567,6 +575,9 @@ async function resolveFlag(
     });
     if (!registration || !flag) return fail(notFound);
     const resolved = { flagId, studentId: flag.registration.studentId };
+    if (flag.resolved && type === "SPONSORSHIP_CLAIM_MISMATCH" && registration.paymentStatus === "COVERED_BY_SCHOLARSHIP") {
+      return fail(COVERED_BY_NOW); // the scholarship answered it, not this click
+    }
     if (flag.resolved) return ok(resolved);
     if (type === "SPONSORSHIP_CLAIM_MISMATCH" && claimNeedsPaymentLink(paymentState(registration.paymentStatus))) {
       return fail(CLAIM_NEEDS_LINK);
@@ -630,11 +641,13 @@ export async function resolveScholarshipClaim(
 }
 
 const studentPageInclude = {
+  grants: { select: grantSelect },
   registrations: {
     include: {
       term: { select: { id: true, label: true, startsOn: true } },
       termCourse: { include: { course: { select: { id: true, nameEn: true, nameAm: true, code: true } } } },
       scholarshipApplications: cancelSelect.scholarshipApplications,
+      grant: cancelSelect.grant,
       _count: cancelSelect._count,
       flags: {
         where: { type: { in: ["RESULT_CONFLICT", "SPONSORSHIP_CLAIM_MISMATCH"] }, resolved: false },
@@ -680,6 +693,7 @@ export async function getStudentPage(id: string, { withDelete = false } = {}): P
     })),
   );
 
+  const standing = scholarshipStanding(student.grants);
   const history = registrations.map((reg) => ({
     id: reg.id,
     termCourseId: reg.termCourseId,
@@ -691,10 +705,11 @@ export async function getStudentPage(id: string, { withDelete = false } = {}): P
     choice: reg.choice,
     choiceLabel: formatRegistrationChoice(reg.choice),
     unresolvedConflictCount: reg.flags.filter((flag) => flag.type === "RESULT_CONFLICT").length,
-    scholarshipClaimCount: reg.flags.filter((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH").length,
+    scholarshipClaim: reg.flags.some((flag) => flag.type === "SPONSORSHIP_CLAIM_MISMATCH") ? claimKnown(standing, reg).label : null,
     feedback: feedback.get(reg.id) ?? [],
     paymentState: historyPaymentState(reg),
     receiptId: reg.payments[0]?.id ?? null,
+    receiptNeedsAdmin: receiptNeedsAdmin(reg.paymentStatus, standing.running !== null),
     enrollment: courseEnrollment(reg),
     cancel: cancelOffer(reg, deletable),
   }));
@@ -704,7 +719,8 @@ export async function getStudentPage(id: string, { withDelete = false } = {}): P
       .map((flag) => ({
         id: flag.id,
         registrationId: reg.id,
-        label: SCHOLARSHIP_CLAIM_LABEL,
+        ...claimKnown(standing, reg),
+        linkPopup: linkPopupText(standing, `${reg.termCourse.course.nameEn} · ${reg.term.label}`),
         termLabel: reg.term.label,
         courseNameEn: reg.termCourse.course.nameEn,
         paymentState: paymentState(reg.paymentStatus),

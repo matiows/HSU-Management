@@ -3,6 +3,7 @@ import { PAYMENT_STATE_LABELS, type PaymentState } from "@/lib/payment-rules";
 
 const TONES: Record<PaymentState, React.ComponentProps<typeof StatusBadge>["tone"]> = {
   PAID: "success",
+  COVERED: "success",
   TO_REVIEW: "warning",
   DECLINED: "danger",
   NOT_PAID: "danger",

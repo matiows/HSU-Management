@@ -31,33 +31,53 @@ export type CancelStanding = {
 /**
  * Why a registration can't be cancelled, or null. Nothing may be deleted that somebody still needs:
  * a receipt nobody has looked at, money that was accepted, a result, or late work. Covered by a
- * scholarship can be cancelled (`docs/slices/slice-8/spec.md`), so this never asks for `paymentState`.
+ * scholarship can be cancelled (`docs/slices/slice-8/spec.md`), also with a receipt: nobody can review
+ * that one any more, and the money goes back anyway. The popup says so.
  */
 export function whyNotCancelled({ choice, paymentStatus, result, receipts, lateSubmissions }: CancelStanding): string | null {
   if (isPastCourse(choice)) return "This is a past course from the student's history, not a registration.";
   if (result !== "UNSET") return `This course already has a result: ${formatCourseResult(result)}. Cancelling would erase it.`;
-  if (paymentStatus === "PENDING_REVIEW" || receipts.includes("PENDING")) {
-    return "A receipt is waiting for review. Approve or decline it first.";
-  }
-  if (paymentStatus === "APPROVED" || receipts.includes("APPROVED")) {
-    return "The payment was approved, so this registration can't be cancelled.";
+  if (paymentStatus !== "COVERED_BY_SCHOLARSHIP") {
+    if (paymentStatus === "PENDING_REVIEW" || receipts.includes("PENDING")) {
+      return "A receipt is waiting for review. Approve or decline it first.";
+    }
+    if (paymentStatus === "APPROVED" || receipts.includes("APPROVED")) {
+      return "The payment was approved, so this registration can't be cancelled.";
+    }
   }
   if (lateSubmissions > 0) return "The student already sent late work for this course, so this registration can't be cancelled.";
   return null;
 }
 
 /** What the popup's sentences were built from. The server compares it with how the registration stands by then. */
-export type CancelSeen = { termCourseId: string; enrolled: boolean; declinedReceipts: number; hasApplication: boolean };
+export type CancelSeen = {
+  termCourseId: string;
+  enrolled: boolean;
+  declinedReceipts: number;
+  /** Waiting or approved: only a covered registration can be cancelled with one. */
+  moneyReceipts: number;
+  hasApplication: boolean;
+  /** By a scholarship. */
+  covered: boolean;
+};
 
 /** In the popup when `enrolled`: the site can't do that for them. */
 export const ENROLLED_WARNING = "This student is enrolled on HSU. Remove them there too.";
 
 /** The popup's sentences about what goes with the registration. */
-export function alsoDeleted({ declinedReceipts, hasApplication }: Pick<CancelSeen, "declinedReceipts" | "hasApplication">): string[] {
+export function alsoDeleted({
+  declinedReceipts,
+  moneyReceipts,
+  hasApplication,
+  covered,
+  scholarshipEnded = false,
+}: Omit<CancelSeen, "termCourseId" | "enrolled"> & { scholarshipEnded?: boolean }): string[] {
   return [
+    ...(moneyReceipts > 0 ? ["Their receipt is deleted too. Give the money back outside the site first."] : []),
     ...(declinedReceipts === 1 ? ["Their declined receipt is deleted too."] : []),
     ...(declinedReceipts > 1 ? [`Their ${declinedReceipts} declined receipts are deleted too.`] : []),
     ...(hasApplication ? ["Their scholarship application is deleted too."] : []),
+    ...(covered ? [scholarshipEnded ? "The scholarship itself has ended already." : "The scholarship itself stays."] : []),
   ];
 }
 
@@ -65,6 +85,8 @@ export function alsoDeleted({ declinedReceipts, hasApplication }: Pick<CancelSee
 export function changedSince(seen: CancelSeen, now: CancelSeen & { courseNameEn: string; termLabel: string }): string | null {
   const changes = [
     ...placeAndMarkChanges(seen, now),
+    ...coverChanges(seen, now),
+    ...(now.moneyReceipts !== seen.moneyReceipts ? ["Their receipts were reviewed or sent meanwhile."] : []),
     ...(now.declinedReceipts !== seen.declinedReceipts ? [declinedNow(now.declinedReceipts)] : []),
     ...(now.hasApplication && !seen.hasApplication ? ["The student applied for a scholarship meanwhile."] : []),
     ...(!now.hasApplication && seen.hasApplication ? ["There is no scholarship application any more."] : []),
@@ -82,6 +104,12 @@ export function placeAndMarkChanges(
     ...(now.enrolled && !seen.enrolled ? ["The student was marked as enrolled on HSU meanwhile."] : []),
     ...(!now.enrolled && seen.enrolled ? ["The student isn't marked as enrolled on HSU any more."] : []),
   ];
+}
+
+/** Said by "Change course or term" too. */
+export function coverChanges(seen: { covered: boolean }, now: { covered: boolean }): string[] {
+  if (now.covered === seen.covered) return [];
+  return [now.covered ? "A scholarship covers the course now." : "The scholarship doesn't cover the course any more."];
 }
 
 function declinedNow(count: number): string {

@@ -55,6 +55,15 @@ export async function paymentsActor(actorId: string): Promise<Result<StaffUser>>
   return ok(actor);
 }
 
+export const SCHOLARSHIPS_ONLY = "Only Admins and Super Admins can review scholarships.";
+
+/** The active Admin or Super Admin reading a scholarship application, deciding on it, or telling the student. */
+export async function scholarshipsActor(actorId: string): Promise<Result<StaffUser>> {
+  const actor = await db.staffUser.findUnique({ where: { id: actorId } });
+  if (!actor || !actor.active || !canAccess(actor.role, "scholarshipReview")) return fail(SCHOLARSHIPS_ONLY);
+  return ok(actor);
+}
+
 export const UNDO_ONLY = "Only Admins and Super Admins can undo an approval.";
 
 /** The active Admin or Super Admin undoing an approval. */

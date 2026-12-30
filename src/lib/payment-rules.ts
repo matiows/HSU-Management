@@ -1,4 +1,4 @@
-import type { PaymentReviewStatus, PaymentStatus, RegistrationChoice, StudentStatus } from "@prisma/client";
+import type { FlagType, PaymentReviewStatus, PaymentStatus, RegistrationChoice, ScholarshipStatus, StudentStatus } from "@prisma/client";
 import { formatAddis } from "@/lib/catalog-rules";
 
 /**
@@ -6,11 +6,11 @@ import { formatAddis } from "@/lib/catalog-rules";
  * `Registration.paymentStatus` decides, never whether a receipt was uploaded.
  */
 
-export type PaymentState = "PAID" | "TO_REVIEW" | "DECLINED" | "NOT_PAID" | "WAITING_FOR_SCHOLARSHIP";
+export type PaymentState = "PAID" | "COVERED" | "TO_REVIEW" | "DECLINED" | "NOT_PAID" | "WAITING_FOR_SCHOLARSHIP";
 
 const STATE_OF: Record<PaymentStatus, PaymentState> = {
   APPROVED: "PAID",
-  COVERED_BY_SCHOLARSHIP: "PAID", // not used before Slice 8
+  COVERED_BY_SCHOLARSHIP: "COVERED",
   PENDING_REVIEW: "TO_REVIEW",
   DECLINED: "DECLINED",
   NOT_SUBMITTED: "NOT_PAID",
@@ -19,6 +19,7 @@ const STATE_OF: Record<PaymentStatus, PaymentState> = {
 
 export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
   PAID: "Paid",
+  COVERED: "Covered by scholarship",
   TO_REVIEW: "Receipt to review",
   DECLINED: "Receipt declined",
   NOT_PAID: "Not paid",
@@ -27,6 +28,9 @@ export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
 
 /** An amount in a sentence for staff, e.g. "1,600 birr". */
 export const birr = (amount: number): string => `${amount.toLocaleString("en-US")} birr`;
+
+/** For whoever reviews a receipt, takes a review back, or answers a claim, once a scholarship covers its registration. */
+export const COVERED_BY_NOW = "A scholarship covers this course now. Nothing was changed.";
 
 export function paymentState(status: PaymentStatus): PaymentState {
   return STATE_OF[status];
@@ -48,6 +52,42 @@ export function historyPaymentState(registration: {
   return isPastCourse(registration.choice) ? null : paymentState(registration.paymentStatus);
 }
 
+// ---------- What a student page goes by ----------
+
+/**
+ * A student page never gives away that a scholarship exists (owner), so a covered registration reads as
+ * it did just before. For what a student *sees* only: what they can still *do* (edit, send a receipt)
+ * goes by the registration's own `paymentStatus`.
+ */
+export function statusForStudent(registration: {
+  paymentStatus: PaymentStatus;
+  grant: { paymentStatusBefore: PaymentStatus | null } | null;
+}): PaymentStatus {
+  const { paymentStatus, grant } = registration;
+  return paymentStatus === "COVERED_BY_SCHOLARSHIP" ? (grant?.paymentStatusBefore ?? paymentStatus) : paymentStatus;
+}
+
+/**
+ * The same for "I already have a scholarship": the scholarship that covers the course also answered that
+ * claim (`coverRegistration` gives both the same time), and the student must not notice. One that somebody
+ * answered before stays answered.
+ */
+export function claimOpenForStudent({
+  paymentStatus,
+  grant,
+  flags,
+}: {
+  paymentStatus: PaymentStatus;
+  grant: { createdAt: Date } | null;
+  flags: readonly { type: FlagType; resolved: boolean; resolvedAt: Date | null }[];
+}): boolean {
+  const coveredAt = paymentStatus === "COVERED_BY_SCHOLARSHIP" ? grant?.createdAt : undefined;
+  return flags.some(
+    ({ type, resolved, resolvedAt }) =>
+      type === "SPONSORSHIP_CLAIM_MISMATCH" && (!resolved || (coveredAt !== undefined && resolvedAt !== null && resolvedAt >= coveredAt)),
+  );
+}
+
 // ---------- The student's payment page ----------
 
 /**
@@ -61,7 +101,7 @@ const PAGE_STATE: Record<PaymentStatus, PaymentPageState> = {
   DECLINED: "declined",
   PENDING_REVIEW: "review",
   APPROVED: "paid",
-  // A student page never gives away that a scholarship exists (owner), so not "paid".
+  // Only when nobody knows how it stood before (`statusForStudent`).
   COVERED_BY_SCHOLARSHIP: "received",
   AWAITING_SCHOLARSHIP: "received",
 };
@@ -89,10 +129,15 @@ export function countsAsReceipt(status: PaymentReviewStatus): boolean {
  */
 export type ThanksLine = "confirmed" | "receipt" | "scholarship" | "both" | "claim" | "unpaid" | "declined";
 
-/** What the thank-you page of either form says about the payment and the scholarship. */
+/**
+ * What the thank-you page of either form says about the payment and the scholarship. Once an application
+ * was declined it speaks about the payment only: staff tell the student, the page never does.
+ */
 export function thanksLines(registration: {
   paymentStatus: PaymentStatus;
   wantsScholarship: boolean;
+  /** The one that came with "consider me", as it stands now. */
+  scholarshipApplications: readonly { status: ScholarshipStatus }[];
   claimsSponsorship: boolean;
   /** Set once staff sent the student a payment link, or declined a receipt. */
   paymentToken: string | null;
@@ -101,13 +146,14 @@ export function thanksLines(registration: {
 }): ThanksLine[] {
   const state = paymentState(registration.paymentStatus);
   const linkSent = registration.paymentToken !== null;
-  if (state === "TO_REVIEW" && registration.wantsScholarship) return ["both"];
+  const applied = registration.wantsScholarship && !registration.scholarshipApplications.some(({ status }) => status === "DECLINED");
+  if (state === "TO_REVIEW" && applied) return ["both"];
   const lines: ThanksLine[] = [];
   if (state === "PAID") lines.push("confirmed");
   if (state === "TO_REVIEW") lines.push("receipt");
   if (state === "NOT_PAID" && linkSent) lines.push("unpaid");
   if (state === "DECLINED") lines.push("declined");
-  if (registration.wantsScholarship) lines.push("scholarship");
+  if (applied) lines.push("scholarship");
   // Answered with a payment link: "We'll check your scholarship" isn't true any more.
   if (registration.claimsSponsorship && (registration.claimOpen || !linkSent)) lines.push("claim");
   return lines;
@@ -120,6 +166,19 @@ export const RECEIPT_STATUS_LABELS: Record<PaymentReviewStatus, string> = {
   APPROVED: "Approved",
   DECLINED: "Declined",
 };
+
+/** In place of "To review" on a waiting receipt of a covered registration: nobody has to look at it any more. */
+export function receiptStatusLabel({ status, paymentStatus }: Pick<ReviewedReceipt, "status" | "paymentStatus">): string {
+  const covered = status === "PENDING" && paymentStatus === "COVERED_BY_SCHOLARSHIP";
+  return covered ? PAYMENT_STATE_LABELS.COVERED : RECEIPT_STATUS_LABELS[status];
+}
+
+/** On a receipt of a covered registration. A declined one: nobody knows whether money came in. */
+export function coveredReceiptText(status: PaymentReviewStatus): string {
+  return status === "DECLINED"
+    ? "Covered by a scholarship. If money came in, give it back outside the site."
+    : "Covered by a scholarship. Give the money back outside the site.";
+}
 
 export type Review = {
   status: PaymentReviewStatus;
@@ -155,18 +214,19 @@ export type ReviewedReceipt = {
 export function canGoBackToReview({ status, newest, paymentStatus }: ReviewedReceipt): boolean {
   if (status !== "DECLINED" || !newest) return false;
   const state = paymentState(paymentStatus);
-  return state !== "TO_REVIEW" && state !== "PAID";
+  return state !== "TO_REVIEW" && state !== "PAID" && state !== "COVERED";
 }
 
 /**
  * Whether an approval can still be undone ("Undo approval"): while the registration is paid with this
- * receipt. Not when a newer one came in, which would make two that wait for review.
+ * receipt, so not once a scholarship covers it. Not when a newer one came in, which would make two that
+ * wait for review.
  */
 export function canBeUndone({ status, newest, paymentStatus }: ReviewedReceipt): boolean {
   return status === "APPROVED" && newest && paymentStatus === "APPROVED";
 }
 
-/** What an approval does to the student's status. */
+/** What an approval, or a scholarship, does to the student's status. */
 export function statusOncePaid(status: StudentStatus): StudentStatus {
   return status === "GRADUATED" ? "GRADUATED" : "ACTIVE";
 }

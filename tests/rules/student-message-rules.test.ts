@@ -51,6 +51,25 @@ describe("message 4: no scholarship found", () => {
   });
 });
 
+describe("message 4 for a student who has or had a scholarship (owner, 30 Dec 2026)", () => {
+  it("word for word, in both languages: it doesn't cover this course", () => {
+    const { am, en } = messageTexts("scholarshipDoesntCover", facts);
+    expect(am).toEqual({
+      subject: "የኮርስ ክፍያ · St. Philip College",
+      body:
+        "ሰላም Mulu Bekele Ayele፣ የሳይንስ እና ሃይማኖት (2026-2027: Spring 1 (1-2/2027)) ክፍያዎ በስኮላርሺፕዎ አይሸፈንም። " +
+        "ምዝገባዎ እንዲቀጥል 1,600 ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ https://college.example/register/payment/s3cret_-x ስህተት ከመሰለዎት ያነጋግሩን።",
+    });
+    expect(en).toEqual({
+      subject: "Course payment · St. Philip College",
+      body:
+        "Hello Mulu Bekele Ayele, your scholarship doesn't cover Science and Religion (2026-2027: Spring 1 (1-2/2027)). " +
+        "To continue your registration, pay 1,600 birr and upload a receipt screenshot with this link: " +
+        "https://college.example/register/payment/s3cret_-x If you think this is a mistake, contact us.",
+    });
+  });
+});
+
 describe("message 1: the receipt was approved", () => {
   it("word for word, in both languages", () => {
     const { am, en } = messageTexts("paymentApproved", facts);
@@ -170,7 +189,7 @@ describe("message 5: enrolled on HSU (approved 26 Dec 2026)", () => {
   });
 
   it("the other messages know nothing of a start date or HSU", () => {
-    for (const kind of ["paymentApproved", "paymentDeclined", "notPaidYet", "noScholarship", "registrationCancelled"] as const) {
+    for (const kind of ["paymentApproved", "paymentDeclined", "notPaidYet", "noScholarship", "registrationCancelled", "scholarshipApproved"] as const) {
       expect(messageTexts(kind, { ...facts, startDate: "4 Jan 2027", newToHsu: true })).toEqual(messageTexts(kind, facts));
     }
   });
@@ -225,7 +244,7 @@ describe("told or not told yet", () => {
       sent("notPaidYet", at("09:00"), "Reminder"),
       sent("enrolledOnHsu", at("10:00"), "Not about paying"),
     ];
-    expect(ASKED_TO_PAY).toEqual(["notPaidYet", "noScholarship", "paymentDeclined"]);
+    expect(ASKED_TO_PAY).toEqual(["notPaidYet", "noScholarship", "scholarshipDoesntCover", "paymentDeclined", "scholarshipDeclined"]);
     expect(lastTold(messages, ASKED_TO_PAY)).toEqual({ at: at("09:00"), by: "Reminder" });
     expect(lastTold([...messages, sent("paymentDeclined", at("11:00"), "Declined")], ASKED_TO_PAY)).toEqual({ at: at("11:00"), by: "Declined" });
     expect(lastTold([messages[2]], ASKED_TO_PAY)).toBeNull();

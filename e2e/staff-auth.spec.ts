@@ -233,7 +233,7 @@ test.describe("staff home and role access", () => {
       );
       expect(shown).toEqual(sections);
       for (const section of sections) {
-        const built = section !== "scholarshipReview" && section !== "csvImport";
+        const built = section !== "csvImport";
         if (built) await expect(page.getByTestId(`section-${section}`).getByRole("link")).toContainText("Open");
         else await expect(page.getByTestId(`section-${section}`)).toContainText("Coming soon");
       }

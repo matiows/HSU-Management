@@ -446,7 +446,7 @@ describe("what can't be undone", () => {
     const seen = await seenBy(admin.id, made.receiptId);
     await db.registration.update({ where: { id: made.registrationId }, data: { paymentStatus: "COVERED_BY_SCHOLARSHIP" } });
     expect(await undoOffer(admin.id, made.receiptId)).toBeNull();
-    expect(await undo(admin.id, made.receiptId, { seen })).toEqual({ ok: false, error: NOT_ANY_MORE });
+    expect(await undo(admin.id, made.receiptId, { seen })).toEqual({ ok: false, error: "A scholarship covers this course now. Nothing was changed." });
     expect(await load(made.registrationId)).toMatchObject({ paymentStatus: "COVERED_BY_SCHOLARSHIP", payments: [{ status: "APPROVED" }] });
   });
 
@@ -455,7 +455,7 @@ describe("what can't be undone", () => {
     const made = await approved("PROSPECTIVE", "new");
     await undo(admin.id, made.receiptId);
     await declineReceipt(admin.id, made.receiptId, 1700, UNREADABLE);
-    const seen = { termCourseId: made.termCourseId, enrolled: false, declinedReceipts: 1, hasApplication: false };
+    const seen = { termCourseId: made.termCourseId, enrolled: false, declinedReceipts: 1, moneyReceipts: 0, hasApplication: false, covered: false };
     expect(await cancelRegistration(admin.id, made.registrationId, { reason: "Test entry.", deleteStudent: true, seen })).toMatchObject({
       ok: false,
       error: expect.stringContaining("This student can't be deleted"),

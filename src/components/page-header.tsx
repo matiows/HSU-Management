@@ -47,7 +47,8 @@ export function TabbedHeader<Tab extends string>({
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
-      <nav aria-label={title} className="-mb-px flex gap-5 overflow-x-auto">
+      {/* On the narrowest phones closer together; a tab that still doesn't fit goes on a second line, never out of sight. */}
+      <nav aria-label={title} className="-mb-px flex flex-wrap gap-x-2.5 min-[400px]:gap-x-5">
         {tabs.map((tab) => {
           const isCurrent = tab.key === current;
           return (
@@ -63,7 +64,7 @@ export function TabbedHeader<Tab extends string>({
               {tab.count !== undefined && (
                 <>
                   {" "}
-                  <span className="tabular ml-0.5 rounded bg-hover px-1.5 text-12 font-medium text-brand">{tab.count}</span>
+                  <span className="tabular rounded bg-hover px-1 text-12 font-medium text-brand min-[400px]:ml-0.5 min-[400px]:px-1.5">{tab.count}</span>
                 </>
               )}
             </StaffLink>
@@ -80,6 +81,7 @@ export function TabbedHeader<Tab extends string>({
  * `actions` sit at the top right, across from the title (on their own line on phones).
  */
 export function SettingsSection({
+  id,
   title,
   description,
   wide = false,
@@ -87,6 +89,8 @@ export function SettingsSection({
   actions,
   children,
 }: {
+  /** For a link that opens the page at this section. */
+  id?: string;
   title: string;
   description?: string;
   wide?: boolean;
@@ -97,6 +101,7 @@ export function SettingsSection({
 }) {
   return (
     <section
+      id={id}
       className={`grid gap-x-10 gap-y-3 border-b border-line py-6 last:border-b-0 ${wide ? "" : "lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"}`}
     >
       <div className={actions ? "flex flex-wrap items-start justify-between gap-x-6 gap-y-3" : undefined}>

@@ -110,7 +110,7 @@ export function ChangeCourse({ offer, studentName }: { offer: ChangeOffer; stude
             <ul className="space-y-1">
               {[
                 ...(course && amountDue !== undefined ? [amountText(seen, amountDue)] : []),
-                ...(hasReceipt ? ["The receipt and the payment stay with it."] : []),
+                ...(hasReceipt ? [seen.covered ? "The receipt stays with it." : "The receipt and the payment stay with it."] : []),
                 "The site doesn't tell the student.",
               ].map((sentence) => (
                 <li key={sentence}>{sentence}</li>

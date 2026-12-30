@@ -183,7 +183,7 @@ describe("the receipt page", () => {
       const result = await cancelRegistration((await createStaff("ADMIN")).id, made.registrationId, {
         reason: "Test.",
         deleteStudent: false,
-        seen: { termCourseId, enrolled: false, declinedReceipts: payments.length, hasApplication: false },
+        seen: { termCourseId, enrolled: false, declinedReceipts: payments.length, moneyReceipts: 0, hasApplication: false, covered: false },
       });
       if (!result.ok) throw new Error(result.error);
     };

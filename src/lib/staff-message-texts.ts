@@ -47,8 +47,15 @@ export type MessageFacts = {
   newToHsu?: boolean;
 };
 
-/** Not about a payment, so their subject is the course. */
-const ABOUT_THE_COURSE: readonly StudentMessageKind[] = ["enrolledOnHsu", "registrationCancelled"];
+/** Not (only) about a payment, so their subject is the course. */
+const ABOUT_THE_COURSE: readonly StudentMessageKind[] = [
+  "enrolledOnHsu",
+  "registrationCancelled",
+  "scholarshipApproved",
+  "scholarshipCovers",
+  "scholarshipDeclined",
+  "scholarshipDeclinedWithReceipt",
+];
 
 /** A message in both languages, filled in. */
 export function messageTexts(kind: StudentMessageKind, facts: MessageFacts): Record<Lang, MessageText> {

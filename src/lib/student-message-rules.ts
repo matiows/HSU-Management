@@ -50,7 +50,10 @@ export function receiptMessageKind({ status, newest, paymentStatus }: ReviewedRe
 export type Told = { at: Date; by: string };
 
 /** Every message that asks a student to pay. "Not paid" shows the last of them, whichever it was. */
-export const ASKED_TO_PAY: readonly StudentMessageKind[] = ["notPaidYet", "noScholarship", "paymentDeclined"];
+export const ASKED_TO_PAY: readonly StudentMessageKind[] = ["notPaidYet", "noScholarship", "scholarshipDoesntCover", "paymentDeclined", "scholarshipDeclined"];
+
+/** Both say that a scholarship application wasn't approved: the first asks to pay, the second is for who sent a receipt. */
+export const SCHOLARSHIP_DECLINED = ["scholarshipDeclined", "scholarshipDeclinedWithReceipt"] as const satisfies readonly StudentMessageKind[];
 
 /** The last message of this kind, or of any of these; `since` leaves out those about an earlier review of the same receipt. */
 export function lastTold(
@@ -84,19 +87,34 @@ export function receiptToldText(
   return told || receiptMessageKind(receipt) ? toldText(told) : null;
 }
 
-/**
- * When the student was told that this receipt wasn't accepted. null once they were told that the
- * payment is confirmed: that is what they know now, also when that approval was undone.
- */
-export function toldOfDecline(messages: Parameters<typeof lastTold>[0]): Told | null {
-  const declined = lastTold(messages, "paymentDeclined");
-  const confirmed = lastTold(messages, "paymentApproved");
-  return declined && confirmed && confirmed.at >= declined.at ? null : declined;
+type Messages = Parameters<typeof lastTold>[0];
+
+/** The last time they were told no; null once they were told yes: that is what they know now, also when it was undone. */
+function toldNo(messages: Messages, no: StudentMessageKind | readonly StudentMessageKind[], yes: StudentMessageKind): Told | null {
+  const declined = lastTold(messages, no);
+  const approved = lastTold(messages, yes);
+  return declined && approved && approved.at >= declined.at ? null : declined;
 }
 
-/** Beside "Back to review", and on the receipt once it waits again: the student then needs to hear it was a mistake. */
-export function alreadyToldText({ at, by }: Told): string {
-  return `The student was already told on ${formatAddisDayMonth(at)}, by ${by}, that this receipt wasn't accepted.`;
+/** When the student was told that this receipt wasn't accepted; null once they were told that the payment is confirmed. */
+export function toldOfDecline(messages: Messages): Told | null {
+  return toldNo(messages, "paymentDeclined", "paymentApproved");
+}
+
+/** When the student was told that their scholarship application wasn't approved, with either message. */
+export function toldOfDeclinedApplication(messages: Messages): Told | null {
+  return toldNo(messages, SCHOLARSHIP_DECLINED, "scholarshipApproved");
+}
+
+const WHAT_THEY_READ = {
+  receipt: "this receipt wasn't accepted",
+  application: "this application wasn't approved",
+  scholarship: "a scholarship covers this course",
+};
+
+/** Beside "Back to review", once it waits again, and in the popup of "Undo": the student then needs to hear it was a mistake. */
+export function alreadyToldText({ at, by }: Told, about: keyof typeof WHAT_THEY_READ = "receipt"): string {
+  return `The student was already told on ${formatAddisDayMonth(at)}, by ${by}, that ${WHAT_THEY_READ[about]}.`;
 }
 
 /** Opens a new email with the address, subject and text filled in (RFC 6068: UTF-8, lines end in CRLF). */

@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   addPastRegistration,
@@ -12,6 +11,7 @@ import {
   createTestCourse,
   createTestCourses,
   createTestTerm,
+  db,
   expectBeside,
   expectFieldError,
   expectMessageType,
@@ -26,7 +26,6 @@ import { en } from "../src/i18n/en";
 
 /** UI fixes ticket 02: the student forms use the shared message set, at the student size. */
 
-const db = new PrismaClient();
 const COPY = { am, en };
 
 /** Student-size messages: 14px text, so they read like the rest of the form. */

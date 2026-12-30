@@ -6,6 +6,7 @@ import {
   expectFieldError,
   expectMessageType,
   expectNoSidewaysScroll,
+  expectNothingCut,
   expectTapArea,
   signInAndWait,
   testTag,
@@ -418,17 +419,7 @@ test("nothing is cut off at 360, 768, 1024 and 1280px, in either popup", async (
   const nothingCut = async (root: ReturnType<Page["locator"]>) => {
     await expect(root).toBeVisible();
     await expectNoSidewaysScroll(page);
-    const cut = await root.evaluate((top) =>
-      [top, ...top.querySelectorAll<HTMLElement>("*")].flatMap((el) => {
-        const area = el.getBoundingClientRect();
-        if (!area.width || getComputedStyle(el).position === "absolute") return [];
-        const name = `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
-        if (area.right > window.innerWidth + 0.5 || area.left < -0.5) return [`${name} sticks out of the screen`];
-        if (getComputedStyle(el).overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) return [`${name} is cut off`];
-        return [];
-      }),
-    );
-    expect(cut, `at ${page.viewportSize()!.width}px`).toEqual([]);
+    await expectNothingCut(root);
   };
 
   for (const [sentence, change] of [

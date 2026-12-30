@@ -97,7 +97,9 @@ async function seenNow(registrationId: string) {
     termCourseId: registration?.termCourseId ?? "",
     enrolled: Boolean(registration?.enrolledOnHsuAt),
     declinedReceipts: registration?.payments.filter((payment) => payment.status === "DECLINED").length ?? 0,
+    moneyReceipts: registration?.payments.filter((payment) => payment.status !== "DECLINED").length ?? 0,
     hasApplication: Boolean(registration?.scholarshipApplications.length),
+    covered: registration?.paymentStatus === "COVERED_BY_SCHOLARSHIP",
   };
 }
 
@@ -268,7 +270,7 @@ describe("cancelRegistration", () => {
   it("a registration that is gone already", async () => {
     const student = await declined(place());
     const admin = await createStaff("ADMIN");
-    const seen = { termCourseId: student.termCourseId, enrolled: false, declinedReceipts: 1, hasApplication: false };
+    const seen = { termCourseId: student.termCourseId, enrolled: false, declinedReceipts: 1, moneyReceipts: 0, hasApplication: false, covered: false };
     expect((await cancel(admin.id, student.registrationId)).ok).toBe(true);
     expect(await cancel(admin.id, student.registrationId, { seen })).toEqual({ ok: false, error: ALREADY_CANCELLED });
     expect(ALREADY_CANCELLED).toBe("This registration was already cancelled. Nothing was changed.");
@@ -315,7 +317,7 @@ describe("what was confirmed is what happens", () => {
     const student = await declined(place(), "existing", { applied: true });
     await mark(student);
     const admin = await createStaff("ADMIN");
-    const seen = { termCourseId: student.termCourseId, enrolled: true, declinedReceipts: 1, hasApplication: true };
+    const seen = { termCourseId: student.termCourseId, enrolled: true, declinedReceipts: 1, moneyReceipts: 0, hasApplication: true, covered: false };
     expect(await cancel(admin.id, student.registrationId, { seen: { ...seen, ...over } })).toEqual({
       ok: false,
       error: `This registration changed. ${text} Nothing was cancelled. Check it again.`,

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 import {
   createTestCourse,
   createTestTerm,
   datesIn,
+  db,
   expectAtTop,
   expectFieldError,
   expectNoFieldError,
@@ -22,7 +22,6 @@ import {
 import { am } from "../src/i18n/am";
 import { en } from "../src/i18n/en";
 
-const db = new PrismaClient();
 const COPY = { am, en };
 
 // Keep New-form browser checks ordered so closed/happy path don't fight over open terms

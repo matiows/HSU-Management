@@ -4,17 +4,16 @@ import { auditedChangeIn } from "@/lib/audit";
 import { parseCancelReason } from "@/lib/cancel-rules";
 import { formatAddis } from "@/lib/catalog-rules";
 import { db, readAtOnce } from "@/lib/db";
-import { canBeUndone, reviewedText } from "@/lib/payment-rules";
+import { canBeUndone, COVERED_BY_NOW, reviewedText } from "@/lib/payment-rules";
 import { NEW_RECEIPT_CAME, NEWEST_FIRST, receiptOwner, REGISTRATION_CANCELLED } from "@/lib/payments";
 import { lockRegistration, lockStudentStatus } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
-import { notAsConfirmed, statusAfterUndo, type StatusAfterUndo, type UndoSeen } from "@/lib/undo-rules";
+import { APPROVE, statusPlan } from "@/lib/status-plan";
+import { notAsConfirmed, type StatusAfterUndo, type UndoSeen } from "@/lib/undo-rules";
 
 // An Admin undoes an approval made by mistake (Slice 7): what the popup says, and the undo itself.
 // The rules are in `undo-rules.ts`. Taking back a decline is `backToReview` in `payments.ts`.
 
-/** Never rename: "Also delete this student" finds out with it whether a payment was ever approved. */
-const APPROVE = "registration.approveReceipt";
 const UNDO = "registration.undoApproval";
 
 const NOT_ANY_MORE = "This approval can't be undone any more. Nothing was changed.";
@@ -43,34 +42,15 @@ const isNewest = ({ id, registration }: Receipt) => registration.payments[0]?.id
 const undoable = (receipt: Receipt) =>
   canBeUndone({ status: receipt.status, newest: isNewest(receipt), paymentStatus: receipt.registration.paymentStatus });
 
-/**
- * What an undo of this receipt's last approval does to the student's status. Later changes are found
- * in the history, by its own times: an entry is written under the student's lock, so their order is
- * the order in which things happened.
- */
-async function statusPlan(tx: Prisma.TransactionClient, receipt: Receipt, now: StudentStatus): Promise<StatusAfterUndo> {
-  const { studentId } = receipt.registration;
-  const approval = await tx.auditEntry.findFirst({
-    where: { action: APPROVE, entityId: receipt.registrationId, before: { path: ["paymentId"], equals: receipt.id } },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, createdAt: true },
+/** What an undo of this receipt's last approval does to the student's status. */
+const planFor = (tx: Prisma.TransactionClient, receipt: Receipt, now: StudentStatus): Promise<StatusAfterUndo> =>
+  statusPlan(tx, {
+    studentId: receipt.registration.studentId,
+    registrationId: receipt.registrationId,
+    entry: { action: APPROVE, before: { path: ["paymentId"], equals: receipt.id } },
+    before: receipt.statusBeforeApproval,
+    now,
   });
-  // Without it nobody can say what came after.
-  if (!approval) return statusAfterUndo({ now, before: null, setSince: false, paidSince: false });
-
-  const since = { id: { not: approval.id }, createdAt: { gte: approval.createdAt } } satisfies Prisma.AuditEntryWhereInput;
-  const setSince = await tx.auditEntry.count({
-    where: { ...since, action: "student.setStatus", entityType: "Student", entityId: studentId },
-  });
-  const laterApprovals = await tx.auditEntry.findMany({
-    where: { ...since, action: APPROVE, before: { path: ["studentId"], equals: studentId } },
-    select: { entityId: true },
-  });
-  const stillPaid = await tx.registration.count({
-    where: { id: { in: laterApprovals.map(({ entityId }) => entityId), not: receipt.registrationId }, paymentStatus: "APPROVED" },
-  });
-  return statusAfterUndo({ now, before: receipt.statusBeforeApproval, setSince: setSince > 0, paidSince: stillPaid > 0 });
-}
 
 /** What the popup is built from. */
 export type UndoOffer = { approvedAt: string | null; status: StatusAfterUndo };
@@ -83,7 +63,7 @@ export async function undoOffer(actorId: string, receiptId: string): Promise<Und
     if (!receipt || !undoable(receipt)) return null;
     return {
       approvedAt: receipt.reviewedAt?.toISOString() ?? null,
-      status: await statusPlan(tx, receipt, receipt.registration.student.status),
+      status: await planFor(tx, receipt, receipt.registration.student.status),
     };
   });
 }
@@ -121,7 +101,7 @@ export async function undoApproval(
     const receipt = await tx.paymentSubmission.findUniqueOrThrow({ where: { id: receiptId }, select: receiptSelect });
     const refused = await whyNotUndone(tx, receipt, seen);
     if (refused) return fail(refused);
-    const status = await statusPlan(tx, receipt, studentStatus);
+    const status = await planFor(tx, receipt, studentStatus);
     const changed = notAsConfirmed(seen, status);
     if (changed) return fail(changed);
 
@@ -174,6 +154,7 @@ async function whyNotUndone(tx: Prisma.TransactionClient, receipt: Receipt, seen
     if (!undone) return NOT_ANY_MORE;
     return `This approval was already undone by ${undone.staffUser?.name ?? "a staff member"}, ${formatAddis(undone.createdAt)}. Nothing was changed.`;
   }
+  if (receipt.registration.paymentStatus === "COVERED_BY_SCHOLARSHIP") return COVERED_BY_NOW;
   if (!undoable(receipt)) return isNewest(receipt) ? NOT_ANY_MORE : NEW_RECEIPT_CAME;
   if ((receipt.reviewedAt?.toISOString() ?? null) !== seen.approvedAt) {
     return `This receipt was reviewed again since you opened it. ${reviewedText(receipt)}. Nothing was changed.`;

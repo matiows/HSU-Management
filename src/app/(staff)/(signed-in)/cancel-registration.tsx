@@ -26,7 +26,7 @@ export function CancelRegistration({
   /** Among other students: the button and a refusal then say whose it is. */
   inList?: boolean;
 }) {
-  const { registrationId, courseNameEn, termLabel, refused, seen, canDeleteStudent } = offer;
+  const { registrationId, courseNameEn, termLabel, refused, seen, scholarshipEnded, canDeleteStudent } = offer;
   const show = useShowMessage();
   const dialog = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState("");
@@ -92,7 +92,7 @@ export function CancelRegistration({
             {seen.enrolled ? <Message type="warning">{ENROLLED_WARNING}</Message> : null}
             <ul className="space-y-1">
               {[
-                ...alsoDeleted(seen),
+                ...alsoDeleted({ ...seen, scholarshipEnded }),
                 deletes ? "The student is deleted from the directory too." : "The student stays in the directory and can register again.",
                 "This can't be undone.",
               ].map((sentence) => (

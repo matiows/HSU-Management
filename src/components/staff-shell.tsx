@@ -170,6 +170,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
 const TRAILS: { under: string; parent: string; href: string; page: string }[] = [
   { under: "/students/", parent: "Student directory", href: "/students", page: "Student" },
   { under: "/payments/receipts/", parent: "Payment review", href: "/payments", page: "Receipt" },
+  { under: "/scholarships/applications/", parent: "Scholarship review", href: "/scholarships", page: "Application" },
   { under: "/staff-accounts/", parent: "Staff accounts", href: "/staff-accounts", page: "Account details" },
   { under: "/terms-courses/terms/new", parent: "Terms and courses", href: "/terms-courses", page: "New term" },
   { under: "/terms-courses/terms/", parent: "Terms and courses", href: "/terms-courses", page: "Term details" },

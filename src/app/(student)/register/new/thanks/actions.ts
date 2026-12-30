@@ -16,5 +16,7 @@ export async function editThanksAction(input: {
 }
 
 export async function cancelThanksAction(token: string, seenTermCourseId: string) {
-  return cancelNewFormByToken(token, undefined, seenTermCourseId);
+  const result = await cancelNewFormByToken(token, undefined, seenTermCourseId);
+  // Never `deletedStudent`: somebody who stays on file may have a scholarship.
+  return result.ok ? { ok: true as const } : result;
 }

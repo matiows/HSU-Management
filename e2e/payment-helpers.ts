@@ -1,13 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PrismaClient, type CourseResult, type PaymentStatus, type RegistrationChoice, type StudentSource } from "@prisma/client";
+import type { CourseResult, PaymentStatus, RegistrationChoice, StudentSource } from "@prisma/client";
 import { createClient } from "@supabase/supabase-js";
-import { createTestCourse, createTestTerm, removeTestData, testTermLabel } from "./helpers";
+import { createTestCourse, createTestTerm, db, removeTestData, testTermLabel } from "./helpers";
 
 /** Helpers for the Payment review browser tests (Slice 7). */
 
-const db = new PrismaClient();
 const bucket = () =>
   createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -76,6 +75,32 @@ export async function createRegistration(
     await db.staffFlag.create({ data: { type: "SPONSORSHIP_CLAIM_MISMATCH", registrationId: created.id } });
   }
   return { student, registration: created, studentName: `${name} ${tag}` };
+}
+
+/** What a student writes about themselves: only Admins and Super Admins may ever see it. */
+export const PRIVATE_ANSWER = "My family lost its income this year.";
+
+/** "Consider me for a scholarship": the application that waits, on a registration made with `wantsScholarship`. */
+export async function addApplication(
+  registration: { id: string; studentId: string },
+  courseId: string,
+  { needReason = PRIVATE_ANSWER, createdAt }: { needReason?: string; createdAt?: Date } = {},
+) {
+  return db.scholarshipApplication.create({
+    data: {
+      studentId: registration.studentId,
+      registrationId: registration.id,
+      createdAt,
+      answers: {
+        situation: "not_employed",
+        canPay: "part",
+        needReason,
+        courseHelp: "To teach the children of our church.",
+        other: "Nothing else.",
+      },
+      courses: { create: { courseId } },
+    },
+  });
 }
 
 /** A picture of a receipt that no other test sends: what follows a picture's end isn't shown. */

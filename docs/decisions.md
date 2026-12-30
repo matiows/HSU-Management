@@ -759,7 +759,7 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Student pages: Amharic default, English switch; the browser remembers the
   choice; `?lang=en` opens a link in English. No student home page; students
   arrive by direct links (`/register/new`, `/register/existing`,
-  `/scholarship`, `/late-submission`).
+  `/late-submission`; `/scholarship` is gone since Slice 8).
 - Student font: Noto Sans Ethiopic.
 - Both fonts are files in the project (`src/fonts/`), so a build doesn't depend on
   Google (owner, 29 Dec 2026).
@@ -810,6 +810,23 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
 - Email the thank-you / edit link to the student after they submit, so a
   closed tab doesn't lose it (owner, 19 Dec 2026; needs email sending, a
   later build). Until then the thank-you page says nothing extra.
+
+## The end of V1 (owner, 29 Dec 2026)
+
+- **V1 ends with** Scholarships (Slice 8), the staff dashboard, a clean-up and the owner's trial run.
+  Late submissions (Slice 9), the student Telegram bot (Slice 10) and the rest of "Ready to launch"
+  (Slice 11) move to V2.
+- **Backup and keep-awake** stay in V1 and are running: every night, outside this public repository
+  (`docs/setup.md` → Backup).
+- **Home becomes a dashboard** for every role: what waits for them, how many, and how long the oldest
+  has waited; a click opens that list. Quiet when nothing waits. The same numbers stand in the menu.
+  - Everyone: students registered for the current term.
+  - Teacher: still to enroll on HSU, results missing after a term ended, warnings about late results.
+  - Assistant: receipts to review, not paid.
+  - Admin: all of these, scholarships to decide, and "Covered automatically" not told yet.
+  - Super Admin: also staff who haven't signed in yet.
+  - No emails and no Telegram alerts in V1.
+- **Removed from the site until V2:** the public page `/late-submission` and "CSV import" in the menu.
 
 ## UI/UX pass (owner, 18–19 Dec 2026)
 
@@ -1467,10 +1484,15 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
   is given back outside the site. Declined: the receipt is the payment and the
   student isn't asked to pay again.
 - **Ending one** stops it for later courses. A course already covered stays covered.
-  Given by mistake: "Undo", only until that term starts.
+  Given by mistake: "Undo", at any time (owner, 29 Dec 2026; before: only until that
+  term starts, but students can register after that day). The application is in "To
+  review" again, not declined, and the Admin decides again.
 - **Repeating a course:** the form doesn't change. The student ticks "I already have
   a scholarship"; the claim warns the Admin that this is a repeat, and the Admin
   decides.
+- **Staff change the course or term** of a covered course (owner, 29 Dec 2026): it stays
+  covered, whoever on the staff makes the change, also when the new course is one the
+  student already took.
 - **Next course:** the form doesn't change. The student ticks "I already have a
   scholarship"; on Submit the site finds it and covers the course at once. If they
   forgot the tick and paid, the Admin sees a warning.
@@ -1481,6 +1503,156 @@ Spec and tickets: `docs/slices/slice-8/`. Adds to **Scholarships** above.
   marked "Not told yet", and staff send the ready message.
 - **Approve and Decline only,** no Archive. Decided applications stay under
   "Reviewed".
+
+**Before tickets 02 to 05** (owner, 29 Dec 2026)
+
+- **Declined by mistake:** a declined application has "Back to review" for Admins, as a declined
+  receipt has. Also when the student sent a receipt since: the Admin sees it, and if they then
+  approve, the money is given back outside the site.
+- **No ready message** when a scholarship is given for a course the student hasn't registered for
+  yet, and none when a scholarship is ended. Message 4 is only for a course they are registered for.
+- **"Give scholarship" while an application for that course waits:** the Admin is sent to the
+  application and decides there.
+- **Undo** is a button that is always there, not a message that disappears. It warns when the student
+  was already told, and when. A later course that the scholarship moved on to is undone first.
+
+**Set while building ticket 01** (29 Dec 2026, for the owner to confirm)
+
+- **The list:** an application and a claim are each one row, "Application" or "Says they have one".
+  A registration that had both would be there twice, once for each.
+- **Approve is one click,** as for a receipt, without a popup. If anything changed since the page was
+  opened (course, receipt, payment, another scholarship), nothing is approved and the Admin reads
+  what is different; the next click counts.
+- **A student who already has a scholarship** can still be approved for this course. The page says so
+  first, and they keep one scholarship: the same one covers this course too, so ending it later ends
+  all of it.
+- **Money that came in:** the page of the application, the receipt's page and the popup for
+  cancelling all say that it must be given back outside the site. After a declined receipt: "If
+  money came in, give it back outside the site."
+- **A receipt of a covered course** says "Covered by scholarship" instead of "To review". Its
+  approval can't be undone while the scholarship covers the course.
+- **A student whose receipt was declined, and who is then covered,** still finds the page that asks
+  for a new receipt, because no student page may change. A receipt sent there isn't taken, and the
+  page then says that the registration was received, without a reason.
+- **Staff cancel a covered course that also has a receipt:** possible, waiting, approved or declined;
+  the receipt is deleted too, and the popup says to give the money back first.
+- **A claim on a covered course** isn't on hold any more; it can be marked as checked. Approving
+  doesn't close it by itself. (Since ticket 03 it does.)
+- **The email subject** of message 1 is the course and the college, as for the other messages.
+
+**Set while building ticket 02** (29 Dec 2026, for the owner to confirm)
+
+- **Decline asks first,** in a popup that says what happens to this student: how much they are asked to
+  pay, that their receipt is reviewed as the payment, or "Already paid: nothing to ask for." If anything
+  changed since the page was opened, also the amount, nothing is declined and the Admin reads what is
+  different; the next click counts.
+- **The student can't edit or cancel any more once an Admin decided,** also after a decline, in the same
+  words as after an approved receipt. "Back to review" gives the link back within its 48 hours.
+- **Which message is ready** goes by how the payment stands now: still to pay, message 2; a receipt that
+  waits or was approved, message 3. Once the student was told of the decline and the payment went on
+  after that, there is no message left here: the payment has its own.
+- **"Not told yet" starts again** with every new decline, in "Reviewed", on the application's page and in
+  "Not paid". "Not paid" counts the waiting from the last decline, of the receipt or the application.
+- **A reminder from "Not paid"** counts as told there, but not as told of the decline.
+- **"Not paid" says in its first line** that it also lists students whose application was declined.
+- **"Back to review" is refused** when a scholarship covers the course by now. If a receipt came in or the
+  course changed since the page was opened, the Admin reads it first; the next click counts.
+- **The course changed while the application was declined:** back in "To review" it is for the course the
+  student is registered for now.
+- **The email subject** of messages 2 and 3 is the course and the college, as for message 1.
+
+**Set while building ticket 03** (30 Dec 2026, for the owner to confirm)
+
+- **A student who has a scholarship** gets no second one, but an Admin can let the same one cover a
+  course they are registered for and haven't paid ("Cover with their scholarship"): a repeated course, or
+  a forgotten tick. It asks for a note too. Their next course isn't offered: it is covered when they
+  register (ticket 04).
+- **The popup asks once,** with what happens: a receipt that has to be given back comes first, then the
+  course and what the student no longer pays. If anything changed since the page was opened, nothing is
+  given and the Admin reads what is different; the next try counts.
+- **The note** is up to 500 characters and is only on the student's page, for Admins and Super Admins.
+- **Covering a course closes the claim** "I already have a scholarship" of that registration, whoever
+  covers it, also by approving an application (before: it stayed open). The student's thank-you page keeps
+  saying that the scholarship is being checked, because no student page may change.
+- **"Send payment link" for a student who has or had a scholarship** (decided by the owner, 30 Dec 2026): it
+  has its own text, because "we couldn't find it" isn't true for them. The same for one that ended and for a
+  repeated course, without saying which. One that was undone was never given: then none was found. "ሰላም
+  {name}፣ የ{course} ({term}) ክፍያዎ በስኮላርሺፕዎ አይሸፈንም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ
+  screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።" · "Hello {name}, your scholarship doesn't
+  cover {course} ({term}). To continue your registration, pay {amount} birr and upload a receipt screenshot
+  with this link: {link} If you think this is a mistake, contact us."
+- **A new student who cancels their registration stays in the directory** when a scholarship was given to
+  them meanwhile; without one they are deleted, as before.
+- **A scholarship that waits for a course they then register for without the tick** doesn't cover it by
+  itself. The section says "They are registered for that course, but it isn't covered yet", and an Admin
+  can cover it.
+- **The section "Scholarship"** on the student page stands after Course history, so that the order Flags →
+  Course history → Status (UI pass, D5) stays. After giving one, the page moves to the message there.
+- **The email subject** of message 4 is the course and the college, as for the others.
+
+**Set while building ticket 04** (30 Dec 2026, for the owner to confirm)
+
+- **Every change on the edit link is checked again,** not only another course. A claim is also covered
+  then when the student got a scholarship meanwhile. Saving without a change does nothing.
+- **Only the term changed:** the course stays covered, also when the scholarship ended since. The full
+  fee behind it becomes the new term's, for a move by staff too (before: the old one stayed).
+- **From the next course to a repeated one:** the claim from the Submit is open again, so its waiting
+  time counts from the Submit.
+- **A receipt after all:** when the student sends one, on the edit link or on an older payment link, the
+  course isn't covered any more and the receipt waits. Ticking again doesn't cover it either: the claim
+  says "Has a scholarship and sent a receipt", and an Admin decides. After a declined receipt the tick
+  covers it.
+- **A student with no courses on file** can pick any course on the form, and nobody knows which one is
+  their next. The site then covers only the course an Admin gave the scholarship for; for another one the
+  claim waits for an Admin.
+- **A course the site covered, cancelled, and paid and failed since** isn't one that "an Admin gave the
+  scholarship for": as a repeat it is a claim.
+- **The warning on a receipt** ("This student has a scholarship. Ask an Admin before approving.") also
+  shows when they ticked the box, applied, or were given the scholarship after they sent it. It doesn't
+  stop anybody from approving. For an Admin it has a link to the student's scholarship.
+- **"Covered automatically"** lists what is covered now. A course that was cancelled, paid or covered by an
+  Admin leaves it. One that is covered again after an edit is "Not told yet" again.
+- **While a message is open, its row stays where it is,** also once it was sent, so that it doesn't jump
+  away; closing it moves it down to those who were told.
+- **The history of a student** says what the student changed or cancelled on the Existing form, for
+  everybody (before: only that they did).
+
+**Set while building ticket 05** (30 Dec 2026, for the owner to confirm)
+
+- **What "Undo" takes back.** On the first course of a scholarship the scholarship goes too, as if it was
+  never given, with a next course it only waits for. On a course it went on to, by the site or with "Cover
+  with their scholarship", only that course is taken back; the scholarship itself runs until it is ended.
+- **A course that was taken back** is covered by the site again when the student changes their registration or
+  registers for it anew with the tick, as long as the scholarship runs (decided by the owner, 30 Dec 2026).
+  Until then it is a claim. The popup of "Undo" says so: to prevent it, the Admin ends the scholarship too.
+- **A scholarship that only waits for a course** can't be undone, only ended: it covers nothing yet.
+- **The amount due** after an undo is the full fee of the term the course is in by then. A course that was
+  paid before is paid again, with the amount as it was paid, also when it was moved to another term since.
+- **An undo asks nobody to pay.** An application or a claim waits for an Admin again; the student joins "Not
+  paid" once it is declined or the payment link is sent. Whoever was in "Not paid" before is there again.
+- **The student's status** stays as it is when somebody set it since, or when another payment or scholarship
+  keeps them Active. The popup says which, as for "Undo approval".
+- **Only what the popup said is done.** When something changed since it was opened (the course, the amount,
+  the status, the scholarship ended, the student was told), nothing is undone, and the Admin reads what is
+  different. The reason they typed is kept.
+- **After an undo there is no message to send.** The popup says when the student was already told that the
+  course is covered, and by whom; staff tell them themselves that it was a mistake.
+- **A student whose scholarship was undone** can be deleted with their registration, like one who never had
+  one. One whose scholarship ended stays on file.
+- **"Cancel registration"** says "The scholarship itself has ended already." for a covered course once the
+  scholarship ended (before: "The scholarship itself stays.").
+- **Money that was given back:** when an undo makes a receipt count again, the popup says to decline it, or to
+  undo its approval too, if the money was given back already.
+- **The reason** is up to 500 characters. All staff who can open the student read it in the change history.
+
+**Confirmed by the owner as built** (30 Dec 2026)
+
+- **A covered course that changes to another one** keeps "Message: 3 Jan by …" as it was: nobody is reminded
+  that the student was only told about the old course.
+- **Staff cancel a covered course:** the student's status stays, and staff set it by hand. It goes back only
+  when the student cancels on their own edit link.
+- **After an undo the application's page doesn't say** that the student was told it was approved. The popup of
+  "Undo" does, and the change history has the message.
 
 **Messages staff send** (texts approved by the owner, 26 Dec 2026). As for payments:
 Amharic first, a switch to English, can be edited before sending.

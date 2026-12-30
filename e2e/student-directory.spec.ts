@@ -1,20 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
 import { addisYear } from "../src/lib/date-rules";
 import { PROFILE_FIELDS } from "../src/lib/student-profile-rules";
 import {
+  CHECK_WIDTHS,
   createTestCourse,
   createTestStaff,
   createTestTerm,
   currentDates,
-  CHECK_WIDTHS,
   dateField,
   datesIn,
+  db,
   dropdown,
   dropdownChoices,
+  expectBeside,
   expectBoxesFit,
   expectDate,
-  expectBeside,
   expectMessageType,
   expectNoSidewaysScroll,
   expectPicked,
@@ -30,8 +30,6 @@ import {
   testTag,
   testTermLabel,
 } from "./helpers";
-
-const db = new PrismaClient();
 
 let tag: string;
 
@@ -939,6 +937,7 @@ test.describe("student page layout", () => {
         "Result conflicts",
         "Scholarship claims",
         "Course history",
+        "Scholarship",
         "Status",
         "Add past course history",
         "Profile",

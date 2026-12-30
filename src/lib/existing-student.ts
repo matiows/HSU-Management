@@ -21,6 +21,7 @@ import {
   activeBankExists,
   createReceiptRows,
   createScholarshipRows,
+  lockStudentWhole,
   newEditToken,
   receiptUploadError,
   removeStoredObjects,
@@ -32,6 +33,7 @@ import {
   type ScholarshipAnswers,
   type ScholarshipAnswersDraft,
 } from "@/lib/scholarship-rules";
+import { coverBySite, scholarshipFor } from "@/lib/scholarship-next-course";
 import { takeSearch } from "@/lib/search-limit";
 import { promoteTempReceipt, type StoredFileMetadata } from "@/lib/storage";
 import { soonestFirst, termStartInfo, withWindows, type NextOpening, type TermStartInfo } from "@/lib/term-rules";
@@ -263,7 +265,9 @@ function failExisting(code: ExistingFormErrorCode, error: string, contacts: Supp
  * Existing-form submit: re-checks the student, term, course card, payment
  * choice, scholarship answers and feedback, then writes the registration with
  * its receipt / scholarship / flag rows in one transaction. A student
- * submission, so no audit row; the student's status is never changed.
+ * submission, so no audit row; the student's status is never changed. Only a
+ * scholarship on file does both, when it covers the course at once
+ * (`coverBySite`); the answer says nothing about it.
  */
 export async function submitExistingStudentForm(
   input: ExistingFormSubmitInput,
@@ -348,6 +352,16 @@ export async function submitExistingStudentForm(
 
   try {
     const registration = await db.$transaction(async (tx) => {
+      // "I already have a scholarship", and no receipt: the student is locked before anything is read or
+      // written, so of a scholarship that is given or ended at this moment one thing counts.
+      const looksForOne = payment.value.claimsSponsorship && !promoted;
+      if (looksForOne && !(await lockStudentWhole(tx, context.student.id))) return null;
+      const goesOnFrom = await scholarshipFor(tx, {
+        studentId: context.student.id,
+        courseId: card.courseId,
+        ticked: looksForOne,
+        hasReceipt: false,
+      });
       const created = await tx.registration.create({
         data: {
           studentId: context.student.id,
@@ -385,8 +399,10 @@ export async function submitExistingStudentForm(
       if (payment.value.raisesSponsorshipFlag) {
         await tx.staffFlag.create({ data: { type: "SPONSORSHIP_CLAIM_MISMATCH", registrationId: created.id } });
       }
+      if (goesOnFrom) await coverBySite(tx, created.id, goesOnFrom);
       return created;
     });
+    if (!registration) return failExisting("MISSING", "Student not found.", contacts);
     return {
       ok: true,
       value: { registrationId: registration.id, editToken, thankYouPath: existingThankYouPath(editToken) },

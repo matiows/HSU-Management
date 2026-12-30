@@ -1,5 +1,5 @@
 import type { CourseResult, PaymentStatus, RegistrationChoice } from "@prisma/client";
-import { placeAndMarkChanges } from "@/lib/cancel-rules";
+import { coverChanges, placeAndMarkChanges } from "@/lib/cancel-rules";
 import { formatDay } from "@/lib/catalog-rules";
 import { courseCardsForTerm, furthestCourse, type CardRegistration } from "@/lib/existing-student-rules";
 import { feeSnapshot, type CatalogCourseRef } from "@/lib/new-student-rules";
@@ -99,22 +99,33 @@ export function choiceAfterChange(
   return furthestCourse(others)?.result === "FAILED" ? "CONTINUE_AFTER_FAIL" : "NEXT_COURSE";
 }
 
-/** Paid, or covered by a scholarship: the amount stays as it was paid, whatever the new term costs. */
-export const isSettled = (paymentStatus: PaymentStatus): boolean => paymentState(paymentStatus) === "PAID";
-
-/** Another term: whoever hasn't paid owes that term's fee. In the same term nothing changes, as when a student edits. */
+/**
+ * Another term: whoever hasn't paid owes that term's fee. Under a scholarship nothing is due, and the full
+ * fee is kept beside it: it is due again once nothing covers the course. In the same term nothing changes.
+ * For staff, and for a student's own edit.
+ */
 export function feesAfterChange(
   registration: { termId: string; paymentStatus: PaymentStatus; feeAmount: number; amountDue: number },
   term: { id: string; fee: number },
 ): { feeAmount: number; amountDue: number } {
   const { termId, paymentStatus, feeAmount, amountDue } = registration;
-  return term.id === termId || isSettled(paymentStatus) ? { feeAmount, amountDue } : feeSnapshot(term.fee);
+  if (term.id === termId || paymentState(paymentStatus) === "PAID") return { feeAmount, amountDue };
+  return paymentState(paymentStatus) === "COVERED" ? { feeAmount: term.fee, amountDue } : feeSnapshot(term.fee);
 }
 
 // ---------- The popup ----------
 
 /** What the popup's sentences were built from. The server compares it with how the registration stands by then. */
-export type ChangeSeen = { termCourseId: string; enrolled: boolean; paid: boolean; amountDue: number };
+export type ChangeSeen = {
+  termCourseId: string;
+  enrolled: boolean;
+  paid: boolean;
+  /** By a scholarship. */
+  covered: boolean;
+  amountDue: number;
+};
+
+type AmountSeen = Pick<ChangeSeen, "amountDue" | "paid" | "covered">;
 
 /** When `enrolled`: the site can't do that for them. */
 export function enrolledWarning(courseNameEn: string, termLabel: string): string {
@@ -122,12 +133,13 @@ export function enrolledWarning(courseNameEn: string, termLabel: string): string
 }
 
 /** What will be due in another term, as `feesAfterChange` works it out. */
-export function amountAfterChange({ termId, seen }: { termId: string; seen: Pick<ChangeSeen, "amountDue" | "paid"> }, term: { id: string; fee: number }): number {
-  return seen.paid || term.id === termId ? seen.amountDue : feeSnapshot(term.fee).amountDue;
+export function amountAfterChange({ termId, seen }: { termId: string; seen: AmountSeen }, term: { id: string; fee: number }): number {
+  return seen.paid || seen.covered || term.id === termId ? seen.amountDue : feeSnapshot(term.fee).amountDue;
 }
 
 /** The amount due after the change, as the popup says it. */
-export function amountText({ amountDue, paid }: Pick<ChangeSeen, "amountDue" | "paid">, next: number): string {
+export function amountText({ amountDue, paid, covered }: AmountSeen, next: number): string {
+  if (covered) return "It stays covered by the scholarship. Nothing is due.";
   if (paid) return `It stays paid. The amount stays ${birr(next)}.`;
   return next === amountDue
     ? `The amount due stays ${birr(next)}.`
@@ -138,9 +150,17 @@ export function amountText({ amountDue, paid }: Pick<ChangeSeen, "amountDue" | "
 export function changedSince(seen: ChangeSeen, now: ChangeSeen & { courseNameEn: string; termLabel: string }): string | null {
   const changes = [
     ...placeAndMarkChanges(seen, now),
+    ...coverChanges(seen, now),
+    // A scholarship that came meanwhile says it all: that nothing is due, and that it is no payment.
+    ...(!now.covered ? amountChanges(seen, now) : []),
+  ];
+  return changes.length > 0 ? `This registration changed. ${changes.join(" ")}` : null;
+}
+
+function amountChanges(seen: ChangeSeen, now: ChangeSeen): string[] {
+  return [
     ...(now.paid && !seen.paid ? ["The payment was approved meanwhile."] : []),
     ...(!now.paid && seen.paid ? ["The payment isn't approved any more."] : []),
     ...(now.amountDue !== seen.amountDue ? [`The amount due is ${birr(now.amountDue)} now.`] : []),
   ];
-  return changes.length > 0 ? `This registration changed. ${changes.join(" ")}` : null;
 }

@@ -28,7 +28,7 @@ export async function inputFor(registrationId: string, term: Term, course: { id:
   const offer = await offerFor(registrationId);
   if (!offer) throw new Error("nothing offered");
   const { fee } = await db.term.findUniqueOrThrow({ where: { id: term.id } });
-  const keepsAmount = offer.seen.paid || offer.termId === term.id;
+  const keepsAmount = offer.seen.paid || offer.seen.covered || offer.termId === term.id;
   return { termCourseId: placeOf(term, course), amountDue: keepsAmount ? offer.seen.amountDue : fee, seen: offer.seen };
 }
 

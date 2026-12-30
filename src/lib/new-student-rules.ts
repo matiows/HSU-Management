@@ -1,3 +1,4 @@
+import type { ScholarshipStatus } from "@prisma/client";
 import { windowState, type TermWindow } from "@/lib/catalog-rules";
 import { fail, ok, type Result } from "@/lib/result";
 import { digitsOnly, PHONE_MATCH_DIGITS, phoneKey } from "@/lib/student-directory-rules";
@@ -184,16 +185,29 @@ export type EditTokenRegistration = {
   editTokenExpiresAt: Date | null;
   paymentStatus: string;
   enrolledOnHsuAt: Date | null;
+  scholarshipApplications: readonly { status: ScholarshipStatus }[];
+  /** The scholarship that covers it. `grantedById`: null when the site covered it by itself. */
+  grant: { grantedById: string | null } | null;
 };
 
 /**
+ * An Admin covered the course, or approved or declined the application (`docs/slices/slice-8/spec.md`, 8).
+ * Not when the site covered it by itself: a link that ends would show that it found a scholarship.
+ */
+function scholarshipDecided({ paymentStatus, scholarshipApplications, grant }: EditTokenRegistration): boolean {
+  const byAdmin = paymentStatus === "COVERED_BY_SCHOLARSHIP" && grant?.grantedById !== null;
+  return byAdmin || scholarshipApplications.some(({ status }) => status !== "PENDING");
+}
+
+/**
  * Edit is allowed until 48h after submit, until receipt Approved (Track B),
+ * until the scholarship was decided (the student isn't told which of these ended it),
  * and until staff enrolled the student on HSU, whichever comes first.
  */
 export function isEditTokenActive(registration: EditTokenRegistration, now: Date): boolean {
   if (!registration.editToken || !registration.editTokenExpiresAt) return false;
   if (registration.editTokenExpiresAt.getTime() <= now.getTime()) return false;
-  if (registration.paymentStatus === "APPROVED") return false;
+  if (registration.paymentStatus === "APPROVED" || scholarshipDecided(registration)) return false;
   // HSU has this course by now: a change here would leave the two sites different without anyone noticing.
   if (registration.enrolledOnHsuAt) return false;
   return true;

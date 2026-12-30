@@ -13,6 +13,7 @@ const facts = (over: Partial<StatusFacts> = {}): StatusFacts => ({
   before: "PROSPECTIVE",
   setSince: false,
   paidSince: false,
+  coveredSince: false,
   ...over,
 });
 const says = (over: Partial<StatusFacts> = {}) => statusAfterUndoText(statusAfterUndo(facts(over)));

@@ -1,8 +1,8 @@
-import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 import {
   createTestCourse,
   createTestTerm,
+  db,
   expectFieldError,
   expectNoFieldError,
   expectNoSidewaysScroll,
@@ -14,8 +14,6 @@ import {
 } from "./helpers";
 import { am } from "../src/i18n/am";
 import { en } from "../src/i18n/en";
-
-const db = new PrismaClient();
 
 test.describe.configure({ mode: "serial" });
 

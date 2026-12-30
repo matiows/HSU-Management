@@ -24,13 +24,16 @@ export async function cancelRegistrationAction(
       termCourseId: String(seen.termCourseId),
       enrolled: seen.enrolled === true,
       declinedReceipts: Number(seen.declinedReceipts),
+      moneyReceipts: Number(seen.moneyReceipts),
       hasApplication: seen.hasApplication === true,
+      covered: seen.covered === true,
     },
   });
   // Also when refused: something changed since the page was opened.
   revalidatePath("/payments", "layout");
   revalidatePath("/enrollment", "layout");
   revalidatePath("/students", "layout");
+  revalidatePath("/scholarships", "layout");
   if (!result.ok) return { error: result.error };
   const { studentId, studentDeleted } = result.value;
   redirect(studentDeleted ? `/payments/not-paid?done=deleted-${registrationId}` : `/students/${studentId}?cancelled=${registrationId}`);

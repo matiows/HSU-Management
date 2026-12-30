@@ -1,7 +1,7 @@
 # V1 plan: slices
 
-Target: **all 12 slices** live in **late December 2026**, before the January
-term.
+Target: slices 0 to 8 (3 is parked), a staff dashboard and a clean-up, live before the January
+term. Slices 9 to 11 moved to V2 (owner, 29 Dec 2026).
 
 V1 is built in slices. Each slice is a small, complete piece the owner can try
 on their own, shipped with automated tests that prove it works.
@@ -114,12 +114,18 @@ on `127.0.0.1` / `localhost`.
   Spec and tickets in `docs/slices/slice-7/`. Its five migrations are on production. The
   script `fill-receipt-fingerprints` found no receipts there after the release, so it isn't
   needed again. **Still to check:** open the first real receipt on the live site.
-- **Next:** Slice 8, Scholarships. Spec and 5 tickets in `docs/slices/slice-8/` (approved by the
-  owner 26 Dec 2026), branch `slice-8-scholarships`. First ask the owner the question under
-  "From building Slice 7" in its spec. Slices 8–11 stay in scope for January.
-- **Waiting on the owner:** late
-  submission wording when Slice 9 starts; Populi CSV export sample (Slice 3,
-  after V1). Bank accounts and contacts are entered by an Admin on the live
+- **Done:** Slice 8, Scholarships, all 5 tickets, merged in
+  [PR #21](https://github.com/matiows/HSU-Management/pull/21) and live since 30 Dec 2026. Spec and
+  tickets in `docs/slices/slice-8/`. Its two migrations are on production. The owner decided the five
+  main open questions before the merge; the smaller choices are marked "for the owner to confirm" in
+  `docs/decisions.md`.
+- **Next, still in V1** (owner, 29 Dec 2026): Home as a dashboard for every role (small spec
+  and tickets first; decided content in `docs/decisions.md` → The end of V1), with the clean-up:
+  `/late-submission` and "CSV import" go. Then the owner's trial run.
+- **Done (outside the slice plan):** a nightly backup, which also keeps the free database awake, since
+  29 Dec 2026 (`docs/setup.md` → Backup).
+- **Waiting on the owner:** late submission wording when Slice 9 starts (V2); Populi CSV export sample
+  (Slice 3, after V1). Bank accounts and contacts are entered by an Admin on the live
   site (Terms and courses → Payment / Contacts). The owner may tweak the
   New-form, Existing-form and scholarship wording during testing (working
   copy is in `docs/decisions.md`).
@@ -168,18 +174,18 @@ on `127.0.0.1` / `localhost`.
   ready messages staff send, "Not paid" list with cancelling, "Enrolled on HSU"
   tick, undo by Admins, warning about a reused receipt. Approve sets the student
   to Active (unless Graduated) and ends the edit window.
-- [ ] **8. Scholarships:** spec and 5 tickets in `docs/slices/slice-8/` (approved
+- [x] **8. Scholarships:** spec and 5 tickets in `docs/slices/slice-8/` (approved
   by the owner 26 Dec 2026): Admin review of applications from both forms, a
   scholarship given directly (from a claim or a student's page), full only in V1
   (partial % after V1), the next course covered on Submit (including "continue after
   fail"; never a repeated course), ending and undoing. The separate scholarship form
   comes after V1.
-- [ ] **9. Late submissions:** find self, course + week 1–8 + type, why late,
+- [ ] **9. Late submissions (V2):** find self, course + week 1–8 + type, why late,
   PDF/images; Telegram username for audio/video; staff list.
-- [ ] **10. Student Telegram bot:** connect link, payment and scholarship
+- [ ] **10. Student Telegram bot (V2):** connect link, payment and scholarship
   notifications (Amharic default), website links.
-- [ ] **11. Ready to launch:** weekly table backup, keep-awake job, real bank
-  details / contacts / wording, go-live checklist.
+- [ ] **11. Ready to launch (V2):** the backup, the keep-awake job, the bank account and the contacts
+  are done already; left are wording and the go-live checklist.
 
 ## After V1 (agreed, parked)
 

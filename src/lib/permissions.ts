@@ -60,8 +60,8 @@ export const SECTION_LINKS: readonly SectionLink[] = [
   {
     section: "scholarshipReview",
     label: "Scholarship review",
-    description: "Review applications and manage grants.",
-    href: null,
+    description: "Read scholarship applications and approve them.",
+    href: "/scholarships",
   },
   {
     section: "csvImport",

@@ -164,7 +164,7 @@ describe("an Admin sends the payment link for a claim without a receipt", () => 
 
     const page = (await getStudentPage(student.id))!;
     expect(page.scholarshipClaims).toEqual([]);
-    expect(page.history.find((row) => row.id === registrationId)).toMatchObject({ paymentState: "NOT_PAID", scholarshipClaimCount: 0 });
+    expect(page.history.find((row) => row.id === registrationId)).toMatchObject({ paymentState: "NOT_PAID", scholarshipClaim: null });
     const history = await listStudentChangeHistory(student.id);
     expect(history.entries).toMatchObject([{ summary: "Sent a payment link", staffName: actor.name }]);
   });

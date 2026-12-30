@@ -310,7 +310,7 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** The day a moment falls on in Addis Ababa, e.g. "15 Dec 2026". */
-const formatAddisDay = (date: Date) => formatDay(new Date(date.getTime() + ADDIS_OFFSET_MS));
+export const formatAddisDay = (date: Date) => formatDay(new Date(date.getTime() + ADDIS_OFFSET_MS));
 
 /** e.g. "15 Dec 2026, 9:00 AM" in Addis Ababa time. */
 export function formatAddis(date: Date): string {

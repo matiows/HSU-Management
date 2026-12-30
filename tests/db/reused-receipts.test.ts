@@ -130,7 +130,9 @@ async function staffCancel(registrationId: string) {
     termCourseId: registration.termCourseId,
     enrolled: false,
     declinedReceipts: registration.payments.length,
+    moneyReceipts: 0,
     hasApplication: registration.scholarshipApplications.length > 0,
+    covered: false,
   };
   const admin = await createStaff("ADMIN");
   const result = await cancelRegistration(admin.id, registrationId, { reason: "Never paid", deleteStudent: false, seen });
@@ -146,7 +148,7 @@ describe("a receipt that is exactly the same file as an earlier one", () => {
     const [earlier, later] = [await lastReceipt(first), await lastReceipt(second)];
 
     expect(await usedBefore(later.id)).toEqual([
-      { id: earlier.id, studentName: fullName(first), termLabel: term.label, status: "PENDING" },
+      { id: earlier.id, studentName: fullName(first), termLabel: term.label, statusLabel: "To review" },
     ]);
     expect(await usedBefore(earlier.id)).toEqual([]);
     expect(await usedBefore((await lastReceipt(other)).id)).toEqual([]);
@@ -166,10 +168,10 @@ describe("a receipt that is exactly the same file as an earlier one", () => {
 
     const studentName = fullName(student);
     expect(await usedBefore(third.id)).toEqual([
-      { id: second.id, studentName, termLabel: nextTerm.label, status: "DECLINED" },
-      { id: first.id, studentName, termLabel: term.label, status: "APPROVED" },
+      { id: second.id, studentName, termLabel: nextTerm.label, statusLabel: "Declined" },
+      { id: first.id, studentName, termLabel: term.label, statusLabel: "Approved" },
     ]);
-    expect(await usedBefore(second.id)).toEqual([{ id: first.id, studentName, termLabel: term.label, status: "APPROVED" }]);
+    expect(await usedBefore(second.id)).toEqual([{ id: first.id, studentName, termLabel: term.label, statusLabel: "Approved" }]);
     expect(await marked()).toEqual([third.id]);
   });
 
@@ -225,20 +227,20 @@ describe("a receipt that is exactly the same file as an earlier one", () => {
     const first = await newForm(place(), { upload: { bytes } });
     const second = await newForm(place(), { upload: { bytes } });
     const [earlier, later] = [await lastReceipt(first), await lastReceipt(second)];
-    const state = async () => (await usedBefore(later.id)).map(({ status }) => status);
+    const state = async () => (await usedBefore(later.id)).map(({ statusLabel }) => statusLabel);
     const admin = await createStaff("ADMIN");
 
-    expect(await state()).toEqual(["PENDING"]);
+    expect(await state()).toEqual(["To review"]);
     await approve(earlier.id);
-    expect(await state()).toEqual(["APPROVED"]);
+    expect(await state()).toEqual(["Approved"]);
     const { approvedAt, status } = (await undoOffer(admin.id, earlier.id))!;
     const undone = await undoApproval(admin.id, earlier.id, { reason: "The wrong student", seen: { approvedAt, from: status.from, to: status.to } });
     expect(undone.ok).toBe(true);
-    expect(await state()).toEqual(["PENDING"]);
+    expect(await state()).toEqual(["To review"]);
     await decline(first.registrationId);
-    expect(await state()).toEqual(["DECLINED"]);
+    expect(await state()).toEqual(["Declined"]);
     expect((await backToReview(admin.id, earlier.id)).ok).toBe(true);
-    expect(await state()).toEqual(["PENDING"]);
+    expect(await state()).toEqual(["To review"]);
     expect(await marked()).toEqual([later.id]);
   });
 

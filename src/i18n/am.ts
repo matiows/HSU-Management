@@ -11,7 +11,6 @@ export const am = {
   pages: {
     registerNew: { title: "የአዲስ ተማሪ ምዝገባ" },
     registerExisting: { title: "የነባር ተማሪ ምዝገባ" },
-    scholarship: { title: "የነፃ ትምህርት ዕድል ማመልከቻ" },
     lateSubmission: { title: "ዘግይቶ የሚቀርብ ሥራ" },
   },
   support: {
@@ -240,9 +239,21 @@ export const amStaffMessages = {
       "ሰላም {name}፣ ለ{course} ({term}) ተመዝግበዋል፣ ክፍያዎ ግን ገና አልደረሰንም። {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
     noScholarship:
       "ሰላም {name}፣ ለ{course} ({term}) ስኮላርሺፕ እንዳለዎት ገልጸዋል፣ ነገር ግን በመዝገባችን ላይ አላገኘነውም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
+    scholarshipDoesntCover:
+      "ሰላም {name}፣ የ{course} ({term}) ክፍያዎ በስኮላርሺፕዎ አይሸፈንም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link} ስህተት ከመሰለዎት ያነጋግሩን።",
     enrolledOnHsu:
       "ሰላም {name}፣ ለ{course} ({term}) በHSU ተመዝግበዋል። ኮርሱ በ{date} ይጀምራል። ኮርሱን ለማግኘት በዚህ ሊንክ ይግቡ፦ https://learn.holysophia.net",
     registrationCancelled: "ሰላም {name}፣ ለ{course} ({term}) ያደረጉት ምዝገባ ተሰርዟል። ጥያቄ ካለዎት ያነጋግሩን።",
+    scholarshipApproved:
+      "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ ተቀባይነት አግኝቷል። ለዚህ ኮርስ ምንም መክፈል አይጠበቅብዎትም። እንኳን ደስ አለዎት።",
+    /** Given directly, or it goes on with the next course. */
+    scholarshipCovers: "ሰላም {name}፣ የ{course} ({term}) ክፍያዎ በስኮላርሺፕዎ ተሸፍኗል። ለዚህ ኮርስ ምንም መክፈል አይጠበቅብዎትም።",
+    /** Declined, and the student still has to pay. */
+    scholarshipDeclined:
+      "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ በዚህ ጊዜ ተቀባይነት አላገኘም። ምዝገባዎ እንዲቀጥል {amount} ብር ከፍለው የደረሰኝ screenshot በዚህ ሊንክ ይጫኑ፦ {link}",
+    /** Declined, and their receipt is the payment. */
+    scholarshipDeclinedWithReceipt:
+      "ሰላም {name}፣ ለ{course} ({term}) ያቀረቡት የስኮላርሺፕ ማመልከቻ በዚህ ጊዜ ተቀባይነት አላገኘም። አስቀድመው የላኩት ደረሰኝ እንደ ክፍያዎ ይገመገማል፣ እንደገና መክፈል አያስፈልግዎትም።",
   },
   /** Left out of `enrolledOnHsu` once the term has started. */
   startSentence: "ኮርሱ በ{date} ይጀምራል።",

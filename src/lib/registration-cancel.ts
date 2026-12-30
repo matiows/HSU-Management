@@ -13,7 +13,7 @@ import { db, readAtOnce } from "@/lib/db";
 import { fullStudentName } from "@/lib/existing-student-rules";
 import { isPastCourse } from "@/lib/payment-rules";
 import { canDeleteStudent } from "@/lib/permissions";
-import { deleteRegistrationRows, lockRegistration, receiptRows, removeStoredObjects } from "@/lib/registration-submit";
+import { deleteRegistrationRows, deleteUndoneScholarships, lockRegistration, lockStudentWhole, receiptRows, removeStoredObjects } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
 import { messageTexts } from "@/lib/staff-message-texts";
 import type { ReadyMessage, StudentMessageKind } from "@/lib/student-message-rules";
@@ -40,6 +40,7 @@ export const cancelSelect = {
   enrolledOnHsuAt: true,
   payments: { select: { status: true } },
   scholarshipApplications: { select: { id: true } },
+  grant: { select: { status: true } },
   _count: { select: { lateSubmissions: true } },
   term: { select: { id: true, label: true } },
   termCourse: { select: { course: { select: { id: true, nameEn: true, nameAm: true } } } },
@@ -56,6 +57,8 @@ export type CancelOffer = {
   refused: string | null;
   /** Goes back to the server with the cancel: only what staff read is done. */
   seen: CancelSeen;
+  /** The scholarship that covers it was ended: it doesn't go on after the cancel. */
+  scholarshipEnded: boolean;
   canDeleteStudent: boolean;
 };
 
@@ -67,11 +70,13 @@ const standing = ({ choice, paymentStatus, result, payments, _count }: Cancellab
   lateSubmissions: _count.lateSubmissions,
 });
 
-const seenNow = ({ termCourseId, enrolledOnHsuAt, payments, scholarshipApplications }: Cancellable): CancelSeen => ({
+const seenNow = ({ termCourseId, paymentStatus, enrolledOnHsuAt, payments, scholarshipApplications }: Cancellable): CancelSeen => ({
   termCourseId,
   enrolled: enrolledOnHsuAt !== null,
   declinedReceipts: payments.filter((payment) => payment.status === "DECLINED").length,
+  moneyReceipts: payments.filter((payment) => payment.status !== "DECLINED").length,
   hasApplication: scholarshipApplications.length > 0,
+  covered: paymentStatus === "COVERED_BY_SCHOLARSHIP",
 });
 
 /** `deletable` comes from `deletableWith`. null where there is no "Cancel registration" at all: a past or a finished course. */
@@ -83,6 +88,7 @@ export function cancelOffer(registration: Cancellable, deletable: ReadonlySet<st
     termLabel: registration.term.label,
     refused: whyNotCancelled(standing(registration)),
     seen: seenNow(registration),
+    scholarshipEnded: registration.grant?.status === "REVOKED",
     canDeleteStudent: deletable.has(registration.id),
   };
 }
@@ -104,7 +110,8 @@ export async function deletableWith(
       registrations: { select: { id: true } },
       scholarshipApplications: { select: { registrationId: true } },
       files: { select: { payment: { select: { registrationId: true } } } },
-      _count: { select: { grants: true, lateSubmissions: true } },
+      // One that an Admin took back was never given: it goes with the student.
+      _count: { select: { grants: { where: { undoneAt: null } }, lateSubmissions: true } },
     },
   });
   if (students.length === 0) return new Set();
@@ -144,9 +151,10 @@ export type CancelInput = {
 
 /**
  * Assistant, Admin or Super Admin cancels a registration: it goes with its receipts, messages, flags
- * and scholarship application, and the course no longer counts as taken. The student stays, as they
- * were, unless an Admin deletes them too. All of it or nothing, decided under the registration's lock,
- * so of everything that happens at the same moment one thing counts.
+ * and scholarship application, and the course no longer counts as taken. A scholarship that covers it
+ * stays with the student. The student stays, as they were, unless an Admin deletes them too. All of it or
+ * nothing, decided under the registration's lock, so of everything that happens at the same moment one
+ * thing counts.
  */
 export async function cancelRegistration(
   actorId: string,
@@ -177,7 +185,7 @@ export async function cancelRegistration(
     if (deleteStudent) {
       // After the registration, as `approveReceipt`. A new registration of this student either came
       // first and is counted below, or waits for this lock and then finds no student.
-      await tx.$queryRaw`SELECT "id" FROM "Student" WHERE "id" = ${studentId} FOR UPDATE`;
+      await lockStudentWhole(tx, studentId);
       if (!(await deletableWith(tx, [registration])).has(registrationId)) return fail(KEEP_STUDENT);
       student = await tx.student.findUniqueOrThrow({ where: { id: studentId } });
     }
@@ -229,6 +237,7 @@ async function deleteStudentIn(tx: Prisma.TransactionClient, actor: StaffUser, s
     tx,
     { staffUserId: actor.id, action: "student.staffDelete", entityType: "Student", entityId: id },
     async () => {
+      await deleteUndoneScholarships(tx, id);
       await tx.student.delete({ where: { id } });
       return {
         before: { title, firstName, middleName, lastName, phone, email, source, status },

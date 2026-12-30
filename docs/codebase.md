@@ -8,13 +8,17 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 |------|------|
 | Database schema / migrations | `prisma/schema.prisma`, `prisma/migrations/` |
 | Local sample data | `prisma/seed-data.ts` (`npm run db:seed`); optional student scenarios: `scripts/seed-local-half-students.ts` → `scripts/local-student-seed.ts` (see `docs/setup.md`) |
-| Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `scholarship`, `late-submission` (the last two are placeholders until Slices 8–9) |
+| Student pages (Amharic default, English switch) | `src/app/(student)/`: `register/new`, `register/existing`, `late-submission` (a placeholder until Slice 9) |
 | New form (Slice 5) | `src/lib/new-student.ts`, `new-student-rules.ts`; pages `register/new/` (`new-form-wizard.tsx`, `thanks/[token]`) |
 | Existing form (Slice 6) | Rules `src/lib/existing-student-rules.ts` (search parsing / matching, course cards + `choice` from the furthest course in catalog order, which registration the feedback question is about (`feedbackRegistration`: only terms that have started), block states, payment ticks, feedback, edit-link rules). Server `existing-student.ts` (search, pick state, submit), `existing-student-edit.ts` (thank-you, edit link, cancel; actor "Existing student form"), `search-limit.ts` (30 searches / 10 min per hashed network, `SEARCH_LIMIT_SECRET`, table `SearchLimit`). Pages `register/existing/`: `find-yourself.tsx` (step 1), `existing-form-wizard.tsx` (picked state / blocks; support contacts once, at the bottom), `existing-steps.tsx` (feedback → course + payment → scholarship → submit), `course-cards.tsx`, `thanks/[token]` (`existing-thanks-panel.tsx`) |
 | Payment review (Slice 7) | Rules `src/lib/payment-rules.ts` (payment state and its words, what the thank-you pages say, "Approved by …", waiting time). Server `src/lib/payments.ts` (lists, `getReceipt`, `nextReceiptToReview`, `approveReceipt`, `declineReceipt`, `backToReview`, `receiptFileLink`). Reasons for a decline: `src/lib/decline-rules.ts` (keys, checks), their words in `staff-message-texts.ts`; see Patterns → Reasons stay with staff. Pages `payments/`: `page.tsx` (To review), `not-paid/`, `reviewed/`, `receipts/[id]` (one receipt; `review-form.tsx`, `decline-buttons.tsx` with the popup; `ReceiptGate` keeps the review buttons off until it was seen, rule `reviewWait`), `receipts/[id]/file` (the only way to the file). A student page whose address is a secret adds `SECRET_PAGE` to its metadata; a file path from the browser must pass `isReceiptTempPath` |
 | Payment link (Slice 7) | Staff side `src/lib/payment-link.ts` (`ensurePaymentToken`, `sendPaymentLink` for a scholarship claim, `paymentLinkMessage`). Student side `src/lib/payment-page.ts` (`getPaymentPage`, `submitPaymentReceipt`; actor "Payment page") and `register/payment/[token]` (`payment-panel.tsx`, built from `PaymentBlock`). What it shows: `paymentPageState` / `takesReceipt` in `payment-rules.ts` |
 | HSU enrollment (Slice 7) | Rules `src/lib/enrollment-rules.ts` (`enrollmentTerm`: the term the page opens on, `termBefore`, `isNewToHsu`, why somebody can't be marked, addresses). Server `src/lib/enrollment.ts` (lists, `markEnrolled` / `markNotEnrolled`: all or none, `enrollmentMessage`, `courseEnrollment` for the student page). Pages `enrollment/` and `enrollment/enrolled`, both `enrollment-page.tsx`; the lists with tick boxes `enrollment-lists.tsx`; student page `students/enrollment-button.tsx`. Who may: `canMarkEnrolled`, `enrollmentActor` |
 | Not paid, and cancelling (Slice 7) | Who still has to pay: `src/lib/not-paid.ts` (list, waiting time, `notPaidMessage`), page `payments/not-paid/`. Staff cancel a registration: rules `src/lib/cancel-rules.ts` (when it is refused, the popup's sentences, `changedSince`, who can be deleted), server `src/lib/registration-cancel.ts` (`cancelOffer` = what the popup is built from, `cancelRegistration`, `cancelledMessage`), button and popup `(signed-in)/cancel-registration.tsx` with its action. What is left of a cancelled registration: `src/lib/cancelled-registrations.ts`. Who may: `canCancelRegistration`, `canDeleteStudent`, `cancelActor` |
+| Scholarship review (Slice 8) | Rules `src/lib/scholarship-review-rules.ts` (`COVER` = the history action, words, what the page saw: `ApplicationSeen`, `applicationChangedSince`). Server `src/lib/scholarships.ts` (`listToReview` = applications and claims in one list, `listReviewed`, `getApplication`, `applicationMessage`, `approveApplication`, `declineApplication`, `putApplicationBack`, `coverRegistration`). Pages `scholarships/`: `page.tsx` (To review), `reviewed/`, `applications/[id]` (`decline-application.tsx`: the popup and "Back to review"); a claim opens the student page at `CLAIMS_SECTION`. The answers as questions and words: `src/lib/application-answers.ts` (server only). Who may: `scholarshipReview`, `scholarshipsActor`. See Patterns → A covered registration, Deciding about an application |
+| Giving a scholarship directly (Slice 8) | Rules `src/lib/scholarship-give-rules.ts` (`scholarshipStanding` = where a student's scholarship stands, from its rows; `coursesToGive`; `claimKnown` = what the claims box says; every word of the popup). Server `src/lib/scholarship-giving.ts` (`studentScholarship` = the section "Scholarship" on the student page, `giveScholarship`, `coveredMessage` = message 4). Button and popup `students/give-scholarship.tsx`, in the section and in the claims box. Who may: `scholarshipsActor`. See Patterns → One scholarship, a row per course |
+| Next course covered by the site (Slice 8) | Rules `src/lib/scholarship-cover-rules.ts` (`coverageFor` = whether, from which row; `receiptNeedsAdmin` and its warning; `coveredOrder`). Server `src/lib/scholarship-next-course.ts` (`scholarshipFor` = what `coverageFor` needs, read under the lock; `coverBySite`), used by Submit (`existing-student.ts`) and the edit link (`existing-student-edit.ts`). Taken back by an edit: `uncoverRegistration` in `scholarships.ts`. Tab "Covered automatically": `listCoveredBySite`, `countCoveredToTell` (also for a dashboard), page `scholarships/covered/`. See Patterns → Covered by the site itself |
+| End and undo a scholarship (Slice 8) | Rules `src/lib/scholarship-undo-rules.ts` (`whatUndoTakesBack` = which rows, or the later courses that come first; the popups' words; `undoChangedSince`). Server `src/lib/scholarship-undo.ts` (`undoScholarshipOffers` = what each popup says, by registration; `undoScholarship`, `endScholarship`). What a registration goes back to: `standsWithoutCover` in `scholarships.ts`, for the popup and for the undo. Buttons with their popups: `undo-scholarship.tsx` (student page and application page), `students/end-scholarship.tsx`. Who may: `scholarshipsActor`. See Patterns → Ended or undone |
 | Undo an approval (Slice 7) | Rules: `canBeUndone`, `statusOncePaid` in `src/lib/payment-rules.ts`; `src/lib/undo-rules.ts` (`statusAfterUndo`: does the student's status go back or stay, and why; the popup's sentence; `notAsConfirmed`). Server `src/lib/undo-approval.ts` (`undoOffer` = what the popup is built from, `undoApproval`). Button and popup `payments/receipts/[id]/undo-approval.tsx`. Who may: `canUndoApproval`, `undoActor`. Taking back a decline is `backToReview` in `payments.ts` |
 | Change course or term (Slice 7) | Rules `src/lib/course-change-rules.ts` (when it is refused, `whyNotInto` = what can be picked, `choiceAfterChange`, `feesAfterChange`, the popup's sentences, `changedSince`). Server `src/lib/course-change.ts` (`courseChangeOffers` = what the popup is built from, `changeCourse`; `syncFlagsAbout` for result conflicts on the other courses). Button and popup `students/change-course.tsx`. Who may: `canChangeCourse`, `courseChangeActor` |
 | Warnings on a receipt (Slice 7) | Rules and texts `src/lib/receipt-warning-rules.ts` (`madeWithExistingForm`). Server `src/lib/receipt-warnings.ts` (`sameFileBefore`: earlier receipts with exactly the same file; `choseWithNothingOnFile`), read by `listReceiptsToReview` and `getReceipt` in `payments.ts`. Shown by `payments/receipts/[id]/used-before.tsx`, the receipt page and the "To review" list. Receipts from before: `scripts/fill-receipt-fingerprints.ts` (`docs/setup.md`) |
@@ -27,7 +31,7 @@ Keep this short and current: update it when a slice adds a new area or pattern.
 | Staff pages (signed in) | `src/app/(staff)/(signed-in)/`: `home`, `account/password`, `staff-accounts`, `terms-courses` (tabs Terms / Courses / Payment / Contacts), `students` (directory list + student page), `enrollment`, `payments` |
 | Staff layout, sidebar, breadcrumbs | `src/components/staff-shell.tsx` (`TRAILS` for breadcrumbs) |
 | Roles and sidebar sections | `src/lib/permissions.ts` (`canAccess(role, section)`; `studentDirectory` for all roles; one-off helpers such as `canEditStudentProfile`, `canResolveScholarshipClaim`), server-side actor checks in `src/lib/admin-actor.ts` |
-| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`); list UI in `students/`: `directory-filters.tsx` (dropdowns apply on change, fold on phones; address from `directoryHref`), `student-row.tsx` (columns and cells shared by the normal list and `batch-results.tsx`); `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; scholarship-claim flag: "Says they have a scholarship, but none is on file"). Flags: warning boxes with "Mark as checked" (`MarkCheckedForm` in `student-forms.tsx`, note behind "Add a note"); `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+, only for a claim with a receipt; without one it is `sendPaymentLink`, rule `claimNeedsPaymentLink`) share `resolveFlag` in `students.ts` |
+| Student directory rules / list / page | `src/lib/student-directory-rules.ts`, `src/lib/result-conflict-rules.ts`, `src/lib/students.ts` (`listDirectory`, `getStudentPage`, status/result/flags, `updateStudentProfile`, `addPastHistory`, `deleteStaffHistory`); list UI in `students/`: `directory-filters.tsx` (dropdowns apply on change, fold on phones; address from `directoryHref`), `student-row.tsx` (columns and cells shared by the normal list and `batch-results.tsx`); `src/lib/student-profile-rules.ts` (profile parsing, duplicate phone/email matching), `src/lib/student-page-rules.ts` (Existing-form feedback on the history row it is about; the scholarship claim: on hold or not, link or "Mark as checked"). Flags: warning boxes with "Mark as checked" (`MarkCheckedForm` in `student-forms.tsx`, note behind "Add a note"); `resolveResultConflict` (Teacher+) and `resolveScholarshipClaim` (Admin+, only for a claim with a receipt; without one it is `sendPaymentLink`, rule `claimNeedsPaymentLink`) share `resolveFlag` in `students.ts` |
 | Who is signed in | `src/lib/staff-session.ts` (`requireStaff()`) |
 | Audit history | `src/lib/audit.ts` (`auditedChange`, `auditedChangeIn` inside a transaction) |
 | Results | `src/lib/result.ts` (`ok`, `fail`, `Result<T>`) |
@@ -213,12 +217,58 @@ a slice may change them with a new migration.
   The same for `UndoSeen` (`undo-rules.ts`) and `ChangeSeen` (`course-change-rules.ts`).
 - **A student's status after an undo**: `statusAfterUndo` decides, from the audit history, never from
   the status alone (Active → Not active → Active looks unchanged). `statusPlan` in
-  `undo-approval.ts` finds later changes by the action names `student.setStatus` and
+  `status-plan.ts` finds later changes by the action names `student.setStatus` and
   `registration.approveReceipt`: never rename them, and add any new way of setting a student's
   status there. Every such change locks the student (`lockStudentStatus`, after the registration)
   before it writes its audit entry, so the entries are in the order things happened. Compare them
   with each other's `createdAt`, not with `reviewedAt`. What an approval does to a status is
-  `statusOncePaid`.
+  `statusOncePaid`. A scholarship does the same: action `registration.coverByScholarship` (`COVER`).
+- **A covered registration** (`COVERED_BY_SCHOLARSHIP`): only `coverRegistration` makes one, in the
+  caller's transaction. Nothing is due, `feeAmount` keeps the full fee (of another term once it moved
+  there, `feesAfterChange`), and the scholarship (`ScholarshipGrant.registrationId`) remembers how payment and student stood before. For staff it is
+  its own payment state, `COVERED`, never `PAID`. Its waiting receipt counts nowhere as waiting:
+  use `TO_REVIEW` (`payments.ts`), never `status: "PENDING"` alone.
+- **One scholarship, a row per course**: every covered registration has its own `ScholarshipGrant`,
+  carried on from the row before (`carriedFromId`). The newest `ACTIVE` row says where it stands
+  (`scholarshipStanding`); without a registration it waits for its course. `coverRegistration` closes the
+  open claims of the registration and writes their ids in the history entry (`closedClaims`).
+- **Giving one** (`giveScholarship`) works out the offer again under the locks. Without a registration
+  there is only the student to lock: `lockStudentWhole`, which also keeps a form out that is being
+  submitted for them. Anything that deletes a student looks for a scholarship under that lock first.
+- **Covered by the site itself** = `grantedById` null, "by the site" for staff. Only `coverageFor`
+  decides, on Submit and after every change on the edit link: ticked, no receipt, the next course (or one
+  after a failed one), or exactly the course an Admin gave it for: with nothing on file only that one,
+  because the form then offers every course. Everything else stays a claim. The
+  student is locked (`lockStudentWhole`) before the scholarship is read, so an ended one never covers.
+  Submit makes the registration and its claim as for everybody, then `coverBySite` covers it, which
+  closes the claim; `uncoverRegistration` is the exact opposite and opens that claim again. The edit link
+  stays open, also for a receipt on the payment page; only an Admin's scholarship ends it
+  (`isEditTokenActive`, `takesOne` in `payment-page.ts`).
+- **Ended or undone**: both are `REVOKED`. An ended row keeps what it covers. An undone one has `undoneAt`,
+  covers nothing and reads as never given: whoever reads `REVOKED` leaves it out (it doesn't keep a deleted
+  student on file, and doesn't say "ended"), but walks the chain through it. While the scholarship runs, the
+  site covers that course again when the student ticks again. The reason is in the history only. An undo
+  takes the locks registration → student, an ending only the student's.
+- **A student page never gives a scholarship away** (owner): it goes by `statusForStudent`
+  (`payment-rules.ts`), the status before the scholarship, never by `paymentStatus`. A claim that the
+  scholarship itself answered still reads as open (`claimOpenForStudent`). Saving goes by the real
+  status, and a refusal reads like one after an approved receipt. Tests:
+  `tests/db/scholarship-hidden-from-students.test.ts`, "the student never sees it" in
+  `e2e/scholarships.spec.ts`, and `e2e/existing-form-scholarship.spec.ts`, where two students do the
+  same and everything their browsers get is compared: a new step on the Existing form belongs in there.
+- **An application's answers are private**: only `getApplication` loads them, after its own role
+  check. Any other query on `ScholarshipApplication` or `ScholarshipGrant` uses `select` and leaves
+  out `answers` and `note`, an `update` or `create` too: without `select` it reads the whole row back.
+- **Deciding about an application**: every decision goes through `onApplication` (`scholarships.ts`):
+  who may, the locks, and `changed` when the page isn't true any more. What follows a decline is
+  `afterDecline`, by the payment state alone; the server, the popup, the page and the messages all go
+  by it. Which message is ready: `toTell`, by how things stand now, never by the decision.
+- **The student's edit link ends** in one place, `isEditTokenActive`. It needs the application's status,
+  read under the lock in `lockForStudent`. `thanksLines` needs it too: after a decline the page speaks
+  about the payment only.
+- **Asked to pay without a receipt**: a new way needs a payment link (`ensurePaymentToken`), its history
+  action in `LINK_SENT` (`not-paid.ts`) and its message in `ASKED_TO_PAY`, or "Not paid" says the wrong
+  waiting time or "Not told yet". Never rename `registration.declineApplication`.
 - **The review buttons wait again** when a receipt goes back to review on the page it was approved
   on: `useReceiptGate().startOver()`.
 - **The same file again**: `StoredFile.sha256` is worked out by `fileFingerprint` from the bytes as
@@ -306,6 +356,8 @@ a slice may change them with a new migration.
   the order of the files, so each file must start from its own data. A file that
   leaves an open term behind changes what browser tests see (`db:seed` removes nothing):
   end it with `afterAll(resetDatabase)`.
+- Browser tests take the database from `e2e/helpers.ts` (`db`), never a `new PrismaClient()` of their
+  own: a client per file ran the local database out of connections (six run at once).
 - `e2e/helpers.ts`: `createTestStaff`, `signInAndWait`, `testTag` and
   `removeTestData` (unique data per test so tests run in parallel),
   `createTestCourse(s)`, `createTestTerm` (invented label in a far-off year;

@@ -1,17 +1,20 @@
+import type { Prisma } from "@prisma/client";
 import { auditedLabeledChangeIn } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
 import { fullStudentName } from "@/lib/existing-student-rules";
-import { paymentPageState, takesReceipt, type PaymentPageState } from "@/lib/payment-rules";
+import { paymentPageState, statusForStudent, takesReceipt, type PaymentPageState } from "@/lib/payment-rules";
 import {
   activeBankExists,
   createReceiptRows,
   lockRegistration,
+  lockStudentStatus,
   receiptUploadError,
   removeStoredObjects,
   supportContacts,
   type ReceiptUploadInput,
   type SupportContacts,
 } from "@/lib/registration-submit";
+import { uncoverRegistration } from "@/lib/scholarships";
 import { promoteTempReceipt } from "@/lib/storage";
 import { registeredTermStart, type TermStartInfo } from "@/lib/term-rules";
 
@@ -21,6 +24,22 @@ import { registeredTermStart, type TermStartInfo } from "@/lib/term-rules";
 /** Actor in the change history. */
 const PAYMENT_PAGE_ACTOR_LABEL = "Payment page";
 
+/** What decides whether a receipt is taken. */
+const coverSelect = {
+  paymentStatus: true,
+  amountDue: true,
+  grant: { select: { paymentStatusBefore: true, grantedById: true } },
+} satisfies Prisma.RegistrationSelect;
+
+/**
+ * Whether the page takes a receipt now. It does for a course that the site covered with a scholarship by
+ * itself, when it did before: a refusal would show that a scholarship was found. Not once an Admin covered it.
+ */
+function takesOne(registration: Prisma.RegistrationGetPayload<{ select: typeof coverSelect }>): boolean {
+  const bySite = registration.grant?.grantedById === null;
+  return takesReceipt(bySite ? statusForStudent(registration) : registration.paymentStatus);
+}
+
 async function loadByToken(token: string) {
   if (!token) return null;
   return readAtOnce((tx) =>
@@ -29,8 +48,8 @@ async function loadByToken(token: string) {
       select: {
         id: true,
         studentId: true,
-        paymentStatus: true,
-        amountDue: true,
+        feeAmount: true,
+        ...coverSelect,
         student: { select: { firstName: true, middleName: true, lastName: true } },
         term: { select: { label: true, startsOn: true, endsOn: true } },
         termCourse: { select: { course: { select: { code: true, nameAm: true, nameEn: true } } } },
@@ -54,8 +73,9 @@ export async function getPaymentPage(token: string, now = new Date()): Promise<P
   const [contacts, registration] = await Promise.all([supportContacts(), loadByToken(token)]);
   if (!registration) return { status: "missing", contacts };
   const { course } = registration.termCourse;
+  const status = statusForStudent(registration);
   return {
-    status: paymentPageState(registration.paymentStatus),
+    status: paymentPageState(status),
     summary: {
       fullName: fullStudentName(registration.student),
       termLabel: registration.term.label,
@@ -63,7 +83,8 @@ export async function getPaymentPage(token: string, now = new Date()): Promise<P
       courseNameEn: course.nameEn,
     },
     termStart: registeredTermStart(registration.term, now),
-    amountDue: registration.amountDue,
+    // A page that reads as before the scholarship also names the amount from before it.
+    amountDue: status === registration.paymentStatus ? registration.amountDue : registration.feeAmount,
     contacts,
   };
 }
@@ -90,7 +111,7 @@ export async function submitPaymentReceipt(
   if (!tempPath || receiptUploadError(input)) return invalid;
 
   const registration = await loadByToken(token);
-  if (!registration || !takesReceipt(registration.paymentStatus)) {
+  if (!registration || !takesOne(registration)) {
     await removeStoredObjects([tempPath]);
     return closed;
   }
@@ -111,7 +132,7 @@ export async function submitPaymentReceipt(
   if (!promoted.ok) {
     // The same upload sent twice at once: the other one has it.
     const current = await loadByToken(token);
-    if (current && takesReceipt(current.paymentStatus)) return invalid;
+    if (current && takesOne(current)) return invalid;
     await removeStoredObjects([tempPath]);
     return closed;
   }
@@ -120,8 +141,11 @@ export async function submitPaymentReceipt(
   let stored: boolean;
   try {
     stored = await db.$transaction(async (tx) => {
-      const locked = await lockRegistration(tx, registrationId);
-      if (!locked || !takesReceipt(locked.paymentStatus)) return false;
+      if (!(await lockRegistration(tx, registrationId))) return false;
+      const current = await tx.registration.findUniqueOrThrow({ where: { id: registrationId }, select: coverSelect });
+      if (!takesOne(current)) return false;
+      const covered = current.paymentStatus === "COVERED_BY_SCHOLARSHIP";
+      const statusBefore = covered ? await lockStudentStatus(tx, studentId) : undefined;
       await auditedLabeledChangeIn(
         tx,
         {
@@ -131,17 +155,19 @@ export async function submitPaymentReceipt(
           entityId: registrationId,
         },
         async () => {
+          // Paid all the same: then the site covers nothing by itself, an Admin decides (spec 5).
+          const uncovered = statusBefore && (await uncoverRegistration(tx, { registrationId, studentId, now: statusBefore }));
           const payment = await createReceiptRows(tx, {
             file,
             studentId,
             registrationId,
             bankAccountId,
-            amountExpected: locked.amountDue,
+            amountExpected: (uncovered ?? current).amountDue,
           });
           await tx.registration.update({ where: { id: registrationId }, data: { paymentStatus: "PENDING_REVIEW" } });
           return {
-            before: { studentId, paymentStatus: locked.paymentStatus },
-            after: { studentId, paymentId: payment.id, paymentStatus: "PENDING_REVIEW" },
+            before: { studentId, paymentStatus: current.paymentStatus, studentStatus: statusBefore },
+            after: { studentId, paymentId: payment.id, paymentStatus: "PENDING_REVIEW", studentStatus: uncovered?.studentStatus },
             result: undefined,
           };
         },

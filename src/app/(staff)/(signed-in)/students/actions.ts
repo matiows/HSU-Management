@@ -6,6 +6,11 @@ import { NO_ACCESS } from "@/lib/auth-messages";
 import { changeCourse, type ChangeInput } from "@/lib/course-change";
 import { canAccess, canChangeCourse, canEditStudentProfile, canResolveScholarshipClaim } from "@/lib/permissions";
 import { sendPaymentLink } from "@/lib/payment-link";
+import { givenText } from "@/lib/scholarship-give-rules";
+import { giveScholarship, type GiveInput } from "@/lib/scholarship-giving";
+import { seenFromBrowser } from "@/lib/scholarship-review-rules";
+import { endScholarship, type EndScholarshipInput } from "@/lib/scholarship-undo";
+import { ENDED_TEXT } from "@/lib/scholarship-undo-rules";
 import { requireStaff } from "@/lib/staff-session";
 import {
   addPastHistory,
@@ -69,11 +74,12 @@ export async function changeCourseAction(registrationId: string, { termCourseId,
       termCourseId: String(seen.termCourseId),
       enrolled: Boolean(seen.enrolled),
       paid: Boolean(seen.paid),
+      covered: Boolean(seen.covered),
       amountDue: Number(seen.amountDue),
     },
   });
   // Also when refused: the registration isn't as the page showed it.
-  for (const section of ["/students", "/payments", "/enrollment"]) revalidatePath(section, "layout");
+  for (const section of ["/students", "/payments", "/enrollment", "/scholarships"]) revalidatePath(section, "layout");
   if (!result.ok) return { error: result.error };
   const { courseNameEn, termLabel, tickRemoved } = result.value;
   const enrolled = tickRemoved ? " The student is in “Not enrolled” again. Take them out of the old course on HSU." : "";
@@ -133,6 +139,41 @@ export async function sendPaymentLinkAction(studentId: string, _state: FormState
   refreshStudent(studentId);
   if (!result.ok) return { error: result.error };
   redirect(`/students/${studentId}?message=${result.value.registrationId}`);
+}
+
+/** Gives a scholarship, or covers a course with the one they have, on what the popup said. The page then opens its message. */
+export async function giveScholarshipAction({ studentId, note, course }: GiveInput): Promise<{ error?: string; message?: string }> {
+  const staff = await requireStaff();
+  if (!canAccess(staff.role, "scholarshipReview")) return { error: NO_ACCESS };
+  const result = await giveScholarship(staff.id, {
+    studentId: String(studentId),
+    note: String(note),
+    course:
+      "registrationId" in course
+        ? {
+            registrationId: String(course.registrationId),
+            seen: seenFromBrowser(course.seen),
+            claimId: course.claimId === null ? null : String(course.claimId),
+          }
+        : { courseId: String(course.courseId) },
+  });
+  // Also when refused: things aren't as the page showed them.
+  for (const section of ["/students", "/payments", "/enrollment", "/scholarships"]) revalidatePath(section, "layout");
+  if (!result.ok) return { error: result.error };
+  return { message: givenText(result.value.courseNameEn, result.value.registrationId !== null) };
+}
+
+/** Ends the scholarship the popup was about. */
+export async function endScholarshipAction(
+  studentId: string,
+  { reason, firstId }: EndScholarshipInput,
+): Promise<{ error?: string; message?: string }> {
+  const staff = await requireStaff();
+  if (!canAccess(staff.role, "scholarshipReview")) return { error: NO_ACCESS };
+  const result = await endScholarship(staff.id, String(studentId), { reason: String(reason), firstId: String(firstId) });
+  // Also when refused: things aren't as the page showed them.
+  for (const section of ["/students", "/payments", "/enrollment", "/scholarships"]) revalidatePath(section, "layout");
+  return result.ok ? { message: ENDED_TEXT } : { error: result.error };
 }
 
 export async function batchSetResultsAction(_state: FormState, formData: FormData): Promise<FormState> {

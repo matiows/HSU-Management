@@ -68,7 +68,7 @@ message texts) and **Scholarships**. Two rules matter everywhere:
   same as for someone without one.
 - A repeated course is never covered by itself; the Admin sees why and decides.
 - An Admin ends a scholarship (courses already covered stay covered) and undoes one
-  given by mistake before the term starts.
+  given by mistake, at any time.
 - Every student who was approved, declined or covered shows "Not told yet" until
   staff copy or open the message.
 
@@ -98,9 +98,9 @@ only adds.
 
 ## From building Slice 7
 
-**To ask the owner before ticket 01 starts:** staff can now change the course or term of a
-registration (Slice 7 ticket 08), and one that is covered by a scholarship stays covered. Does the
-scholarship go with it to any other course?
+**Decided by the owner, 29 Dec 2026:** when staff change the course or term of a covered registration
+(Slice 7 ticket 08), it stays covered, whoever makes the change, also when the new course is a repeat.
+Built in ticket 01. A student who changes the course on their own edit link still follows ticket 04.
 
 For whoever builds it:
 
@@ -113,5 +113,5 @@ For whoever builds it:
 
 ## Status
 
-Approved by the owner 26 Dec 2026, with the choices above. Not started: Slice 7 comes
-first.
+Approved by the owner 26 Dec 2026, with the choices above. Slice 7 is live, nothing
+is open any more. Tickets 01 to 03 are done, 04 is next.

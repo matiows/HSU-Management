@@ -10,10 +10,11 @@ import { buttonClass } from "@/components/styles";
 import { formatAddis } from "@/lib/catalog-rules";
 import { openScholarshipText } from "@/lib/decline-rules";
 import { formatFeeAmount } from "@/lib/payment-display-rules";
-import { bankText, RECEIPT_STATUS_LABELS, reviewedText } from "@/lib/payment-rules";
+import { bankText, coveredReceiptText, reviewedText } from "@/lib/payment-rules";
 import { getReceipt } from "@/lib/payments";
 import { canAccess } from "@/lib/permissions";
 import { CHECK_COURSE } from "@/lib/receipt-warning-rules";
+import { RECEIPT_WITH_SCHOLARSHIP } from "@/lib/scholarship-cover-rules";
 import { siteAddress } from "@/lib/site-address";
 import { declineReasonOptions, reasonText } from "@/lib/staff-message-texts";
 import { requireStaff } from "@/lib/staff-session";
@@ -74,7 +75,7 @@ export default async function ReceiptPage({
         <div className="space-y-5" data-testid="receipt-page">
           <PageHeader title={`Receipt from ${student.name}`}>
             <div className="pt-1" data-testid="receipt-status">
-              <StatusBadge tone={STATUS_TONES[receipt.status]}>{RECEIPT_STATUS_LABELS[receipt.status]}</StatusBadge>
+              <StatusBadge tone={receipt.covered && !review ? "success" : STATUS_TONES[receipt.status]}>{receipt.statusLabel}</StatusBadge>
             </div>
           </PageHeader>
           <DoneNotice message={done === "approved" || done === "declined" ? NEXT_ONE[done] : undefined} />
@@ -96,7 +97,7 @@ export default async function ReceiptPage({
             </section>
 
             {/* Stays beside a tall receipt while the page scrolls. Once reviewed it can be taller than the screen, so it scrolls along. */}
-            <div className={`min-w-0 space-y-4 lg:self-start ${review ? "" : "lg:sticky lg:top-[calc(var(--bar-height)+1rem)]"}`}>
+            <div className={`min-w-0 space-y-4 lg:self-start ${review || receipt.covered ? "" : "lg:sticky lg:top-[calc(var(--bar-height)+1rem)]"}`}>
               <dl className="rounded-lg border border-line px-3 py-1" data-testid="receipt-details">
                 <Detail label="Amount due">
                   <span className="text-15 font-semibold">{formatFeeAmount(receipt.amountDue, "en")}</span>
@@ -119,19 +120,35 @@ export default async function ReceiptPage({
                   {CHECK_COURSE}
                 </Message>
               )}
-              {scholarship && (
+              {receipt.covered && (
+                <Message type="warning" testId="covered-receipt">
+                  {coveredReceiptText(receipt.status)}
+                </Message>
+              )}
+              {receipt.needsAdmin && (
+                <Message type="warning" testId="receipt-needs-admin">
+                  <p>{RECEIPT_WITH_SCHOLARSHIP}</p>
+                  {canAccess(staff.role, "scholarshipReview") && (
+                    <StaffLink href={`/students/${student.id}#scholarship`} className={`inline-block ${textLink} max-md:py-1.5`}>
+                      Open the student&apos;s scholarship
+                    </StaffLink>
+                  )}
+                </Message>
+              )}
+              {scholarship && !receipt.covered && (
                 <Message type="info" testId="open-scholarship">
                   {scholarship}
                 </Message>
               )}
 
               <div className="space-y-2">
-                {review ? (
+                {review && (
                   <div className="space-y-0.5" data-testid="receipt-review">
                     <p>{review}</p>
                     {reason && <p className="whitespace-pre-line break-words">{reason}</p>}
                   </div>
-                ) : (
+                )}
+                {!review && !receipt.covered && (
                   <ReviewForm
                     receiptId={receipt.id}
                     seen={{ amountDue: receipt.amountDue, termCourseId: receipt.termCourseId }}
@@ -149,7 +166,7 @@ export default async function ReceiptPage({
                   />
                 )}
                 {/* Also once it waits again: whoever reviews it next may have to tell them it was a mistake. */}
-                {receipt.toldDeclined && (receipt.canGoBack || !review) && (
+                {receipt.toldDeclined && !receipt.covered && (receipt.canGoBack || !review) && (
                   <Message type="warning" testId="already-told">
                     {alreadyToldText(receipt.toldDeclined)}
                   </Message>
@@ -179,7 +196,7 @@ export default async function ReceiptPage({
                         <StaffLink href={`/payments/receipts/${earlier.id}`} className={textLink}>
                           {formatAddis(earlier.receivedAt)}
                         </StaffLink>
-                        <p className="break-words text-12 text-muted">{reviewedText(earlier) ?? RECEIPT_STATUS_LABELS[earlier.status]}</p>
+                        <p className="break-words text-12 text-muted">{reviewedText(earlier) ?? earlier.statusLabel}</p>
                         {earlier.status === "DECLINED" && (
                           <p className="whitespace-pre-line break-words text-12 text-muted">{reasonText(earlier)}</p>
                         )}

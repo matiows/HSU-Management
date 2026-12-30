@@ -42,6 +42,12 @@ export function StatusForm({
 }) {
   const [state, action] = useActionState(setStatusAction.bind(null, studentId), undefined as FormState);
   const [status, setStatus] = useState(state?.values?.status ?? currentStatus);
+  // Something else on the page can change it (a scholarship that is given): the box follows, or "Save status" would undo that.
+  const [known, setKnown] = useState(currentStatus);
+  if (known !== currentStatus) {
+    setKnown(currentStatus);
+    setStatus(currentStatus);
+  }
   const statusOption = STUDENT_STATUS_OPTIONS.find((option) => option.value === status);
   const label = statusOption?.label ?? status;
   const { success, onChange } = useSuccessUntilChange(state);
@@ -63,6 +69,11 @@ export function StatusForm({
   );
 }
 
+/** Which of two buttons the hint under them is about. */
+function HintFor({ button }: { button: string }) {
+  return <span className="font-medium">{button}: </span>;
+}
+
 /**
  * "Mark as checked" on a flag box (UI fixes 09): it only hides the flag. The optional note opens
  * from "Add a note". Once checked, the box (and this form) is gone, so the success shows in the
@@ -73,11 +84,14 @@ function MarkCheckedForm({
   submit,
   confirmTitle,
   confirmBody,
+  beside,
 }: {
   flagId: string;
   submit: (previous: FormState, formData: FormData) => Promise<FormState>;
   confirmTitle: string;
   confirmBody: string;
+  /** Another way to answer it, next to the button. */
+  beside?: React.ReactNode;
 }) {
   const show = useShowMessage();
   const [state, action] = useActionState(async (previous: FormState, formData: FormData) => {
@@ -129,8 +143,10 @@ function MarkCheckedForm({
             Add a note
           </button>
         )}
+        {beside}
       </FormActions>
       <p className="text-12 text-muted" data-testid="mark-checked-hint">
+        {beside ? <HintFor button="Mark as checked" /> : null}
         {MARK_CHECKED_HINT}
       </p>
     </form>
@@ -163,11 +179,13 @@ export function ResolveScholarshipClaimForm({
   flagId,
   label,
   detail,
+  beside,
 }: {
   studentId: string;
   flagId: string;
   label: string;
   detail: string;
+  beside?: React.ReactNode;
 }) {
   return (
     <MarkCheckedForm
@@ -175,6 +193,7 @@ export function ResolveScholarshipClaimForm({
       submit={resolveScholarshipClaimAction.bind(null, studentId)}
       confirmTitle="Mark this scholarship claim as checked?"
       confirmBody={`${label} (${detail}).`}
+      beside={beside}
     />
   );
 }
@@ -183,7 +202,18 @@ export function ResolveScholarshipClaimForm({
  * Admin+ answer a claim without a receipt with a payment link. The page then opens with the message
  * to send. A refusal means the claim changed meanwhile, so its reason shows in the page's "flags" slot.
  */
-export function SendPaymentLinkForm({ studentId, flagId, detail }: { studentId: string; flagId: string; detail: string }) {
+export function SendPaymentLinkForm({
+  studentId,
+  flagId,
+  about,
+  beside,
+}: {
+  studentId: string;
+  flagId: string;
+  /** What the popup says about their scholarship (`linkPopupText`). */
+  about: string[];
+  beside?: React.ReactNode;
+}) {
   const show = useShowMessage();
   const [, action] = useActionState(async (previous: FormState, formData: FormData) => {
     const result = await sendPaymentLinkAction(studentId, previous, formData);
@@ -194,19 +224,26 @@ export function SendPaymentLinkForm({ studentId, flagId, detail }: { studentId: 
   return (
     <form action={action} className="space-y-2 pt-1" data-testid="send-payment-link-form">
       <input type="hidden" name="flagId" value={flagId} />
-      <ConfirmSubmit
-        title="Send the payment link?"
-        body={
-          <>
-            <p>No scholarship was found for {detail}.</p>
-            <p className="pt-2">{SEND_LINK_HINT}</p>
-          </>
-        }
-        confirmText="Send payment link"
-      >
-        Send payment link
-      </ConfirmSubmit>
-      <p className="text-12 text-muted">{SEND_LINK_HINT}</p>
+      <FormActions>
+        <ConfirmSubmit
+          title="Send the payment link?"
+          body={
+            <div className="space-y-2">
+              {[...about, SEND_LINK_HINT].map((sentence) => (
+                <p key={sentence}>{sentence}</p>
+              ))}
+            </div>
+          }
+          confirmText="Send payment link"
+        >
+          Send payment link
+        </ConfirmSubmit>
+        {beside}
+      </FormActions>
+      <p className="text-12 text-muted" data-testid="send-link-hint">
+        {beside ? <HintFor button="Send payment link" /> : null}
+        {SEND_LINK_HINT}
+      </p>
     </form>
   );
 }

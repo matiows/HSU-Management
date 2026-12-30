@@ -97,14 +97,16 @@ describe("student page: \"I already have a scholarship\" flag", () => {
         id: flag.id,
         registrationId,
         label: "Says they have a scholarship, but none is on file",
+        detail: null,
+        linkPopup: ["No scholarship was found for Science and Religion · 2026-2027: Fall 3 (staff-06)."],
         termLabel: "2026-2027: Fall 3 (staff-06)",
         courseNameEn: "Science and Religion",
         paymentState: "WAITING_FOR_SCHOLARSHIP",
       },
     ]);
     const row = page!.history.find((r) => r.id === registrationId)!;
-    expect(row.scholarshipClaimCount).toBe(1);
-    expect(page!.history.filter((r) => r.id !== registrationId).every((r) => r.scholarshipClaimCount === 0)).toBe(true);
+    expect(row.scholarshipClaim).toBe("Says they have a scholarship, but none is on file");
+    expect(page!.history.filter((r) => r.id !== registrationId).every((r) => r.scholarshipClaim === null)).toBe(true);
     // Not mixed into the result conflicts.
     expect(page!.conflicts).toEqual([]);
     expect(row.unresolvedConflictCount).toBe(0);
@@ -121,7 +123,7 @@ describe("student page: \"I already have a scholarship\" flag", () => {
     await db.staffFlag.update({ where: { id: flag.id }, data: { resolved: true, resolvedAt: new Date() } });
     const page = await getStudentPage(student.id);
     expect(page!.scholarshipClaims).toEqual([]);
-    expect(page!.history.find((r) => r.id === registrationId)!.scholarshipClaimCount).toBe(0);
+    expect(page!.history.find((r) => r.id === registrationId)!.scholarshipClaim).toBeNull();
   });
 });
 

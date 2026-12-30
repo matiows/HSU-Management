@@ -16,5 +16,7 @@ export default defineConfig(({ mode }) => ({
     globalSetup: ["tests/setup/global-setup.ts"],
     // Database tests share one local database, so files run one at a time.
     fileParallelism: false,
+    // Tests of two people acting at the same moment wait on purpose, and GitHub's computers are slower.
+    testTimeout: 30_000,
   },
 }));

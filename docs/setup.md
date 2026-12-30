@@ -102,7 +102,9 @@ npm run typecheck
   three courses), then the production-build command above.
 - First run of browser tests: `npx playwright install chromium`.
 - GitHub Actions (`.github/workflows/tests.yml`) runs everything on every pull
-  request and on `main`, against a fresh local Supabase inside the runner.
+  request and on `main`, against a fresh local Supabase inside the runner: three
+  jobs side by side (rules and database; browser on desktop; browser on phone, then
+  the tests that change shared data), 20 minutes at most each.
 - npm on Node 26 only runs install scripts listed under `allowScripts` in
   `package.json`. When a package that needs one is added or upgraded, run
   `npm install-scripts ls` and approve it.
@@ -272,11 +274,16 @@ is named by its page (`/payments/receipts/…`), never by the student. A file th
 read is skipped and named, and the command then ends with an error code. Locally: the same
 command without `npx dotenv …` and `--production`.
 
+## Backup
+
+Every night (02:17 Addis Ababa time) GitHub Actions copies all tables of the live database, puts the
+copy into an empty database and compares the counts, and keeps 30 daily and 12 monthly copies. **Tables
+only, no receipt files.** It also opens the live site, so the free database never pauses.
+
+It runs from a separate private repository in the owner's GitHub account, never from this one: this one
+is public, and the copies hold student data. How to restore is in that repository's README. It signs in
+as `hsu_backup`, a database login that can only read; its password is only in that repository's secrets.
+
 ## Planned, not built yet
 
-- Weekly backup of **tables only** (no receipt files) to a `backups` branch via
-  GitHub Actions, using a read-only database role. **Not while the repo is
-  public** (since 26 Dec 2026): it would publish student data. Make the repo
-  private first or store the backup somewhere private.
-- Keep-awake job hitting the live site every 3 days so the free project never pauses.
 - Google Drive sync for files (server storage first).
