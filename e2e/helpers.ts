@@ -77,13 +77,18 @@ export function testTag() {
   return randomUUID().slice(0, 6).toUpperCase();
 }
 
+const usedYears = new Set<number>();
+
 /**
  * A Populi-shaped term label that no other test uses, in a far-off year so its dates don't
  * overlap another test's term. Only written straight to the database: the New term page offers
  * real terms only (its tests are in term-create.global.spec.ts).
  */
 export function testTermLabel(tag: string, season = "Fall", number = 3) {
-  const year = 3000 + Math.floor(Math.random() * 6900);
+  let year: number;
+  do year = 3000 + Math.floor(Math.random() * 6900);
+  while (usedYears.has(year)); // two terms of one test had the same label once
+  usedYears.add(year);
   return `${year}-${year + 1}: ${season} ${number} (e2e-${tag})`;
 }
 
@@ -463,24 +468,28 @@ export const CHECK_WIDTHS = [360, 640, 768, 900, 1024, 1280];
  */
 export async function expectBeside(message: Locator, button: Locator, maxGap = 48) {
   await expect(message).toBeVisible();
-  // Both read at the same moment, retried while the page settles after the action.
+  // Both read at the same moment, retried while the page settles after the action: it may build the button anew.
+  let gap = Infinity;
   const measure = async () => {
     const pressed = await button.elementHandle();
-    return message.evaluate((el, other) => {
+    const measured = await message.evaluate((el, other) => {
       const box = el.getBoundingClientRect();
       const btn = (other as Element).getBoundingClientRect();
       const bar = document.querySelector("header")!.getBoundingClientRect().bottom;
       return {
+        buttonGone: !(other as Element).isConnected,
         underBar: box.top < bar - 0.5,
         belowScreen: box.bottom > window.innerHeight + 0.5,
         gap: Math.max(0, box.top - btn.bottom, btn.top - box.bottom),
       };
     }, pressed);
+    gap = measured.gap;
+    return measured;
   };
   await expect
     .poll(measure, { message: "message is on screen and beside the button", timeout: 3000 })
-    .toMatchObject({ underBar: false, belowScreen: false });
-  expect((await measure()).gap, "message is beside the button").toBeLessThanOrEqual(maxGap);
+    .toMatchObject({ buttonGone: false, underBar: false, belowScreen: false });
+  expect(gap, "message is beside the button").toBeLessThanOrEqual(maxGap);
 }
 
 /** One of the four message types, with its own icon, so colour is never the only signal. */
