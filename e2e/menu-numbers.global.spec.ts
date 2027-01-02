@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { StaffRole } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
-import { createTestStaff, createTestTerm, dropdown, openSidebar, pickOption, signInAndWait, testTag, testTermLabel } from "./helpers";
+import { createTestStaff, createTestTerm, dropdown, openSidebar, pickOption, saveResults, signInAndWait, testTag, testTermLabel } from "./helpers";
 import { ago, currentAndNextTerm, endedTerm, expectMenu, menuNumber, putAway, stayOnThisPage, waitingLinks } from "./home-helpers";
 import { addReceipt, createRegistration, paymentDb as db, removePaymentData, type TestTerm } from "./payment-helpers";
 import { applyFor, decisionButton, declineHere, decisionMessage } from "./scholarship-helpers";
@@ -267,6 +267,11 @@ for (const [size, viewport] of SIZES) {
     await line.getByRole("button", { name: /^Mark as not enrolled/ }).click();
     await expect(line).toContainText("Not enrolled");
     await expectMenu(page, { hsuEnrollment: 2 });
+    // A result: the course is over for them, so there is nobody to enroll any more.
+    await pickOption(dropdown(page.getByTestId("history-row"), "result"), "PASSED");
+    await saveResults(page);
+    await expect(page.getByTestId("save-results-form").getByTestId("form-success")).toHaveText("1 result saved.");
+    await expectMenu(page, { hsuEnrollment: 1 });
     expect(await same()).toBe(true);
   });
 

@@ -13,7 +13,7 @@ import {
   signInAndWait,
   testTag,
 } from "./helpers";
-import { addWarning, ago, currentAndNextTerm, day, dayText, endedTerm, putAway, registeredLinks, sentences, waitingLinks } from "./home-helpers";
+import { addWarning, ago, currentAndNextTerm, day, dayText, endedTerm, expectMenu, putAway, registeredLinks, sentences, waitingLinks } from "./home-helpers";
 import {
   addApplication,
   addDeclinedReceipt,
@@ -380,6 +380,7 @@ test("numbers of 3 digits, every line and both terms: nothing is cut off at any 
     "136 students haven't paid yet, oldest waiting 116 days",
     "104 staff members still have a temporary password",
   ]);
+  await expectMenu(page, { hsuEnrollment: 321 + 136, paymentReview: 118, scholarshipReview: 101 + 102 });
   for (const width of CHECK_WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
     await expectNoSidewaysScroll(page);
