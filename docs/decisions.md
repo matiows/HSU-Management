@@ -847,6 +847,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
     with the course history counts as taken, so with the result "Not set" it is a missing result. The list
     of warnings also shows the saved result (Passed / Failed). In the directory the search box has its own
     row on tablets and small laptops, so that the longer filter "Not set (took the course)" can be read.
+  - **Set while building ticket 03 (for the owner to confirm):** the numbers in the menu come a moment after
+    the page; until then the ones from before stay. When they can't be counted there is none, without a
+    message (Home says it). An answer that takes longer than 15 seconds counts as failed.
 
 ## UI/UX pass (owner, 18–19 Dec 2026)
 
