@@ -33,7 +33,7 @@ test.describe("sidebar", () => {
       await expect(nav).not.toContainText(/Soon|CSV import/);
       for (const key of keys.slice(1)) {
         const link = nav.getByTestId(`nav-${key}`).getByRole("link");
-        const title = (await link.textContent())!;
+        const title = (await link.getByTestId("menu-name").textContent())!; // without the number of what waits
         await link.click();
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(title, LONG_PAGE);
         nav = await openSidebar(page);

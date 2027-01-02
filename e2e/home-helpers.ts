@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { addisToday } from "../src/lib/date-rules";
 import { conflictNoteFor } from "../src/lib/result-conflict-rules";
-import { createTestCourse, createTestTerm, db, testTermLabel } from "./helpers";
+import { createTestCourse, createTestTerm, db, openSidebar, testTermLabel } from "./helpers";
 import type { TestTerm } from "./payment-helpers";
 
 /** Dashboard: what waits for staff, alone in the lists, so that its numbers can be checked exactly. */
@@ -87,3 +87,24 @@ export const addWarning = (registration: { id: string }, later: { courseNameEn: 
 export const registeredLinks = (page: Page) => page.getByTestId("home-registered").getByRole("link");
 export const waitingLinks = (page: Page) => page.getByTestId("home-waiting").getByRole("link");
 export const sentences = (page: Page) => waitingLinks(page).evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")));
+
+/** The entries of the menu that can have a number. */
+export type Numbered = "hsuEnrollment" | "paymentReview" | "scholarshipReview";
+export const menuNumber = (nav: Locator | Page, entry: string) => nav.getByTestId(`nav-${entry}`).getByTestId("menu-number");
+
+/** The numbers in the menu, as somebody reads them: on a phone it is opened and closed again. null: no number there. */
+export async function expectMenu(page: Page, numbers: Partial<Record<Numbered, number | null>>) {
+  const nav = await openSidebar(page);
+  for (const [entry, count] of Object.entries(numbers)) {
+    if (count === null) await expect(menuNumber(nav, entry), entry).toHaveCount(0);
+    else await expect(menuNumber(nav, entry), entry).toHaveText(String(count));
+  }
+  const close = page.getByRole("button", { name: "Close menu" });
+  if (await close.isVisible()) await close.click();
+}
+
+/** From here on a reload, or a page that is opened anew, would show in what this returns: false. */
+export async function stayOnThisPage(page: Page): Promise<() => Promise<boolean>> {
+  await page.evaluate(() => void ((window as unknown as { kept?: boolean }).kept = true));
+  return () => page.evaluate(() => (window as unknown as { kept?: boolean }).kept === true);
+}

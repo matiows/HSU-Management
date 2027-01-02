@@ -20,7 +20,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/(staff)/actions";
 import { Wordmark } from "@/components/brand";
+import { useMenuNumbers } from "@/components/menu-numbers";
 import { StaffLink } from "@/components/staff-link";
+import { menuNumber } from "@/lib/menu-rules";
 import type { Section } from "@/lib/permissions";
 
 export type NavItem = { key: "home" | Section; label: string; href: string };
@@ -65,6 +67,7 @@ function SidebarContent({
   withWordmark?: boolean;
 }) {
   const pathname = usePathname();
+  const numbers = useMenuNumbers();
   return (
     <div className="flex h-full flex-col gap-6">
       {withWordmark && (
@@ -77,11 +80,13 @@ function SidebarContent({
           {items.map((item) => {
             const Icon = ICONS[item.key];
             const current = isCurrent(pathname, item.href);
+            const number = menuNumber(numbers, item.key, item.label);
             return (
               <li key={item.key} data-testid={`nav-${item.key}`}>
                 <StaffLink
                   href={item.href}
                   onClick={onNavigate}
+                  aria-label={number?.says}
                   aria-current={current ? "page" : undefined}
                   className={`relative flex h-8 items-center gap-2.5 rounded-md px-2 transition-colors ${
                     current ? "bg-white font-medium text-brand shadow-sm ring-1 ring-line" : "text-muted hover:bg-hover hover:text-brand"
@@ -89,7 +94,17 @@ function SidebarContent({
                 >
                   {current && <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-gold" />}
                   <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate" data-testid="menu-name">
+                    {item.label}
+                  </span>
+                  {number && (
+                    <span
+                      className={`tabular ml-auto shrink-0 rounded px-1.5 text-12 font-medium text-brand ${current ? "bg-hover" : "bg-line"}`}
+                      data-testid="menu-number"
+                    >
+                      {number.count}
+                    </span>
+                  )}
                 </StaffLink>
               </li>
             );
