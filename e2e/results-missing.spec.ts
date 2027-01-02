@@ -3,6 +3,7 @@ import {
   CHECK_WIDTHS,
   chooseFilter,
   createTestStaff,
+  createTestTerm,
   dropdown,
   dropdownChoices,
   expectBeside,
@@ -15,6 +16,7 @@ import {
   pickOption,
   signInAndWait,
   testTag,
+  testTermLabel,
 } from "./helpers";
 import { createRegistration, createTermAndCourse, paymentDb as db, removePaymentData, type TestTerm } from "./payment-helpers";
 
@@ -191,5 +193,30 @@ test("its label can be read at every width, in the list and in the box", async (
     await expect(list.getByRole("option", { name: MISSING })).toBeInViewport({ ratio: 1 });
     await expectNoSidewaysScroll(page);
     await page.keyboard.press("Escape");
+  }
+});
+
+test("the picked term can be read up to its number at every width: “Fall 3”, not “Fall …”", async ({ page, isMobile }) => {
+  test.skip(isMobile, "sets the widths itself");
+  const label = testTermLabel(tag, "Summer", 3); // the longest name a term has
+  const term = await createTestTerm(label, [place.course.id]);
+  await signInAndWait(page, await createTestStaff("TEACHER"));
+  for (const width of CHECK_WIDTHS) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/students?termId=${term.id}&result=MISSING`);
+    await openFilters(page);
+    const box = dropdown(page, "termId");
+    await expect(box).toContainText(label);
+    const room = await box.evaluate((button, name) => {
+      const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      let text = texts.nextNode();
+      while (text && !text.textContent!.includes(name)) text = texts.nextNode();
+      const range = document.createRange();
+      range.setStart(text!, 0);
+      range.setEnd(text!, text!.textContent!.indexOf(name) + name.length);
+      const dots = 14; // what "…" takes at the end
+      return text!.parentElement!.getBoundingClientRect().right - dots - range.getBoundingClientRect().right;
+    }, label.split(" (")[0]);
+    expect(room, `${width}px`).toBeGreaterThanOrEqual(0);
   }
 });
