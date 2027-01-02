@@ -1,5 +1,6 @@
 import type { CourseResult, RegistrationChoice, StudentSource, StudentStatus } from "@prisma/client";
 import { formatDay } from "@/lib/catalog-rules";
+import { tookCourse, type CourseStanding } from "@/lib/payment-rules";
 
 export const DIRECTORY_PAGE_SIZE = 50;
 
@@ -54,7 +55,11 @@ export type DirectorySearchFields = {
   secondaryPhone: string | null;
 };
 
-export type DirectoryRegistrationFilter = {
+/** "Not set (took the course)" in the Result filter. Only a filter: nobody can save it as a result. */
+export const MISSING_RESULT = "MISSING";
+export type ResultFilter = CourseResult | typeof MISSING_RESULT;
+
+export type DirectoryRegistrationFilter = CourseStanding & {
   courseId: string;
   termId: string;
   result: CourseResult;
@@ -64,7 +69,7 @@ export type DirectoryFilters = {
   status?: StudentStatus;
   courseId?: string;
   termId?: string;
-  result?: CourseResult;
+  result?: ResultFilter;
 };
 
 export type DirectoryParams = DirectoryFilters & {
@@ -131,6 +136,14 @@ export function matchesDirectorySearch(student: DirectorySearchFields, rawQuery:
   );
 }
 
+/** A result that staff still have to set. Home counts them, and the directory lists them. */
+export function isResultMissing(registration: CourseStanding & { result: CourseResult }): boolean {
+  return registration.result === "UNSET" && tookCourse(registration);
+}
+
+const matchesResult = (registration: DirectoryRegistrationFilter, result: ResultFilter) =>
+  result === MISSING_RESULT ? isResultMissing(registration) : registration.result === result;
+
 export function matchesDirectoryFilters(
   student: { status: StudentStatus; registrations: DirectoryRegistrationFilter[] },
   filters: DirectoryFilters,
@@ -143,7 +156,7 @@ export function matchesDirectoryFilters(
   return student.registrations.some((reg) => {
     if (filters.courseId && reg.courseId !== filters.courseId) return false;
     if (filters.termId && reg.termId !== filters.termId) return false;
-    if (filters.result && reg.result !== filters.result) return false;
+    if (filters.result && !matchesResult(reg, filters.result)) return false;
     return true;
   });
 }
@@ -210,8 +223,8 @@ function asStatus(value: string | undefined): StudentStatus | undefined {
   return value && (STUDENT_STATUSES as readonly string[]).includes(value) ? (value as StudentStatus) : undefined;
 }
 
-function asResult(value: string | undefined): CourseResult | undefined {
-  return value && (COURSE_RESULTS as readonly string[]).includes(value) ? (value as CourseResult) : undefined;
+function asResultFilter(value: string | undefined): ResultFilter | undefined {
+  return RESULT_FILTER_OPTIONS.find((option) => option.value === value)?.value;
 }
 
 /** A page number from an address; anything else is the first page. */
@@ -233,7 +246,7 @@ export function parseDirectoryParams(params: Record<string, string | string[] | 
     status: asStatus(one("status")),
     courseId,
     termId,
-    result: asResult(one("result")),
+    result: asResultFilter(one("result")),
     page: asPage(one("page")),
   };
 }
@@ -256,7 +269,13 @@ export const STUDENT_STATUS_OPTIONS = STUDENT_STATUSES.map((value) => ({
   label: STATUS_LABELS[value],
 }));
 
+/** What a result can be set to. */
 export const COURSE_RESULT_OPTIONS = COURSE_RESULTS.map((value) => ({
   value,
   label: RESULT_LABELS[value],
 }));
+
+/** What the directory can be filtered by: the same, and who is missing a result. */
+export const RESULT_FILTER_OPTIONS: readonly { value: ResultFilter; label: string }[] = COURSE_RESULT_OPTIONS.flatMap((option) =>
+  option.value === "UNSET" ? [option, { value: MISSING_RESULT, label: "Not set (took the course)" }] : [option],
+);

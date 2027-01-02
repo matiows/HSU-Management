@@ -44,6 +44,18 @@ export function isPastCourse(choice: RegistrationChoice): boolean {
   return PAST_COURSE.includes(choice);
 }
 
+/** What `tookCourse` goes by. */
+export type CourseStanding = { choice: RegistrationChoice; paymentStatus: PaymentStatus; enrolledOnHsuAt: Date | null };
+
+/**
+ * Whether the student took the course, so HSU has a result for them (owner, 2 Jan 2027): paid, covered by a
+ * scholarship, ticked as enrolled on HSU (also when not paid), or added to the term by staff. A receipt or a
+ * scholarship application that only waits, or was declined, doesn't make it so.
+ */
+export function tookCourse({ choice, paymentStatus, enrolledOnHsuAt }: CourseStanding): boolean {
+  return isPastCourse(choice) || enrolledOnHsuAt !== null || paymentStatus === "APPROVED" || paymentStatus === "COVERED_BY_SCHOLARSHIP";
+}
+
 /** The payment state shown on a course of the student page; null for past courses. */
 export function historyPaymentState(registration: {
   choice: RegistrationChoice;

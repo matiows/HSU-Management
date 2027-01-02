@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertLocalDatabase } from "@/lib/local-only";
 
 /**
- * Dashboard ticket 01: every number on Home is the list it opens, and nobody's numbers are even read for
+ * Dashboard tickets 01 and 02: every number on Home is the list it opens, and nobody's numbers are even read for
  * somebody else. The site's client is replaced by one that keeps its queries, so this file imports it afterwards.
  */
 
@@ -20,6 +20,7 @@ const { createCatalog } = await import("./existing-helpers");
 const { enrollmentHref } = await import("@/lib/enrollment-rules");
 const { listWaiting, markEnrolled } = await import("@/lib/enrollment");
 const { homeNumbers } = await import("@/lib/home");
+const { listLateResults } = await import("@/lib/late-results");
 const { listNotPaid } = await import("@/lib/not-paid");
 const { waitedText } = await import("@/lib/payment-rules");
 const { approveReceipt, listReceiptsToReview } = await import("@/lib/payments");
@@ -215,6 +216,8 @@ describe("the two terms", () => {
 });
 
 const RECEIPTS = "3 receipts to review, oldest waiting 9 days";
+const MISSING = "2 results missing in Fall 1, ended 31 Oct 2026";
+const LATE = "1 warning about late results, oldest waiting 51 days";
 const TO_DECIDE = "3 scholarships to decide, oldest waiting 12 days";
 const NOT_TOLD = "2 students not told yet about their scholarship, oldest waiting 7 days";
 const ENROLL = ["2 students still to enroll on HSU in Fall 3, oldest waiting 15 days", "1 student still to enroll on HSU in Spring 1, oldest waiting 1 day"];
@@ -224,35 +227,39 @@ const PASSWORDS = "2 staff members still have a temporary password";
 describe("what waits", () => {
   it("each role has its own lines, work for staff first", async () => {
     await everythingWaits();
-    expect(await linesOf("TEACHER")).toEqual(ENROLL);
+    expect(await linesOf("TEACHER")).toEqual([...ENROLL, MISSING, LATE]);
     expect(await linesOf("ASSISTANT")).toEqual([RECEIPTS, NOT_PAID]);
-    expect(await linesOf("ADMIN")).toEqual([RECEIPTS, TO_DECIDE, NOT_TOLD, ...ENROLL, NOT_PAID]);
-    expect(await linesOf("SUPER_ADMIN")).toEqual([RECEIPTS, TO_DECIDE, NOT_TOLD, ...ENROLL, NOT_PAID, PASSWORDS]);
+    expect(await linesOf("ADMIN")).toEqual([RECEIPTS, TO_DECIDE, NOT_TOLD, ...ENROLL, MISSING, LATE, NOT_PAID]);
+    expect(await linesOf("SUPER_ADMIN")).toEqual([RECEIPTS, TO_DECIDE, NOT_TOLD, ...ENROLL, MISSING, LATE, NOT_PAID, PASSWORDS]);
   });
 
   it("each number and its oldest is the list that the line opens", async () => {
-    const { fall3, spring1 } = await everythingWaits();
+    const { past, fall3, spring1 } = await everythingWaits();
     const receipts = await listReceiptsToReview();
     const toDecide = await listToReview(1);
     const notTold = (await listCoveredBySite(1)).rows.filter(({ told }) => told === "Not told yet");
     const notPaid = await listNotPaid();
+    const missing = await listDirectory({ termId: past.id, result: "MISSING" });
+    const late = await listLateResults();
     const enroll = async (term: Term) => {
       const { total, rows } = await listWaiting(term.id);
       const { createdAt } = await db.registration.findUniqueOrThrow({ where: { id: rows[0].registrationId } });
       return [total, createdAt, enrollmentHref("waiting", { term: term.id })] as const;
     };
-    const lists: (readonly [number, Date | null, string])[] = [
+    const lists: (readonly [number, Date | string | null, string])[] = [
       [receipts.length, receipts[0].receivedAt, "/payments"],
       [toDecide.total, toDecide.rows[0].cameIn, "/scholarships"],
       [notTold.length, new Date(Math.min(...notTold.map(({ coveredAt }) => coveredAt.getTime()))), "/scholarships/covered"],
       await enroll(fall3),
       await enroll(spring1),
+      [missing.total, "ended 31 Oct 2026", `/students?termId=${past.id}&result=MISSING`],
+      [late.total, late.rows[0].since, "/students/late-results"],
       [notPaid.total, notPaid.rows[0].waitingSince, "/payments/not-paid"],
       [await db.staffUser.count({ where: { active: true, mustChangePassword: true } }), null, "/staff-accounts"],
     ];
     const { waiting } = await homeNumbers("SUPER_ADMIN", now);
     expect(waiting.map(({ count, note, href }) => [count, note, href])).toEqual(
-      lists.map(([count, oldest, href]) => [count, oldest && `oldest waiting ${waitedText(oldest, now)}`, href]),
+      lists.map(([count, since, href]) => [count, since instanceof Date ? `oldest waiting ${waitedText(since, now)}` : since, href]),
     );
   });
 
@@ -275,6 +282,9 @@ describe("what waits", () => {
     expect(await linesOf("TEACHER", new Date("2027-01-04T09:00:00Z"))).toEqual([
       "1 student still to enroll on HSU in Spring 1, oldest waiting 3 days",
       "1 student still to enroll on HSU in Spring 3, oldest waiting 64 days",
+      MISSING,
+      "16 results missing in Fall 3, ended 3 Jan 2027", // also the one who was still to enroll there
+      "1 warning about late results, oldest waiting 53 days",
     ]);
   });
 });
@@ -282,8 +292,10 @@ describe("what waits", () => {
 describe("what is read", () => {
   const TABLES = {
     receipts: /"PaymentSubmission"/,
-    scholarships: /"ScholarshipApplication"|"ScholarshipGrant"|"StaffFlag"|"StudentMessage"/,
+    scholarships: /"ScholarshipApplication"|"ScholarshipGrant"|"StudentMessage"/,
+    flags: /"StaffFlag"/,
     enrollment: /"enrolledOnHsuAt"/,
+    results: /"result"/,
     notPaid: /"paymentToken"|"AuditEntry"/,
     staff: /"StaffUser"/,
     answers: /"answers"|"note"/,
@@ -297,15 +309,34 @@ describe("what is read", () => {
 
   it("only what the role may see", async () => {
     await terms();
-    expect(await readFor("TEACHER")).toEqual(["enrollment"]);
+    expect(await readFor("TEACHER")).toEqual(["flags", "enrollment", "results"]);
     // With somebody in "Not paid" it also reads when their application was declined, as that list does.
     expect(await readFor("ASSISTANT")).toEqual(["receipts", "notPaid"]);
-    expect(await readFor("ADMIN")).toEqual(["receipts", "scholarships", "enrollment", "notPaid"]);
-    expect(await readFor("SUPER_ADMIN")).toEqual(["receipts", "scholarships", "enrollment", "notPaid", "staff"]);
+    expect(await readFor("ADMIN")).toEqual(["receipts", "scholarships", "flags", "enrollment", "results", "notPaid"]);
+    expect(await readFor("SUPER_ADMIN")).toEqual(["receipts", "scholarships", "flags", "enrollment", "results", "notPaid", "staff"]);
+  });
+
+  it("an Assistant's Home reads and says nothing about results, also when everything waits", async () => {
+    const { past } = await everythingWaits();
+    queries.length = 0;
+    const sent = JSON.stringify(await homeNumbers("ASSISTANT", now));
+    expect(queries.filter((query) => /"StaffFlag"|"result" *(=|,|IN)/.test(query.split("FROM").slice(1).join("FROM")))).toEqual([]);
+    expect(sent).not.toMatch(/result|warning|late/i);
+    expect(sent).not.toContain(past.id);
+  });
+
+  it("warnings are only the ones about results: a Teacher never gets the number of scholarship claims", async () => {
+    const { fall3 } = await terms();
+    const made = await register(fall3);
+    await claim(made, ago(4));
+    expect(await linesOf("TEACHER")).toEqual([]);
+    await claim(made, ago(3), { type: "RESULT_CONFLICT" });
+    await claim(made, ago(9), { type: "RESULT_CONFLICT", resolved: true });
+    expect(await linesOf("TEACHER")).toEqual(["1 warning about late results, oldest waiting 3 days"]);
   });
 
   it("all from one moment: somebody who registers while Home is being read is in none of the numbers", async () => {
-    const { fall3 } = await everythingWaits();
+    const { fall3, past } = await everythingWaits();
     const before = await homeNumbers("SUPER_ADMIN", now);
     const transaction = db.$transaction.bind(db) as (read: (tx: Prisma.TransactionClient) => Promise<unknown>, options?: object) => Promise<unknown>;
     const atOnce = vi.spyOn(db, "$transaction").mockImplementation(((read: (tx: Prisma.TransactionClient) => Promise<unknown>, options: object) =>
@@ -314,6 +345,7 @@ describe("what is read", () => {
         const late = await register(fall3, { paymentStatus: "PENDING_REVIEW", enrolledOnHsuAt: null, createdAt: ago(90) });
         await receipt(late, { createdAt: ago(90) });
         await claim(late, ago(90));
+        await claim(await register(past, { createdAt: ago(90) }), ago(90), { type: "RESULT_CONFLICT" });
         await createNewStaff("TEACHER");
         return read(tx);
       }, options)) as never);
@@ -323,6 +355,9 @@ describe("what is read", () => {
     const after = await homeNumbers("SUPER_ADMIN", now);
     expect(after.waiting[0].note).toBe("oldest waiting 90 days");
     expect(after.terms[0].count).toBe(before.terms[0].count + 1);
+    expect(after.waiting.map(sentence)).toEqual(
+      expect.arrayContaining(["3 results missing in Fall 1, ended 31 Oct 2026", "2 warnings about late results, oldest waiting 90 days"]),
+    );
   });
 
   it("when the database doesn't answer there are no numbers, and never a 0", async () => {

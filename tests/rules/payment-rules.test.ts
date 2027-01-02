@@ -13,6 +13,7 @@ import {
   reviewWait,
   takesReceipt,
   thanksLines,
+  tookCourse,
   waitedText,
 } from "@/lib/payment-rules";
 
@@ -45,6 +46,29 @@ describe("payment state of a registration", () => {
       expect(historyPaymentState({ choice, paymentStatus: "APPROVED" })).toBe("PAID");
     },
   );
+});
+
+/** Dashboard ticket 02: for whom HSU has a result (owner, 2 Jan 2027). */
+describe("took the course", () => {
+  const ticked = new Date("2026-11-20T09:00:00Z");
+
+  it.each<[PaymentStatus, { ticked: boolean; notTicked: boolean }]>([
+    ["APPROVED", { ticked: true, notTicked: true }],
+    ["COVERED_BY_SCHOLARSHIP", { ticked: true, notTicked: true }],
+    ["PENDING_REVIEW", { ticked: true, notTicked: false }],
+    ["DECLINED", { ticked: true, notTicked: false }],
+    ["NOT_SUBMITTED", { ticked: true, notTicked: false }],
+    ["AWAITING_SCHOLARSHIP", { ticked: true, notTicked: false }],
+  ])("%s on a student form, with and without the tick “enrolled on HSU”", (paymentStatus, expected) => {
+    for (const choice of ["NEW_STUDENT", "NEXT_COURSE", "RETAKE", "CONTINUE_AFTER_FAIL"] as const) {
+      expect(tookCourse({ choice, paymentStatus, enrolledOnHsuAt: ticked }), choice).toBe(expected.ticked);
+      expect(tookCourse({ choice, paymentStatus, enrolledOnHsuAt: null }), choice).toBe(expected.notTicked);
+    }
+    // Added by staff or imported: they were in the course, whatever stands in the other columns.
+    for (const choice of ["STAFF_SELECTED", "IMPORTED_HISTORY"] as const) {
+      for (const enrolledOnHsuAt of [ticked, null]) expect(tookCourse({ choice, paymentStatus, enrolledOnHsuAt }), choice).toBe(true);
+    }
+  });
 });
 
 describe("status lines on the thank-you pages", () => {

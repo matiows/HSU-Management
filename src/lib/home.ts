@@ -3,14 +3,15 @@ import { readAtOnce } from "@/lib/db";
 import { studentsToEnroll } from "@/lib/enrollment";
 import { enrollmentHref } from "@/lib/enrollment-rules";
 import { homeLine, termDay, type HomeLine, type Waiting, type WaitingKind } from "@/lib/home-rules";
+import { lateResultWarnings } from "@/lib/late-results";
 import { studentsNotPaid } from "@/lib/not-paid";
 import { receiptsToReview } from "@/lib/payments";
 import { canAccess, canMarkEnrolled } from "@/lib/permissions";
 import { coveredToTell, scholarshipsToDecide } from "@/lib/scholarships";
 import { countTemporaryPasswords } from "@/lib/staff-accounts";
-import { directoryHref } from "@/lib/student-directory-rules";
-import { countRegisteredIn } from "@/lib/students";
-import { currentAndNext, termName } from "@/lib/term-rules";
+import { directoryHref, MISSING_RESULT } from "@/lib/student-directory-rules";
+import { countRegisteredIn, resultsMissingIn } from "@/lib/students";
+import { currentAndNext, hasEnded, soonestFirst, termName } from "@/lib/term-rules";
 
 // Staff's Home (dashboard): the two terms and what waits. Every number is counted in the file of the list
 // it opens, with that list's own filter.
@@ -36,8 +37,8 @@ export async function homeNumbers(role: StaffRole, now = new Date()): Promise<Ho
 
     // In the order they stand on the page: work for staff first, then what waits for somebody else.
     const waiting: HomeLine[] = [];
-    const add = (kind: WaitingKind, found: Waiting, href: string, term?: (typeof terms)[number]) => {
-      if (found.count > 0) waiting.push(homeLine(kind, found, { href, now, term }));
+    const add = (kind: WaitingKind, found: Waiting, href: string, about: { term?: (typeof terms)[number]; ended?: Date } = {}) => {
+      if (found.count > 0) waiting.push(homeLine(kind, found, { href, now, ...about }));
     };
     if (canAccess(role, "paymentReview")) add("receipts", await receiptsToReview(tx), "/payments");
     if (canAccess(role, "scholarshipReview")) {
@@ -46,7 +47,17 @@ export async function homeNumbers(role: StaffRole, now = new Date()): Promise<Ho
     }
     if (canMarkEnrolled(role)) {
       // The address names the term: after its halfway day HSU enrollment opens on the next one by itself.
-      for (const term of terms) add("toEnroll", await studentsToEnroll(tx, term.id), enrollmentHref("waiting", { term: term.id }), term);
+      for (const term of terms) add("toEnroll", await studentsToEnroll(tx, term.id), enrollmentHref("waiting", { term: term.id }), { term });
+    }
+    if (canAccess(role, "resultsStatus")) {
+      // Every term that is over, not only one of the two above: a result stays missing until somebody sets it.
+      const ended = soonestFirst(everyTerm.filter((term) => hasEnded(term, now)));
+      const missing = await resultsMissingIn(tx, ended.map(({ id }) => id));
+      for (const term of ended) {
+        const href = directoryHref({ q: "", page: 1, termId: term.id, result: MISSING_RESULT });
+        add("resultsMissing", { count: missing.get(term.id) ?? 0, oldest: null }, href, { term, ended: term.endsOn });
+      }
+      add("lateResults", await lateResultWarnings(tx), "/students/late-results");
     }
     if (canAccess(role, "paymentReview")) add("notPaid", await studentsNotPaid(tx), "/payments/not-paid");
     if (canAccess(role, "staffAccounts")) {

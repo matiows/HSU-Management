@@ -12,6 +12,7 @@ describe("a line: the number, what waits, and since when", () => {
     ["receipts", "receipt to review", "receipts to review"],
     ["scholarships", "scholarship to decide", "scholarships to decide"],
     ["notTold", "student not told yet about their scholarship", "students not told yet about their scholarship"],
+    ["lateResults", "warning about late results", "warnings about late results"],
     ["notPaid", "student hasn't paid yet", "students haven't paid yet"],
     ["temporaryPasswords", "staff member still has a temporary password", "staff members still have a temporary password"],
   ])("%s, for one and for more", (kind, one, more) => {
@@ -22,6 +23,14 @@ describe("a line: the number, what waits, and since when", () => {
   it("still to enroll names the term", () => {
     const text = (count: number) => homeLine("toEnroll", { count, oldest: ago(1) }, { href: "/x", now, term: { season: "Spring", seasonNumber: 1 } }).text;
     expect([text(1), text(4)]).toEqual(["student still to enroll on HSU in Spring 1", "students still to enroll on HSU in Spring 1"]);
+  });
+
+  /** Dashboard ticket 02. */
+  it("results missing name the term, and say when it ended instead of how long the oldest waits", () => {
+    const line = (count: number) =>
+      homeLine("resultsMissing", { count, oldest: null }, { href: "/x", now, term: { season: "Fall", seasonNumber: 3 }, ended: day("2027-01-03") });
+    expect(line(16)).toEqual({ count: 16, text: "results missing in Fall 3", note: "ended 3 Jan 2027", href: "/x" });
+    expect(lineSentence(line(1))).toBe("1 result missing in Fall 3, ended 3 Jan 2027");
   });
 
   it("how long the oldest waits, in the words of the list; nothing where there is no time", () => {
