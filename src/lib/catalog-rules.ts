@@ -328,6 +328,9 @@ export function formatDay(date: Date): string {
   return dayFormat.format(date);
 }
 
+/** The same without the year, e.g. "15 Dec". */
+export const formatDayMonth = (date: Date) => formatDay(date).replace(/ \d+$/, "");
+
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 const WHY_NOT = { no_courses: "this term has no courses", no_previous_term: "there is no term before this one" };

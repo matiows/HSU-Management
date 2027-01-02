@@ -1,6 +1,7 @@
 import type { CourseResult, Prisma, ScholarshipStatus } from "@prisma/client";
 import { paymentsActor } from "@/lib/admin-actor";
-import { db, readAtOnce } from "@/lib/db";
+import { readAtOnce } from "@/lib/db";
+import type { Waiting } from "@/lib/home-rules";
 import { PAST_COURSE, paymentState, type PaymentState } from "@/lib/payment-rules";
 import { cancelOffer, cancelSelect, deletableWith, type CancelOffer } from "@/lib/registration-cancel";
 import { DECLINE_APPLICATION } from "@/lib/scholarship-review-rules";
@@ -68,10 +69,6 @@ export type NotPaidRow = {
   cancel: CancelOffer | null;
 };
 
-export async function countNotPaid(): Promise<number> {
-  return db.registration.count({ where: NOT_PAID });
-}
-
 /**
  * Since when each of them has waited: the decline of the last receipt or of the scholarship application,
  * whichever came last, or when the payment link was sent. None is on the registration, so this reads the
@@ -101,6 +98,16 @@ async function waitingSince(tx: Prisma.TransactionClient): Promise<{ id: string;
       since: sentAt.get(id) ?? declinedSince(asked) ?? asked.payments[0]?.reviewedAt ?? createdAt,
     }))
     .sort((a, b) => a.since.getTime() - b.since.getTime() || (a.id < b.id ? -1 : 1));
+}
+
+/** How many `listNotPaid` lists, and since when the one who waits longest was asked to pay. */
+export async function studentsNotPaid(tx: Prisma.TransactionClient): Promise<Waiting> {
+  const everyone = await waitingSince(tx);
+  return { count: everyone.length, oldest: everyone[0]?.since ?? null };
+}
+
+export async function countNotPaid(): Promise<number> {
+  return (await readAtOnce(studentsNotPaid)).count;
 }
 
 /** Who still has to pay, the longest wait first. `withDelete`: also says whose student could be deleted, for Admins. */

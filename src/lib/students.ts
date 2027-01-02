@@ -211,6 +211,11 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
   return { rows, total, page: safePage, pageSize: DIRECTORY_PAGE_SIZE, pageCount };
 }
 
+/** How many students `listDirectory` finds with only this term picked: a student has one registration per term. */
+export async function countRegisteredIn(tx: Prisma.TransactionClient, termId: string): Promise<number> {
+  return tx.registration.count({ where: { termId } });
+}
+
 /** Every course in catalog order, and every term (the lists below put the terms in order). */
 async function coursesAndTerms() {
   const [courses, terms] = await Promise.all([

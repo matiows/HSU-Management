@@ -159,6 +159,17 @@ export function nextOpening(
   return next && { label: next.term.label, opensOn: addisInputs(next.opensAt).date };
 }
 
+/**
+ * The two terms on Home: the last one that has started, and the one after it. In the days between two
+ * terms the one that just ended stays until the next one starts. Before the first term there is only the
+ * next one, and after the last term only that one. Not `enrollmentTerm`, which goes on at the halfway day.
+ */
+export function currentAndNext<T extends TermStart>(terms: readonly T[], now: Date): T[] {
+  const inOrder = soonestFirst(terms);
+  const started = inOrder.filter((term) => hasStarted(term, now)).length;
+  return inOrder.slice(Math.max(0, started - 1), started + 1);
+}
+
 /** One group after the other; past terms newest first, every other group soonest first. */
 function inGroups<T extends TermWindow>(terms: readonly T[], now: Date, groups: readonly TermState[]): T[] {
   const sorted = soonestFirst(terms);

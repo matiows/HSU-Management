@@ -16,6 +16,7 @@ import {
   type MarkStanding,
   type PickedStudent,
 } from "@/lib/enrollment-rules";
+import type { Waiting } from "@/lib/home-rules";
 import { PAST_COURSE, paymentState, type PaymentState } from "@/lib/payment-rules";
 import { lockRegistrations } from "@/lib/registration-submit";
 import { fail, ok, type Result } from "@/lib/result";
@@ -156,9 +157,14 @@ async function pageOf(tx: Prisma.TransactionClient, where: Prisma.RegistrationWh
 
 const slice = ({ page, pageSize }: { page: number; pageSize: number }) => ({ skip: (page - 1) * pageSize, take: pageSize });
 
-/** Exactly whom `listWaiting` lists. */
+/** Exactly whom `listWaiting` lists: how many, and since when the oldest registration is there. */
+export async function studentsToEnroll(tx: Prisma.TransactionClient, termId: string): Promise<Waiting> {
+  const { _count, _min } = await tx.registration.aggregate({ where: waitingIn(termId), _count: true, _min: { createdAt: true } });
+  return { count: _count, oldest: _min.createdAt };
+}
+
 export async function countWaiting(termId: string): Promise<number> {
-  return db.registration.count({ where: waitingIn(termId) });
+  return (await studentsToEnroll(db, termId)).count;
 }
 
 /** Who still has to be enrolled on HSU in this term, the oldest registration first. */
