@@ -148,6 +148,8 @@ export function MobileNav({ items }: { items: NavItem[] }) {
 
 /** Pages one level below a section, with the way back. First match wins. */
 const TRAILS: { under: string; parent: string; href: string; page: string }[] = [
+  // Staff come from Home; the menu has no entry for it.
+  { under: "/students/late-results", parent: "Home", href: "/home", page: "Warnings about late results" },
   { under: "/students/", parent: "Student directory", href: "/students", page: "Student" },
   { under: "/payments/receipts/", parent: "Payment review", href: "/payments", page: "Receipt" },
   { under: "/scholarships/applications/", parent: "Scholarship review", href: "/scholarships", page: "Application" },

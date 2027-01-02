@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { addisToday } from "../src/lib/date-rules";
+import { conflictNoteFor } from "../src/lib/result-conflict-rules";
 import { createTestCourse, createTestTerm, db, testTermLabel } from "./helpers";
 import type { TestTerm } from "./payment-helpers";
 
@@ -23,6 +25,8 @@ export async function putAway(): Promise<() => Promise<void>> {
   const applications = ids(await db.scholarshipApplication.findMany({ where: { status: "PENDING" }, select }));
   const flags = ids(await db.staffFlag.findMany({ where: { resolved: false }, select }));
   const staff = ids(await db.staffUser.findMany({ where: { mustChangePassword: true }, select }));
+  // In the 1990s these terms are over, so a result that isn't set would be missing.
+  const notSet = ids(await db.registration.findMany({ where: { result: "UNSET" }, select }));
   const unpaid = await Promise.all(
     (["DECLINED", "NOT_SUBMITTED", "COVERED_BY_SCHOLARSHIP"] as const).map(async (paymentStatus) => ({
       paymentStatus,
@@ -36,6 +40,7 @@ export async function putAway(): Promise<() => Promise<void>> {
   await db.staffFlag.updateMany({ where: flags, data: { resolved: true } });
   await db.staffUser.updateMany({ where: staff, data: { mustChangePassword: false } });
   for (const { where } of unpaid) await db.registration.updateMany({ where, data: { paymentStatus: "AWAITING_SCHOLARSHIP" } });
+  await db.registration.updateMany({ where: notSet, data: { result: "PASSED" } });
 
   return async () => {
     for (const { id, startsOn, endsOn } of terms) await db.term.update({ where: { id }, data: { startsOn, endsOn } });
@@ -44,6 +49,7 @@ export async function putAway(): Promise<() => Promise<void>> {
     await db.staffFlag.updateMany({ where: flags, data: { resolved: false } });
     await db.staffUser.updateMany({ where: staff, data: { mustChangePassword: true } });
     for (const { where, paymentStatus } of unpaid) await db.registration.updateMany({ where, data: { paymentStatus } });
+    await db.registration.updateMany({ where: notSet, data: { result: "UNSET" } });
   };
 }
 
@@ -56,6 +62,26 @@ export async function currentAndNextTerm(tag: string, { from = -50, to = 3, next
   };
   return { current: await place("Fall", 3, day(from), day(to)), next: await place("Spring", 1, day(next), day(next + 50)) };
 }
+
+/** A term that is over, with the same course. `from` and `to`: days from today. */
+export async function endedTerm(tag: string, course: TestTerm["course"], { from = -120, to = -60 } = {}): Promise<TestTerm> {
+  const term = await createTestTerm(testTermLabel(tag, "Fall", 1), [course.id], { startsOn: day(from), endsOn: day(to) });
+  return { course, term, termCourse: await db.termCourse.findFirstOrThrow({ where: { termId: term.id } }) };
+}
+
+/** "3 Jan 2027", as the site writes a calendar date. */
+export const dayText = (date: Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+
+/** A warning about the result of this registration, as the site makes it. */
+export const addWarning = (registration: { id: string }, later: { courseNameEn: string; termLabel: string }, createdAt = new Date()) =>
+  db.staffFlag.create({
+    data: {
+      type: "RESULT_CONFLICT",
+      registrationId: registration.id,
+      note: conflictNoteFor({ laterRegistrationId: `later-${randomUUID()}`, choice: "NEXT_COURSE", ...later }),
+      createdAt,
+    },
+  });
 
 /** The lines on Home, each by the sentence a screen reader says. */
 export const registeredLinks = (page: Page) => page.getByTestId("home-registered").getByRole("link");
