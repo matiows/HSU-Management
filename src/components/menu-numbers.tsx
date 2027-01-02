@@ -20,9 +20,11 @@ export const useMenuNumbers = () => useContext(Numbers);
  *   new each time then;
  * - when a link to the page that is open already is clicked, and when the browser shows a whole page it had kept.
  * Nothing waits for the answer. Until it comes the numbers stay as they are; only the last question counts.
+ * `who`: the person and their role. Somebody else, or another role, never sees the numbers of the one before. Not
+ * as a `key`: that would build the whole page again, and a message on it would be gone.
  */
-export function MenuNumbersProvider({ made, children }: { made: string; children: React.ReactNode }) {
-  const [numbers, setNumbers] = useState(NONE);
+export function MenuNumbersProvider({ who, made, children }: { who: string; made: string; children: React.ReactNode }) {
+  const [known, setKnown] = useState({ who, numbers: NONE });
   const [asked, setAsked] = useState(0);
   const address = `${usePathname()}?${useSearchParams()}`;
 
@@ -35,14 +37,14 @@ export function MenuNumbersProvider({ made, children }: { made: string; children
       .catch(() => NONE)
       .then((answer) => {
         clearTimeout(limit);
-        if (isLast) setNumbers(answer);
+        if (isLast) setKnown({ who, numbers: answer });
       });
     return () => {
       isLast = false;
       clearTimeout(limit);
       question.abort();
     };
-  }, [address, made, asked]);
+  }, [who, address, made, asked]);
 
   useEffect(() => {
     const askAgain = () => setAsked((count) => count + 1);
@@ -60,5 +62,5 @@ export function MenuNumbersProvider({ made, children }: { made: string; children
     };
   }, []);
 
-  return <Numbers value={numbers}>{children}</Numbers>;
+  return <Numbers value={known.who === who ? known.numbers : NONE}>{children}</Numbers>;
 }

@@ -43,9 +43,8 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       </div>
     </div>
   );
-  // Somebody else, or another role, never starts with the numbers of the one before.
   return staff ? (
-    <MenuNumbersProvider key={`${staff.id} ${staff.role}`} made={randomUUID()}>
+    <MenuNumbersProvider who={`${staff.id} ${staff.role}`} made={randomUUID()}>
       {frame}
     </MenuNumbersProvider>
   ) : (
