@@ -8,8 +8,8 @@ Staff see from every page how much work waits for them, not only on Home.
 
 ## Acceptance
 - [ ] Payment review, Scholarship review and HSU enrollment show their number (spec, point 10), on
-      computers and in the phone menu. No number when it is 0, and none for Assistants at HSU
-      enrollment.
+      computers and in the opened phone menu. No number when it is 0, and none for Assistants at HSU
+      enrollment. The menu button on phones gets no dot (owner, 2 Jan 2027).
 - [ ] The same numbers as on Home and on the tabs of the page itself.
 - [ ] Right after approving, declining, undoing, telling, enrolling or cancelling, the number is right,
       without a reload.

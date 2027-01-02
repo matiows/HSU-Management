@@ -20,7 +20,7 @@ Two things that were never built leave the site until V2.
 | "2 scholarships to decide" | Scholarship review | | | yes | yes |
 | "1 student not told yet about their scholarship" | Covered automatically | | | yes | yes |
 | "4 students still to enroll on HSU in Spring 1" | HSU enrollment, that term | yes | | yes | yes |
-| "16 results missing in Fall 3" | Directory, that term, "Not set" | yes | | yes | yes |
+| "16 results missing in Fall 3" | Directory, that term, "Not set (took the course)" | yes | | yes | yes |
 | "2 warnings about late results" | New list | yes | | yes | yes |
 | "5 students haven't paid yet" | Not paid | | yes | yes | yes |
 | "1 staff member still has a temporary password" | Staff accounts | | | | yes |
@@ -42,7 +42,12 @@ Two things that were never built leave the site until V2.
 6. **Still to enroll** looks at the same two terms, one line per term. Once a term isn't one of
    the two any more, its students show under "results missing".
 7. **Results missing** starts the day after a term's last day, one line per term, the oldest
-   term first. It stays until every result is set.
+   term first. It stays until every result is set. It counts only students who took the course:
+   paid, covered by a scholarship, ticked as enrolled on HSU, or added to the term by staff (owner,
+   2 Jan 2027). Somebody who never paid and was never enrolled has no result on HSU; they stand in
+   "haven't paid yet". The Result filter of the directory gets the same rule as one more choice, so
+   the click opens exactly these students. "Not set" stays as it is.
+   A student who stopped halfway gets the result Failed; their status changes nothing here.
 8. **"Temporary password"** instead of "hasn't signed in yet": the site can't tell a new person
    from one whose password was just reset, and both still have to sign in.
 9. **Warnings about late results** get a small list: student, course and term, what it
@@ -55,7 +60,7 @@ Two things that were never built leave the site until V2.
       anybody off.
     - Student directory and Staff accounts: no number. The directory opens on all students, so
       "16" next to it would say nothing; missing results and warnings stand on Home.
-    - No number when it is 0.
+    - No number when it is 0. On phones the numbers stand in the opened menu; its button gets no dot.
 11. **The numbers are fresh** every time staff open a page, and right after they finish
     something. They don't count up by themselves while a page stays open.
 12. **If counting fails**, the page still opens, and Home says that the numbers can't be shown
@@ -67,7 +72,7 @@ Two things that were never built leave the site until V2.
   list behind it.
 - An Assistant approves the last receipt: the line on Home and the number in the menu are gone.
 - On the day after a term ends, a Teacher sees how many results are missing and opens exactly
-  those students.
+  those students. Somebody who never paid isn't among them.
 - `/late-submission` no longer exists and "CSV import" isn't in the menu.
 
 ## Out of scope
@@ -89,4 +94,5 @@ One branch `dashboard`, one merge. No database change expected.
 
 ## Status
 
-Approved by the owner 2 Jan 2027. Ticket 01 is being built on branch `dashboard`.
+Approved by the owner 2 Jan 2027, with three answers for tickets 02 and 03 the same day. Branch
+`dashboard`: ticket 01 is done.

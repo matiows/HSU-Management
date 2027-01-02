@@ -833,6 +833,13 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   - **The menu number** of Payment review counts only receipts to review. Students who haven't paid show on
     Home and on their tab: staff are waiting for them, it isn't work.
   - **The old Home goes:** the list of sections and the three numbers about staff accounts.
+  - **Results missing** counts only students who took the course: paid, covered by a scholarship, ticked as
+    enrolled on HSU, or added to the term by staff. Somebody who never paid and was never enrolled has no
+    result on HSU and stays under "haven't paid yet". The directory's Result filter gets this as one more
+    choice.
+  - **A student who stops halfway** gets the result Failed, so taking the course again is a repeat. Their
+    status can be "Withdrawal submitted" besides. A separate result "Withdrew" isn't in V1.
+  - **No dot on the menu button** on phones: something waits most days, and Home shows it.
   - **Set while building ticket 01 (for the owner to confirm):** "Registered" stands above "Waiting", as in
     the spec's table. Without any term Home says "There are no terms yet." After the Back button the last
     numbers can show for a moment before the new ones come.
