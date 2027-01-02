@@ -3,6 +3,7 @@ import { addisYear } from "../src/lib/date-rules";
 import { PROFILE_FIELDS } from "../src/lib/student-profile-rules";
 import {
   CHECK_WIDTHS,
+  chooseFilter,
   createTestCourse,
   createTestStaff,
   createTestTerm,
@@ -20,6 +21,7 @@ import {
   expectPicked,
   expectTapArea,
   openDropdown,
+  openFilters,
   openSidebar,
   pickDate,
   pickOption,
@@ -99,34 +101,6 @@ async function registerStudent(
       amountDue: 1600,
     },
   });
-}
-
-/** On phones the dropdowns are folded behind the Filters button. */
-async function openFilters(page: Page) {
-  const status = dropdown(page, "status");
-  const toggle = page.getByRole("button", { name: /^Filters/ });
-  if (!(await toggle.isVisible())) return;
-  // Retried: a tap before the page is interactive does nothing.
-  await expect(async () => {
-    if (!(await status.isVisible())) await toggle.click();
-    await expect(status).toBeVisible({ timeout: 500 });
-  }).toPass();
-}
-
-/** Changes one filter dropdown and waits for the address to follow, without clicking Apply. */
-async function chooseFilter(
-  page: Page,
-  name: "status" | "courseId" | "termId" | "result",
-  value: string,
-) {
-  await openFilters(page);
-  // By name: the batch bar has its own result dropdown.
-  const box = dropdown(page.locator('form[method="get"]'), name);
-  await expect(async () => {
-    await pickOption(box, value);
-    await expect(page).toHaveURL((url) => (url.searchParams.get(name) ?? "") === value, { timeout: 2000 });
-  }).toPass();
-  await expectPicked(box, value);
 }
 
 test.describe("student directory", () => {

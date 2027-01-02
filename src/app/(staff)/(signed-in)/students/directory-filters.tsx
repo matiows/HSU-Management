@@ -6,7 +6,7 @@ import { Dropdown, type DropdownOption } from "@/components/dropdown";
 import { StaffLink } from "@/components/staff-link";
 import { buttonClass, inputClass } from "@/components/styles";
 import {
-  COURSE_RESULT_OPTIONS,
+  RESULT_FILTER_OPTIONS,
   STUDENT_STATUS_OPTIONS,
   directoryHref,
   parseDirectoryParams,
@@ -73,8 +73,9 @@ export function DirectoryFilters({
       }}
       className="space-y-3 rounded-lg border border-line bg-canvas p-3 md:p-4"
     >
-      <div className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
-        <label className="block space-y-1">
+      {/* Next to the menu there is no room for all five in one row. 12rem: the longest result, in full. */}
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_12rem] xl:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_12rem]">
+        <label className="block space-y-1 md:col-span-full xl:col-span-1">
           <span className="block text-12 font-medium text-brand">Search</span>
           <input
             ref={searchRef}
@@ -98,7 +99,7 @@ export function DirectoryFilters({
           {dropdown("status", "Status", "Any status", STUDENT_STATUS_OPTIONS)}
           {dropdown("courseId", "Course", "Any course", courses)}
           {dropdown("termId", "Term", "Any term", terms)}
-          {dropdown("result", "Result", "Any result", COURSE_RESULT_OPTIONS)}
+          {dropdown("result", "Result", "Any result", RESULT_FILTER_OPTIONS)}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
