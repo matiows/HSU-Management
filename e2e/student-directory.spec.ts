@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { addisYear } from "../src/lib/date-rules";
 import { PROFILE_FIELDS } from "../src/lib/student-profile-rules";
 import {
