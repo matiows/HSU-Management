@@ -263,6 +263,9 @@ export async function expectTapArea(targets: Locator) {
   }
 }
 
+/** For opening "Staff accounts": it lists everybody, and a full run leaves hundreds of test accounts, so it can take long. */
+export const LONG_PAGE = { timeout: 15_000 };
+
 /** The sidebar links; on phones they sit behind the menu button. */
 export async function openSidebar(page: Page) {
   const menuButton = page.getByRole("button", { name: "Open menu" });

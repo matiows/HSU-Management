@@ -1,6 +1,6 @@
 import type { StaffRole } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
-import { createTestStaff, expectNoSidewaysScroll, expectNothingCut, expectTapArea, signInAndWait, testTag } from "./helpers";
+import { createTestStaff, expectNoSidewaysScroll, expectNothingCut, expectTapArea, LONG_PAGE, signInAndWait, testTag } from "./helpers";
 import { registeredLinks, waitingLinks } from "./home-helpers";
 import { addDeclinedReceipt, addReceipt, createRegistration, createTermAndCourse, paymentDb as db, removePaymentData } from "./payment-helpers";
 import { applyFor } from "./scholarship-helpers";
@@ -80,7 +80,7 @@ for (const role of ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
     for (const name of SEES[role]) {
       const { href, title, list } = LINES[name];
       await line(page, name).click();
-      await expect(page).toHaveURL(href);
+      await expect(page).toHaveURL(href, LONG_PAGE);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
       if (list) await expect(page.getByRole("navigation", { name: title }).locator('[aria-current="page"]')).toContainText(list);
       await page.goBack();

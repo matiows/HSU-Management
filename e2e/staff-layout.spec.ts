@@ -5,6 +5,7 @@ import {
   createTestTerm,
   expectNoSidewaysScroll,
   expectTapArea,
+  LONG_PAGE,
   openAccountMenu,
   openSidebar,
   removeTestData,
@@ -34,7 +35,7 @@ test.describe("sidebar", () => {
         const link = nav.getByTestId(`nav-${key}`).getByRole("link");
         const title = (await link.textContent())!;
         await link.click();
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(title, LONG_PAGE);
         nav = await openSidebar(page);
       }
     });
@@ -46,7 +47,7 @@ test.describe("sidebar", () => {
     await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 
     await nav.getByRole("link", { name: "Staff accounts" }).click();
-    await expect(page).toHaveURL("/staff-accounts");
+    await expect(page).toHaveURL("/staff-accounts", LONG_PAGE);
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
     nav = await openSidebar(page);
     await expect(nav.getByRole("link", { name: "Staff accounts" })).toHaveAttribute("aria-current", "page");
@@ -109,7 +110,7 @@ test.describe("top bar", () => {
     await expect(trail).toContainText("Staff accounts");
     await expect(trail).toContainText("Account details");
     await trail.getByRole("link", { name: "Staff accounts" }).click();
-    await expect(page).toHaveURL("/staff-accounts");
+    await expect(page).toHaveURL("/staff-accounts", LONG_PAGE);
   });
 });
 
@@ -120,7 +121,7 @@ test.describe("phones", () => {
     await expect(page.getByRole("navigation", { name: "Sections" }).filter({ visible: true })).toHaveCount(0);
     const nav = await openSidebar(page);
     await nav.getByRole("link", { name: "Staff accounts" }).click();
-    await expect(page).toHaveURL("/staff-accounts");
+    await expect(page).toHaveURL("/staff-accounts", LONG_PAGE);
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
   });
 

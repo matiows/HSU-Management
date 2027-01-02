@@ -5,6 +5,7 @@ import {
   dropdown,
   expectNoSidewaysScroll,
   findStaffByEmail,
+  LONG_PAGE,
   openAccountMenu,
   openSidebar,
   pickOption,
@@ -255,7 +256,7 @@ test.describe("staff accounts (Super Admin)", () => {
     owner = await createTestStaff("SUPER_ADMIN");
     await signInAndWait(page, owner);
     await (await openSidebar(page)).getByRole("link", { name: "Staff accounts" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Staff accounts");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Staff accounts", LONG_PAGE);
   });
 
   test("creating an account shows the temporary password once, and it works", async ({ page, browser, context }) => {
