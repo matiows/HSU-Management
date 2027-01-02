@@ -74,8 +74,8 @@ export function DirectoryFilters({
       className="space-y-3 rounded-lg border border-line bg-canvas p-3 md:p-4"
     >
       {/* Next to the menu there is no room for all five in one row. 12rem: a term up to its number ("2026-2027:
-          Summer 3"), and the longest result in full. */}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,12rem)]">
+          Summer 3"). 13rem: the longest result in full, also where letters are drawn wider than on a Mac. */}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_12rem_13rem]">
         <label className="block space-y-1 md:col-span-full xl:col-span-1">
           <span className="block text-12 font-medium text-brand">Search</span>
           <input
