@@ -827,6 +827,12 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   - Super Admin: also staff who haven't signed in yet.
   - No emails and no Telegram alerts in V1.
 - **Removed from the site until V2:** the public page `/late-submission` and "CSV import" in the menu.
+- **Answers on the dashboard** (owner, 2 Jan 2027; spec and tickets in `docs/slices/dashboard/`):
+  - **Registered** always shows two terms, the current one and the next one (the owner's own idea, instead
+    of one term that changes halfway).
+  - **The menu number** of Payment review counts only receipts to review. Students who haven't paid show on
+    Home and on their tab: staff are waiting for them, it isn't work.
+  - **The old Home goes:** the list of sections and the three numbers about staff accounts.
 
 ## UI/UX pass (owner, 18–19 Dec 2026)
 
