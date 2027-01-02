@@ -833,6 +833,9 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   - **The menu number** of Payment review counts only receipts to review. Students who haven't paid show on
     Home and on their tab: staff are waiting for them, it isn't work.
   - **The old Home goes:** the list of sections and the three numbers about staff accounts.
+  - **Set while building ticket 01 (for the owner to confirm):** "Registered" stands above "Waiting", as in
+    the spec's table. Without any term Home says "There are no terms yet." After the Back button the last
+    numbers can show for a moment before the new ones come.
 
 ## UI/UX pass (owner, 18–19 Dec 2026)
 
