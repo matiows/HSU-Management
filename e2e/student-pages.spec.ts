@@ -4,7 +4,6 @@ import { expectContactsOnceAtBottom } from "./helpers";
 const STUDENT_PAGES = [
   { path: "/register/new", am: "የአዲስ ተማሪ ምዝገባ", en: "New student registration" },
   { path: "/register/existing", am: "የነባር ተማሪ ምዝገባ", en: "Existing student registration" },
-  { path: "/late-submission", am: "ዘግይቶ የሚቀርብ ሥራ", en: "Late submission" },
 ];
 
 for (const pageInfo of STUDENT_PAGES) {
@@ -34,12 +33,12 @@ test("the language choice is remembered across visits and pages", async ({ page 
 
   await page.getByTestId("language-switch").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "am");
-  await page.goto("/late-submission");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ዘግይቶ የሚቀርብ ሥራ");
+  await page.goto("/register/new");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("የአዲስ ተማሪ ምዝገባ");
 });
 
-test("the empty page /scholarship is gone: page not found, with the contacts", async ({ page }) => {
-  for (const path of ["/scholarship", "/scholarship?lang=en"]) {
+test("the empty pages /scholarship and /late-submission are gone: page not found, with the contacts", async ({ page }) => {
+  for (const path of ["/scholarship", "/scholarship?lang=en", "/late-submission", "/late-submission?lang=en"]) {
     expect((await page.goto(path))!.status()).toBe(404);
     await expect(page.getByTestId("not-found-page")).toContainText("Page not found.");
     await expectContactsOnceAtBottom(page);

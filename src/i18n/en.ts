@@ -6,13 +6,9 @@ export const en: Messages = {
     parent: "Holy Sophia University",
   },
   languageSwitch: "አማርኛ",
-  forms: {
-    notOpenYet: "This form is not open yet.",
-  },
   pages: {
     registerNew: { title: "New student registration" },
     registerExisting: { title: "Existing student registration" },
-    lateSubmission: { title: "Late submission" },
   },
   support: {
     heading: "Need help?",

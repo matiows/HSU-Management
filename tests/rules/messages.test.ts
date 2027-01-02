@@ -35,8 +35,12 @@ describe("student-facing text", () => {
   });
 
   it("the comparison catches a missing translation", () => {
-    const broken = flatten({ ...en, pages: { ...en.pages, lateSubmission: {} } });
-    expect(Object.keys(amFlat).filter((k) => !(k in broken))).toEqual(["pages.lateSubmission.title"]);
+    const broken = flatten({ ...en, pages: { ...en.pages, registerExisting: {} } });
+    expect(Object.keys(amFlat).filter((k) => !(k in broken))).toEqual(["pages.registerExisting.title"]);
+  });
+
+  it("the page for late submissions has none until V2", () => {
+    for (const flat of [amFlat, enFlat]) expect(Object.keys(flat).filter((k) => /lateSubmission|notOpenYet/.test(k))).toEqual([]);
   });
 });
 

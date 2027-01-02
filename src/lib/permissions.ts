@@ -7,7 +7,6 @@ export type Section =
   | "resultsStatus"
   | "paymentReview"
   | "scholarshipReview"
-  | "csvImport"
   | "staffAccounts";
 
 export const SECTION_ROLES: Record<Section, readonly StaffRole[]> = {
@@ -19,62 +18,19 @@ export const SECTION_ROLES: Record<Section, readonly StaffRole[]> = {
   resultsStatus: ["TEACHER", "ADMIN", "SUPER_ADMIN"],
   paymentReview: ["ASSISTANT", "ADMIN", "SUPER_ADMIN"],
   scholarshipReview: ["ADMIN", "SUPER_ADMIN"],
-  csvImport: ["ADMIN", "SUPER_ADMIN"],
   staffAccounts: ["SUPER_ADMIN"],
 };
 
-export type SectionLink = {
-  section: Section;
-  label: string;
-  description: string;
-  /** Address of the built page; null until its slice ships. */
-  href: string | null;
-};
+export type SectionLink = { section: Section; label: string; href: string };
 
-/** Staff home order. */
+/** In the order of the menu. */
 export const SECTION_LINKS: readonly SectionLink[] = [
-  {
-    section: "studentDirectory",
-    label: "Student directory",
-    description: "Find students, view history, and record status and results.",
-    href: "/students",
-  },
-  {
-    section: "hsuEnrollment",
-    label: "HSU enrollment",
-    description: "See who still has to be enrolled on HSU, and tick them off.",
-    href: "/enrollment",
-  },
-  {
-    section: "termsCourses",
-    label: "Terms and courses",
-    description: "Course catalog, terms, registration windows, fee and bank accounts.",
-    href: "/terms-courses",
-  },
-  {
-    section: "paymentReview",
-    label: "Payment review",
-    description: "Look at uploaded receipts and approve them.",
-    href: "/payments",
-  },
-  {
-    section: "scholarshipReview",
-    label: "Scholarship review",
-    description: "Read scholarship applications and approve them.",
-    href: "/scholarships",
-  },
-  {
-    section: "csvImport",
-    label: "CSV import",
-    description: "Bring in students from a Populi export.",
-    href: null,
-  },
-  {
-    section: "staffAccounts",
-    label: "Staff accounts",
-    description: "Create accounts, change roles, reset passwords.",
-    href: "/staff-accounts",
-  },
+  { section: "studentDirectory", label: "Student directory", href: "/students" },
+  { section: "hsuEnrollment", label: "HSU enrollment", href: "/enrollment" },
+  { section: "termsCourses", label: "Terms and courses", href: "/terms-courses" },
+  { section: "paymentReview", label: "Payment review", href: "/payments" },
+  { section: "scholarshipReview", label: "Scholarship review", href: "/scholarships" },
+  { section: "staffAccounts", label: "Staff accounts", href: "/staff-accounts" },
 ];
 
 export const ROLE_LABELS: Record<StaffRole, string> = {

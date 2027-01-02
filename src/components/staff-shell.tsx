@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   Contact,
-  FileUp,
   GraduationCap,
   House,
   KeyRound,
@@ -24,7 +23,7 @@ import { Wordmark } from "@/components/brand";
 import { StaffLink } from "@/components/staff-link";
 import type { Section } from "@/lib/permissions";
 
-export type NavItem = { key: "home" | Section; label: string; href: string | null };
+export type NavItem = { key: "home" | Section; label: string; href: string };
 export type ShellStaff = { name: string; email: string; role: string };
 
 const ICONS: Record<NavItem["key"], LucideIcon> = {
@@ -35,7 +34,6 @@ const ICONS: Record<NavItem["key"], LucideIcon> = {
   resultsStatus: Contact,
   paymentReview: Receipt,
   scholarshipReview: GraduationCap,
-  csvImport: FileUp,
   staffAccounts: Users,
 };
 
@@ -78,25 +76,6 @@ function SidebarContent({
         <ul className="space-y-px">
           {items.map((item) => {
             const Icon = ICONS[item.key];
-            const body = (
-              <>
-                <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-                <span className="truncate">{item.label}</span>
-              </>
-            );
-            if (!item.href) {
-              return (
-                <li key={item.key} data-testid={`nav-${item.key}`}>
-                  <span
-                    aria-disabled="true"
-                    className="flex h-8 cursor-default items-center gap-2.5 rounded-md px-2 text-faint"
-                  >
-                    {body}
-                    <span className="ml-auto text-11 text-faint">Soon</span>
-                  </span>
-                </li>
-              );
-            }
             const current = isCurrent(pathname, item.href);
             return (
               <li key={item.key} data-testid={`nav-${item.key}`}>
@@ -109,7 +88,8 @@ function SidebarContent({
                   }`}
                 >
                   {current && <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-gold" />}
-                  {body}
+                  <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
+                  <span className="truncate">{item.label}</span>
                 </StaffLink>
               </li>
             );
