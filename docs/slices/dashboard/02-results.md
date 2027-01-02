@@ -1,5 +1,5 @@
 # 02: Results missing and late results
-Status: ready to build (approved 2 Jan 2027)
+Status: done (2 Jan 2027; 7c06e8c, 356e2d2, 8e824a6)
 Blocked by: 01
 Type: AFK
 
@@ -8,26 +8,26 @@ Teachers and Admins see on Home which results are missing after a term ended, an
 warning about a late result in one list. Today a warning only shows on that student's own page.
 
 ## Acceptance
-- [ ] "16 results missing in Fall 3 · Ended 3 Jan 2027" from the day after the last day (Addis Ababa
+- [x] "16 results missing in Fall 3 · Ended 3 Jan 2027" from the day after the last day (Addis Ababa
       time), not on the last day itself. One line per term, the oldest term first.
-- [ ] It counts a student whose result is "Not set" and who took the course: paid, covered by a
+- [x] It counts a student whose result is "Not set" and who took the course: paid, covered by a
       scholarship, ticked as enrolled on HSU (also when not paid), or added to the term by staff. Not
       somebody who never paid and was never enrolled, whatever their receipt or application says.
-- [ ] The directory's Result filter has one more choice, "Not set (took the course)", with the same
+- [x] The directory's Result filter has one more choice, "Not set (took the course)", with the same
       rule; the filter "Not set" stays as it is. A click on the line opens that term with this choice,
       with as many students. It works together with the other filters, and on phones.
-- [ ] A receipt approved after the term ended: the student is counted from then on.
-- [ ] A student with any status counts ("Withdrawal submitted" too); once their result is Failed they
+- [x] A receipt approved after the term ended: the student is counted from then on.
+- [x] A student with any status counts ("Withdrawal submitted" too); once their result is Failed they
       don't.
-- [ ] The line goes away when the last result is set.
-- [ ] "2 warnings about late results · oldest waiting 3 days" opens the new list.
-- [ ] The list: student, the course and term of the result, what it contradicts, since when; the
+- [x] The line goes away when the last result is set.
+- [x] "2 warnings about late results · oldest waiting 3 days" opens the new list.
+- [x] The list: student, the course and term of the result, what it contradicts, since when; the
       oldest first, 50 per page. A student with two warnings has two rows.
-- [ ] A row opens the student's page. After "Mark as checked" it is gone from the list and from Home,
+- [x] A row opens the student's page. After "Mark as checked" it is gone from the list and from Home,
       also when a changed result or a cancelled registration made the warning go away.
-- [ ] No warnings: the list says so.
-- [ ] An Assistant sees neither line, and "You don't have access to this page." on the list.
-- [ ] Rule, database and browser tests (desktop and 360px).
+- [x] No warnings: the list says so.
+- [x] An Assistant sees neither line, and "You don't have access to this page." on the list.
+- [x] Rule, database and browser tests (desktop and 360px).
 
 ## Notes
 - Warnings are `StaffFlag` rows of type `RESULT_CONFLICT` that aren't resolved;

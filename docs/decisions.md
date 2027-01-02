@@ -843,6 +843,10 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   - **Set while building ticket 01 (for the owner to confirm):** "Registered" stands above "Waiting", as in
     the spec's table. Without any term Home says "There are no terms yet." After the Back button the last
     numbers can show for a moment before the new ones come.
+  - **Set while building ticket 02 (for the owner to confirm):** a past course that staff added or that came
+    with the course history counts as taken, so with the result "Not set" it is a missing result. The list
+    of warnings also shows the saved result (Passed / Failed). In the directory the search box has its own
+    row on tablets and small laptops, so that the longer filter "Not set (took the course)" can be read.
 
 ## UI/UX pass (owner, 18–19 Dec 2026)
 
