@@ -3,6 +3,7 @@ import { paymentsActor } from "@/lib/admin-actor";
 import { auditedChangeIn } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
 import { parseDeclineReason, type DeclineInput, type StoredReason } from "@/lib/decline-rules";
+import type { Waiting } from "@/lib/home-rules";
 import { ensurePaymentToken } from "@/lib/payment-link";
 import {
   alreadyReviewedText,
@@ -105,8 +106,14 @@ export async function listReceiptsToReview(): Promise<WaitingRow[]> {
   });
 }
 
+/** How many `listReceiptsToReview` lists, and since when the oldest was sent. */
+export async function receiptsToReview(tx: Prisma.TransactionClient): Promise<Waiting> {
+  const { _count, _min } = await tx.paymentSubmission.aggregate({ where: TO_REVIEW, _count: true, _min: { createdAt: true } });
+  return { count: _count, oldest: _min.createdAt };
+}
+
 export async function countReceiptsToReview(): Promise<number> {
-  return db.paymentSubmission.count({ where: TO_REVIEW });
+  return (await receiptsToReview(db)).count;
 }
 
 export type ReviewedRow = ReceiptRow &

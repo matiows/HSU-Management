@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  COURSE_RESULT_OPTIONS,
   DIRECTORY_PAGE_SIZE,
   digitsOnly,
+  isResultMissing,
   phoneKey,
   contactOrNotOnFile,
   formatDateOfBirth,
@@ -14,6 +16,7 @@ import {
   matchesDirectoryFilters,
   matchesDirectorySearch,
   parseDirectoryParams,
+  RESULT_FILTER_OPTIONS,
   studentActivityAt,
 } from "@/lib/student-directory-rules";
 
@@ -77,9 +80,11 @@ describe("directory search", () => {
 });
 
 describe("directory filters", () => {
+  const paid = { choice: "NEXT_COURSE", paymentStatus: "APPROVED", enrolledOnHsuAt: null } as const;
+  const neverPaid = { ...paid, paymentStatus: "DECLINED" } as const;
   const regs = [
-    { courseId: "c1", termId: "t1", result: "PASSED" as const },
-    { courseId: "c2", termId: "t2", result: "UNSET" as const },
+    { courseId: "c1", termId: "t1", result: "PASSED" as const, ...paid },
+    { courseId: "c2", termId: "t2", result: "UNSET" as const, ...neverPaid },
   ];
 
   it("status filters the student; blank status matches", () => {
@@ -99,6 +104,41 @@ describe("directory filters", () => {
     ).toBe(false);
     expect(matchesDirectoryFilters({ status: "ACTIVE", registrations: regs }, { result: "FAILED" })).toBe(false);
     expect(matchesDirectoryFilters({ status: "ACTIVE", registrations: regs }, { result: "UNSET" })).toBe(true);
+  });
+
+  /** Dashboard ticket 02. */
+  it("a result is missing when it isn't set and the student took the course", () => {
+    for (const result of ["PASSED", "FAILED"] as const) expect(isResultMissing({ result, ...paid })).toBe(false);
+    expect(isResultMissing({ result: "UNSET", ...paid })).toBe(true);
+    expect(isResultMissing({ result: "UNSET", ...neverPaid })).toBe(false);
+  });
+
+  it("“Not set (took the course)” leaves out who never took it; “Not set” doesn't", () => {
+    const matches = (registrations: typeof regs, filters: Parameters<typeof matchesDirectoryFilters>[1]) =>
+      matchesDirectoryFilters({ status: "ACTIVE", registrations }, filters);
+    expect(matches(regs, { result: "MISSING" })).toBe(false);
+    const missing = [regs[0], { ...regs[1], ...paid }] as typeof regs;
+    expect(matches(missing, { result: "MISSING" })).toBe(true);
+    expect(matches(missing, { result: "UNSET" })).toBe(true);
+    // About the same registration as the course and the term, and together with the status.
+    expect(matches(missing, { termId: "t2", courseId: "c2", result: "MISSING" })).toBe(true);
+    expect(matches(missing, { termId: "t1", result: "MISSING" })).toBe(false);
+    expect(matches(missing, { courseId: "c1", result: "MISSING" })).toBe(false);
+    expect(matchesDirectoryFilters({ status: "GRADUATED", registrations: missing }, { status: "ACTIVE", result: "MISSING" })).toBe(false);
+  });
+
+  it("the filter offers it right after “Not set”; what can be saved as a result stays the three", () => {
+    expect(RESULT_FILTER_OPTIONS).toEqual([
+      { value: "UNSET", label: "Not set" },
+      { value: "MISSING", label: "Not set (took the course)" },
+      { value: "PASSED", label: "Passed" },
+      { value: "FAILED", label: "Failed" },
+    ]);
+    expect(COURSE_RESULT_OPTIONS).toEqual([
+      { value: "UNSET", label: "Not set" },
+      { value: "PASSED", label: "Passed" },
+      { value: "FAILED", label: "Failed" },
+    ]);
   });
 });
 
@@ -164,6 +204,8 @@ describe("list labels and latest course", () => {
     const href = directoryHref(parseDirectoryParams(params));
     expect(Object.fromEntries(new URL(href, "http://x").searchParams)).toEqual(params);
     expect(directoryHref(parseDirectoryParams({ status: "ACTIVE", page: "1" }))).toBe("/students?status=ACTIVE");
+    const missing = { termId: "t1", result: "MISSING", page: "2" };
+    expect(Object.fromEntries(new URL(directoryHref(parseDirectoryParams(missing)), "http://x").searchParams)).toEqual(missing);
   });
 
   it("activity is the newest of the student's update and every registration's createdAt / updatedAt", () => {
@@ -215,5 +257,10 @@ describe("directory URL params", () => {
       result: undefined,
       page: 1,
     });
+    // Words that JavaScript objects know, other cases and its label aren't the choice.
+    for (const result of ["missing", "toString", "Not set (took the course)", "", "MISSING "]) {
+      expect(parseDirectoryParams({ result }).result, result).toBeUndefined();
+    }
+    expect(parseDirectoryParams({ result: ["MISSING", "PASSED"] }).result).toBe("MISSING");
   });
 });

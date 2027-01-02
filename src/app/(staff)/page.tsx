@@ -27,7 +27,7 @@ export default async function StaffSignInPage({
       >
         <Wordmark size="lg" />
         <p className="hidden max-w-xs text-white/70 md:block">
-          Staff site for registrations, payments, scholarships and late submissions.
+          Staff site for registrations, payments and scholarships.
         </p>
       </section>
 

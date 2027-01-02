@@ -207,6 +207,9 @@ test("the server refuses an Assistant, also from a page that was opened as an Ad
   await expect(dialog(page)).toHaveCount(0);
   await expect(status(page)).toHaveText("Approved");
   await expect(undoButton(page)).toHaveCount(0);
+  // The page knows by now that they are an Assistant, and the reason why is still there to read.
+  await expect(page.getByTestId("nav-scholarshipReview")).toHaveCount(0);
+  await expect(slot(page).getByTestId("form-error")).toBeVisible();
   expect(await studentStatus(student.id)).toBe("ACTIVE");
   expect(await db.paymentSubmission.findUnique({ where: { id: payment.id } })).toMatchObject({ status: "APPROVED" });
 });

@@ -54,12 +54,13 @@ async function expectNothingCutOff(page: Page, testId: string) {
 test.describe("who can open Payment review", () => {
   for (const role of ["ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {
     test(`${role} opens it from the sidebar and from the home page`, async ({ page }) => {
+      await createWaitingReceipt(tag);
       await signInAndWait(page, await createTestStaff(role));
       await (await openSidebar(page)).getByRole("link", { name: "Payment review" }).click();
       await expect(page).toHaveURL("/payments");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payment review");
       await page.goto("/home");
-      await page.getByTestId("section-paymentReview").getByRole("link").click();
+      await page.getByRole("link", { name: /^\d+ receipts? to review, / }).click();
       await expect(page).toHaveURL("/payments");
     });
   }
@@ -68,7 +69,7 @@ test.describe("who can open Payment review", () => {
     const { payment } = await createWaitingReceipt(tag);
     await signInAndWait(page, await createTestStaff("TEACHER"));
     await expect((await openSidebar(page)).getByTestId("nav-paymentReview")).toHaveCount(0);
-    await expect(page.getByTestId("section-paymentReview")).toHaveCount(0);
+    await expect(page.getByTestId("home-page")).not.toContainText(/receipt|paid/);
     for (const path of ["/payments", "/payments/reviewed", `/payments/receipts/${payment.id}`]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(NO_ACCESS);

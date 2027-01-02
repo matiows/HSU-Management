@@ -1,4 +1,4 @@
-import type { StaffRole, StaffUser } from "@prisma/client";
+import type { Prisma, StaffRole, StaffUser } from "@prisma/client";
 import { auditedChange } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { generateTemporaryPassword } from "@/lib/password";
@@ -44,6 +44,11 @@ async function activeSuperAdmin(actorId: string): Promise<Result<StaffUser>> {
     return fail("Only a Super Admin can change staff accounts.");
   }
   return ok(actor);
+}
+
+/** Who reads "Temporary password" on the page Staff accounts: a deactivated account reads "Deactivated" there. */
+export async function countTemporaryPasswords(tx: Prisma.TransactionClient): Promise<number> {
+  return tx.staffUser.count({ where: { active: true, mustChangePassword: true } });
 }
 
 function activeSuperAdminCount() {

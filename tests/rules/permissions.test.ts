@@ -13,28 +13,38 @@ import {
   type Section,
 } from "@/lib/permissions";
 
-// Exactly the role table in docs/decisions.md (sidebar / home links only).
+// Exactly the role table in docs/decisions.md (links in the menu only).
 const EXPECTED: Record<string, Section[]> = {
   TEACHER: ["studentDirectory", "hsuEnrollment"],
   ASSISTANT: ["studentDirectory", "hsuEnrollment", "paymentReview"],
-  ADMIN: ["studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
+  ADMIN: ["studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview"],
   SUPER_ADMIN: [
     "studentDirectory",
     "hsuEnrollment",
     "termsCourses",
     "paymentReview",
     "scholarshipReview",
-    "csvImport",
     "staffAccounts",
   ],
 };
 
 describe("role permissions", () => {
   for (const [role, sections] of Object.entries(EXPECTED)) {
-    it(`${role} sees exactly its sections on the staff home`, () => {
+    it(`${role} sees exactly its sections in the menu`, () => {
       expect(sectionsFor(role as StaffRole).map((s) => s.section)).toEqual(sections);
     });
   }
+
+  it("every section in the menu has its page: nothing is announced before it is there", () => {
+    expect(sectionsFor("SUPER_ADMIN")).toEqual([
+      { section: "studentDirectory", label: "Student directory", href: "/students" },
+      { section: "hsuEnrollment", label: "HSU enrollment", href: "/enrollment" },
+      { section: "termsCourses", label: "Terms and courses", href: "/terms-courses" },
+      { section: "paymentReview", label: "Payment review", href: "/payments" },
+      { section: "scholarshipReview", label: "Scholarship review", href: "/scholarships" },
+      { section: "staffAccounts", label: "Staff accounts", href: "/staff-accounts" },
+    ]);
+  });
 
   it("every role can open the student directory", () => {
     for (const role of ["TEACHER", "ASSISTANT", "ADMIN", "SUPER_ADMIN"] as const) {

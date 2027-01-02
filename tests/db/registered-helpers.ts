@@ -44,8 +44,11 @@ export const load = (id: string) =>
     }),
   );
 
+/** 12 characters: local Storage keeps the files of earlier runs, and with 8 a new student once had the name of an old one. */
+const unique = () => randomUUID().slice(-12);
+
 export async function newForm({ term }: Place, { applied = false, withReceipt = true, upload }: Ticks = {}) {
-  const firstName = `Mulu${randomUUID().slice(0, 8)}`;
+  const firstName = `Mulu${unique()}`;
   const basic = {
     firstName,
     middleName: "Bekele",
@@ -68,7 +71,7 @@ export async function existingForm(
   studentId?: string,
   courseId = courses.science.id,
 ) {
-  const basic = { firstName: `Sara${randomUUID().slice(0, 8)}`, middleName: "Tadesse", lastName: "Wolde", phone: "0911223344", email: "sara@example.com" };
+  const basic = { firstName: `Sara${unique()}`, middleName: "Tadesse", lastName: "Wolde", phone: "0911223344", email: "sara@example.com" };
   let id = studentId;
   if (!id) {
     id = (await createStudent(basic)).id;

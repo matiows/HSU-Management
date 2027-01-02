@@ -21,6 +21,9 @@ const ASSUMES_PASSED: ReadonlySet<RegistrationChoice> = new Set(["NEXT_COURSE"])
 /** Choices that assume the prior course was failed (or still open as a fail). */
 const ASSUMES_FAILED: ReadonlySet<RegistrationChoice> = new Set(["RETAKE", "CONTINUE_AFTER_FAIL"]);
 
+/** What a warning is about and what to do, for who may: on the student's page and above the list of all of them. */
+export const CHECK_CONFLICT = "A saved result no longer fits a later course choice. Check it, then mark it as checked.";
+
 const LATER_ID_PREFIX = "later:";
 
 /**

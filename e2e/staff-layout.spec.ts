@@ -5,6 +5,7 @@ import {
   createTestTerm,
   expectNoSidewaysScroll,
   expectTapArea,
+  LONG_PAGE,
   openAccountMenu,
   openSidebar,
   removeTestData,
@@ -16,32 +17,26 @@ import {
 const NAV: Record<StaffRole, string[]> = {
   TEACHER: ["home", "studentDirectory", "hsuEnrollment"],
   ASSISTANT: ["home", "studentDirectory", "hsuEnrollment", "paymentReview"],
-  ADMIN: ["home", "studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
-  SUPER_ADMIN: [
-    "home",
-    "studentDirectory",
-    "hsuEnrollment",
-    "termsCourses",
-    "paymentReview",
-    "scholarshipReview",
-    "csvImport",
-    "staffAccounts",
-  ],
+  ADMIN: ["home", "studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview"],
+  SUPER_ADMIN: ["home", "studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "staffAccounts"],
 };
-const BUILT = ["home", "studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "staffAccounts"];
 
 test.describe("sidebar", () => {
   for (const [role, keys] of Object.entries(NAV) as [StaffRole, string[]][]) {
-    test(`${role} sees Home and only their sections; unbuilt ones are marked Soon`, async ({ page }) => {
+    test(`${role} sees Home and only their sections, and each opens its page`, async ({ page }) => {
       await signInAndWait(page, await createTestStaff(role));
-      const nav = await openSidebar(page);
+      let nav = await openSidebar(page);
       const shown = await nav.locator('[data-testid^="nav-"]').evaluateAll((items) =>
         items.map((item) => item.getAttribute("data-testid")!.replace("nav-", "")),
       );
       expect(shown).toEqual(keys);
-      for (const key of keys.filter((k) => !BUILT.includes(k))) {
-        await expect(nav.getByTestId(`nav-${key}`)).toContainText("Soon");
-        await expect(nav.getByTestId(`nav-${key}`).getByRole("link")).toHaveCount(0);
+      await expect(nav).not.toContainText(/Soon|CSV import/);
+      for (const key of keys.slice(1)) {
+        const link = nav.getByTestId(`nav-${key}`).getByRole("link");
+        const title = (await link.getByTestId("menu-name").textContent())!; // without the number of what waits
+        await link.click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(title, LONG_PAGE);
+        nav = await openSidebar(page);
       }
     });
   }
@@ -52,7 +47,7 @@ test.describe("sidebar", () => {
     await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 
     await nav.getByRole("link", { name: "Staff accounts" }).click();
-    await expect(page).toHaveURL("/staff-accounts");
+    await expect(page).toHaveURL("/staff-accounts", LONG_PAGE);
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
     nav = await openSidebar(page);
     await expect(nav.getByRole("link", { name: "Staff accounts" })).toHaveAttribute("aria-current", "page");
@@ -115,7 +110,7 @@ test.describe("top bar", () => {
     await expect(trail).toContainText("Staff accounts");
     await expect(trail).toContainText("Account details");
     await trail.getByRole("link", { name: "Staff accounts" }).click();
-    await expect(page).toHaveURL("/staff-accounts");
+    await expect(page).toHaveURL("/staff-accounts", LONG_PAGE);
   });
 });
 
@@ -126,18 +121,17 @@ test.describe("phones", () => {
     await expect(page.getByRole("navigation", { name: "Sections" }).filter({ visible: true })).toHaveCount(0);
     const nav = await openSidebar(page);
     await nav.getByRole("link", { name: "Staff accounts" }).click();
-    await expect(page).toHaveURL("/staff-accounts");
+    await expect(page).toHaveURL("/staff-accounts", LONG_PAGE);
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
   });
 
-  test("Home's Manage link and the breadcrumbs are easy to tap", async ({ page, isMobile }) => {
+  test("the breadcrumbs are easy to tap", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone layout only");
     const tag = testTag();
     try {
       const owner = await createTestStaff("SUPER_ADMIN");
       const term = await createTestTerm(testTermLabel(tag), []);
       await signInAndWait(page, owner);
-      await expectTapArea(page.getByRole("link", { name: "Manage" }));
       for (const path of [`/staff-accounts/${owner.id}`, "/terms-courses/terms/new", `/terms-courses/terms/${term.id}`]) {
         await page.goto(path);
         await expectTapArea(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link"));

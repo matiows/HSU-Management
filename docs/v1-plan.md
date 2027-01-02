@@ -122,6 +122,7 @@ on `127.0.0.1` / `localhost`.
 - **Next, still in V1** (owner, 29 Dec 2026): Home as a dashboard for every role (small spec
   and tickets first; decided content in `docs/decisions.md` → The end of V1), with the clean-up:
   `/late-submission` and "CSV import" go. Then the owner's trial run.
+  Spec and 3 tickets in `docs/slices/dashboard/`, approved 2 Jan 2027, on branch `dashboard`: all three are done and reviewed (new Home and clean-up; results missing and late results; numbers in the menu). Merging waits for the owner.
 - **Done (outside the slice plan):** a nightly backup, which also keeps the free database awake, since
   29 Dec 2026 (`docs/setup.md` → Backup).
 - **Waiting on the owner:** late submission wording when Slice 9 starts (V2); Populi CSV export sample

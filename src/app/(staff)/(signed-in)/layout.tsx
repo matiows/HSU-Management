@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { StaffBar } from "@/components/brand";
+import { MenuNumbersProvider } from "@/components/menu-numbers";
 import { AccountMenu, BarWordmark, MobileNav, PageTrail, Sidebar, type NavItem } from "@/components/staff-shell";
 import { ROLE_LABELS, sectionsFor } from "@/lib/permissions";
 import { getSession } from "@/lib/staff-session";
@@ -15,7 +17,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       ]
     : [];
 
-  return (
+  const frame = (
     <div className="min-h-screen bg-canvas text-brand">
       <StaffBar
         start={
@@ -40,5 +42,12 @@ export default async function SignedInLayout({ children }: { children: React.Rea
         </main>
       </div>
     </div>
+  );
+  return staff ? (
+    <MenuNumbersProvider who={`${staff.id} ${staff.role}`} made={randomUUID()}>
+      {frame}
+    </MenuNumbersProvider>
+  ) : (
+    frame
   );
 }

@@ -18,6 +18,7 @@ import {
 } from "@/lib/permissions";
 import { paymentLinkMessage } from "@/lib/payment-link";
 import { cancelledMessage } from "@/lib/registration-cancel";
+import { CHECK_CONFLICT } from "@/lib/result-conflict-rules";
 import { siteAddress } from "@/lib/site-address";
 import { RECEIPT_WITH_SCHOLARSHIP } from "@/lib/scholarship-cover-rules";
 import { coveredMessage, studentScholarship } from "@/lib/scholarship-giving";
@@ -275,7 +276,7 @@ export default async function StudentPage({
             title="Result conflicts"
             description={
               canEditResults
-                ? "A saved result no longer fits a later course choice. Check it, then mark it as checked."
+                ? CHECK_CONFLICT
                 : "A saved result no longer fits a later course choice. A Teacher or Admin checks it."
             }
           >

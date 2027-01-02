@@ -827,6 +827,29 @@ Page: `/register/existing`. Spec: `docs/slices/slice-6/spec.md`.
   - Super Admin: also staff who haven't signed in yet.
   - No emails and no Telegram alerts in V1.
 - **Removed from the site until V2:** the public page `/late-submission` and "CSV import" in the menu.
+- **Answers on the dashboard** (owner, 2 Jan 2027; spec and tickets in `docs/slices/dashboard/`):
+  - **Registered** always shows two terms, the current one and the next one (the owner's own idea, instead
+    of one term that changes halfway).
+  - **The menu number** of Payment review counts only receipts to review. Students who haven't paid show on
+    Home and on their tab: staff are waiting for them, it isn't work.
+  - **The old Home goes:** the list of sections and the three numbers about staff accounts.
+  - **Results missing** counts only students who took the course: paid, covered by a scholarship, ticked as
+    enrolled on HSU, or added to the term by staff. Somebody who never paid and was never enrolled has no
+    result on HSU and stays under "haven't paid yet". The directory's Result filter gets this as one more
+    choice.
+  - **A student who stops halfway** gets the result Failed, so taking the course again is a repeat. Their
+    status can be "Withdrawal submitted" besides. A separate result "Withdrew" isn't in V1.
+  - **No dot on the menu button** on phones: something waits most days, and Home shows it.
+  - **Set while building ticket 01 (for the owner to confirm):** "Registered" stands above "Waiting", as in
+    the spec's table. Without any term Home says "There are no terms yet." After the Back button the last
+    numbers can show for a moment before the new ones come.
+  - **Set while building ticket 02 (for the owner to confirm):** a past course that staff added or that came
+    with the course history counts as taken, so with the result "Not set" it is a missing result. The list
+    of warnings also shows the saved result (Passed / Failed). In the directory the search box has its own
+    row, so that the longer filter "Not set (took the course)" can be read.
+  - **Set while building ticket 03 (for the owner to confirm):** the numbers in the menu come a moment after
+    the page; until then the ones from before stay. When they can't be counted there is none, without a
+    message (Home says it). An answer that takes longer than 15 seconds counts as failed.
 
 ## UI/UX pass (owner, 18–19 Dec 2026)
 
@@ -1416,6 +1439,13 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   term keeps the choice, so a warning about a late result stays open until staff deal with it.
 - **Result conflicts** on the student's other courses are raised, reworded or closed with the change.
   One that staff already checked isn't raised again.
+- **The student's own change corrects an open warning too** (owner, 2 Jan 2027). Example: a student is
+  registered for Science and Religion as the next course, then gets Failed for Bible Study, so a warning
+  appears. With their own link they change to Bible Study: the warning is closed. If it still doesn't
+  fit, it names the new course and term. Their own change never raises a new one: the form works out
+  the choice from the results as they are at that moment, so nothing came late.
+- **A warning marked as checked stays away when the same result is saved again** (owner, 2 Jan 2027),
+  e.g. for the whole class in the directory. It comes back only when the result really changes.
 - **The student's own 48-hour link** goes on with the new course and term. On the Existing form it can
   only be read when the new term isn't open, as before. On the New form they keep the course that
   staff picked, also when they change the term.

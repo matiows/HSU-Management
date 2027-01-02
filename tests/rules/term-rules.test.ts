@@ -3,6 +3,7 @@ import {
   TERM_CHOICES,
   academicYears,
   checkTermRows,
+  currentAndNext,
   followingTerm,
   hasStarted,
   latestRegistration,
@@ -375,5 +376,42 @@ describe("a student's registrations by term", () => {
   it("the latest one is in the newest term; none without registrations", () => {
     expect(latestRegistration([a, b, c])?.id).toBe("b");
     expect(latestRegistration([])).toBeNull();
+  });
+});
+
+describe("the two terms on Home: the last one that has started, and the one after it", () => {
+  const term = (name: string, startsOn: string, endsOn: string) => ({ name, startsOn: day(startsOn), endsOn: day(endsOn) });
+  const summer3 = term("Summer 3", "2026-07-06", "2026-08-22");
+  const fall1 = term("Fall 1", "2026-09-07", "2026-10-31");
+  const fall3 = term("Fall 3", "2026-11-09", "2027-01-03");
+  const spring1 = term("Spring 1", "2027-01-04", "2027-02-28");
+  const spring3 = term("Spring 3", "2027-03-08", "2027-05-02");
+  const every = [spring1, summer3, spring3, fall3, fall1]; // in any order
+
+  // Addis Ababa is UTC+3: its midnight is 21:00 UTC the day before.
+  it.each<[string, { name: string }[], string, string[]]>([
+    ["the first day of a term", every, "2026-11-08T21:00:00Z", ["Fall 3", "Spring 1"]],
+    ["the last moment before it", every, "2026-11-08T20:59:59.999Z", ["Fall 1", "Fall 3"]],
+    ["after the halfway day, when HSU enrollment goes on to the next one", every, "2026-12-26T09:00:00Z", ["Fall 3", "Spring 1"]],
+    ["the last day of a term, until midnight", every, "2027-01-03T20:59:59.999Z", ["Fall 3", "Spring 1"]],
+    ["the next term starts the day after", every, "2027-01-03T21:00:00Z", ["Spring 1", "Spring 3"]],
+    ["the day after the last day, with days between", every, "2027-02-28T21:00:00Z", ["Spring 1", "Spring 3"]],
+    ["the last moment between two terms", every, "2027-03-07T20:59:59.999Z", ["Spring 1", "Spring 3"]],
+    ["the end of the days between two terms", every, "2027-03-07T21:00:00Z", ["Spring 3"]],
+    ["before the first term ever", every, "2026-07-05T20:59:59.999Z", ["Summer 3"]],
+    ["no next term", [fall1, fall3], "2026-12-01T09:00:00Z", ["Fall 3"]],
+    ["no next term, and the last one is over", [fall1, fall3], "2027-06-01T09:00:00Z", ["Fall 3"]],
+    ["one term that hasn't started", [fall3], "2026-11-08T20:59:59.999Z", ["Fall 3"]],
+    ["one term that runs", [fall3], "2026-11-08T21:00:00Z", ["Fall 3"]],
+    ["one term that is over", [fall3], "2027-01-03T21:00:00Z", ["Fall 3"]],
+    ["no terms at all", [], "2027-01-02T09:00:00Z", []],
+  ])("%s", (_, terms, now, expected) => {
+    expect(currentAndNext(terms as typeof every, new Date(now)).map(({ name }) => name)).toEqual(expected);
+  });
+
+  it("leaves the list it was given as it was", () => {
+    const given = [spring1, fall3];
+    currentAndNext(given, DEC_26);
+    expect(given).toEqual([spring1, fall3]);
   });
 });

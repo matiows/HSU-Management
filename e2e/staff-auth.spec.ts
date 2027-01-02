@@ -5,6 +5,7 @@ import {
   dropdown,
   expectNoSidewaysScroll,
   findStaffByEmail,
+  LONG_PAGE,
   openAccountMenu,
   openSidebar,
   pickOption,
@@ -209,33 +210,29 @@ test.describe("temporary passwords", () => {
   });
 });
 
-test.describe("staff home and role access", () => {
-  const EXPECTED: Record<StaffRole, string[]> = {
-    TEACHER: ["studentDirectory", "hsuEnrollment"],
-    ASSISTANT: ["studentDirectory", "hsuEnrollment", "paymentReview"],
-    ADMIN: ["studentDirectory", "hsuEnrollment", "termsCourses", "paymentReview", "scholarshipReview", "csvImport"],
-    SUPER_ADMIN: [
-      "studentDirectory",
-      "hsuEnrollment",
-      "termsCourses",
-      "paymentReview",
-      "scholarshipReview",
-      "csvImport",
-      "staffAccounts",
-    ],
+test.describe("role access", () => {
+  const SECTIONS = {
+    "/students": "Student directory",
+    "/enrollment": "HSU enrollment",
+    "/terms-courses": "Terms and courses",
+    "/payments": "Payment review",
+    "/scholarships": "Scholarship review",
+    "/staff-accounts": "Staff accounts",
+  };
+  const MAY_OPEN: Record<StaffRole, (keyof typeof SECTIONS)[]> = {
+    TEACHER: ["/students", "/enrollment"],
+    ASSISTANT: ["/students", "/enrollment", "/payments"],
+    ADMIN: ["/students", "/enrollment", "/terms-courses", "/payments", "/scholarships"],
+    SUPER_ADMIN: ["/students", "/enrollment", "/terms-courses", "/payments", "/scholarships", "/staff-accounts"],
   };
 
-  for (const [role, sections] of Object.entries(EXPECTED) as [StaffRole, string[]][]) {
-    test(`${role} sees only their sections`, async ({ page }) => {
+  // The same through the menu: staff-layout.spec.ts.
+  for (const [role, paths] of Object.entries(MAY_OPEN) as [StaffRole, string[]][]) {
+    test(`${role} opens their sections by address, and no others`, async ({ page }) => {
       await signInAndWait(page, await createTestStaff(role));
-      const shown = await page.locator('[data-testid^="section-"]').evaluateAll((items) =>
-        items.map((item) => item.getAttribute("data-testid")!.replace("section-", "")),
-      );
-      expect(shown).toEqual(sections);
-      for (const section of sections) {
-        const built = section !== "csvImport";
-        if (built) await expect(page.getByTestId(`section-${section}`).getByRole("link")).toContainText("Open");
-        else await expect(page.getByTestId(`section-${section}`)).toContainText("Coming soon");
+      for (const [path, title] of Object.entries(SECTIONS)) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 }), path).toHaveText(paths.includes(path) ? title : "You don't have access to this page.");
       }
     });
   }
@@ -258,8 +255,8 @@ test.describe("staff accounts (Super Admin)", () => {
   test.beforeEach(async ({ page }) => {
     owner = await createTestStaff("SUPER_ADMIN");
     await signInAndWait(page, owner);
-    await page.getByTestId("section-staffAccounts").getByRole("link").click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Staff accounts");
+    await (await openSidebar(page)).getByRole("link", { name: "Staff accounts" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Staff accounts", LONG_PAGE);
   });
 
   test("creating an account shows the temporary password once, and it works", async ({ page, browser, context }) => {

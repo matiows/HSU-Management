@@ -14,6 +14,7 @@ import {
   parseExistingEdit,
   type ExistingChoice,
 } from "@/lib/existing-student-rules";
+import { correctFlagsAbout } from "@/lib/course-change";
 import { feesAfterChange } from "@/lib/course-change-rules";
 import { isEditTokenActive } from "@/lib/new-student-rules";
 import { claimOpenForStudent, countsAsReceipt, statusForStudent, thanksLines, type ThanksLine } from "@/lib/payment-rules";
@@ -22,6 +23,7 @@ import {
   createReceiptRows,
   deleteRegistrationRows,
   lockForStudent,
+  lockStudentRegistrations,
   lockStudentStatus,
   moveRegistrationRows,
   openPaymentPath,
@@ -333,6 +335,8 @@ export async function editExistingFormByToken(
 
   try {
     const refused = await db.$transaction(async (tx) => {
+      // All of them, before the one: a result of another course may be saved at the same moment.
+      if (termChanging || courseChanging) await lockStudentRegistrations(tx, registration.studentId);
       const state = await lockForStudent(tx, registration, now);
       if (state !== "editable") return state === "moved" ? moved : expired;
       // Read again under the lock: a receipt may have come in through the payment page or another tab, or been reviewed.
@@ -393,6 +397,7 @@ export async function editExistingFormByToken(
               toCourseId: target.courseId,
               amountDue: fees.amountDue,
             });
+            await correctFlagsAbout(inner, registration);
           }
           if (promoted) {
             await createReceiptRows(inner, {

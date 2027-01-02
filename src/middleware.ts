@@ -3,10 +3,8 @@ import { LANG_COOKIE, LANG_COOKIE_MAX_AGE, parseLang } from "@/i18n";
 import { PATHNAME_HEADER } from "@/lib/paths";
 import { createSessionClient, isAuthConfigured } from "@/lib/supabase";
 
-const STUDENT_PATHS = ["/register", "/late-submission"];
-
 function isStudentPath(pathname: string) {
-  return STUDENT_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  return pathname === "/register" || pathname.startsWith("/register/");
 }
 
 // ?lang=en / ?lang=am on a student page: remember the choice and drop the

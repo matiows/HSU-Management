@@ -5,13 +5,9 @@ export const am = {
     parent: "Holy Sophia University",
   },
   languageSwitch: "English",
-  forms: {
-    notOpenYet: "ይህ ቅጽ ገና አልተከፈተም።",
-  },
   pages: {
     registerNew: { title: "የአዲስ ተማሪ ምዝገባ" },
     registerExisting: { title: "የነባር ተማሪ ምዝገባ" },
-    lateSubmission: { title: "ዘግይቶ የሚቀርብ ሥራ" },
   },
   support: {
     heading: "እርዳታ ከፈለጉ",

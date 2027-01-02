@@ -42,6 +42,7 @@ import {
   formatStudentName,
   formatStudentSource,
   formatStudentStatus,
+  isResultMissing,
   matchesDirectoryFilters,
   matchesDirectorySearch,
   STUDENT_STATUS_OPTIONS,
@@ -159,6 +160,9 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
             courseId: reg.termCourse.course.id,
             termId: reg.termId,
             result: reg.result,
+            choice: reg.choice,
+            paymentStatus: reg.paymentStatus,
+            enrolledOnHsuAt: reg.enrolledOnHsuAt,
           })),
         },
         filters,
@@ -209,6 +213,25 @@ export async function listDirectory(input: ListInput = {}): Promise<DirectoryLis
   }));
 
   return { rows, total, page: safePage, pageSize: DIRECTORY_PAGE_SIZE, pageCount };
+}
+
+/** How many students `listDirectory` finds with only this term picked: a student has one registration per term. */
+export async function countRegisteredIn(tx: Prisma.TransactionClient, termId: string): Promise<number> {
+  return tx.registration.count({ where: { termId } });
+}
+
+/**
+ * How many students `listDirectory` finds with one of these terms and "Not set (took the course)" picked, by
+ * term. A term where no result is missing isn't in it.
+ */
+export async function resultsMissingIn(tx: Prisma.TransactionClient, termIds: string[]): Promise<Map<string, number>> {
+  const notSet = await tx.registration.findMany({
+    where: { termId: { in: termIds }, result: "UNSET" },
+    select: { termId: true, result: true, choice: true, paymentStatus: true, enrolledOnHsuAt: true },
+  });
+  const missing = new Map<string, number>();
+  for (const { termId } of notSet.filter(isResultMissing)) missing.set(termId, (missing.get(termId) ?? 0) + 1);
+  return missing;
 }
 
 /** Every course in catalog order, and every term (the lists below put the terms in order). */
@@ -424,9 +447,10 @@ async function syncResultConflictFlags(
 }
 
 /**
- * Sets one result inside an open transaction: its own audit row (when it changed) and its
- * conflict check. Every way of setting a result goes through here, after `lockStudentRegistrations`:
- * the check looks at the student's other courses, which may be cancelled at the same moment.
+ * Sets one result inside an open transaction: its own audit row and its conflict check. The same result
+ * again does nothing, so a warning that staff checked stays away (owner, 2 Jan 2027). Every way of setting
+ * a result goes through here, after `lockStudentRegistrations`: the check looks at the student's other
+ * courses, which may be cancelled at the same moment.
  */
 async function setResultIn(
   tx: Prisma.TransactionClient,
@@ -434,10 +458,7 @@ async function setResultIn(
   registration: RegistrationInTerm & { result: CourseResult },
   result: CourseResult,
 ) {
-  if (registration.result === result) {
-    await syncResultConflictFlags(tx, registration, result, actorId);
-    return;
-  }
+  if (registration.result === result) return;
   await auditedChangeIn(
     tx,
     {

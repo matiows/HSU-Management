@@ -242,13 +242,13 @@ type Place = Pick<LaterRegistrationForConflict, "choice" | "courseNameEn"> & { t
  * Brings the RESULT_CONFLICT flags that name this registration, on the student's other courses, in line
  * with what it is now. One that still holds gets the new names; one that doesn't is resolved. A new one
  * is raised only for a conflict that the change itself made: an older one is either flagged already, or
- * staff checked it. Only pairs with this registration are looked at.
+ * staff checked it. Without `was` nothing new is raised. Only pairs with this registration are looked at.
  */
 async function syncFlagsAbout(
   tx: Prisma.TransactionClient,
-  actorId: string,
+  actorId: string | null,
   others: ReturnType<typeof othersOf>,
-  { id, was, is }: { id: string; was: Place; is: Place },
+  { id, was, is }: { id: string; was: Place | null; is: Place },
 ) {
   const conflict = (other: (typeof others)[number], { choice, courseNameEn, term }: Place) =>
     compareTerms(term, other.term) > 0 ? findResultConflicts(other.result, [{ id, choice, courseNameEn, termLabel: term.label }])[0] : undefined;
@@ -264,8 +264,19 @@ async function syncFlagsAbout(
         where: { id: { in: flags } },
         data: needed ? { note: conflictNoteFor(needed) } : { resolved: true, resolvedById: actorId, resolvedAt: new Date() },
       });
-    } else if (needed && !conflict(other, was)) {
+    } else if (needed && was && !conflict(other, was)) {
       await tx.staffFlag.create({ data: { type: "RESULT_CONFLICT", registrationId: other.id, note: conflictNoteFor(needed) } });
     }
   }
+}
+
+/**
+ * The same after the student changed their own registration, with the link of 48 hours: a warning that
+ * waits gets the new names, or is closed. Nothing new is raised: they chose with the results as they are,
+ * so no result came late. Call `lockStudentRegistrations` at the start of the transaction.
+ */
+export async function correctFlagsAbout(tx: Prisma.TransactionClient, { id, studentId }: { id: string; studentId: string }): Promise<void> {
+  const registrations = await tx.registration.findMany({ where: { studentId }, select: changeSelect });
+  const { choice, term, termCourse } = registrations.find((registration) => registration.id === id)!;
+  await syncFlagsAbout(tx, null, othersOf(registrations, id), { id, was: null, is: { choice, courseNameEn: termCourse.course.nameEn, term } });
 }

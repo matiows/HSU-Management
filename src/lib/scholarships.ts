@@ -3,6 +3,7 @@ import { scholarshipsActor } from "@/lib/admin-actor";
 import { answerRows, type AnswerRow } from "@/lib/application-answers";
 import { auditedChangeIn, auditedLabeledChangeIn, type ChangeOutcome } from "@/lib/audit";
 import { db, readAtOnce } from "@/lib/db";
+import { together, type Waiting } from "@/lib/home-rules";
 import { COVERED_BY_NOW, historyPaymentState, paymentState, receiptStatusLabel, statusOncePaid, type PaymentState } from "@/lib/payment-rules";
 import { ensurePaymentToken } from "@/lib/payment-link";
 import { NEWEST_FIRST, REGISTRATION_CANCELLED } from "@/lib/payments";
@@ -90,11 +91,15 @@ function toRow(id: string, { studentId, student, term, termCourse }: Prisma.Regi
 
 export type ToReviewRow = ScholarshipRow & { kind: ReviewKind; cameIn: Date };
 
-/** Applications that wait and open "I already have a scholarship" claims. */
+/** Applications that wait and open "I already have a scholarship" claims: how many, and since when the oldest came in. */
+export async function scholarshipsToDecide(tx: Prisma.TransactionClient): Promise<Waiting> {
+  const applications = await tx.scholarshipApplication.aggregate({ where: WAITING_APPLICATION, _count: true, _min: { createdAt: true } });
+  const claims = await tx.staffFlag.aggregate({ where: OPEN_CLAIM, _count: true, _min: { createdAt: true } });
+  return together(...[applications, claims].map(({ _count, _min }) => ({ count: _count, oldest: _min.createdAt })));
+}
+
 export async function countToReview(): Promise<number> {
-  return readAtOnce(
-    async (tx) => (await tx.scholarshipApplication.count({ where: WAITING_APPLICATION })) + (await tx.staffFlag.count({ where: OPEN_CLAIM })),
-  );
+  return (await readAtOnce(scholarshipsToDecide)).count;
 }
 
 /** The same in one list, the longest wait first, 50 per page. */
@@ -170,9 +175,14 @@ async function coveredBySite(tx: Prisma.TransactionClient) {
   });
 }
 
-/** Whom an Admin still has to tell that a scholarship covers their course. */
+/** Whom an Admin still has to tell that a scholarship covers their course: how many, and since when the oldest is covered. */
+export async function coveredToTell(tx: Prisma.TransactionClient): Promise<Waiting> {
+  const notTold = (await coveredBySite(tx)).filter(({ told }) => !told);
+  return together(...notTold.map(({ coveredAt }) => ({ count: 1, oldest: coveredAt })));
+}
+
 export async function countCoveredToTell(): Promise<number> {
-  return readAtOnce(async (tx) => (await coveredBySite(tx)).filter(({ told }) => !told).length);
+  return (await readAtOnce(coveredToTell)).count;
 }
 
 export type CoveredRow = ScholarshipRow & {
