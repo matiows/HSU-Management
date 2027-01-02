@@ -261,7 +261,7 @@ describe("a scholarship given directly (ticket 03)", () => {
 /** One page or answer of a student, apart from their name, their ids, their links and the time of day. */
 const plain = (page: unknown) =>
   JSON.stringify(page)
-    .replaceAll(/(Marta|Mulu|Sara)[0-9a-f]{8}/gi, "NAME")
+    .replaceAll(/(Marta|Mulu|Sara)[0-9a-f]{8,12}/gi, "NAME")
     .replaceAll(/\b09\d{8}\b/g, "PHONE")
     .replaceAll(/receipt_\d{8}-\d{6}/g, "receipt_TIME")
     .replaceAll(/\bcm[a-z0-9]{20,}/g, "ID")
