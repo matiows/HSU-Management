@@ -447,9 +447,10 @@ async function syncResultConflictFlags(
 }
 
 /**
- * Sets one result inside an open transaction: its own audit row (when it changed) and its
- * conflict check. Every way of setting a result goes through here, after `lockStudentRegistrations`:
- * the check looks at the student's other courses, which may be cancelled at the same moment.
+ * Sets one result inside an open transaction: its own audit row and its conflict check. The same result
+ * again does nothing, so a warning that staff checked stays away (owner, 2 Jan 2027). Every way of setting
+ * a result goes through here, after `lockStudentRegistrations`: the check looks at the student's other
+ * courses, which may be cancelled at the same moment.
  */
 async function setResultIn(
   tx: Prisma.TransactionClient,
@@ -457,10 +458,7 @@ async function setResultIn(
   registration: RegistrationInTerm & { result: CourseResult },
   result: CourseResult,
 ) {
-  if (registration.result === result) {
-    await syncResultConflictFlags(tx, registration, result, actorId);
-    return;
-  }
+  if (registration.result === result) return;
   await auditedChangeIn(
     tx,
     {

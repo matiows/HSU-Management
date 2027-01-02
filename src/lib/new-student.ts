@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { isUniqueViolation } from "@/lib/admin-actor";
 import { auditedLabeledChangeIn } from "@/lib/audit";
+import { correctFlagsAbout } from "@/lib/course-change";
 import { feesAfterChange } from "@/lib/course-change-rules";
 import { db, readAtOnce } from "@/lib/db";
 import {
@@ -25,6 +26,7 @@ import {
   deleteRegistrationRows,
   deleteUndoneScholarships,
   lockForStudent,
+  lockStudentRegistrations,
   lockStudentStatus,
   lockStudentWhole,
   newEditToken,
@@ -513,6 +515,8 @@ export async function editNewFormByToken(
     const state = await db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-phone:${samePhone}`}))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`new-form-email:${emailKey}`}))`;
+      // All of them, before the one: a result of another course may be saved at the same moment.
+      if (chosen) await lockStudentRegistrations(tx, registration.studentId);
       const locked = await lockForStudent(tx, registration, now);
       if (locked !== "editable") return locked;
 
@@ -580,6 +584,7 @@ export async function editNewFormByToken(
               where: { registrationId: registration.id, status: "PENDING" },
               data: { amountExpected: fees.amountDue },
             });
+            await correctFlagsAbout(inner, registration);
             return {
               before: {
                 termId: registration.termId,

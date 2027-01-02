@@ -1439,6 +1439,13 @@ Spec and tickets: `docs/slices/slice-7/`. Adds to **Payment** above.
   term keeps the choice, so a warning about a late result stays open until staff deal with it.
 - **Result conflicts** on the student's other courses are raised, reworded or closed with the change.
   One that staff already checked isn't raised again.
+- **The student's own change corrects an open warning too** (owner, 2 Jan 2027). Example: a student is
+  registered for Science and Religion as the next course, then gets Failed for Bible Study, so a warning
+  appears. With their own link they change to Bible Study: the warning is closed. If it still doesn't
+  fit, it names the new course and term. Their own change never raises a new one: the form works out
+  the choice from the results as they are at that moment, so nothing came late.
+- **A warning marked as checked stays away when the same result is saved again** (owner, 2 Jan 2027),
+  e.g. for the whole class in the directory. It comes back only when the result really changes.
 - **The student's own 48-hour link** goes on with the new course and term. On the Existing form it can
   only be read when the new term isn't open, as before. On the New form they keep the course that
   staff picked, also when they change the term.
