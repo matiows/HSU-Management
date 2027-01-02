@@ -14,7 +14,7 @@ import {
   signOut,
   testTag,
 } from "./helpers";
-import { expectMenu, menuNumber, stayOnThisPage } from "./home-helpers";
+import { closeMenu, expectMenu, menuNumber, stayOnThisPage } from "./home-helpers";
 import { addReceipt, createRegistration, createTermAndCourse, removePaymentData } from "./payment-helpers";
 import { applyFor } from "./scholarship-helpers";
 
@@ -47,10 +47,6 @@ async function holdAnswers(page: Page) {
   return questions;
 }
 
-const closeMenu = async (page: Page) => {
-  const close = page.getByRole("button", { name: "Close menu" });
-  if (await close.isVisible()) await close.click();
-};
 const open = async (page: Page, name: string, address: string) => {
   await (await openSidebar(page)).getByRole("link", { name: new RegExp(`^${name}`) }).click();
   await expect(page).toHaveURL(address);

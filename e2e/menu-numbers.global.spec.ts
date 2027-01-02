@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { StaffRole } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 import { createTestStaff, createTestTerm, dropdown, openSidebar, pickOption, saveResults, signInAndWait, testTag, testTermLabel } from "./helpers";
-import { ago, currentAndNextTerm, endedTerm, expectMenu, menuNumber, putAway, stayOnThisPage, waitingLinks } from "./home-helpers";
+import { ago, closeMenu, currentAndNextTerm, endedTerm, expectMenu, menuNumber, putAway, stayOnThisPage, waitingLinks } from "./home-helpers";
 import { addReceipt, createRegistration, paymentDb as db, removePaymentData, type TestTerm } from "./payment-helpers";
 import { applyFor, decisionButton, declineHere, decisionMessage } from "./scholarship-helpers";
 
@@ -84,7 +84,7 @@ for (const role of Object.keys(ROLES) as StaffRole[]) {
     }
     const nav = await openSidebar(page);
     await expect(nav.getByTestId("menu-number")).toHaveCount(Object.values(ROLES[role]).filter(Boolean).length);
-    await page.getByRole("button", { name: "Close menu" }).click();
+    await closeMenu(page);
 
     const home = async (address: string) => {
       const counts = await waitingLinks(page).and(page.locator(`[href^="${address}"]`)).getByTestId("line-count").allTextContents();
@@ -199,6 +199,7 @@ for (const [size, viewport] of SIZES) {
     const same = await stayOnThisPage(page);
     const status = page.getByTestId("receipt-status");
     await page.getByTestId("receipt-row").first().getByRole("link").click();
+    await expect(status).toHaveText("To review"); // the phone's menu closes when a page comes
     await expectMenu(page, { paymentReview: 3 });
 
     await button(page, "Approve").click();

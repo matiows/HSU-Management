@@ -98,9 +98,16 @@ export async function expectMenu(page: Page, numbers: Partial<Record<Numbered, n
   for (const [entry, count] of Object.entries(numbers)) {
     if (count === null) await expect(menuNumber(nav, entry), entry).toHaveCount(0);
     else await expect(menuNumber(nav, entry), entry).toHaveText(String(count));
+    await expect(nav.getByTestId(`nav-${entry}`), `${entry} is in the menu`).toBeVisible();
   }
-  const close = page.getByRole("button", { name: "Close menu" });
-  if (await close.isVisible()) await close.click();
+  await closeMenu(page);
+}
+
+/** On phones. Not with its button: the menu also closes by itself when the next page comes, and then that is gone. */
+export async function closeMenu(page: Page) {
+  const menu = page.getByRole("dialog", { name: "Menu", exact: true });
+  if (await menu.isVisible()) await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
 }
 
 /** From here on a reload, or a page that is opened anew, would show in what this returns: false. */
