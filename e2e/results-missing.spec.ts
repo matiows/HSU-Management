@@ -177,17 +177,26 @@ test("where a result is set, the choices stay the three", async ({ page }) => {
   for (const box of await boxes.all()) expect((await dropdownChoices(box)).filter((choice) => !/^Choose/.test(choice))).toEqual(RESULTS);
 });
 
-test("its label can be read at every width, in the list and in the box", async ({ page, isMobile }) => {
+test("its label can be read at every width, in the list and in the box, and so can the longest status and the search", async ({ page, isMobile }) => {
   test.skip(isMobile, "sets the widths itself");
   await createRegistration(tag, place, { name: "Paid", paymentStatus: "APPROVED" });
   await signInAndWait(page, await createTestStaff("TEACHER"));
   for (const width of CHECK_WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto(`/students?q=${tag}&result=MISSING`);
+    await page.goto(`/students?result=MISSING&status=WITHDRAWAL_SUBMITTED`);
     await openFilters(page);
     const box = dropdown(page, "result");
     await expect(box).toContainText(MISSING);
     await expectBoxesFit(page.locator('form[method="get"]'));
+    // What the search is for, whole: an input cuts its placeholder without a sign.
+    const search = page.getByRole("textbox", { name: "Search" }).or(page.getByRole("searchbox", { name: "Search" }));
+    const room = await search.evaluate((input: HTMLInputElement) => {
+      const style = getComputedStyle(input);
+      const pen = document.createElement("canvas").getContext("2d")!;
+      pen.font = style.font;
+      return input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - pen.measureText(input.placeholder).width;
+    });
+    expect(room, `search at ${width}px`).toBeGreaterThan(8);
     const list = await openDropdown(box);
     await expectNothingCut(list);
     await expect(list.getByRole("option", { name: MISSING })).toBeInViewport({ ratio: 1 });
