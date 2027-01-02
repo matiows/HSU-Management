@@ -4,8 +4,9 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertLocalDatabase } from "@/lib/local-only";
 
 /**
- * Dashboard tickets 01 and 02: every number on Home is the list it opens, and nobody's numbers are even read for
- * somebody else. The site's client is replaced by one that keeps its queries, so this file imports it afterwards.
+ * Dashboard: every number on Home (tickets 01 and 02) and in the menu (ticket 03) is the list it opens, and nobody's
+ * numbers are even read for somebody else. The site's client is replaced by one that keeps its queries, so this file
+ * imports it afterwards.
  */
 
 assertLocalDatabase(process.env);
@@ -15,17 +16,23 @@ const queries: string[] = [];
 client.$on("query", (event) => queries.push(event.query));
 (globalThis as unknown as { prisma?: PrismaClient }).prisma = client as unknown as PrismaClient;
 
+/** Who asks for the menu's numbers. The real sign-in is in e2e/menu-numbers.spec.ts. */
+const session = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock("@/lib/staff-session", () => ({ getSession: session.get }));
+
 const { createStaff: createNewStaff, db, resetDatabase } = await import("./helpers");
 const { createCatalog } = await import("./existing-helpers");
 const { enrollmentHref } = await import("@/lib/enrollment-rules");
-const { listWaiting, markEnrolled } = await import("@/lib/enrollment");
+const { countWaiting, listWaiting, markEnrolled } = await import("@/lib/enrollment");
 const { homeNumbers } = await import("@/lib/home");
 const { listLateResults } = await import("@/lib/late-results");
+const { menuNumbers } = await import("@/lib/menu-numbers");
+const { GET: askForNumbers } = await import("@/app/api/menu-numbers/route");
 const { listNotPaid } = await import("@/lib/not-paid");
 const { waitedText } = await import("@/lib/payment-rules");
-const { approveReceipt, listReceiptsToReview } = await import("@/lib/payments");
+const { approveReceipt, countReceiptsToReview, listReceiptsToReview } = await import("@/lib/payments");
 const { ROLES } = await import("@/lib/permissions");
-const { listCoveredBySite, listToReview } = await import("@/lib/scholarships");
+const { countCoveredToTell, countToReview, listCoveredBySite, listToReview } = await import("@/lib/scholarships");
 const { directoryHref, parseDirectoryParams } = await import("@/lib/student-directory-rules");
 const { listDirectory } = await import("@/lib/students");
 const { pickedTerm } = await import("@/lib/term-rules");
@@ -365,5 +372,131 @@ describe("what is read", () => {
     const broken = vi.spyOn(db, "$transaction").mockRejectedValue(new Error("Can't reach the database"));
     await expect(homeNumbers("SUPER_ADMIN", now)).rejects.toThrow("Can't reach the database");
     broken.mockRestore();
+  });
+});
+
+describe("the numbers in the menu", () => {
+  it("each role gets only its own: receipts, scholarships to decide or tell, still to enroll in both terms", async () => {
+    await everythingWaits();
+    expect(await menuNumbers("TEACHER", now)).toEqual({ hsuEnrollment: 3 });
+    expect(await menuNumbers("ASSISTANT", now)).toEqual({ paymentReview: 3 });
+    expect(await menuNumbers("ADMIN", now)).toEqual({ paymentReview: 3, scholarshipReview: 5, hsuEnrollment: 3 });
+    expect(await menuNumbers("SUPER_ADMIN", now)).toEqual({ paymentReview: 3, scholarshipReview: 5, hsuEnrollment: 3 });
+  });
+
+  it("the same as the tabs of the page and the lines on Home", async () => {
+    const { fall3, spring1 } = await everythingWaits();
+    const menu = await menuNumbers("ADMIN", now);
+    expect(menu).toEqual({
+      paymentReview: await countReceiptsToReview(),
+      scholarshipReview: (await countToReview()) + (await countCoveredToTell()),
+      hsuEnrollment: (await countWaiting(fall3.id)) + (await countWaiting(spring1.id)),
+    });
+    const { waiting } = await homeNumbers("ADMIN", now);
+    const onHome = (address: RegExp) => waiting.filter(({ href }) => address.test(href)).reduce((sum, { count }) => sum + count, 0);
+    expect(menu).toEqual({ paymentReview: onHome(/^\/payments$/), scholarshipReview: onHome(/^\/scholarships/), hsuEnrollment: onHome(/^\/enrollment/) });
+  });
+
+  it("nothing waits, and without any term: 0, for those the role may have", async () => {
+    for (const fill of [async () => {}, terms]) {
+      await fill();
+      expect(await menuNumbers("TEACHER", now)).toEqual({ hsuEnrollment: 0 });
+      expect(await menuNumbers("ASSISTANT", now)).toEqual({ paymentReview: 0 });
+      expect(await menuNumbers("ADMIN", now)).toEqual({ paymentReview: 0, scholarshipReview: 0, hsuEnrollment: 0 });
+    }
+  });
+
+  it("still to enroll moves on with the two terms, at midnight in Addis Ababa", async () => {
+    await everythingWaits(); // 2 in Fall 3, 1 in Spring 1, 1 in Spring 3
+    expect(await menuNumbers("TEACHER", new Date("2027-01-03T20:59:59.999Z"))).toEqual({ hsuEnrollment: 3 });
+    expect(await menuNumbers("TEACHER", new Date("2027-01-03T21:00:00Z"))).toEqual({ hsuEnrollment: 2 });
+  });
+
+  it("goes down with each one that is done: a receipt approved, a student ticked off, a student told", async () => {
+    const { fall3 } = await terms();
+    const admin = await createStaff("ADMIN");
+    const made = await register(fall3, { paymentStatus: "PENDING_REVIEW", enrolledOnHsuAt: null });
+    const { id } = await receipt(made);
+    const covered = await register(fall3, { paymentStatus: "COVERED_BY_SCHOLARSHIP", amountDue: 0 });
+    await grant(covered, ago(2));
+    expect(await menuNumbers("ADMIN", now)).toEqual({ paymentReview: 1, scholarshipReview: 1, hsuEnrollment: 1 });
+    expect((await approveReceipt(admin.id, id, 1600)).ok).toBe(true);
+    expect(await menuNumbers("ADMIN", now)).toEqual({ paymentReview: 0, scholarshipReview: 1, hsuEnrollment: 1 });
+    expect((await markEnrolled(admin.id, [{ registrationId: made.id, termCourseId: made.termCourseId, name: "Mulu" }])).ok).toBe(true);
+    expect(await menuNumbers("ADMIN", now)).toEqual({ paymentReview: 0, scholarshipReview: 1, hsuEnrollment: 0 });
+    await db.studentMessage.create({ data: { registrationId: covered.id, staffUserId: admin.id, kind: "scholarshipCovers" } });
+    expect(await menuNumbers("ADMIN", now)).toEqual({ paymentReview: 0, scholarshipReview: 0, hsuEnrollment: 0 });
+  });
+
+  it("nobody's numbers are read for somebody else, and never what only Home needs", async () => {
+    await everythingWaits();
+    const TABLES = {
+      receipts: /"PaymentSubmission"/,
+      scholarships: /"ScholarshipApplication"|"ScholarshipGrant"|"StudentMessage"|"StaffFlag"/,
+      enrollment: /"enrolledOnHsuAt"/,
+      onlyHome: /"AuditEntry"|"answers"|"note"|"paymentToken"|"season"/,
+    };
+    const readFor = async (role: StaffRole) => {
+      queries.length = 0;
+      await menuNumbers(role, now);
+      expect(queries.length).toBeGreaterThan(2); // the client that is being watched is the one in use
+      return Object.entries(TABLES).flatMap(([what, pattern]) => (queries.some((query) => pattern.test(query)) ? [what] : []));
+    };
+    expect(await readFor("TEACHER")).toEqual(["enrollment"]);
+    expect(await readFor("ASSISTANT")).toEqual(["receipts"]);
+    expect(await readFor("ADMIN")).toEqual(["receipts", "scholarships", "enrollment"]);
+    expect(await readFor("SUPER_ADMIN")).toEqual(["receipts", "scholarships", "enrollment"]);
+  });
+
+  it("all from one moment", async () => {
+    const atOnce = vi.spyOn(db, "$transaction");
+    await menuNumbers("ADMIN", now);
+    expect(atOnce.mock.calls.map(([, options]) => options)).toEqual([{ isolationLevel: "RepeatableRead" }]);
+    atOnce.mockRestore();
+  });
+});
+
+describe("the address the menu asks", () => {
+  const ask = async () => {
+    const answer = await askForNumbers();
+    expect(answer.headers.get("Cache-Control")).toBe("private, no-store");
+    return { status: answer.status, body: await answer.text() };
+  };
+  const signedIn = (staff: object) => session.get.mockResolvedValue({ status: "signed-in", staff });
+
+  it("sends only the numbers of who is signed in", async () => {
+    await everythingWaits();
+    for (const role of ROLES) {
+      signedIn(await createStaff(role));
+      const { status, body } = await ask();
+      expect(status).toBe(200);
+      expect(Object.keys(JSON.parse(body))).toEqual(Object.keys(await menuNumbers(role)));
+    }
+  });
+
+  it("nobody signed in, deactivated, or still the temporary password: an empty 401, and nothing is counted", async () => {
+    const counting = vi.spyOn(db, "$transaction");
+    session.get.mockResolvedValue({ status: "signed-out" });
+    expect(await ask()).toEqual({ status: 401, body: "" });
+    session.get.mockResolvedValue({ status: "deactivated" });
+    expect(await ask()).toEqual({ status: 401, body: "" });
+    signedIn(await createNewStaff("SUPER_ADMIN"));
+    expect(await ask()).toEqual({ status: 401, body: "" });
+    expect(counting).not.toHaveBeenCalled();
+    counting.mockRestore();
+  });
+
+  it("counting or the sign-in check fails: an empty 503 and never a 0; the log says it without anybody's data", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const staff = await createStaff("ADMIN");
+    signedIn(staff);
+    const failure = Object.assign(new Error(`Can't reach the database for ${staff.email}`), { code: "P1001" });
+    const broken = vi.spyOn(db, "$transaction").mockRejectedValue(failure);
+    expect(await ask()).toEqual({ status: 503, body: "" });
+    broken.mockRestore();
+    session.get.mockRejectedValue(failure);
+    expect(await ask()).toEqual({ status: 503, body: "" });
+    expect(log.mock.calls).toEqual(Array(2).fill(["Menu: the numbers couldn't be counted.", "Error", "P1001"]));
+    log.mockRestore();
   });
 });
