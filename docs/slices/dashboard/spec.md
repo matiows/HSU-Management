@@ -95,4 +95,4 @@ One branch `dashboard`, one merge. No database change expected.
 ## Status
 
 Approved by the owner 2 Jan 2027, with three answers for tickets 02 and 03 the same day. Branch
-`dashboard`: ticket 01 is done.
+`dashboard`: tickets 01 and 02 are done.
