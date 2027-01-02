@@ -556,12 +556,13 @@ test.describe("batch pass/fail", () => {
   });
 });
 
-test.describe("staff home directory link", () => {
-  test("home shows Student directory for an Assistant", async ({ page }) => {
+test.describe("directory link in the menu", () => {
+  test("the menu shows Student directory for an Assistant", async ({ page }) => {
     await signInAndWait(page, await createTestStaff("ASSISTANT"));
-    await expect(page.getByTestId("section-studentDirectory")).toContainText("Student directory");
-    await expect(page.getByTestId("section-resultsStatus")).toHaveCount(0);
-    await page.getByTestId("section-studentDirectory").getByRole("link").click();
+    const nav = await openSidebar(page);
+    await expect(nav.getByTestId("nav-studentDirectory")).toContainText("Student directory");
+    await expect(nav.getByTestId("nav-resultsStatus")).toHaveCount(0);
+    await nav.getByTestId("nav-studentDirectory").getByRole("link").click();
     await expect(page).toHaveURL("/students");
   });
 });
