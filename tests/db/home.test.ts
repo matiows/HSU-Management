@@ -304,12 +304,25 @@ describe("what is read", () => {
     expect(await readFor("SUPER_ADMIN")).toEqual(["receipts", "scholarships", "enrollment", "notPaid", "staff"]);
   });
 
-  it("all from one moment", async () => {
-    await everythingWaits();
-    queries.length = 0;
-    await homeNumbers("SUPER_ADMIN", now);
-    expect(queries.filter((query) => /^BEGIN/i.test(query))).toHaveLength(1);
-    expect(queries.filter((query) => /REPEATABLE READ/i.test(query))).toHaveLength(1);
+  it("all from one moment: somebody who registers while Home is being read is in none of the numbers", async () => {
+    const { fall3 } = await everythingWaits();
+    const before = await homeNumbers("SUPER_ADMIN", now);
+    const transaction = db.$transaction.bind(db) as (read: (tx: Prisma.TransactionClient) => Promise<unknown>, options?: object) => Promise<unknown>;
+    const atOnce = vi.spyOn(db, "$transaction").mockImplementation(((read: (tx: Prisma.TransactionClient) => Promise<unknown>, options: object) =>
+      transaction(async (tx) => {
+        await tx.term.count(); // the moment
+        const late = await register(fall3, { paymentStatus: "PENDING_REVIEW", enrolledOnHsuAt: null, createdAt: ago(90) });
+        await receipt(late, { createdAt: ago(90) });
+        await claim(late, ago(90));
+        await createNewStaff("TEACHER");
+        return read(tx);
+      }, options)) as never);
+    const meanwhile = await homeNumbers("SUPER_ADMIN", now);
+    atOnce.mockRestore();
+    expect(meanwhile).toEqual(before);
+    const after = await homeNumbers("SUPER_ADMIN", now);
+    expect(after.waiting[0].note).toBe("oldest waiting 90 days");
+    expect(after.terms[0].count).toBe(before.terms[0].count + 1);
   });
 
   it("when the database doesn't answer there are no numbers, and never a 0", async () => {
